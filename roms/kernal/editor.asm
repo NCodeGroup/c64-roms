@@ -2,8 +2,8 @@
 ; SPDX-License-Identifier: MIT
 ; Line input: docs/designs/own-roms/kernal.md, section "Line Input".
 
-; CHRIN from the keyboard: one logical line of the screen, a character a call, ending with $0D. A call that finds $D0 set
-; reads on from the screen; otherwise it waits for keys, printing each, until RETURN, then sets $D0 and reads. The
+; CHRIN from the keyboard: one logical line of the screen, a character a call, ending with $0D. A call that finds $D0
+; set reads on from the screen; otherwise it waits for keys, printing each, until RETURN, then sets $D0 and reads. The
 ; registers are not kept; chrin keeps X and Y.
 line_input
         lda $d0

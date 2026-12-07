@@ -142,9 +142,9 @@ basic_save
         ldx VARTAB
         ldy VARTAB+1
         jsr $ffd8
-        bcs load_error
+        bcs loadsave_error
         rts
-load_error
+loadsave_error
         jmp basic_io_error
 
 ; VERIFY and LOAD: VERCK is 1 or 0.
@@ -161,7 +161,7 @@ load_go
         ldx TXTTAB
         ldy TXTTAB+1
         jsr $ffd5
-        bcs load_error
+        bcs loadsave_error
         lda VERCK
         beq load_done
         lda CQSTAT
