@@ -4,7 +4,8 @@
 // Tests tools/roms-build.mjs: the label reader, the 64tass finder, the signature check and the build itself.
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { buildRoms, checkSignature, findTass, readLabels, ROM_SIGNATURES } from './roms-build.mjs';
@@ -43,7 +44,7 @@ test('checkSignature takes every table entry and refuses the rest', () => {
 });
 
 test('the built BASIC and KERNAL ROMs have their sizes, first bytes and vectors', async () => {
-  const { dir, labels } = await buildRoms(root);
+  const { dir, labels } = await buildRoms(root, { outDir: mkdtempSync(join(tmpdir(), 'c64-roms-')) });
   const basic = readFileSync(join(dir, 'basic.rom'));
   const kernal = readFileSync(join(dir, 'kernal.rom'));
   assert.equal(basic.length, 8192);

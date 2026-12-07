@@ -115,8 +115,8 @@ function writeRom(out, file, bytes) {
   console.log(`${ROMS_OUT}/${file}: ${bytes.length} bytes`);
 }
 
-export async function buildRoms(root, { tass = findTass() } = {}) {
-  const out = join(root, ROMS_OUT);
+export async function buildRoms(root, { tass = findTass(), outDir = join(root, ROMS_OUT) } = {}) {
+  const out = outDir;
   mkdirSync(out, { recursive: true });
 
   assemble(tass, root, out, join(root, 'roms', 'c64.asm'), 'c64');

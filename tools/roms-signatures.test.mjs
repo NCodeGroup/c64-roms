@@ -6,7 +6,8 @@
 // in tools/roms-build.mjs: https://github.com/vc64web/virtualc64web/blob/1d168a567410f6aac7dd91e5e784066b4ba53095/Emulator/Media/RomFile.cpp#L20-L46
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { buildRoms, checkSignature, ROM_SIGNATURES } from './roms-build.mjs';
@@ -38,7 +39,7 @@ test('ROM_SIGNATURES is the table of polewskm/c64-tank-wars#54', () => {
 });
 
 test('each built ROM has its slot, its size and a first three bytes vc64web takes', async () => {
-  const { dir } = await buildRoms(root);
+  const { dir } = await buildRoms(root, { outDir: mkdtempSync(join(tmpdir(), 'c64-roms-')) });
   for (const [file, { size, starts }] of Object.entries(ISSUE)) {
     const bytes = readFileSync(join(dir, file));
     assert.equal(bytes.length, size, file);
@@ -51,7 +52,7 @@ test('each built ROM has its slot, its size and a first three bytes vc64web take
 });
 
 test('the bytes the signatures stand on are never run', async () => {
-  const { dir } = await buildRoms(root);
+  const { dir } = await buildRoms(root, { outDir: mkdtempSync(join(tmpdir(), 'c64-roms-')) });
   const kernal = readFileSync(join(dir, 'kernal.rom'));
   assert.equal(kernal[0x0394], 0x4c);
   assert.equal(kernal[0x037b], 0x4c);
@@ -61,7 +62,7 @@ test('the bytes the signatures stand on are never run', async () => {
 });
 
 test("the drive's ROM starts at $EAA0, where vc64web starts the drive's CPU", async () => {
-  const { dir } = await buildRoms(root);
+  const { dir } = await buildRoms(root, { outDir: mkdtempSync(join(tmpdir(), 'c64-roms-')) });
   const dos = readFileSync(join(dir, 'dos1541.rom'));
   assert.equal(dos[0x3ffc] | (dos[0x3ffd] << 8), 0xeaa0);
   assert.equal(dos[0x2aa0], 0x4c);
