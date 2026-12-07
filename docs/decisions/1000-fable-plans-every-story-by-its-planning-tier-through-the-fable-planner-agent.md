@@ -8,7 +8,7 @@
 ## Context
 
 The template plans and re-plans on Opus and runs every other stage on Sonnet
-([ADR-0097](project-template/0097-planning-runs-on-opus-and-every-other-stage-on-sonnet.md)). A ROM's design is
+([ADR-0097](project-template/0097-planning-runs-on-opus-and-every-other-stage-on-sonnet.md)), which keeps the template's plan-then-execute split ([ADR-0003](project-template/0003-agent-work-is-planned-on-a-frontier-model-and-executed-on-a-cheaper-one.md)). A ROM's design is
 expensive to get wrong: a KERNAL, a BASIC, a character set and a 1541 DOS have to behave as published software
 expects, and they are written without opening a Commodore ROM, so no listing settles a design question. A
 stronger model, Fable, plans such work better. It is available only in Claude Code, to the maintainer's account,
