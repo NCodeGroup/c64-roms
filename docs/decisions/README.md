@@ -62,7 +62,7 @@ override in `AGENTS.md`.
 
 ## Index
 
-One row per record of C64 ROMs's own, numbered from 1000; an empty table means it has none. The template's
+One row per record of C64 ROMs' own, numbered from 1000; an empty table means it has none. The template's
 records are indexed in [project-template/](project-template/README.md).
 
 | ADR | Decision | Status |

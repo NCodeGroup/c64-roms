@@ -3,6 +3,8 @@
 - **Status:** Accepted
 - **Date:** 2026-12-07
 - **Deciders:** The maintainers
+- **Refines:** project-template ADR-0021, for this project's tools: Node.js with only its built-in modules, and
+  PowerShell as glue
 
 ## Context
 
@@ -17,12 +19,15 @@
 The four ROMs, the KERNAL, BASIC V2, the character set and the 1541 DOS, are built from `roms/` in this repository
 under the MIT License, and each release attaches them with their SHA-256 checksums.
 
-1. BASIC is ported from Microsoft's source, vendored byte for byte in `vendor/ms-basic/`, and changed into BASIC V2.
+1. BASIC is ported from Microsoft's source, vendored byte for byte in `vendor/ms-basic/` and pinned by SHA-256, as
+   [ADR-0008](project-template/0008-external-inputs-are-pinned-and-kept-current.md) asks of an outside input, and
+   changed into BASIC V2.
    The KERNAL, the 1541 DOS and the character set are written and drawn from the published interface.
 2. No Commodore ROM, listing or disassembly is used or consulted, and no GPL or LGPL code is copied. No other
    project's ROMs or emulator are vendored, for tests either.
-3. 64tass is the only outside build tool. Every other tool is a Node.js ES module that uses only Node's built-in
-   modules, with PowerShell as glue.
+3. 64tass, the assembler, is the only outside build tool. Every other tool follows
+   [ADR-0021](project-template/0021-tooling-is-written-in-nodejs-then-go-then-powershell.md), and here that is a
+   Node.js ES module that uses only Node's built-in modules, with PowerShell as glue.
 4. The ROMs are tested on the project's own test machine in `tools/c64sim/`, on a PAL and an NTSC machine, with a
    sample disk the tests build. A person tries them in a real emulator.
 5. Each ROM has its slot's exact size and begins with three bytes that vc64web's `RomFile::signatures` lists for that
@@ -32,9 +37,16 @@ under the MIT License, and each release attaches them with their SHA-256 checksu
    `dos1541.rom`, `NOTICE.md`, `LICENSE.txt` and `SHA256SUMS`, which holds a line for each of the other six, its
    SHA-256 as 64 lower-case hexadecimal digits, two spaces and its name, sorted by name. A project that ships the
    ROMs pins each file by that SHA-256 and ships `NOTICE.md` and `LICENSE.txt` with them. No built ROM is committed.
-7. The Landing section says `release: tag`: the template's `tag-release.yml` tags a merged plan's version, and
-   `.github/workflows/release-roms.yml` builds and tests at the tag, drafts the release, attaches the seven files
-   and publishes it.
+7. The Landing section says `release: tag`: the template's `tag-release.yml` tags a merged plan's version
+   ([ADR-0016](project-template/0016-releases-are-tagged-and-published-when-their-pull-request-merges.md)), which
+   a plan has only when it changes what a release ships
+   ([ADR-0032](project-template/0032-a-plan-is-released-only-when-it-changes-what-a-release-ships.md)). A published
+   release is immutable
+   ([ADR-0028](project-template/0028-github-releases-are-immutable-and-their-tags-signed.md)), so
+   `.github/workflows/release-roms.yml` builds and tests at the tag in a job whose token only reads, and a job that
+   runs no build drafts the release with the notes `.template/Publish-Release.ps1 -Notes` writes
+   ([ADR-0087](project-template/0087-notes-come-from-publish-release-and-release-none-folds-every-entry-file.md)),
+   attaches the seven files and publishes it.
 
 ## Options considered
 
@@ -57,7 +69,8 @@ under the MIT License, and each release attaches them with their SHA-256 checksu
 ## References
 
 - [docs/designs/own-roms.md](../designs/own-roms.md) and its annexes.
-- ADR-0008, ADR-0021, ADR-0032 and ADR-0087 in [project-template/](project-template/README.md).
+- ADR-0008, ADR-0016, ADR-0021, ADR-0028, ADR-0032 and ADR-0087 in [project-template/](project-template/README.md),
+  each cited above.
 - Microsoft's 6502 BASIC repository, `microsoft/BASIC-M6502` on GitHub.
 - [polewskm/c64-tank-wars#54](https://github.com/polewskm/c64-tank-wars/issues/54), where the ROMs were first
   written.
