@@ -7,7 +7,7 @@ This repository is public for transparency and doesn't take outside contribution
 A GitHub Codespace or a dev container has Git and PowerShell 7 and Node.js: [.devcontainer/devcontainer.json](.devcontainer/devcontainer.json) installs them when it is created. Without one, install:
 
 - Git, and PowerShell 7.6 or later (`pwsh`), in which every command here runs from the repository root.
-- The tools the build and test commands below run.
+- [64tass](https://tass64.sourceforge.net/), which assembles the ROMs, on `PATH`: on Debian or Ubuntu, `sudo apt-get install 64tass`. The dev container doesn't install it, so run that there too. Node.js, the release `.node-version` names, runs every other tool.
 - On Windows, `git config --global core.longpaths true`, once: a plan's worktree under `.claude/worktrees/` can pass Windows' 260-character path limit.
 
 ## Set Up
