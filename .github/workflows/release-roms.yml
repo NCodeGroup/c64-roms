@@ -1,0 +1,124 @@
+name: Release ROMs
+
+# Publishes each release with the ROMs attached: kernal.rom, basic.rom, chargen.rom, dos1541.rom, NOTICE.md,
+# LICENSE.txt and SHA256SUMS, built from the release's tagged commit (the project's ADR-1001). AGENTS.md's Landing
+# section says release: tag, so tag-release.yml only tags the merge, and this workflow, which follows its runs,
+# publishes the GitHub release: the repository's releases are immutable and take no file once published (the
+# template's ADR-0028), so the release is drafted, given its files and then published. It acts only when that run's
+# Tag and publish job succeeded, which means it tagged the commit the run was on (the template's ADR-0016). The notes
+# come from .template/Publish-Release.ps1 -Notes (the template's ADR-0087). Run workflow publishes the release of a
+# tag named by hand, such as after a failed run; a tag whose release is published is left alone.
+
+on:
+  workflow_run:
+    workflows: [Tag and publish release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The version tag to publish, such as v0.1.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  find:
+    name: Find the tag
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: pwsh
+    outputs:
+      tag: ${{ steps.find.outputs.tag }}
+    steps:
+      - name: Find the tag
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ($env:EVENT -eq 'workflow_dispatch') {
+            if ($env:INPUT_TAG -notmatch '^v\d+\.\d+\.\d+$') { throw "'$env:INPUT_TAG' isn't a version tag." }
+            $tag = $env:INPUT_TAG
+          } else {
+            $job = gh api "repos/$env:REPO/actions/runs/$env:RUN_ID/jobs" --jq '.jobs[] | select(.name == "Tag and publish") | .conclusion'
+            if ($job -ne 'success') {
+              Write-Output "The run tagged nothing (Tag and publish: '$job')."
+              return
+            }
+            $tag = gh api "repos/$env:REPO/tags?per_page=100" --jq ".[] | select(.commit.sha == `"$env:HEAD_SHA`") | .name" |
+              Where-Object { $_ -match '^v\d+\.\d+\.\d+$' } | Select-Object -First 1
+            if (-not $tag) {
+              # A merge with no Release: line, such as a docs-only one, tags nothing.
+              Write-Output "No version tag points at ${env:HEAD_SHA}: the run released nothing."
+              return
+            }
+          }
+          $published = gh api "repos/$env:REPO/releases?per_page=100" --jq ".[] | select(.tag_name == `"$tag`" and .draft == false) | .tag_name"
+          if ($published) {
+            Write-Output "The release $tag is published, and takes no more files."
+            return
+          }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          Write-Output "Release $tag"
+
+  publish:
+    name: Build, attach and publish
+    needs: find
+    if: needs.find.outputs.tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      TAG: ${{ needs.find.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.find.outputs.tag }}
+          # Publish-Release.ps1 -Notes counts the clone's own tags.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Install 64tass
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq 64tass
+          64tass --version
+      - name: Build and test
+        run: |
+          ./build/build.ps1
+          ./build/test.ps1
+      - name: Write the notes
+        run: ./.template/Publish-Release.ps1 -Notes $env:TAG -OutFile artifacts/release-notes.md
+      # A draft a failed run left is deleted first, so the release is drafted anew from this run's files.
+      - name: Draft the release, attach the files and publish it
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $drafts = @(gh api "repos/$env:REPO/releases?per_page=100" --jq ".[] | select(.tag_name == `"$env:TAG`" and .draft == true) | .id")
+          foreach ($id in $drafts) { gh api -X DELETE "repos/$env:REPO/releases/$id" }
+          $files = @(Get-ChildItem -LiteralPath artifacts/release -File | ForEach-Object { $_.FullName })
+          if ($files.Count -ne 7) { throw "artifacts/release holds $($files.Count) files, not 7." }
+          gh release create $env:TAG @files --repo $env:REPO --draft --verify-tag --title $env:TAG --notes-file artifacts/release-notes.md
+          gh release edit $env:TAG --repo $env:REPO --draft=false
+          $files | ForEach-Object { Write-Output "Attached $(Split-Path -Leaf $_)" }
