@@ -95,3 +95,12 @@ test('the whole source ports without warnings and assembles to 8455 bytes', () =
     rmSync(folder, { recursive: true, force: true });
   }
 });
+
+test('a REPEAT that is not "count,<instruction>" is a warning that names its line', () => {
+  const { text, warnings } = translate('\tLDA\t#1\n\tREPEAT\t4\n\tREPEAT\t2,<NOP>\n');
+  assert.deepEqual(warnings, ['2: \tREPEAT\t4']);
+  const lines = text.split('\n');
+  assert.ok(lines.includes('; ?? \tREPEAT\t4'));
+  assert.ok(lines.includes('        .rept 2'));
+  assert.ok(lines.includes('        nop'));
+});
