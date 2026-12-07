@@ -1,14 +1,37 @@
+#!/usr/bin/env pwsh
 # Copyright © NCode Group
 # SPDX-License-Identifier: MIT
 
 <#
 .SYNOPSIS
-    Test the ROMs. The repository holds no ROM source and no test, so this tests nothing and says so.
+Tests the build tools, the test machine and the ROMs ./build/build.ps1 built.
 
 .DESCRIPTION
-    .github/workflows/ci.yml and AGENTS.md name this script as the test command. It exits 0, so CI passes while
-    there is nothing to test.
+Runs Node's test runner over tools/*.test.mjs: the tools that build the ROMs, the test machine in tools/c64sim/, the
+vendored files' pins, and the ROMs in artifacts/roms/, which run on the test machine. Run ./build/build.ps1 first.
+
+.EXAMPLE
+./build/test.ps1
 #>
+[CmdletBinding()]
+param()
+
 $ErrorActionPreference = 'Stop'
-'Test: nothing to test. The repository holds no ROM source and no test.'
-exit 0
+$PSNativeCommandUseErrorActionPreference = $true
+
+$root = Split-Path -Parent $PSScriptRoot
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+    . (Join-Path $root '.template/Use-Node.ps1')
+}
+
+$tests = @(Get-ChildItem -Path (Join-Path $root 'tools') -Filter '*.test.mjs' -File)
+if ($tests.Count -eq 0) {
+    throw 'tools/ has no *.test.mjs file.'
+}
+
+Push-Location $root
+try {
+    node --test @($tests.FullName)
+} finally {
+    Pop-Location
+}

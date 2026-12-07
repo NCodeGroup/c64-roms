@@ -1,14 +1,33 @@
+#!/usr/bin/env pwsh
 # Copyright © NCode Group
 # SPDX-License-Identifier: MIT
 
 <#
 .SYNOPSIS
-    Build the ROMs. The repository holds no ROM source, so this builds nothing and says so.
+Builds the four ROMs into artifacts/roms/ and the files a release attaches into artifacts/release/.
 
 .DESCRIPTION
-    .github/workflows/ci.yml and AGENTS.md name this script as the build command. It exits 0, so CI passes while
-    there is nothing to build.
+tools/roms-build.mjs builds kernal.rom, basic.rom, chargen.rom and dos1541.rom from roms/ into artifacts/roms/:
+64tass assembles BASIC and the KERNAL as one program and the 1541's DOS, and the character set is built from
+roms/chargen/glyphs.txt. Then tools/roms-release.mjs copies the four ROMs, roms/NOTICE.md and LICENSE.txt into
+artifacts/release/ and writes SHA256SUMS there, the SHA-256 of each in the format sha256sum reads (ADR-1001).
+
+64tass is found on PATH, or at the path in the TASS64 environment variable. Node.js is found on PATH, or through
+.template/Use-Node.ps1.
+
+.EXAMPLE
+./build/build.ps1
 #>
+[CmdletBinding()]
+param()
+
 $ErrorActionPreference = 'Stop'
-'Build: nothing to build. The repository holds no ROM source.'
-exit 0
+$PSNativeCommandUseErrorActionPreference = $true
+
+$root = Split-Path -Parent $PSScriptRoot
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+    . (Join-Path $root '.template/Use-Node.ps1')
+}
+
+node (Join-Path $root 'tools/roms-build.mjs')
+node (Join-Path $root 'tools/roms-release.mjs')
