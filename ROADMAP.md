@@ -14,8 +14,9 @@ maintainers say whether it fits.
 
 [//]: # "Maintainers: list what the project plans to do in the next twelve months, one bullet each, linking its epic rather than listing its stories."
 
-- **The ROM set.** Bring the sources of the KERNAL, the BASIC V2, the character set and the 1541 DOS into this
-  repository, with the tools that build them and the tests that run them, and attach the built ROMs to each release.
+- **The ROM set.** Take the four ROMs through the phases of
+  [docs/designs/own-roms.md](docs/designs/own-roms.md#rollout-and-phases): BASIC V2 statement by statement,
+  published addresses, the devices, timings, and a tool that compares them with ROMs a person owns.
 - **Supply chain.** Keep external inputs pinned and current
   ([ADR-0008](docs/decisions/project-template/0008-external-inputs-are-pinned-and-kept-current.md)),
   and raise the OpenSSF Scorecard score where the repository controls it

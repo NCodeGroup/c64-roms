@@ -16,6 +16,10 @@ the contracts it offers. Every document in `docs/` has a line here.
 - [designs/](designs/_template.md): design documents for work bigger than one plan, started from
   [designs/_template.md](designs/_template.md). Each keeps its status current, and its decisions become records in
   `decisions/` as its phases land.
+- [designs/own-roms.md](designs/own-roms.md): the ROMs' design, with an annex for each part:
+  [basic.md](designs/own-roms/basic.md), [kernal.md](designs/own-roms/kernal.md),
+  [iec.md](designs/own-roms/iec.md), the serial bus, [dos1541.md](designs/own-roms/dos1541.md),
+  [chargen.md](designs/own-roms/chargen.md) and [simulator.md](designs/own-roms/simulator.md), the test machine.
 - [runbooks/](runbooks/fable-story.md): the steps a coordinating session follows to plan a `plan:fable` story on
   Fable and run it, and, in [runbooks/fable-replan.md](runbooks/fable-replan.md), to re-plan one step.
 - [replies.md](replies.md): the standard replies to people outside the project, for declining an issue, closing a pull
