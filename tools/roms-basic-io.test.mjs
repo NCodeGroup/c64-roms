@@ -5,17 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { booted } from './c64sim/rig.mjs';
-
-const lines = (m) => m.screenText().split('\n');
-
-// Types each string with a RETURN, runs until row `ready` is READY. with the cursor on the row below it, and returns
-// the screen's rows.
-function rows(m, typed, ready) {
-  for (const text of typed) m.type(`${text}\r`);
-  m.runUntil(() => m.c64.ram[0xd6] === ready + 1 && lines(m)[ready] === 'READY.', 3000000);
-  return lines(m);
-}
+import { booted, screenRows, typedRows } from './c64sim/rig.mjs';
 
 // A typed line, what it prints between itself and READY., and the row READY. lands on.
 const DIRECT = [
@@ -68,7 +58,7 @@ for (const ntsc of [false, true]) {
   for (const [source, between, ready] of DIRECT) {
     test(`${name}: ${source} prints ${JSON.stringify(between)}`, () => {
       const m = booted({ ntsc });
-      const screen = rows(m, [source], ready);
+      const screen = typedRows(m, [source], ready);
       assert.deepEqual(screen.slice(5, ready + 1), ['READY.', source, ...between, 'READY.']);
     });
   }
@@ -77,7 +67,7 @@ for (const ntsc of [false, true]) {
     test(`${name}: ${source} prints ${JSON.stringify(printed)}`, () => {
       const m = booted({ ntsc });
       m.c64.ram.set(bytes, 0xc000);
-      const screen = rows(m, [source], 9);
+      const screen = typedRows(m, [source], 9);
       assert.deepEqual(screen.slice(5, 10), ['READY.', source, printed, '', 'READY.']);
     });
   }
@@ -87,7 +77,7 @@ for (const ntsc of [false, true]) {
       const m = booted({ ntsc });
       const ram = m.c64.ram;
       m.type(`${source}\r`);
-      m.runUntil(() => ram[0xd6] > 7 && lines(m)[ram[0xd6] - 1] === 'READY.', 3000000);
+      m.runUntil(() => ram[0xd6] > 7 && screenRows(m)[ram[0xd6] - 1] === 'READY.', 3000000);
       const handed = [ram[0xb7], ram[0xb8], ram[0xba], ram[0xb9], ram[0x0a]];
       assert.deepEqual(handed, [length, 0, device, secondary, verify]);
       const address = ram[0xbb] | (ram[0xbc] << 8);
@@ -98,7 +88,7 @@ for (const ntsc of [false, true]) {
   test(`${name}: OPEN 2,3,7,"AB" opens the file with its name`, () => {
     const m = booted({ ntsc });
     const ram = m.c64.ram;
-    const screen = rows(m, ['OPEN 2,3,7,"AB"'], 8);
+    const screen = typedRows(m, ['OPEN 2,3,7,"AB"'], 8);
     assert.deepEqual(screen.slice(6, 9), ['OPEN 2,3,7,"AB"', '', 'READY.']);
     assert.deepEqual([ram[0xb7], ram[0xb8], ram[0xba], ram[0xb9]], [2, 2, 3, 7]);
     assert.deepEqual([ram[0x98], ram[0x0259], ram[0x0263], ram[0x026d]], [1, 2, 3, 0x67]);
@@ -109,7 +99,7 @@ for (const ntsc of [false, true]) {
   for (const [source, message] of DEVICES) {
     test(`${name}: ${source} gives ${message}`, () => {
       const m = booted({ ntsc });
-      const screen = rows(m, [source], 9);
+      const screen = typedRows(m, [source], 9);
       assert.deepEqual(screen.slice(5, 10), ['READY.', source, '', message, 'READY.']);
     });
   }
@@ -120,9 +110,9 @@ for (const ntsc of [false, true]) {
     m.type(`${program}\r`);
     m.type('RUN\r');
     m.run(200000);
-    assert.equal(lines(m)[8], '');
+    assert.equal(screenRows(m)[8], '');
     m.type('HELLO\r');
-    const screen = rows(m, [], 11);
+    const screen = typedRows(m, [], 11);
     assert.deepEqual(screen.slice(6, 12), [program, 'RUN', 'HELLO', 'HELLO', '', 'READY.']);
     assert.equal(m.c64.ram[0x98], 0);
   });
@@ -135,9 +125,9 @@ for (const ntsc of [false, true]) {
     m.type(`${second}\r`);
     m.type('RUN\r');
     m.run(200000);
-    assert.equal(lines(m)[9], '');
+    assert.equal(screenRows(m)[9], '');
     m.type('K');
-    const screen = rows(m, [], 11);
+    const screen = typedRows(m, [], 11);
     assert.deepEqual(screen.slice(6, 12), [first, second, 'RUN', '<K>', '', 'READY.']);
   });
 }

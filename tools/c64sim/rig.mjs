@@ -113,7 +113,7 @@ export function callDrive(machine, address, { a = 0, x = 0, y = 0 } = {}, limit 
 // left out.
 export function direct(c64, text, limit = 20000000) {
   const { ram } = c64.c64;
-  const rows = () => c64.screenText().split('\n');
+  const rows = () => screenRows(c64);
   c64.type(`\x93${text}\r`);
   c64.runUntil(() => ram[0xd6] > 1 && ram[0xd3] === 0 && rows()[ram[0xd6] - 1] === 'READY.', limit);
   return rows().slice(1, ram[0xd6] - 1).filter((row) => row !== '');
@@ -124,10 +124,23 @@ export function direct(c64, text, limit = 20000000) {
 // ones left out.
 export function program(c64, lines, limit = 50000000) {
   const { ram } = c64.c64;
-  const rows = () => c64.screenText().split('\n');
+  const rows = () => screenRows(c64);
   c64.type('NEW\r');
   for (const line of lines) c64.type(`${line}\r`);
   c64.type('\x93RUN\r');
   c64.runUntil(() => ram[0xd6] > 1 && ram[0xd3] === 0 && rows()[ram[0xd6] - 1] === 'READY.', limit);
   return rows().slice(1, ram[0xd6] - 1).filter((row) => row !== '');
+}
+
+// The screen's 25 rows of text.
+export function screenRows(c64) {
+  return c64.screenText().split('\n');
+}
+
+// Types each string with a RETURN, runs until row `ready` is READY. with the cursor on the row below it, and returns
+// the screen's rows.
+export function typedRows(c64, typed, ready) {
+  for (const text of typed) c64.type(`${text}\r`);
+  c64.runUntil(() => c64.c64.ram[0xd6] === ready + 1 && screenRows(c64)[ready] === 'READY.', 3000000);
+  return screenRows(c64);
 }
