@@ -5,9 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { booted } from './c64sim/rig.mjs';
-
-const lines = (m) => m.screenText().split('\n');
+import { booted, screenRows } from './c64sim/rig.mjs';
 
 const CASES = [
   ['X', '?SYNTAX  ERROR'],
@@ -35,10 +33,10 @@ for (const ntsc of [false, true]) {
       const m = booted({ ntsc });
       m.type(`${source}\r`);
       m.runUntil(() => {
-        const at = lines(m).indexOf(message);
-        return at >= 0 && lines(m)[at + 1] === 'READY.';
+        const at = screenRows(m).indexOf(message);
+        return at >= 0 && screenRows(m)[at + 1] === 'READY.';
       }, 3000000);
-      const screen = lines(m);
+      const screen = screenRows(m);
       const at = screen.indexOf(message);
       assert.ok(at >= 0, m.screenText());
       assert.equal(screen[at + 1], 'READY.', m.screenText());
@@ -50,10 +48,10 @@ for (const ntsc of [false, true]) {
     m.type('10 PRINT 1/0\r');
     m.type('RUN\r');
     const wanted = '?DIVISION BY ZERO  ERROR IN 10';
-    const find = () => lines(m).indexOf(wanted);
-    m.runUntil(() => find() >= 0 && lines(m)[find() + 1] === 'READY.', 3000000);
+    const find = () => screenRows(m).indexOf(wanted);
+    m.runUntil(() => find() >= 0 && screenRows(m)[find() + 1] === 'READY.', 3000000);
     const at = find();
     assert.ok(at >= 0, m.screenText());
-    assert.equal(lines(m)[at + 1], 'READY.', m.screenText());
+    assert.equal(screenRows(m)[at + 1], 'READY.', m.screenText());
   });
 }

@@ -6,9 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { booted, label } from './c64sim/rig.mjs';
-
-const lines = (m) => m.screenText().split('\n');
+import { booted, label, screenRows } from './c64sim/rig.mjs';
 
 for (const ntsc of [false, true]) {
   const name = ntsc ? 'NTSC' : 'PAL';
@@ -20,7 +18,7 @@ for (const ntsc of [false, true]) {
 
   test(`${name}: the banner and the memory pointers`, () => {
     const m = booted({ ntsc });
-    const screen = lines(m);
+    const screen = screenRows(m);
     assert.equal(screen[1], '      **** TANK WARS BASIC V2 ****');
     assert.equal(screen[3], ' 64K RAM SYSTEM  38911 BASIC BYTES FREE');
     assert.equal(screen[5], 'READY.');
@@ -44,11 +42,11 @@ for (const ntsc of [false, true]) {
   test(`${name}: PRINT 2+3 prints 5 and a program runs`, () => {
     const m = booted({ ntsc });
     m.type('PRINT 2+3\r');
-    m.runUntil(() => lines(m).includes(' 5'), 1000000);
-    assert.ok(lines(m).includes(' 5'), m.screenText());
+    m.runUntil(() => screenRows(m).includes(' 5'), 1000000);
+    assert.ok(screenRows(m).includes(' 5'), m.screenText());
     m.type('10 PRINT "HI"\r');
     m.type('RUN\r');
-    m.runUntil(() => lines(m).includes('HI'), 1000000);
-    assert.ok(lines(m).includes('HI'), m.screenText());
+    m.runUntil(() => screenRows(m).includes('HI'), 1000000);
+    assert.ok(screenRows(m).includes('HI'), m.screenText());
   });
 }

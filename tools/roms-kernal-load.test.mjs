@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { kernalReady } from './c64sim/rig.mjs';
+import { kernalReady, screenRows } from './c64sim/rig.mjs';
 
 const SETLFS = 0xffba;
 const SETNAM = 0xffbd;
@@ -30,8 +30,6 @@ function setup({ device, name = 'X', messages = 0x80 }) {
   m.call(SETLFS, { a: 1, x: device, y: 0 });
   return m;
 }
-
-const rows = (m) => m.screenText().split('\n');
 
 for (const [what, call] of [
   ['LOAD', (m) => m.call(LOAD, { a: 0, x: 0, y: 0x08 })],
@@ -59,7 +57,7 @@ test('LOAD from device 8 with no device on the bus prints SEARCHING FOR X on a n
   const result = m.call(LOAD, { a: 0, x: 0, y: 0x08 });
   assert.equal(result.carry, true);
   assert.equal(result.a, 5);
-  assert.equal(rows(m)[1], 'SEARCHING FOR X');
+  assert.equal(screenRows(m)[1], 'SEARCHING FOR X');
 });
 
 test('SAVE to device 8 with no device on the bus prints SAVING X on a new line and returns error 5', () => {
@@ -67,7 +65,7 @@ test('SAVE to device 8 with no device on the bus prints SAVING X on a new line a
   const result = m.call(SAVE, { a: 0xfb, x: 0, y: 0x10 });
   assert.equal(result.carry, true);
   assert.equal(result.a, 5);
-  assert.equal(rows(m)[1], 'SAVING X');
+  assert.equal(screenRows(m)[1], 'SAVING X');
 });
 
 test('LOAD with $9D at 0 prints nothing', () => {
