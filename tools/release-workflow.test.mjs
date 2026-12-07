@@ -73,3 +73,8 @@ test('the workflow follows the workflow and the job of tag-release.yml that tag 
   assert.ok(head.includes(`\n  workflow_run:\n    workflows: [${name}]\n    types: [completed]\n`), name);
   assert.ok(tagRelease.includes(`\n    name: ${TAG_JOB}\n`), TAG_JOB);
 });
+
+test('no job names an environment, and the first comment says why', () => {
+  assert.doesNotMatch(workflow, /^\s*environment:/m);
+  assert.match(head, /\n# publish names no environment and waits for no approval\. /);
+});

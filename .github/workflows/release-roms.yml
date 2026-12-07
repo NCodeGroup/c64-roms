@@ -17,6 +17,10 @@ name: Release ROMs
 # tools/release-publish.mjs, which tools/release-publish.test.mjs tests with a stand-in for gh; they run it from the
 # commit the workflow itself runs from, and only build checks the tag out. tools/release-workflow.test.mjs holds
 # this file to those rules.
+#
+# publish names no environment and waits for no approval. A release is approved when a person merges its pull
+# request (the template's ADR-0006): that merge is what tags the commit, and the run that follows publishes only
+# what that commit builds. A tag named by hand is held to the same commits, those on the default branch.
 
 on:
   workflow_run:
