@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { IMAGE_SIZE, readD64, sectorsOnTrack, writeD64 } from './d64-write.mjs';
+import { checkD64, IMAGE_SIZE, readD64, sectorsOnTrack, writeD64 } from './d64-write.mjs';
 
 const program = (length, seed) => Uint8Array.from({ length }, (_, i) => (i < 2 ? [0x01, 0x08][i] : (i * seed) & 0xff));
 
@@ -131,4 +131,15 @@ test('the command line writes an image whose files read back, and shows its usag
   const usage = run(out, 'sample', 'sd');
   assert.equal(usage.status, 2);
   assert.equal(usage.stderr, 'Usage: node tools/d64-write.mjs <out.d64> <disk name> <id> <NAME=file.prg>...\n');
+});
+
+test('checkD64 takes an image that holds its files, and refuses other bytes, another order and a missing file', () => {
+  const files = [{ name: 'first', data: program(300, 7) }, { name: 'second', data: program(20, 3) }];
+  const image = writeD64({ name: 'sample', id: 'sd', files });
+  assert.equal(checkD64(image, files).freeBlocks, 661);
+  const refused = /the image doesn't read back as the files it was written from/;
+  assert.throws(() => checkD64(image, [files[0], { name: 'second', data: program(20, 4) }]), refused);
+  assert.throws(() => checkD64(image, [files[0], { name: 'other', data: files[1].data }]), refused);
+  assert.throws(() => checkD64(image, [files[1], files[0]]), refused);
+  assert.throws(() => checkD64(image, [files[0]]), refused);
 });

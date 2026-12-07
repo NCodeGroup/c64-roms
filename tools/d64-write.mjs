@@ -7,7 +7,8 @@
 //
 // Each NAME=file pair adds a PRG file named NAME (upper-cased, at most 16 characters) with the file's bytes, load
 // address included, in the order given, so the first one is what LOAD"*",8 loads. Files are laid out the way a 1541
-// lays them out: the track nearest the directory first, every tenth sector.
+// lays them out: the track nearest the directory first, every tenth sector. The image is read back before it is
+// written to the file, and one that doesn't hold the files it was given, name by name and byte by byte, is an error.
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -244,6 +245,17 @@ function readChain(image, track, sector) {
   return data;
 }
 
+// Reads `image` back and returns what readD64 returns; throws unless its files are `files`, in their order, each
+// with its name in upper case and its bytes.
+export function checkD64(image, files) {
+  const disk = readD64(image);
+  const same = disk.files.length === files.length && files.every((file, i) => (
+    disk.files[i].name === file.name.toUpperCase() && Buffer.compare(disk.files[i].data, file.data) === 0
+  ));
+  if (!same) throw new Error("the image doesn't read back as the files it was written from");
+  return disk;
+}
+
 function main(argv) {
   if (argv.length < 4) {
     console.error('Usage: node tools/d64-write.mjs <out.d64> <disk name> <id> <NAME=file.prg>...');
@@ -256,9 +268,10 @@ function main(argv) {
     return { name: pair.slice(0, eq), data: readFileSync(pair.slice(eq + 1)) };
   });
   const image = writeD64({ name, id, files });
+  const { freeBlocks } = checkD64(image, files);
   mkdirSync(dirname(output), { recursive: true });
   writeFileSync(output, image);
-  console.log(`${output}: ${files.length} files, ${readD64(image).freeBlocks} blocks free`);
+  console.log(`${output}: ${files.length} files, ${freeBlocks} blocks free`);
   return 0;
 }
 
