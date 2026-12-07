@@ -1,0 +1,3 @@
+# Vendored files stay byte for byte as their pins have them, so Git changes no line ending in them.
+* -text -diff
+README.md text diff
