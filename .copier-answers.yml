@@ -1,0 +1,19 @@
+# Written by Copier; never edit by hand. Change an answer with .template\Update-Project.ps1 -Data.
+_commit: v0.188.1
+_src_path: https://github.com/NCodeGroup/project-template.git
+author_name: NCode Group
+build_command: ./build/build.ps1
+code_review: true
+conduct_contact: marcin.polewski@gmail.com
+contributions: maintainers
+file_headers: true
+license: MIT
+project_description: 'Royalty-free, MIT-licensed ROMs for the Commodore 64: KERNAL,
+    BASIC V2, character set and 1541 DOS.'
+project_name: C64 ROMs
+stack: other
+test_command: ./build/test.ps1
+uses_node: true
+workflow_tools:
+- claude
+- copilot
