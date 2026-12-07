@@ -5,7 +5,7 @@ Its repository is <https://github.com/microsoft/BASIC-M6502>, at commit `7460af2
 The licence is MIT, Copyright (c) Microsoft Corporation, in `LICENSE`.
 
 `tools/vendor-ms-basic.test.mjs`, which `./build/test.ps1` runs, fails unless each file's SHA-256 is the one below
-and the folder holds no other file. To fetch a file again, download it from its Url.
+and the folder holds only those two files and this README. To fetch a file again, download it from its Url.
 
 | File | Url | SHA-256 |
 | --- | --- | --- |

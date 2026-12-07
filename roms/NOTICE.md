@@ -9,7 +9,7 @@ The BASIC ROM is ported from Microsoft BASIC for 6502 Microprocessor, Version 1.
 license:
 
 ```text
-MIT License 
+MIT License
 
     Copyright (c) Microsoft Corporation.
 
