@@ -14,6 +14,7 @@ For an agent working for someone without write access to this repository. First 
 
 - @.github/instructions/project-template.instructions.md — the plan-then-execute workflow and base conventions, from the project template. Template updates replace it; never edit it. To change one of its rules, override it below or in a listed file.
 - `docs/decisions/` — this project's architecture decision records, and in `project-template/` the template's; read the ones a change touches before deciding otherwise.
+- `docs/runbooks/` — the runbooks a Sonnet session follows to plan and run a `plan:fable` story, `fable-story.md`, and to re-plan one step on Fable, `fable-replan.md`.
 - Project instruction files: add one line for each, `@<path> — what it covers`.
 
 ## Commands
@@ -22,7 +23,7 @@ Run from the repository root in PowerShell 7.6 or later.
 
 - Build: `./build/build.ps1`
 - Test: `./build/test.ps1`
-- Models: planning and re-planning run on Opus and every other stage on Sonnet, so start a coordinating command, such as `/run-issues`, on Sonnet (ADR-0097 in `docs/decisions/project-template/`).
+- Models: planning and re-planning run on Fable, through the `fable-planner` agent, and every other stage on Sonnet, so start every session and every coordinating command, such as `/run-issues`, on Sonnet ([ADR-1000](docs/decisions/1000-fable-plans-every-story-by-its-planning-tier-through-the-fable-planner-agent.md), which overrides ADR-0097 in `docs/decisions/project-template/` in part; "Model routing and Fable budget" below).
 
 ## Landing
 
@@ -46,6 +47,32 @@ How `/ship-plan` lands a reviewed plan. `integrate`: `pull-request` pushes the p
 - prelude: ./.template/Use-Node.ps1
 - template-feedback: NCodeGroup/project-template
 
+## Model routing and Fable budget
+
+Which model plans what, for every session in every tool ([ADR-1000](docs/decisions/1000-fable-plans-every-story-by-its-planning-tier-through-the-fable-planner-agent.md)). It overrides the template's ADR-0097 in one part: planning and re-planning run on Fable, through the `fable-planner` agent, not on Opus. Everything else is as ADR-0097 says: every other stage on Sonnet, and a coordinating command started on Sonnet. The tiers, the runbooks, the ladder and the ledger are NCodeGroup/c64's; unlike there, Opus has no stage here.
+
+- **Tiers.** Every story carries one label, set when its epic's stories are written:
+  - `plan:fable`: design that is timing-critical or that later stories build on, where a wrong choice is expensive to undo: the KERNAL's memory layout, vectors and jump table; the serial bus protocol and its timing, on the computer's side and the drive's; the 1541 DOS's disk format, GCR and drive timing; interrupt and raster-timed code; the machine the ROMs are tested on; a story that writes a design document in `docs/designs/`; anything that changes a decision record.
+  - `plan:opus`: work whose design a published specification or an earlier design document mostly settles, such as a BASIC statement or function, a routine behind a settled entry point, glyphs, tooling, the build, CI, or a conformance bug.
+  - `plan:pattern`: another member of a family an earlier plan set the pattern for. Its issue has a line `Pattern plan: docs/plans/<family>-<name>.md` naming the example, and its plan follows the example.
+- **Example plans.** The planner of a family's first story also writes the finished plan as `docs/plans/<family>-<name>.md`, with a note on what changes from one member to the next; the plan's first step commits it.
+- **A tier is raised, never lowered.** A `plan:pattern` story that doesn't fit its example is relabelled `plan:opus` and planned fully. A `plan:opus` story that needs a timing-critical design or a change to a decision record is relabelled `plan:fable`, and its session stops and names the runbook.
+- **Fable** plans and re-plans every tier, and does nothing else, only through the `fable-planner` agent, `.claude/agents/fable-planner.md`, started by a Sonnet session in Claude Code. Never as a session's own model. Only Claude Code has Fable: a session in another tool does everything but a planning stage, and stops before one, saying that it needs Fable.
+- **A `plan:fable` story** is planned and run by a Sonnet session that follows `docs/runbooks/fable-story.md`, and one step is re-planned by one that follows `docs/runbooks/fable-replan.md`. Never through a `/` command.
+- **A `plan:opus` or `plan:pattern` story** is planned through the planning stages of the built-in commands: the planning inside `/run-issues`, `/run-issues-all-in`, `/run-epic`, `/address-feedback` and `/run-feedback`, and the re-plans inside `/orchestrate-plan`. Where such a command says to start a subagent with `model: opus`, the session starts the `fable-planner` agent instead: the Agent tool with `subagent_type: fable-planner` and no `model`, given the same task and the same instructions. Every other subagent is started as the command says.
+- **No planning command is typed.** `/plan-issue`, a `/plan-*` command, `/handoff-plan`, `/replan-step`, `/triage-issues`, `/decompose-issue` and `/analyze-decision` name Opus in their front matter. Ask a Sonnet session to run one through the `fable-planner` agent instead: it starts the agent with the command's body after the front matter as the task and the request as its arguments.
+- **Sonnet** runs everything else: each coordinating session and command, the `plan-executor` agent, reviews, landing, feedback passes, gates, context packs, issue filing and the ledger.
+- **A model that isn't available** stops the session, which says which model is missing. Nothing is planned on a weaker model to get around a limit, and when the week's Fable allowance is spent, plans and re-plans wait for the next week.
+- **`/run-issues`, `/run-issues-all-in` and `/run-epic`** plan without a context pack, so they take no `plan:fable` story: name only other stories, and run `/run-epic` on an epic only once each of its `plan:fable` stories is closed or has its pull request open.
+- **Keeping a Fable run small.** One run has one purpose: it plans one story, re-plans one step, or follows one planning command. Before a runbook's run, a Sonnet subagent writes `PLAN-CONTEXT.md` next to `PLAN.md`, both untracked: the story's acceptance, the files and interfaces involved, the failing output, and the relevant passages of the sources, each cited. The planner reads the pack and the design documents in `docs/designs/` the story cites, and opens other files only when they aren't enough.
+- **The ladder.** In a `plan:opus` or `plan:pattern` story, the command's own re-plan stage re-plans a step marked `[?]` or `[!]` up to twice; after that, or when a re-plan would need a timing-critical design or a change to a decision record, the step goes to `docs/runbooks/fable-replan.md`. In a `plan:fable` story, the coordinator retries the executor on a failed step up to twice, then marks it `[!]`, and Fable re-plans every `[?]` or `[!]` step through the runbook. After two runbook re-plans of one step that still fails, the session stops and asks the maintainer.
+- **Evidence.** Every retry and escalation carries the failing output and what the earlier retries and re-plans tried.
+- **Weekly rhythm.** With two stories in progress at once, pair a `plan:fable` story with one of another tier. A `plan:fable` story is planned only once every issue it is blocked by is closed and a slot is free. Hold about a quarter of a week's Fable runs for re-plans until late in the week, then spend what is left, in this order: the next `plan:fable` story, a `plan:opus` story, a `plan:pattern` story. Ahead of time a coordinator prepares context packs, never plans, which would put a story in progress.
+- **The ledger.** The coordinator that starts a Fable run adds one comment for it to the open issue titled `Ledger: Fable runs` in this repository, and files that issue, of type Task, when none is open: the date, the story, the purpose and the run's token count. The issue is a record, never a story: no command plans or closes it. This repository is public, so the share of the allowance used and any money figure go nowhere in its issues, pull requests or files.
+- **Every plan,** on any tier, follows the template's plan format, and: a step changes one to three files and names them all; its Change line gives the interfaces, signatures and algorithm; its Done-when command finishes within about two minutes; a claim about the hardware, or about what a ROM routine does, cites a file in this repository or a published document named by its title and address, never memory; and no step has an executor open a Commodore ROM image, listing or disassembly, or GPL or LGPL code.
+- **A session stops and asks the maintainer** when the evidence argues against a decision record, and in the cases above.
+
 ## Conventions
 
-- (Add the project's conventions here, and any template rule this project overrides.)
+- Overrides the template's ADR-0097 in part, by [ADR-1000](docs/decisions/1000-fable-plans-every-story-by-its-planning-tier-through-the-fable-planner-agent.md): planning and re-planning run on Fable, through the `fable-planner` agent, and Opus has no stage, as "Model routing and Fable budget" says. Every other stage runs on Sonnet, as ADR-0097 gives it.
+- (Add the project's other conventions here, and any further template rule this project overrides.)
