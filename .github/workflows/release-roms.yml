@@ -4,10 +4,19 @@ name: Release ROMs
 # LICENSE.txt and SHA256SUMS, built from the release's tagged commit (the project's ADR-1001). AGENTS.md's Landing
 # section says release: tag, so tag-release.yml only tags the merge, and this workflow, which follows its runs,
 # publishes the GitHub release: the repository's releases are immutable and take no file once published (the
-# template's ADR-0028), so the release is drafted, given its files and then published. It acts only when that run's
-# Tag and publish job succeeded, which means it tagged the commit the run was on (the template's ADR-0016). The notes
-# come from .template/Publish-Release.ps1 -Notes (the template's ADR-0087). Run workflow publishes the release of a
-# tag named by hand, such as after a failed run; a tag whose release is published is left alone.
+# template's ADR-0028), so the release is drafted, given its files and then published. A run whose Tag and publish
+# job succeeded tagged its commit or, for a merge with no Release: line, nothing (the template's ADR-0016), so the
+# workflow looks for a version tag at the run's head commit and does nothing when there is none. Run workflow
+# publishes the release of a tag named by hand, such as after a failed run; a tag whose release is published is left
+# alone.
+#
+# Three jobs keep the token that can write a release away from the build. find reads which tag to publish. build
+# builds and tests at the tag and uploads the release's files and its notes (.template/Publish-Release.ps1 -Notes,
+# the template's ADR-0087) as a workflow artifact: its token only reads, and no step of it is given one. publish,
+# the only job with contents: write, downloads them and runs nothing but gh. What find and publish decide and do is
+# tools/release-publish.mjs, which tools/release-publish.test.mjs tests with a stand-in for gh; they run it from the
+# commit the workflow itself runs from, and only build checks the tag out. tools/release-workflow.test.mjs holds
+# this file to those rules.
 
 on:
   workflow_run:
@@ -33,12 +42,18 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    defaults:
-      run:
-        shell: pwsh
+    permissions:
+      actions: read
+      contents: read
     outputs:
       tag: ${{ steps.find.outputs.tag }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
       - name: Find the tag
         id: find
         env:
@@ -48,48 +63,17 @@ jobs:
           INPUT_TAG: ${{ inputs.tag }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          if ($env:EVENT -eq 'workflow_dispatch') {
-            if ($env:INPUT_TAG -notmatch '^v\d+\.\d+\.\d+$') { throw "'$env:INPUT_TAG' isn't a version tag." }
-            $tag = $env:INPUT_TAG
-          } else {
-            $job = gh api "repos/$env:REPO/actions/runs/$env:RUN_ID/jobs" --jq '.jobs[] | select(.name == "Tag and publish") | .conclusion'
-            if ($job -ne 'success') {
-              Write-Output "The run tagged nothing (Tag and publish: '$job')."
-              return
-            }
-            $tag = gh api "repos/$env:REPO/tags?per_page=100" --jq ".[] | select(.commit.sha == `"$env:HEAD_SHA`") | .name" |
-              Where-Object { $_ -match '^v\d+\.\d+\.\d+$' } | Select-Object -First 1
-            if (-not $tag) {
-              # A merge with no Release: line, such as a docs-only one, tags nothing.
-              Write-Output "No version tag points at ${env:HEAD_SHA}: the run released nothing."
-              return
-            }
-          }
-          $published = gh api "repos/$env:REPO/releases?per_page=100" --jq ".[] | select(.tag_name == `"$tag`" and .draft == false) | .tag_name"
-          if ($published) {
-            Write-Output "The release $tag is published, and takes no more files."
-            return
-          }
-          "tag=$tag" >> $env:GITHUB_OUTPUT
-          Write-Output "Release $tag"
+        run: node tools/release-publish.mjs find
 
-  publish:
-    name: Build, attach and publish
+  build:
+    name: Build and test at the tag
     needs: find
     if: needs.find.outputs.tag != ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    permissions:
-      contents: write
     defaults:
       run:
         shell: pwsh
-    env:
-      GH_TOKEN: ${{ github.token }}
-      REPO: ${{ github.repository }}
-      TAG: ${{ needs.find.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -110,15 +94,41 @@ jobs:
           ./build/build.ps1
           ./build/test.ps1
       - name: Write the notes
+        env:
+          TAG: ${{ needs.find.outputs.tag }}
         run: ./.template/Publish-Release.ps1 -Notes $env:TAG -OutFile artifacts/release-notes.md
+      # The two paths' common folder, artifacts/, is the artifact's root: it holds release/ and release-notes.md.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: |
+            artifacts/release/
+            artifacts/release-notes.md
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Attach and publish
+    needs: [find, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: artifacts
       # A draft a failed run left is deleted first, so the release is drafted anew from this run's files.
       - name: Draft the release, attach the files and publish it
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          $drafts = @(gh api "repos/$env:REPO/releases?per_page=100" --jq ".[] | select(.tag_name == `"$env:TAG`" and .draft == true) | .id")
-          foreach ($id in $drafts) { gh api -X DELETE "repos/$env:REPO/releases/$id" }
-          $files = @(Get-ChildItem -LiteralPath artifacts/release -File | ForEach-Object { $_.FullName })
-          if ($files.Count -ne 7) { throw "artifacts/release holds $($files.Count) files, not 7." }
-          gh release create $env:TAG @files --repo $env:REPO --draft --verify-tag --title $env:TAG --notes-file artifacts/release-notes.md
-          gh release edit $env:TAG --repo $env:REPO --draft=false
-          $files | ForEach-Object { Write-Output "Attached $(Split-Path -Leaf $_)" }
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ needs.find.outputs.tag }}
+        run: node tools/release-publish.mjs publish artifacts/release artifacts/release-notes.md
