@@ -5,7 +5,8 @@
 //
 //   node tools/release-publish.mjs find
 //     Prints which version tag the run publishes, and adds tag=<tag> to the file GITHUB_OUTPUT names; with no tag to
-//     publish it adds nothing. The environment gives EVENT, INPUT_TAG, RUN_ID, HEAD_SHA and REPO.
+//     publish it adds nothing. The environment gives EVENT, INPUT_TAG, RUN_ID, HEAD_SHA and REPO. A tag named by hand
+//     is published only when its commit is on the default branch.
 //   node tools/release-publish.mjs publish <folder> <notes file>
 //     Drafts the release of the tag TAG names in the repository REPO names, attaches the folder's files and
 //     publishes it. The folder must hold exactly a release's files, and its SHA256SUMS must match them.
@@ -56,6 +57,14 @@ export function findTag({ event, inputTag, runId, headSha, repo }, gh = runGh) {
     if (!VERSION_TAG.test(inputTag ?? '')) throw new Error(`'${inputTag}' isn't a version tag.`);
     if (!getOrNull(gh, `repos/${repo}/git/ref/tags/${inputTag}`)) {
       throw new Error(`The repository has no tag ${inputTag}.`);
+    }
+    // tag-release.yml tags only a commit a pull request merged. A tag made by hand must be on the default branch
+    // too: the comparison counts the commits the tag has and the branch lacks, those of git log <branch>..<tag>,
+    // and there must be none.
+    const branch = JSON.parse(gh(['api', `repos/${repo}`])).default_branch;
+    const compared = JSON.parse(gh(['api', `repos/${repo}/compare/${branch}...${inputTag}?per_page=1`]));
+    if (compared.total_commits !== 0) {
+      throw new Error(`The tag ${inputTag} isn't on ${branch}: ${compared.total_commits} of its commits aren't.`);
     }
     tag = inputTag;
   } else {

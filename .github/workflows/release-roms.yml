@@ -7,8 +7,8 @@ name: Release ROMs
 # template's ADR-0028), so the release is drafted, given its files and then published. A run whose Tag and publish
 # job succeeded tagged its commit or, for a merge with no Release: line, nothing (the template's ADR-0016), so the
 # workflow looks for a version tag at the run's head commit and does nothing when there is none. Run workflow
-# publishes the release of a tag named by hand, such as after a failed run; a tag whose release is published is left
-# alone.
+# publishes the release of a tag named by hand, such as after a failed run, when the tag's commit is on the default
+# branch; a tag whose release is published is left alone.
 #
 # Three jobs keep the token that can write a release away from the build. find reads which tag to publish. build
 # builds and tests at the tag and uploads the release's files and its notes (.template/Publish-Release.ps1 -Notes,

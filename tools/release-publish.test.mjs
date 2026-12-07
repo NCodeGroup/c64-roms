@@ -128,12 +128,33 @@ test('Run workflow takes a version tag the repository has', () => {
     () => findTag(dispatch('v0.9.0'), fakeGh({ [`api repos/${REPO}/git/ref/tags/v0.9.0`]: notFound() }).gh),
     /The repository has no tag v0\.9\.0\./,
   );
+  const ref = `api repos/${REPO}/git/ref/tags/v0.1.0`;
+  const compare = `api repos/${REPO}/compare/main...v0.1.0?per_page=1`;
   const { gh, calls } = fakeGh({
-    [`api repos/${REPO}/git/ref/tags/v0.1.0`]: { ref: 'refs/tags/v0.1.0' },
+    [ref]: { ref: 'refs/tags/v0.1.0' },
+    [`api repos/${REPO}`]: { default_branch: 'main' },
+    [compare]: { status: 'behind', ahead_by: 0, behind_by: 3, total_commits: 0, commits: [] },
     [`api repos/${REPO}/releases/tags/v0.1.0`]: notFound(),
   });
   assert.deepEqual(findTag(dispatch('v0.1.0'), gh), { tag: 'v0.1.0', message: 'Release v0.1.0' });
-  assert.deepEqual(calls, [`api repos/${REPO}/git/ref/tags/v0.1.0`, `api repos/${REPO}/releases/tags/v0.1.0`]);
+  assert.deepEqual(calls, [ref, `api repos/${REPO}`, compare, `api repos/${REPO}/releases/tags/v0.1.0`]);
+});
+
+test('Run workflow refuses a tag whose commit is not on the default branch', () => {
+  for (const [status, behind] of [['ahead', 0], ['diverged', 5]]) {
+    const { gh, calls } = fakeGh({
+      [`api repos/${REPO}/git/ref/tags/v0.1.0`]: { ref: 'refs/tags/v0.1.0' },
+      [`api repos/${REPO}`]: { default_branch: 'main' },
+      [`api repos/${REPO}/compare/main...v0.1.0?per_page=1`]: {
+        status, ahead_by: 2, behind_by: behind, total_commits: 2, commits: [{ sha: OTHER }],
+      },
+    });
+    assert.throws(
+      () => findTag({ event: 'workflow_dispatch', inputTag: 'v0.1.0', repo: REPO }, gh),
+      /^Error: The tag v0\.1\.0 isn't on main: 2 of its commits aren't\.$/,
+    );
+    assert.equal(calls.length, 3);
+  }
 });
 
 test("a release's files are the six of RELEASE_FILES and SHA256SUMS", () => {
