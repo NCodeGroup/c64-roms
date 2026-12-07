@@ -46,6 +46,12 @@ jobs:
       # Each source file starts with the copyright line and the SPDX license line (ADR-0027).
       - name: Check the file headers
         run: ./.template/Test-FileHeaders.ps1
+      # The assembler that builds the ROMs (the project's ADR-1001).
+      - name: Install 64tass
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq 64tass
+          64tass --version
       - name: Build
         run: |
           ./build/build.ps1
