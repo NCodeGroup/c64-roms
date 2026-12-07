@@ -1,9 +1,10 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: MIT
 
-// Tests that vc64web takes each of the four built ROMs (polewskm/c64-tank-wars#54): it picks a ROM's slot from its size and first three
-// bytes alone, so those bytes are part of each ROM's layout. The table is the one in the comment above ROM_SIGNATURES
-// in tools/roms-build.mjs: https://github.com/vc64web/virtualc64web/blob/1d168a567410f6aac7dd91e5e784066b4ba53095/Emulator/Media/RomFile.cpp#L20-L46
+// Tests that vc64web takes each of the four built ROMs (ADR-1001, item 5): it picks a ROM's slot from its size and
+// first three bytes alone, so those bytes are part of each ROM's layout. VC64WEB is vc64web's table, the one the
+// comment above ROM_SIGNATURES in tools/roms-build.mjs names, and BUILT the entry of it each built ROM begins with:
+// https://github.com/vc64web/virtualc64web/blob/1d168a567410f6aac7dd91e5e784066b4ba53095/Emulator/Media/RomFile.cpp#L20-L46
 
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync } from 'node:fs';
@@ -18,7 +19,7 @@ const hexes = (starts) => starts.map(
   (start) => start.map((byte) => byte.toString(16).toUpperCase().padStart(2, '0')).join(' '),
 );
 
-const ISSUE = {
+const VC64WEB = {
   'basic.rom': { size: 8192, starts: ['94 E3 7B', '94 E3 B7'] },
   'kernal.rom': { size: 8192, starts: ['85 56 20', 'A9 93 20', '20 2E BA', '20 02 BE'] },
   'chargen.rom': { size: 4096, starts: ['3C 66 6E', '00 3C 66', '70 88 08', '00 3C 4A', '7C C6 DE', '38 44 5C'] },
@@ -31,16 +32,16 @@ const BUILT = {
   'dos1541.rom': '97 AA AA',
 };
 
-test('ROM_SIGNATURES is the table of polewskm/c64-tank-wars#54', () => {
+test("ROM_SIGNATURES is vc64web's table", () => {
   const table = Object.fromEntries(
     Object.entries(ROM_SIGNATURES).map(([file, { size, starts }]) => [file, { size, starts: hexes(starts) }]),
   );
-  assert.deepEqual(table, ISSUE);
+  assert.deepEqual(table, VC64WEB);
 });
 
 test('each built ROM has its slot, its size and a first three bytes vc64web takes', async () => {
   const { dir } = await buildRoms(root, { outDir: mkdtempSync(join(tmpdir(), 'c64-roms-')) });
-  for (const [file, { size, starts }] of Object.entries(ISSUE)) {
+  for (const [file, { size, starts }] of Object.entries(VC64WEB)) {
     const bytes = readFileSync(join(dir, file));
     assert.equal(bytes.length, size, file);
     const first = hexes([[...bytes.subarray(0, 3)]])[0];

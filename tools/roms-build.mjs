@@ -4,7 +4,7 @@
 // Builds the C64 ROMs from roms/ into artifacts/roms/: 64tass assembles roms/c64.asm (BASIC and the KERNAL as
 // one program) into c64.bin, which becomes basic.rom and kernal.rom; the character set comes from
 // roms/chargen/glyphs.txt and the 1541's DOS from roms/dos1541/dos1541.asm, when those exist. Every ROM is checked
-// against what vc64web takes as a ROM before it is written (polewskm/c64-tank-wars#54).
+// against what vc64web takes as a ROM before it is written (ADR-1001, item 5).
 //
 // Usage:
 //   node tools/roms-build.mjs [--expect NAME=VALUE ...]    builds the ROMs, then compares each label with its value
@@ -15,7 +15,7 @@ import { delimiter, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 // What vc64web takes as a ROM: it picks the slot from a file's size and first three bytes alone, by its
-// RomFile::signatures, and takes no file that matches none of them (polewskm/c64-tank-wars#54):
+// RomFile::signatures, and takes no file that matches none of them (ADR-1001, item 5):
 // https://github.com/vc64web/virtualc64web/blob/1d168a567410f6aac7dd91e5e784066b4ba53095/Emulator/Media/RomFile.cpp#L20-L46
 export const ROM_SIGNATURES = {
   'basic.rom': { size: 8192, starts: [[0x94, 0xE3, 0x7B], [0x94, 0xE3, 0xB7]] },
@@ -126,12 +126,8 @@ export async function buildRoms(root, { tass = findTass(), outDir = join(root, R
   }
   const basic = image.subarray(0, 8192);
   const kernal = image.subarray(16384, 24576);
-  if (!begins(basic, [0x94, 0xE3, 0x7B])) {
-    throw new Error(`basic.rom begins ${[...basic.subarray(0, 3)].map(hex).join(' ')}, not $94 $E3 $7B.`);
-  }
-  if (!begins(kernal, [0xA9, 0x93, 0x20])) {
-    throw new Error(`kernal.rom begins ${[...kernal.subarray(0, 3)].map(hex).join(' ')}, not $A9 $93 $20.`);
-  }
+  // writeRom checks each ROM's size and first bytes against ROM_SIGNATURES. The checks here are those the table
+  // doesn't hold.
   if (!begins(kernal.subarray(8192 - VECTORS.length), VECTORS)) {
     throw new Error(`kernal.rom ends ${[...kernal.subarray(8192 - VECTORS.length)].map(hex).join(' ')}, not ` +
       `${VECTORS.map(hex).join(' ')}.`);
@@ -145,22 +141,13 @@ export async function buildRoms(root, { tass = findTass(), outDir = join(root, R
   const glyphs = join(root, 'roms', 'chargen', 'glyphs.txt');
   if (existsSync(glyphs)) {
     const { buildChargen } = await import('./chargen-build.mjs');
-    const chargen = Buffer.from(buildChargen(readFileSync(glyphs, 'utf8')));
-    if (chargen.length !== 4096 || !begins(chargen, [0x00, 0x3C, 0x66])) {
-      throw new Error('chargen.rom must be 4096 bytes beginning $00 $3C $66.');
-    }
-    writeRom(out, 'chargen.rom', chargen);
+    writeRom(out, 'chargen.rom', Buffer.from(buildChargen(readFileSync(glyphs, 'utf8'))));
   }
 
   const dos = join(root, 'roms', 'dos1541', 'dos1541.asm');
   if (existsSync(dos)) {
     assemble(tass, root, out, dos, 'dos1541');
-    const rom = readFileSync(join(out, 'dos1541.bin'));
-    if (rom.length !== 16384 || !begins(rom, [0x97, 0xAA, 0xAA])) {
-      throw new Error(`dos1541.rom must be 16384 bytes beginning $97 $AA $AA, not ${rom.length} bytes beginning ` +
-        `${[...rom.subarray(0, 3)].map(hex).join(' ')}.`);
-    }
-    writeRom(out, 'dos1541.rom', rom);
+    writeRom(out, 'dos1541.rom', readFileSync(join(out, 'dos1541.bin')));
   }
 
   const labels = readLabels(readFileSync(join(out, 'c64.lbl'), 'utf8'));

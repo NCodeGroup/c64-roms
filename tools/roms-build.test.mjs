@@ -20,6 +20,14 @@ test('readLabels reads decimal and hexadecimal values', () => {
   assert.equal(labels.size, 3);
 });
 
+test('readLabels reads a label file with Windows line ends', () => {
+  const labels = readLabels('SQR\t\t= $e006\r\nSTART = 40960\r\nlow_case\t= $00FF\r\n');
+  assert.equal(labels.get('SQR'), 0xE006);
+  assert.equal(labels.get('START'), 40960);
+  assert.equal(labels.get('low_case'), 0xFF);
+  assert.equal(labels.size, 3);
+});
+
 test('findTass fails when TASS64 names a missing file', () => {
   assert.throws(() => findTass({ TASS64: join(root, 'no', 'such', '64tass') }), /TASS64 names .*doesn't exist/);
 });
