@@ -9,7 +9,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { findTass, readLabels, ROMS_OUT } from '../roms-build.mjs';
-import { Machine } from './machine.mjs';
+import { loadRoms, Machine } from './machine.mjs';
 
 const ROMS = new URL(`../../${ROMS_OUT}/`, import.meta.url);
 const BUILD_HINT = 'run node tools/roms-build.mjs first';
@@ -46,25 +46,12 @@ export function dosLabel(name) {
   return dosLabels.get(name);
 }
 
-function rom(file) {
-  try {
-    return new Uint8Array(readFileSync(new URL(file, ROMS)));
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
-    throw new Error(`${ROMS_OUT}/${file} is missing: ${BUILD_HINT}`);
-  }
-}
-
-// A machine with the built ROMs; the drive's ROM and a disk go in only when `drive` is true.
+// A machine with the built ROMs, which loadRoms reads; the drive's ROM and a disk go in only when `drive` is true.
 export function machine({ ntsc = false, drive = false, disk } = {}) {
-  const options = {
-    kernal: rom('kernal.rom'),
-    basic: rom('basic.rom'),
-    chargen: rom('chargen.rom'),
-    ntsc,
-  };
+  const roms = loadRoms('c64-roms');
+  const options = { kernal: roms.kernal, basic: roms.basic, chargen: roms.chargen, ntsc };
   if (drive) {
-    options.drive = rom('dos1541.rom');
+    options.drive = roms.drive;
     options.disk = disk;
   }
   return new Machine(options);
