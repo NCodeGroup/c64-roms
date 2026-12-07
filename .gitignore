@@ -15,8 +15,9 @@ CLAUDE.local.md
 # Leftovers from `copier update --conflict rej`
 *.rej
 
-# The plan in progress: a local working file, never committed
+# The plan in progress and the context pack its planner reads: local working files, never committed
 PLAN.md
+PLAN-CONTEXT.md
 
 # The analysis in progress: a local working file, never committed
 ANALYSIS.md
