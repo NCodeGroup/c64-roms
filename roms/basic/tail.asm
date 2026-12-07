@@ -1,6 +1,7 @@
 ; Ported from m6502.asm, Microsoft BASIC for 6502 Microprocessor, Version 1.1 (MIT License,
 ; Copyright (c) Microsoft Corporation), by tools/basic-port.mjs: Commodore configuration (REALIO=3).
-; C64: the lines below are moved, unchanged, from roms/basic/basic.asm: from the page of SQR to the end of ATN's constants.
+; C64: this file holds that port's lines from the page of SQR to the end of ATN's constants, unchanged; roms/c64.asm
+; places them at $E006, after roms/kernal/head.asm.
 
 ; PAGE
 ; SUBTTL	EXPONENTIATION AND SQUARE ROOT FUNCTION.

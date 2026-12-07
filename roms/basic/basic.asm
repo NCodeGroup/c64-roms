@@ -5674,6 +5674,6 @@ FDCEND
         .byte 60
 TIMEND
 
-; C64: the rest of this file moved: the page of SQR to the end of ATN's constants is roms/basic/tail.asm, and
-; Microsoft's system initialization code (INIT, its messages, LASTWR and the space after it) is gone, replaced by
-; the C64 start-up.
+; C64: Microsoft's source goes on from here. The page of SQR to the end of ATN's constants is roms/basic/tail.asm,
+; and its system initialization code (INIT, its messages, LASTWR and the space after it) is in no file:
+; roms/kernal/basic_init.asm holds the C64's start-up.

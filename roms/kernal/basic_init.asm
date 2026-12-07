@@ -51,7 +51,7 @@ basic_ram
         sta ADRAY2
         lda #>GIVAYF
         sta ADRAY2+1
-; The loop below is Microsoft's, moved unchanged from its INIT in m6502.asm, Microsoft BASIC for 6502
+; The loop below is Microsoft's, unchanged: it is from INIT in m6502.asm, Microsoft BASIC for 6502
 ; Microprocessor, Version 1.1 (MIT License, Copyright (c) Microsoft Corporation).
         ldx #RNDX+4-CHRGET
 MOVCHG lda INITAT-1,x
@@ -124,7 +124,7 @@ basic_warm
         cli
         jmp READY
 
-; The lines below are Microsoft's, moved unchanged from roms/basic/basic.asm: they come from INIT in m6502.asm,
+; The lines below are Microsoft's, unchanged: they are from INIT in m6502.asm,
 ; Microsoft BASIC for 6502 Microprocessor, Version 1.1 (MIT License, Copyright (c) Microsoft Corporation).
 INITAT  inc CHRGET+7 ;INCREMENT THE WHOLE TXTPTR.
         bne CHZGOT
