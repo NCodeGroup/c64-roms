@@ -11,8 +11,8 @@ version 1.1 of 1978, under the MIT License; it holds the configuration Microsoft
 
 - `vendor/ms-basic/m6502.asm` is that file, byte for byte, with its `LICENSE`.
 - `tools/basic-port.mjs` ports it to 64tass, mechanically: `node tools/basic-port.mjs vendor/ms-basic/m6502.asm
-  <out>` keeps 188 conditional blocks, drops 109, and assembles to 8455 bytes. `roms/basic/macros.asm` holds the
-  source's macros.
+  <out>` keeps 188 conditional blocks, drops 109, and assembles to 8455 bytes: the figures
+  `tools/basic-port.test.mjs` holds the port to. `roms/basic/macros.asm` holds the source's macros.
 - `roms/basic/basic.asm` and `roms/basic/tail.asm` are that output, changed. Every change is the project's own,
   made from this document, and carries or sits under a comment that begins `; C64:` and names what it does. A line
   the port translated wrongly is corrected in place under a comment that begins `; PORT:` and says what Microsoft's
