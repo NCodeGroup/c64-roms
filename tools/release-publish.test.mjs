@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { findTag, publish, releaseFileNames } from './release-publish.mjs';
+import { findTag, GH_TIMEOUT, publish, releaseFileNames, runGh } from './release-publish.mjs';
 import { CHECKSUMS, checksums, RELEASE_FILES } from './roms-release.mjs';
 
 const SCRIPT = fileURLToPath(new URL('release-publish.mjs', import.meta.url));
@@ -262,4 +262,18 @@ test('the command line finds the tag and publishes it through the gh on PATH', {
   assert.equal(refused.stderr, "'main' isn't a version tag.\n");
   assert.equal(existsSync(none), false);
   assert.equal(run([]).status, 2);
+});
+
+test('a call of gh that takes too long is stopped', { skip }, () => {
+  assert.equal(GH_TIMEOUT, 120000);
+  const bin = mkdtempSync(join(tmpdir(), 'c64-roms-gh-'));
+  writeFileSync(join(bin, 'gh'), '#!/usr/bin/env node\nsetTimeout(() => {}, 60000);\n');
+  chmodSync(join(bin, 'gh'), 0o755);
+  const path = process.env.PATH;
+  process.env.PATH = `${bin}${delimiter}${path}`;
+  try {
+    assert.throws(() => runGh(['api', 'user'], 500), { code: 'ETIMEDOUT' });
+  } finally {
+    process.env.PATH = path;
+  }
 });

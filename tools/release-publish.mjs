@@ -25,10 +25,16 @@ export const TAG_JOB = 'Tag and publish';
 
 const VERSION_TAG = /^v\d+\.\d+\.\d+$/;
 
-/** Runs gh with `args` and returns what it printed. A failure throws an error whose `stderr` is gh's message. */
-export function runGh(args) {
+/** How long one call of gh may take, in milliseconds. */
+export const GH_TIMEOUT = 120000;
+
+/**
+ * Runs gh with `args` and returns what it printed. A failure throws an error whose `stderr` is gh's message. A call
+ * that takes longer than `timeout` milliseconds is stopped, and throws an error whose `code` is ETIMEDOUT.
+ */
+export function runGh(args, timeout = GH_TIMEOUT) {
   return execFileSync(
-    'gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 },
+    'gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024, timeout },
   );
 }
 
