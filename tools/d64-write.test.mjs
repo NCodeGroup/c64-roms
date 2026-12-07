@@ -2,7 +2,12 @@
 // SPDX-License-Identifier: MIT
 
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { IMAGE_SIZE, readD64, sectorsOnTrack, writeD64 } from './d64-write.mjs';
 
 const program = (length, seed) => Uint8Array.from({ length }, (_, i) => (i < 2 ? [0x01, 0x08][i] : (i * seed) & 0xff));
@@ -62,9 +67,68 @@ test('more than eight files chain a second directory sector', () => {
 });
 
 test('a name longer than 16 characters is refused', () => {
-  assert.throws(() => writeD64({ name: 'x', id: 'x', files: [{ name: 'a'.repeat(17), data: program(4, 1) }] }), /longer than 16/);
+  const files = [{ name: 'a'.repeat(17), data: program(4, 1) }];
+  assert.throws(() => writeD64({ name: 'x', id: 'x', files }), /longer than 16/);
 });
 
 test('a disk too small for its files is refused', () => {
-  assert.throws(() => writeD64({ name: 'full', id: 'fl', files: [{ name: 'big', data: program(665 * 254, 1) }] }), /full/);
+  const files = [{ name: 'big', data: program(665 * 254, 1) }];
+  assert.throws(() => writeD64({ name: 'full', id: 'fl', files }), /the disk is full/);
+});
+
+test("a name with a character a disk name can't hold is refused", () => {
+  const files = [{ name: 'a{b', data: program(4, 1) }];
+  assert.throws(() => writeD64({ name: 'x', id: 'x', files }), /"a\{b" has a character a disk name can't hold/);
+});
+
+test('a file shorter than its load address is refused', () => {
+  const files = [{ name: 'short', data: Uint8Array.of(0x01) }];
+  assert.throws(() => writeD64({ name: 'x', id: 'x', files }), /short: a program needs at least its load address/);
+});
+
+test('more files than track 18 has directory entries for are refused', () => {
+  // Track 18 has 19 sectors: one is the BAM, and each of the other 18 holds 8 entries.
+  const files = (count) => Array.from({ length: count }, (_, i) => ({ name: `f${i}`, data: program(2, 1) }));
+  assert.equal(readD64(writeD64({ name: 'x', id: 'x', files: files(144) })).files.length, 144);
+  assert.throws(() => writeD64({ name: 'x', id: 'x', files: files(145) }), /the directory is full/);
+});
+
+test('an image of another size is refused', () => {
+  assert.throws(() => readD64(new Uint8Array(174847)), /a 35-track image is 174848 bytes, not 174847/);
+});
+
+test('a directory or a file whose chain loops is refused', () => {
+  const directory = (17 * 21 + 1) * 256; // track 18, sector 1: after 17 tracks of 21 sectors and the BAM
+  const looping = writeD64({ name: 'x', id: 'x', files: [] });
+  looping.set([18, 1], directory);
+  assert.throws(() => readD64(looping), /the directory loops at 18\/1/);
+
+  const image = writeD64({ name: 'x', id: 'x', files: [{ name: 'a', data: program(10, 1) }] });
+  assert.deepEqual([image[directory + 3], image[directory + 4]], [17, 0]);
+  image.set([17, 0], 16 * 21 * 256); // track 17, sector 0, made to link to itself
+  assert.throws(() => readD64(image), /a file's chain loops at 17\/0/);
+});
+
+test('the command line writes an image whose files read back, and shows its usage', () => {
+  const script = fileURLToPath(new URL('d64-write.mjs', import.meta.url));
+  const folder = mkdtempSync(join(tmpdir(), 'c64-roms-d64-'));
+  const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
+  const first = join(folder, 'first.prg');
+  const second = join(folder, 'second.prg');
+  const out = join(folder, 'out', 'disk.d64');
+  writeFileSync(first, program(300, 7));
+  writeFileSync(second, program(20, 3));
+
+  const written = run(out, 'sample', 'sd', `first=${first}`, `second=${second}`);
+  assert.equal(written.status, 0, written.stderr);
+  assert.equal(written.stdout, `${out}: 2 files, 661 blocks free\n`);
+  const disk = readD64(new Uint8Array(readFileSync(out)));
+  assert.deepEqual([disk.name, disk.id], ['SAMPLE', 'SD']);
+  assert.deepEqual(disk.files.map((file) => file.name), ['FIRST', 'SECOND']);
+  assert.deepEqual(disk.files[0].data, program(300, 7));
+  assert.deepEqual(disk.files[1].data, program(20, 3));
+
+  const usage = run(out, 'sample', 'sd');
+  assert.equal(usage.status, 2);
+  assert.equal(usage.stderr, 'Usage: node tools/d64-write.mjs <out.d64> <disk name> <id> <NAME=file.prg>...\n');
 });

@@ -2,7 +2,12 @@
 // SPDX-License-Identifier: MIT
 
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { tokenize, tokenizeLine } from './basic-tokenize.mjs';
 
 const hex = (bytes) => Buffer.from(bytes).toString('hex');
@@ -68,4 +73,40 @@ test('a line LIST would show longer than 80 characters is an error', () => {
 
 test('a line without a number is an error', () => {
   assert.throws(() => tokenize('print 1\n'), /must start with its line number/);
+});
+
+test('a code without its closing brace is an error', () => {
+  assert.throws(() => tokenize('10 print "{clr"\n'), /line 1: unclosed "\{" at column 8/);
+});
+
+test('a character PETSCII lacks is an error', () => {
+  assert.throws(() => tokenize('10 print "é"\n'), /line 1: character "é" has no PETSCII equivalent; use a \{code\}/);
+});
+
+test('a line number above 63999 is an error', () => {
+  assert.throws(() => tokenize('10 end\n64000 end\n'), /line 2: line number 64000 is above 63999/);
+});
+
+test("the command line writes the program, names a listing's error and shows its usage", () => {
+  const script = fileURLToPath(new URL('basic-tokenize.mjs', import.meta.url));
+  const folder = mkdtempSync(join(tmpdir(), 'c64-roms-tokenize-'));
+  const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
+  const good = join(folder, 'good.bas');
+  const bad = join(folder, 'bad.bas');
+  const out = join(folder, 'out', 'good.prg');
+  writeFileSync(good, '10 print "hi"\n');
+  writeFileSync(bad, '10 print "{nope}"\n');
+
+  const written = run(good, out);
+  assert.equal(written.status, 0, written.stderr);
+  assert.equal(written.stdout, `${out}: 15 bytes\n`);
+  assert.equal(hex(readFileSync(out)), '01080c080a00992022484922000000');
+
+  const refused = run(bad, join(folder, 'bad.prg'));
+  assert.equal(refused.status, 1);
+  assert.equal(refused.stderr, `${bad}: line 1: unknown code {nope}\n`);
+
+  const usage = run(good);
+  assert.equal(usage.status, 2);
+  assert.equal(usage.stderr, 'Usage: node tools/basic-tokenize.mjs <listing.bas> <program.prg>\n');
 });
