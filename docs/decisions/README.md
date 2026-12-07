@@ -68,3 +68,4 @@ records are indexed in [project-template/](project-template/README.md).
 | ADR | Decision | Status |
 | --- | --- | --- |
 | [1000](1000-fable-plans-every-story-by-its-planning-tier-through-the-fable-planner-agent.md) | Stories carry a planning tier, and Fable plans every tier through the `fable-planner` agent, by runbook for `plan:fable` and in Opus's place in the built-in commands for the rest; Sonnet runs every other stage, and nothing falls back to a weaker model (supersedes project-template 0097 in part) | Accepted |
+| [1001](1001-the-roms-are-built-from-this-repository-and-released-as-checksummed-files.md) | The four ROMs are built from `roms/` under the MIT License, with nothing from a Commodore ROM or a GPL or LGPL project, tested on the project's own test machine, and each release attaches them with `SHA256SUMS`, published by `release-roms.yml` under `release: tag` | Accepted |
