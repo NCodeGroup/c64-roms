@@ -25,14 +25,48 @@ Three rules keep it that way:
 - **Every source is named.** A file that comes from another project is one whose licence allows it, and it is kept
   with that licence and the place it came from.
 
-The repository holds its rules, its checks and its agent setup. It holds no ROM source, so `./build/build.ps1`
-builds nothing and `./build/test.ps1` tests nothing, and each says so.
+The sources are in `roms/`, and `./build/build.ps1` builds four files from them:
+
+| ROM | File | Bytes | What it is |
+| --- | --- | --- | --- |
+| KERNAL | `kernal.rom` | 8192 | The operating system: the screen editor, the keyboard, the interrupt, the serial bus, `LOAD`, and the jump table programs call. Written here from the machine's published interface. |
+| BASIC V2 | `basic.rom` | 8192 | The BASIC interpreter, ported from the source of Microsoft BASIC for the 6502 that Microsoft published under the MIT License, and changed into Commodore 64 BASIC V2. |
+| Character set | `chargen.rom` | 4096 | Both character sets, upper case with graphics and lower with upper case, each with its reversed half. Every glyph is drawn here. |
+| 1541 DOS | `dos1541.rom` | 16384 | The disk drive's ROM: it reads a disk's directory and files over the serial bus. Written here; it doesn't write to a disk yet. |
+
+With them an emulator starts to BASIC's `READY.`, runs machine-code and BASIC programs and loads them from a
+disk. They don't match Commodore's ROMs in everything yet: [docs/designs/own-roms.md](docs/designs/own-roms.md)
+is the design and says how far each phase has come, [roms/NOTICE.md](roms/NOTICE.md) holds the notices that go
+wherever the ROMs go, and
+[ADR-1001](docs/decisions/1001-the-roms-are-built-from-this-repository-and-released-as-checksummed-files.md)
+records the decisions.
 
 Commodore 64 is a trademark of its owner. This project is not affiliated with that owner or endorsed by it.
 
+## Use a Release
+
+Each release attaches seven files: `kernal.rom`, `basic.rom`, `chargen.rom`, `dos1541.rom`, `NOTICE.md`,
+`LICENSE.txt` and `SHA256SUMS`, built by GitHub Actions from the release's tagged commit. A file's address is
+`https://github.com/NCodeGroup/c64-roms/releases/download/<tag>/<file>`, and a published release never changes.
+
+`SHA256SUMS` has one line for each of the other six files: the file's SHA-256 as 64 lower-case hexadecimal
+digits, two spaces and the file's name, sorted by name. `sha256sum -c SHA256SUMS`, run in the folder that holds
+the files, checks them.
+
+A project that ships the ROMs downloads the files of one tag, refuses a file whose SHA-256 isn't the one it
+pinned from that release's `SHA256SUMS`, and ships `NOTICE.md` and `LICENSE.txt` with the ROMs: the MIT License
+asks for both notices, this project's and Microsoft's.
+
+## Try the ROMs
+
+The repository holds no emulator. To try the ROMs, build them, open [vc64web](https://vc64web.github.io/), the
+web port of VirtualC64, and give it the four files of `artifacts/roms/` in its ROM dialog: it knows each by its
+size and first three bytes. [C64 Tank Wars](https://github.com/polewskm/c64-tank-wars), the game the ROMs were
+written for, plays on them in vc64web; that is how they have been tried so far.
+
 ## Development
 
-The quickest way to start is the dev container: open the repository in a GitHub Codespace, or in VS Code with the Dev Containers extension, and [.devcontainer/devcontainer.json](.devcontainer/devcontainer.json) installs PowerShell 7 and Node.js, so the commands below run as they are. [CONTRIBUTING.md](CONTRIBUTING.md) says what to install without it.
+The quickest way to start is the dev container: open the repository in a GitHub Codespace, or in VS Code with the Dev Containers extension, and [.devcontainer/devcontainer.json](.devcontainer/devcontainer.json) installs PowerShell 7 and Node.js. The container has no 64tass, the assembler the build needs: install it there as [CONTRIBUTING.md](CONTRIBUTING.md#prerequisites) says, and the commands below run as they are. CONTRIBUTING.md also says what to install without the container.
 
 Run from the repository root in PowerShell 7.6 or later:
 
@@ -40,6 +74,10 @@ Run from the repository root in PowerShell 7.6 or later:
 |---|---|
 | Build | `./build/build.ps1` |
 | Test | `./build/test.ps1` |
+
+The build needs [64tass](https://tass64.sourceforge.net/) on `PATH`, or its path in the `TASS64` environment
+variable. It writes the ROMs to `artifacts/roms/` and a release's files to `artifacts/release/`. The tests run
+the built ROMs on a test machine in Node.js, `tools/c64sim/`, so build first.
 
 ## AI-Assisted Workflow
 

@@ -1,0 +1,138 @@
+name: Release ROMs
+
+# Publishes each release with the ROMs attached: kernal.rom, basic.rom, chargen.rom, dos1541.rom, NOTICE.md,
+# LICENSE.txt and SHA256SUMS, built from the release's tagged commit (the project's ADR-1001). AGENTS.md's Landing
+# section says release: tag, so tag-release.yml only tags the merge, and this workflow, which follows its runs,
+# publishes the GitHub release: the repository's releases are immutable and take no file once published (the
+# template's ADR-0028), so the release is drafted, given its files and then published. A run whose Tag and publish
+# job succeeded tagged its commit or, for a merge with no Release: line, nothing (the template's ADR-0016), so the
+# workflow looks for a version tag at the run's head commit and does nothing when there is none. Run workflow
+# publishes the release of a tag named by hand, such as after a failed run, when the tag's commit is on the default
+# branch; a tag whose release is published is left alone.
+#
+# Three jobs keep the token that can write a release away from the build. find reads which tag to publish. build
+# builds and tests at the tag and uploads the release's files and its notes (.template/Publish-Release.ps1 -Notes,
+# the template's ADR-0087) as a workflow artifact: its token only reads, and no step of it is given one. publish,
+# the only job with contents: write, downloads them and runs nothing but gh. What find and publish decide and do is
+# tools/release-publish.mjs, which tools/release-publish.test.mjs tests with a stand-in for gh; they run it from the
+# commit the workflow itself runs from, and only build checks the tag out. tools/release-workflow.test.mjs holds
+# this file to those rules.
+#
+# publish names no environment and waits for no approval. A release is approved when a person merges its pull
+# request (the template's ADR-0006): that merge is what tags the commit, and the run that follows publishes only
+# what that commit builds. A tag named by hand is held to the same commits, those on the default branch.
+
+on:
+  workflow_run:
+    workflows: [Tag and publish release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The version tag to publish, such as v0.1.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  find:
+    name: Find the tag
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      tag: ${{ steps.find.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Find the tag
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: node tools/release-publish.mjs find
+
+  build:
+    name: Build and test at the tag
+    needs: find
+    if: needs.find.outputs.tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.find.outputs.tag }}
+          # Publish-Release.ps1 -Notes counts the clone's own tags.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Install 64tass
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq 64tass
+          64tass --version
+      - name: Build and test
+        run: |
+          ./build/build.ps1
+          ./build/test.ps1
+      - name: Write the notes
+        env:
+          TAG: ${{ needs.find.outputs.tag }}
+        run: ./.template/Publish-Release.ps1 -Notes $env:TAG -OutFile artifacts/release-notes.md
+      # The two paths' common folder, artifacts/, is the artifact's root: it holds release/ and release-notes.md.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: |
+            artifacts/release/
+            artifacts/release-notes.md
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Attach and publish
+    needs: [find, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: artifacts
+      # A draft a failed run left is deleted first, so the release is drafted anew from this run's files.
+      - name: Draft the release, attach the files and publish it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ needs.find.outputs.tag }}
+        run: node tools/release-publish.mjs publish artifacts/release artifacts/release-notes.md

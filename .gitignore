@@ -30,3 +30,6 @@ best-practices-prompt.txt
 .env.*
 !.env.example
 /secrets/
+
+# Build output
+artifacts/

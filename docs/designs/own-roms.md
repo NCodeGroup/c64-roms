@@ -1,0 +1,231 @@
+# Design: C64 ROMs
+
+- **Status:** In progress (phase 1 of 6)
+- **Date:** 2026-12-06
+- **Issue:** none yet
+- **Authors:** NCode Group
+
+## Summary
+
+A set of Commodore 64 ROMs the project owns and publishes under its MIT licence: the KERNAL, BASIC V2, the
+character set and the 1541 drive's ROM. With them an emulator or a C64 starts, runs BASIC programs and loads from a
+disk with no Commodore ROM. BASIC is a port of the source Microsoft published under the MIT License
+([D2](#decisions)); the KERNAL, the drive's ROM and the character set are written and drawn here from the machine's
+published interface ([D3](#decisions)); no line comes from a Commodore ROM ([D1](#decisions)). The target is
+Commodore 64 BASIC V2 as programs and people know it, reached in phases, each stating what it checks
+([D4](#decisions)).
+
+## Goals and Non-Goals
+
+- **G1.** An emulator given the four ROMs starts to BASIC's `READY.`, runs machine-code and BASIC programs, and
+  loads them from a disk, a menu that loads another program included.
+- **G2.** Every ROM is under the project's MIT licence, and a reader can check where each file comes from
+  ([provenance](#provenance)).
+- **G3.** A program written for a C64 finds the interface it expects: BASIC V2's statements, functions, tokens,
+  error messages and number formats, the memory locations programs read and write, the vectors, the KERNAL's jump
+  table, the screen editor and the serial bus.
+- **G4.** Everything C64 Tank Wars, the game the ROMs were written for, uses works:
+  [what C64 Tank Wars uses](#what-c64-tank-wars-uses).
+- **G5.** The ROMs match Commodore 64 BASIC V2 in everything observable: behaviour, timings, entry points programs
+  call, its known faults and undocumented features. Each [phase](#rollout-and-phases) says how far this has come.
+- **G6.** `./build/build.ps1` builds every ROM from source with 64tass and Node.js, and `./build/test.ps1` tests
+  them without a browser.
+- **G7.** Emulators that recognise ROMs by their first bytes accept all four.
+
+Non-goals: ROMs that are byte for byte Commodore's, which only copying gives; other machines (VIC-20, C128, PET);
+fast loaders and cartridges beyond the start-up check for one.
+
+## Context
+
+Commodore's ROMs can't be passed on, so an emulator or a web page that starts a C64 asks each person for them. The
+free sets that exist are under copyleft licences or lack a drive's ROM: the MEGA65 project's Open ROMs, under the
+LGPL-3.0, start machine-code programs, but their BASIC doesn't run every BASIC V2 program and no 1541 ROM comes
+with them. [C64 Tank Wars](https://github.com/polewskm/c64-tank-wars), whose web version plays in vc64web, is the
+first project that uses these ROMs.
+
+Microsoft published the source of its 6502 BASIC, version 1.1, under the MIT License in 2025. It holds the
+configuration built for Commodore's PET, which Commodore 64 BASIC V2 grew from. That makes a BASIC under the MIT
+licence possible without writing a floating-point package and an interpreter from nothing, and with the same
+arithmetic, string handling and faults.
+
+Constraints:
+
+- **Licence.** Only MIT-compatible code enters the ROMs. Commodore's ROMs and their disassemblies are neither.
+- **Recognition.** vc64web tells a ROM's kind by its size and first three bytes, and treats ROMs with `$4F $52` at
+  two addresses as another maker's. It starts the drive's CPU at `$EAA0`, whatever the drive ROM's reset vector holds.
+  `ROM_SIGNATURES` in `tools/roms-build.mjs` holds the sizes and first bytes vc64web takes, the build writes no ROM
+  that fails them, and the bytes stay even when vc64web loads by slot
+  ([#54](https://github.com/polewskm/c64-tank-wars/issues/54)).
+- **The interface is public.** The memory map, the KERNAL's jump table, the vectors, the serial bus's protocol, the
+  disk's format and the chips' registers are documented in manuals, books and datasheets. Programs depend on them,
+  so the ROMs keep them.
+- **Tools.** 64tass and Node.js build everything
+  ([ADR-1001](../decisions/1001-the-roms-are-built-from-this-repository-and-released-as-checksummed-files.md)).
+
+## Design
+
+### The ROMs
+
+| ROM | Bytes | Made from | Specified in |
+| --- | --- | --- | --- |
+| `basic.rom` | 8192 | `roms/basic/`: Microsoft's source, ported by `tools/basic-port.mjs`, then changed here | [basic.md](own-roms/basic.md) |
+| `kernal.rom` | 8192 | `roms/kernal/`, written here, and the end of BASIC in `roms/basic/tail.asm` | [kernal.md](own-roms/kernal.md), [iec.md](own-roms/iec.md) |
+| `chargen.rom` | 4096 | `roms/chargen/glyphs.txt`, drawn here, built by `tools/chargen-build.mjs` | [chargen.md](own-roms/chargen.md) |
+| `dos1541.rom` | 16384 | `roms/dos1541/`, written here | [dos1541.md](own-roms/dos1541.md), [iec.md](own-roms/iec.md) |
+
+`roms/c64.asm` assembles BASIC and the KERNAL as one program from `$A000` to `$FFFF`, because BASIC's last routines
+live in the KERNAL ROM and each calls the other by name. `tools/roms-build.mjs` runs 64tass, cuts the two ROMs out,
+assembles the drive's ROM, builds the character set, checks each ROM's size, first bytes and the two addresses
+above, and writes all four to `artifacts/roms/`. `./build/build.ps1` runs it, and then `tools/roms-release.mjs`.
+
+The set is named C64 ROMs. BASIC's banner reads `**** TANK WARS BASIC V2 ****` and the drive's version text
+`TANK WARS DOS V1 1541`, after the game the ROMs were written for: they name no other maker.
+
+### What C64 Tank Wars uses
+
+| Iteration | Uses, or is expected to use |
+| --- | --- |
+| [#2](https://github.com/polewskm/c64-tank-wars/issues/2), built | Assembly: a `SYS` line; `$01` set to `$36` with the KERNAL kept; `GETIN` and the keyboard buffer's count at `$C6`, which the KERNAL's interrupt fills; the NMI vector at `$0318` with `$F6BC`, `STOP` and the warm start at `$FE66` for RUN/STOP with RESTORE; the character ROM, copied with interrupts off. BASIC: `POKE`, `PEEK`, `GET`, `WAIT`, `PRINT` with control characters, `SIN`, `COS`, `SQR`, `ABS`, `INT`, `FOR`, `GOSUB`, `ON`, `READ`, `DATA`, `DIM`, arrays and strings, and the top of BASIC lowered through `$37/$38` with `CLR`. |
+| [#9](https://github.com/polewskm/c64-tank-wars/issues/9), built | The disk: `LOAD"*",8` typed by the page; the menu's `LOAD"name",8` and `RUN`, which it prints and starts through the keyboard buffer at `$0277` and `$C6`; the messages `LOAD` prints, on whose rows the menu counts; `$0291`; screen memory at `$0400`. |
+| [#3](https://github.com/polewskm/c64-tank-wars/issues/3) Terrain | A character set copied from the ROM at `$D000` with the interrupt off and `$01` switched, `$D018`, `INPUT`, `DIM`. |
+| [#4](https://github.com/polewskm/c64-tank-wars/issues/4) Wind, [#7](https://github.com/polewskm/c64-tank-wars/issues/7) Weather | `RND`, arithmetic, number formats in `PRINT`. |
+| [#5](https://github.com/polewskm/c64-tank-wars/issues/5) Computer opponent | `SQR`, `ATN`, `LOG`, `EXP`, `TI` as a clock. |
+| [#6](https://github.com/polewskm/c64-tank-wars/issues/6) Sound | The SID through `POKE`: the ROMs touch it only at reset. |
+| [#8](https://github.com/polewskm/c64-tank-wars/issues/8) XC=BASIC | A compiled program's calls through the jump table, and whichever of BASIC's arithmetic routines its runtime calls at their published addresses ([phase 3](#rollout-and-phases)). |
+| [#10](https://github.com/polewskm/c64-tank-wars/issues/10) Weapons, money, players | More of BASIC's strings and arrays, `DEF FN`, a program that loads another, and, if scores are kept, writing to the disk ([phase 4](#rollout-and-phases)). |
+
+### Releases
+
+`tools/roms-release.mjs` copies the four ROMs, `roms/NOTICE.md` and `LICENSE.txt` into `artifacts/release/` and
+writes `SHA256SUMS` there: a line for each of the six files, its SHA-256 as 64 lower-case hexadecimal digits, two
+spaces and its name, sorted by name, which `sha256sum -c SHA256SUMS` checks. No built ROM is committed.
+
+A merged pull request whose description has a `Release:` line is tagged by `.github/workflows/tag-release.yml`.
+`.github/workflows/release-roms.yml` follows it, in three jobs. The first finds the version tag at the run's commit.
+The second builds and tests the ROMs at the tag with a token that only reads, and hands the seven files and the
+notes `.template/Publish-Release.ps1 -Notes` writes to the third. The third is the only job that may write a
+release, and it runs no build: it drafts the GitHub release, attaches the files and publishes it.
+`tools/release-publish.mjs` holds what the first and third jobs decide, and its tests run it with a stand-in for
+`gh`. The repository's releases are immutable, so the files are attached while the release is a draft.
+
+A project that ships the ROMs downloads the files of one tag, pins each by the SHA-256 that release's `SHA256SUMS`
+gives, and ships `NOTICE.md` and `LICENSE.txt` with them.
+
+### Provenance
+
+What may be used, and how:
+
+1. **As code:** Microsoft's BASIC for the 6502 (`microsoft/BASIC-M6502`, MIT), vendored byte for byte in
+   `vendor/ms-basic/` with its licence. Its copyright notice and licence text go wherever the ROMs go, in
+   `roms/NOTICE.md`.
+2. **As method and ideas, with credit:** Pascuals-BASIC and Pascual_DOS-1541 (both MIT): how to port Microsoft's
+   source, and that a small free drive ROM is possible. No file of theirs is in the ROMs.
+3. **As notes on the interface only:** the MEGA65 project's Open ROMs (LGPL-3.0) and vc64web (GPL-3.0). No code,
+   table or data of theirs is copied.
+4. **As facts:** published documentation of the interface: manuals, books and datasheets on the memory map, the
+   jump table, the vectors, the character codes, the bus, the disk and the chips, and the words the machine prints.
+   Programs and people depend on those words and on which rows they land, so the ROMs print the same ones.
+5. **Never:** Commodore's ROM images, their disassemblies and commented listings. They are not read while writing
+   or reviewing this code, and are never in the repository, the build, the tests or a release.
+
+Each source file's first comment says where it comes from. In `roms/basic/`, a change to Microsoft's code carries a
+comment beginning `; C64:`. A test's expected output comes from published behaviour, never from a ROM image. Every
+glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
+
+### Verification
+
+- **The test machine.** [`tools/c64sim/`](own-roms/simulator.md) is a C64 and a 1541 in Node.js, with tests of its
+  own on code and small ROMs the tests write.
+- **ROM tests.** `tools/roms-*.test.mjs` run the ROMs on it: the KERNAL's routines by call, BASIC by typing
+  programs and reading the screen, and the drive by loading from a sample disk the tests build, on a PAL and an
+  NTSC machine. `./build/test.ps1` runs them all.
+- **A real emulator.** Nothing in this repository runs one, so `./build/test.ps1` needs no browser. A person tries
+  the built ROMs in vc64web before a change to them lands, as [README.md](../../README.md) says, and a project
+  that ships the ROMs plays its own programs on them in its own tests.
+
+## Security Analysis
+
+| Threat | Mitigation | What remains |
+| --- | --- | --- |
+| Code from a Commodore ROM, or from a GPL or LGPL project, enters the ROMs | The [provenance](#provenance) rules; each file's stated origin; `; C64:` comments on every change to the port; the review checklist of each plan | Trust in the people and agents who write the ROMs |
+| The vendored Microsoft source differs from the published one | `tools/vendor-ms-basic.test.mjs` pins each file's SHA-256, and `./build/test.ps1` runs it | Trust in Microsoft's repository at the pinned commit |
+| A released ROM differs from its sources | `release-roms.yml` builds the ROMs from the tagged commit, tests them and attaches them with `SHA256SUMS` before the release is published; a published release is immutable | Trust in the build tools and in GitHub |
+| Code that runs in a release's build or tests changes a release | `release-roms.yml` builds and tests in a job whose token only reads; the job that may write a release runs no build, only `tools/release-publish.mjs`, which refuses a folder that isn't the seven files or whose `SHA256SUMS` doesn't match them; `tools/release-workflow.test.mjs` holds the workflow to that | The build job makes the files the release attaches: trust in the build tools and the pinned actions |
+| A Commodore ROM ends up in the repository or a release | `artifacts/` is ignored, so no built file is committed; a release attaches only the files the build wrote; the review checklist of each plan | Trust in the people and agents who write the ROMs |
+| A program or disk image misuses the ROMs | The ROMs run inside an emulator or on a C64, and handle only what their user loads | None: the ROMs are no security boundary |
+
+## Failure Modes
+
+| Failure | Impact | Detection | Response |
+| --- | --- | --- | --- |
+| A region of the KERNAL outgrows its addresses | The build fails | 64tass names the region | Move routines to `kernal/pool.asm`, as [kernal.md](own-roms/kernal.md#layout) says |
+| A line of the port was translated wrongly | BASIC miscalculates or crashes | The BASIC tests' arithmetic and printing | Fix `roms/basic/`, and `tools/basic-port.mjs` with a test |
+| The drive's ROM works on the test machine and not in an emulator | A disk doesn't load there | A try in the emulator, or a report from a project that ships the ROMs | Make the test machine show the difference, then fix the ROM |
+| An emulator update stops recognising a ROM | The emulator refuses the file | A try in the emulator, or such a report | Change the ROM's first bytes to what the emulator reads |
+| A program behaves differently than on Commodore's ROMs | A game or tool fails | A report, or a later phase's tests | Add the case to the tests from published behaviour, then fix |
+| BASIC and the KERNAL hold `$4F $52` at the two addresses | vc64web treats the set as another maker's | `tools/roms-build.mjs` fails | Move a byte |
+
+## Decisions
+
+- **D1.** The project has its own ROMs under MIT, built from `roms/`, with nothing from a Commodore ROM.
+  Options: keep asking visitors for Commodore's ROMs; vendor another free set. Other sets are under copyleft
+  licences or incomplete, and none plays the disk.
+- **D2.** BASIC is Microsoft's published source, ported mechanically and then changed here to Commodore 64 BASIC V2.
+  Options: write a BASIC from nothing, as the Open ROMs do; port Microsoft's. The port keeps the arithmetic and the
+  faults programs rely on, and its licence is MIT.
+- **D3.** The KERNAL, the drive's ROM and the character set are written and drawn here from the published interface.
+  No MIT source for them exists that the project could build on with a provenance it can show.
+- **D4.** Compatibility is with the interface, in phases. Phase 1 fixes the addresses the emulator, C64 Tank Wars and
+  everyday programs use: the jump table, the vectors, the interrupt's exits, the start addresses. Later phases move
+  further routines to their published addresses and match timings.
+- **D5.** The ROMs are tested on a machine of the project's own in Node.js, and tried on a real emulator by a
+  person. Options: test only in a browser; vendor an emulator for tests. A small machine keeps the tests in
+  `./build/test.ps1`, fast and without a browser.
+- **D6.** Each release attaches the four ROMs, their notices and `SHA256SUMS`, and a project that ships them pins
+  each file by its SHA-256. Options: commit the built ROMs, which could differ from their sources.
+- **D7.** The first drive ROM reads only. C64 Tank Wars loads and never saves; writing comes in phase 4.
+- **D8.** The sources live in `roms/`, the built ROMs in `artifacts/roms/`, and a release's files in
+  `artifacts/release/`.
+
+The decisions are recorded in
+[ADR-1001](../decisions/1001-the-roms-are-built-from-this-repository-and-released-as-checksummed-files.md).
+
+## Open Questions
+
+- **Q1.** How tape and RS-232 fit the KERNAL's 8192 bytes beside phase 1's code. Decided with
+  [phase 4](#rollout-and-phases), Devices.
+- **Q2.** What the comparison of phase 6 records about a Commodore ROM's behaviour, so that results can be shared
+  without sharing anything of the ROM. Decided with [phase 6](#rollout-and-phases), Comparison.
+- **Q3.** Which of BASIC's routines XC=BASIC's runtime calls. Decided with
+  [#8](https://github.com/polewskm/c64-tank-wars/issues/8).
+
+## Rollout and Phases
+
+Phase 1 is built: the test machine, the four ROMs, the build tool and the release's files. Each phase below is a
+release; its epic is filed when the phase before it lands.
+
+1. **A disk's programs load and run.** The four ROMs, the test machine, and the tests of the KERNAL, of BASIC V2's
+   statements, functions, errors and number formats, and of the disk, on PAL and NTSC.
+2. **BASIC V2, statement by statement.** A test for every statement, function, operator and error, for the
+   screen editor's keys and modes, and for each known fault and undocumented feature of BASIC V2, one by one, from
+   published descriptions.
+3. **Published addresses.** BASIC's and the KERNAL's documented entry points, such as the arithmetic routines
+   machine-code programs call, sit at their published addresses, and every vector's default is the published one.
+4. **Devices.** The drive writes: `SAVE`, files opened for writing, scratch, rename, format and validate. Tape and
+   RS-232 in the KERNAL.
+5. **Timings.** The interrupt's length, the serial bus's and the drive's speeds, the cursor's blink and the clock
+   match a C64's, on PAL and NTSC.
+6. **Comparison.** A tool that a person who owns Commodore's ROMs runs on their own machine, which plays the same
+   programs on both sets and reports each difference. No Commodore ROM enters the repository for it.
+
+## References
+
+- Microsoft's BASIC for the 6502: <https://github.com/microsoft/BASIC-M6502>, MIT.
+- Pascuals-BASIC, <https://github.com/Pascual-Candel-Palazon/Pascuals-BASIC>, and Pascual_DOS-1541, MIT.
+- The MEGA65 project's Open ROMs: <https://github.com/MEGA65/open-roms>, LGPL-3.0.
+- vc64web: <https://github.com/vc64web/virtualc64web>, GPL-3.0.
+- The annexes: [basic.md](own-roms/basic.md), [kernal.md](own-roms/kernal.md), [iec.md](own-roms/iec.md),
+  [dos1541.md](own-roms/dos1541.md), [chargen.md](own-roms/chargen.md), [simulator.md](own-roms/simulator.md).
+- The [1541 disk format](http://unusedino.de/ec64/technical/formats/d64.html) and the
+  [64tass manual](https://tass64.sourceforge.net/).
+- C64 Tank Wars: <https://github.com/polewskm/c64-tank-wars>.
