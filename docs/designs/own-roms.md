@@ -101,11 +101,15 @@ writes `SHA256SUMS` there: a line for each of the six files, its SHA-256 as 64 l
 spaces and its name, sorted by name, which `sha256sum -c SHA256SUMS` checks. No built ROM is committed.
 
 A merged pull request whose description has a `Release:` line is tagged by `.github/workflows/tag-release.yml`.
-`.github/workflows/release-roms.yml` follows it: it builds and tests the ROMs at the tag, drafts the GitHub release
-with the notes `.template/Publish-Release.ps1 -Notes` writes, attaches the seven files and publishes it. The
-repository's releases are immutable, so the files are attached while the release is a draft. A project that ships
-the ROMs downloads the files of one tag, pins each by the SHA-256 that release's `SHA256SUMS` gives, and ships
-`NOTICE.md` and `LICENSE.txt` with them.
+`.github/workflows/release-roms.yml` follows it, in three jobs. The first finds the version tag at the run's commit.
+The second builds and tests the ROMs at the tag with a token that only reads, and hands the seven files and the
+notes `.template/Publish-Release.ps1 -Notes` writes to the third. The third is the only job that may write a
+release, and it runs no build: it drafts the GitHub release, attaches the files and publishes it.
+`tools/release-publish.mjs` holds what the first and third jobs decide, and its tests run it with a stand-in for
+`gh`. The repository's releases are immutable, so the files are attached while the release is a draft.
+
+A project that ships the ROMs downloads the files of one tag, pins each by the SHA-256 that release's `SHA256SUMS`
+gives, and ships `NOTICE.md` and `LICENSE.txt` with them.
 
 ### Provenance
 
@@ -146,6 +150,7 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
 | Code from a Commodore ROM, or from a GPL or LGPL project, enters the ROMs | The [provenance](#provenance) rules; each file's stated origin; `; C64:` comments on every change to the port; the review checklist of each plan | Trust in the people and agents who write the ROMs |
 | The vendored Microsoft source differs from the published one | `tools/vendor-ms-basic.test.mjs` pins each file's SHA-256, and `./build/test.ps1` runs it | Trust in Microsoft's repository at the pinned commit |
 | A released ROM differs from its sources | `release-roms.yml` builds the ROMs from the tagged commit, tests them and attaches them with `SHA256SUMS` before the release is published; a published release is immutable | Trust in the build tools and in GitHub |
+| Code that runs in a release's build or tests changes a release | `release-roms.yml` builds and tests in a job whose token only reads; the job that may write a release runs no build, only `tools/release-publish.mjs`, which refuses a folder that isn't the seven files or whose `SHA256SUMS` doesn't match them; `tools/release-workflow.test.mjs` holds the workflow to that | The build job makes the files the release attaches: trust in the build tools and the pinned actions |
 | A Commodore ROM ends up in the repository or a release | `artifacts/` is ignored, so no built file is committed; a release attaches only the files the build wrote; the review checklist of each plan | Trust in the people and agents who write the ROMs |
 | A program or disk image misuses the ROMs | The ROMs run inside an emulator or on a C64, and handle only what their user loads | None: the ROMs are no security boundary |
 
@@ -187,9 +192,10 @@ The decisions are recorded in
 
 ## Open Questions
 
-- **Q1.** How tape and RS-232 fit the KERNAL's 8192 bytes beside phase 1's code.
+- **Q1.** How tape and RS-232 fit the KERNAL's 8192 bytes beside phase 1's code. Decided with
+  [phase 4](#rollout-and-phases), Devices.
 - **Q2.** What the comparison of phase 6 records about a Commodore ROM's behaviour, so that results can be shared
-  without sharing anything of the ROM.
+  without sharing anything of the ROM. Decided with [phase 6](#rollout-and-phases), Comparison.
 - **Q3.** Which of BASIC's routines XC=BASIC's runtime calls. Decided with
   [#8](https://github.com/polewskm/c64-tank-wars/issues/8).
 

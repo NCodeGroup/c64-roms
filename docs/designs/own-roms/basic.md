@@ -13,7 +13,7 @@ version 1.1 of 1978, under the MIT License; it holds the configuration Microsoft
 - `tools/basic-port.mjs` ports it to 64tass, mechanically: `node tools/basic-port.mjs vendor/ms-basic/m6502.asm
   <out>` keeps 188 conditional blocks, drops 109, and assembles to 8455 bytes. `roms/basic/macros.asm` holds the
   source's macros.
-- `roms/basic/basic.asm` and `roms/basic/tail.asm` began as that output. Every change since is the project's own,
+- `roms/basic/basic.asm` and `roms/basic/tail.asm` are that output, changed. Every change is the project's own,
   made from this document, and carries or sits under a comment that begins `; C64:` and names what it does. A line
   the port translated wrongly is corrected in place under a comment that begins `; PORT:` and says what Microsoft's
   source has.
@@ -47,7 +47,7 @@ layout; these changes make it the C64's:
 | --- | --- |
 | The block begins at `$03`, with `ADRAY1 .word ?` and `ADRAY2 .word ?` in place of `USRPOK jmp FCERR` | `CHARAC` is `$07`, `ENDCHR` `$08` |
 | `TRMPOS .fill 1` and `VERCK .fill 1` follow `ENDCHR` | `COUNT` is `$0B`, `VALTYP` `$0D`, `TANSGN` `$12` |
-| `CNTWFL`, `LINWID` and `NCMWID` are gone | `CHANNL` is `$13`, `LINNUM` `$14`, `TXTTAB` `$2B`, `VARTAB` `$2D`, `MEMSIZ` `$37`, `FACEXP` `$61`, `CHRGET` `$73`, `TXTPTR` `$7A`, `RNDX` `$8B` |
+| The block has no `CNTWFL`, `LINWID` or `NCMWID` | `CHANNL` is `$13`, `LINNUM` `$14`, `TXTTAB` `$2B`, `VARTAB` `$2D`, `MEMSIZ` `$37`, `FACEXP` `$61`, `CHRGET` `$73`, `TXTPTR` `$7A`, `RNDX` `$8B` |
 
 Microsoft's `TRMPOS`, the cursor's column, is the KERNAL's `$D3`: every use of it in the code becomes `PNTR`,
 defined as `$D3`, and the name `TRMPOS` goes to `$09`, which the map lists and the code doesn't use.
@@ -113,14 +113,14 @@ carry on return: set, with A not 0, is `ERROR` with X = A; set with A 0 is the s
 - **Line numbers** (`LINPRT`: `LIST`, ` IN ` and the banner) print with no space before them.
 - **A typed line** is not followed by a second new line: the screen has already moved down.
 - **`INLIN`** stops with `ERRLS` when a line passes `BUFLEN` characters.
-- **`PEEK`** reads any address: the PET's refusal to read its ROM is gone.
+- **`PEEK`** reads any address: it has no check like the one that keeps the PET's BASIC from reading its ROM.
 - **`RND(0)`** takes its seed from `CQHTIM`: the CIA's timer and clock.
 - **`TI`, `TI$`, `ST`** read the KERNAL's clock and status, through `CQTIMR` and `CQSTAT`.
 - **`CLR`, `NEW` and `RUN`** close every file with `CLALL` (`$FFE7`), as Microsoft's code does through `CQCALL`.
 - **The STOP key:** `ISCNTC` is a routine of its own, placed right before `STOP`: `jsr $FFE1`, then on into `STOP`
   with the KERNAL's flags, zero and carry both set while the key is down. The PET's KERNAL jumped into BASIC
   itself; the C64's only reports.
-- **The `PRINT` of control-O**, Microsoft's switch that mutes output, is gone with `CNTWFL`.
+- **Control-O** mutes no output: `PRINT` has no `CNTWFL`, the switch that mutes it in Microsoft's source.
 
 Tokens are `$80` (`END`) to `$CB` (`GO`), and `$FF` for π, as the source's Commodore configuration has them:
 `tools/basic-tokenize.mjs`, which tokenizes the listings in `tools/fixtures/`, is the check.
@@ -173,7 +173,7 @@ In `roms/kernal/basic_init.asm`.
   `CHANNL`, `LASTPT + 1` and `STKEND`, the end of the stack, where `FNDFOR` stops; 1 at `BUF - 3` and `BUF - 4`;
   `TEMPST`'s address at `TEMPPT`; `$80` at `$9D`. `MEMBOT` (`$FF9C`, carry set) gives `TXTTAB`: store 0 at that
   address, then add 1. `MEMTOP` (`$FF99`, carry set) gives `MEMSIZ` and `FRETOP`. `INITAT`'s table and `MOVCHG`'s
-  loop are Microsoft's, moved here from its `INIT`.
+  loop are Microsoft's, from its `INIT`.
 - **`basic_banner`**: print the banner; the number is `MEMSIZ` minus `TXTTAB`, through `LINPRT`. The banner's last
   byte is a 13: its memory line is 39 characters, so the cursor stays on that row until the 13 moves it to the
   start of the next, and `READY`'s own 13 leaves that row blank.
