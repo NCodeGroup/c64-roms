@@ -5,6 +5,7 @@
 // tests use, a 1541 on its bus when a drive ROM is given, and `loadRoms`, the one function that reads ROM files.
 
 import { readFileSync } from 'node:fs';
+import { ROMS_OUT } from '../roms-build.mjs';
 import { C64 } from './c64.mjs';
 import { Drive1541 } from './drive1541.mjs';
 import { diskFromD64 } from './gcr.mjs';
@@ -18,7 +19,7 @@ const BUFFER_SIZE = 10;
 
 const ROM_SETS = {
   'c64-roms': {
-    folder: 'artifacts/roms/',
+    folder: `${ROMS_OUT}/`,
     files: { kernal: 'kernal.rom', basic: 'basic.rom', chargen: 'chargen.rom', drive: 'dos1541.rom' },
   },
 };
@@ -42,7 +43,6 @@ export function loadRoms(names) {
 
 export class Machine {
   constructor({ kernal, basic, chargen, drive, disk, ntsc = false }) {
-    this.disk = disk ?? null;
     this.c64 = new C64({ kernal, basic, chargen, ntsc });
     this.drive = drive
       ? new Drive1541({ rom: drive, bus: this.c64.bus, disk: disk ? diskFromD64(disk) : null })

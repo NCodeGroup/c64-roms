@@ -14,6 +14,7 @@ const CODES = [
 
 const SECTOR_SIZE = 256;
 const TRACKS = 35;
+const DIRECTORY_TRACK = 18;
 const SYNC_LENGTH = 5;
 const GAP_AFTER_HEADER = 9;
 const GAP_AFTER_DATA = 9;
@@ -71,7 +72,8 @@ export function diskFromD64(bytes) {
     offsets.push(sectors);
     sectors += sectorsOnTrack(track);
   }
-  const directory = (offsets[17] + 0) * SECTOR_SIZE;
+  // The disk's id is in the first sector of the directory's track.
+  const directory = offsets[DIRECTORY_TRACK - 1] * SECTOR_SIZE;
   const id1 = bytes[directory + 0xa2];
   const id2 = bytes[directory + 0xa3];
   return offsets.map((first, index) => {

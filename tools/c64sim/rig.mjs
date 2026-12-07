@@ -5,13 +5,13 @@
 // machine that has finished the KERNAL's start-up.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { findTass, readLabels } from '../roms-build.mjs';
+import { findTass, readLabels, ROMS_OUT } from '../roms-build.mjs';
 import { Machine } from './machine.mjs';
 
-const ROMS = new URL('../../artifacts/roms/', import.meta.url);
+const ROMS = new URL(`../../${ROMS_OUT}/`, import.meta.url);
 const BUILD_HINT = 'run node tools/roms-build.mjs first';
 
 let labels = null;
@@ -23,10 +23,10 @@ export function label(name) {
       labels = readLabels(readFileSync(new URL('c64.lbl', ROMS), 'utf8'));
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
-      throw new Error(`artifacts/roms/c64.lbl is missing: ${BUILD_HINT}`);
+      throw new Error(`${ROMS_OUT}/c64.lbl is missing: ${BUILD_HINT}`);
     }
   }
-  if (!labels.has(name)) throw new Error(`no label ${name} in artifacts/roms/c64.lbl`);
+  if (!labels.has(name)) throw new Error(`no label ${name} in ${ROMS_OUT}/c64.lbl`);
   return labels.get(name);
 }
 
@@ -39,10 +39,10 @@ export function dosLabel(name) {
       dosLabels = readLabels(readFileSync(new URL('dos1541.lbl', ROMS), 'utf8'));
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
-      throw new Error(`artifacts/roms/dos1541.lbl is missing: ${BUILD_HINT}`);
+      throw new Error(`${ROMS_OUT}/dos1541.lbl is missing: ${BUILD_HINT}`);
     }
   }
-  if (!dosLabels.has(name)) throw new Error(`no label ${name} in artifacts/roms/dos1541.lbl`);
+  if (!dosLabels.has(name)) throw new Error(`no label ${name} in ${ROMS_OUT}/dos1541.lbl`);
   return dosLabels.get(name);
 }
 
@@ -51,17 +51,16 @@ function rom(file) {
     return new Uint8Array(readFileSync(new URL(file, ROMS)));
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
-    throw new Error(`artifacts/roms/${file} is missing: ${BUILD_HINT}`);
+    throw new Error(`${ROMS_OUT}/${file} is missing: ${BUILD_HINT}`);
   }
 }
 
-// A machine with the built ROMs; the character set is zeros until chargen.rom exists, and the drive's ROM and a disk
-// go in only when `drive` is true.
+// A machine with the built ROMs; the drive's ROM and a disk go in only when `drive` is true.
 export function machine({ ntsc = false, drive = false, disk } = {}) {
   const options = {
     kernal: rom('kernal.rom'),
     basic: rom('basic.rom'),
-    chargen: existsSync(new URL('chargen.rom', ROMS)) ? rom('chargen.rom') : new Uint8Array(4096),
+    chargen: rom('chargen.rom'),
     ntsc,
   };
   if (drive) {
