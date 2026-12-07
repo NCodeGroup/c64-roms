@@ -81,20 +81,24 @@ test('the generated characters match the Graphics table', () => {
 
 test('the tool refuses each kind of bad file, naming the line or the code', () => {
   const lines = glyphs.split('\n');
-  const join_ = (list) => list.join('\n');
+  const joinLines = (list) => list.join('\n');
   const start = lines.indexOf('= 1 00 @');
 
   const shortRow = [...lines];
   shortRow[start + 2] = '..###..';
-  assert.throws(() => buildChargen(join_(shortRow)), new RegExp(`line ${start + 3}\\b`));
+  assert.throws(() => buildChargen(joinLines(shortRow)), new RegExp(`line ${start + 3}\\b`));
 
   const twice = [...lines.slice(0, start + 9), ...lines.slice(start, start + 9), ...lines.slice(start + 9)];
-  assert.throws(() => buildChargen(join_(twice)), /line \d+: code 00 is drawn twice in set 1/);
+  assert.throws(() => buildChargen(joinLines(twice)), /line \d+: code 00 is drawn twice in set 1/);
 
   const generated = [...lines, '', '= 1 40 line', ...new Array(8).fill('........')];
-  assert.throws(() => buildChargen(join_(generated)), /line \d+: code 40 of set 1 is generated/);
+  assert.throws(() => buildChargen(joinLines(generated)), /line \d+: code 40 of set 1 is generated/);
 
   const at = lines.indexOf('= 2 05 e');
   const missing = [...lines.slice(0, at), ...lines.slice(at + 9)];
-  assert.throws(() => buildChargen(join_(missing)), /code 05 of set 2/);
+  assert.throws(() => buildChargen(joinLines(missing)), /code 05 of set 2/);
+});
+
+test('drawings with Windows line ends build the same ROM', () => {
+  assert.deepEqual(buildChargen(glyphs.replace(/\n/g, '\r\n')), buildChargen(glyphs));
 });

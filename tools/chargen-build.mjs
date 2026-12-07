@@ -66,7 +66,7 @@ const hex = (code) => code.toString(16).toUpperCase().padStart(2, '0');
 // Reads the drawings: returns two maps, set number to a map from code to its eight bytes.
 function parse(text) {
   const sets = { 1: new Map(), 2: new Map() };
-  const lines = text.split('\n');
+  const lines = text.split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (line === '' || line.startsWith(';')) continue;
