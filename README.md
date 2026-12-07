@@ -10,6 +10,26 @@ Royalty-free, MIT-licensed ROMs for the Commodore 64: KERNAL, BASIC V2, characte
 
 This repository is public for transparency and doesn't take outside contributions, as [CONTRIBUTING.md](CONTRIBUTING.md) says.
 
+## The ROMs
+
+C64 ROMs is the home of a set of four ROMs that start a Commodore 64 and its disk drive: a KERNAL, a BASIC V2, a
+character set and a DOS for the 1541. Anyone may use, change and ship them, in an emulator, on hardware or in a
+product, with no fee and no permission to ask for, under the [MIT License](LICENSE.txt).
+
+Three rules keep it that way:
+
+- **No Commodore ROM.** The repository holds no Commodore ROM image, listing or disassembly, and none is opened,
+  copied or paraphrased to write these ROMs.
+- **No GPL or LGPL code.** No code under the GPL or the LGPL is copied in, so the whole set stays under the MIT
+  License.
+- **Every source is named.** A file that comes from another project is one whose licence allows it, and it is kept
+  with that licence and the place it came from.
+
+The repository holds its rules, its checks and its agent setup. It holds no ROM source, so `./build/build.ps1`
+builds nothing and `./build/test.ps1` tests nothing, and each says so.
+
+Commodore 64 is a trademark of its owner. This project is not affiliated with that owner or endorsed by it.
+
 ## Development
 
 The quickest way to start is the dev container: open the repository in a GitHub Codespace, or in VS Code with the Dev Containers extension, and [.devcontainer/devcontainer.json](.devcontainer/devcontainer.json) installs PowerShell 7 and Node.js, so the commands below run as they are. [CONTRIBUTING.md](CONTRIBUTING.md) says what to install without it.
@@ -23,17 +43,30 @@ Run from the repository root in PowerShell 7.6 or later:
 
 ## AI-Assisted Workflow
 
-This repository is set up for plan-then-execute coding: Claude Opus plans each change into `PLAN.md`, a cheaper model executes it one verified step at a time, and any step that needs a decision goes back to Opus. [AGENTS.md](AGENTS.md) is the index of the instructions every agent follows.
+This repository is set up for plan-then-execute coding: a planner writes each change into `PLAN.md`, a cheaper
+model executes it one verified step at a time, and any step that needs a decision goes back to the planner. Fable
+plans and re-plans, through the `fable-planner` agent, and Sonnet runs every other stage. Each story carries a
+planning tier, `plan:fable`, `plan:opus` or `plan:pattern`, which says how it is planned, as "Model routing and
+Fable budget" in [AGENTS.md](AGENTS.md#model-routing-and-fable-budget) says. [AGENTS.md](AGENTS.md) is the index
+of the instructions every agent follows.
 
-Work in Claude Code or GitHub Copilot, and switch whenever you like: both have the same commands, and `PLAN.md` is the only state they share, so one can plan and the other execute. Each bills its own subscription.
+Work in Claude Code, from a session on Sonnet:
 
-| Tool | Plan | Execute | Re-plan one step | Review | Land, then finish |
-|---|---|---|---|---|---|
-| Claude Code | `/plan-feature <what to build>` (or `/plan-bugfix`, `/plan-refactor`, `/plan-tests`, …), or `/plan-issue #42` for an issue, then review `PLAN.md` | `/orchestrate-plan` | `/replan-step N` | `/review-plan-diff` | `/ship-plan`, then `/finish-plan` |
-| Copilot Chat in VS Code | The Copilot Planner agent on Opus, or `/plan-feature` or `/plan-issue #42` | Run all steps with subagents, or Execute next step | Re-plan with the planner | Review the work | `/ship-plan`, then `/finish-plan` |
-| Copilot CLI | `copilot --model claude-opus-5.5`, then `/plan-feature` or `/plan-issue #42` | `/model claude-sonnet-5.5`, then `/orchestrate-plan` | `/replan-step N` | `/review-plan-diff` | `/ship-plan`, then `/finish-plan` |
+| Stage | What to run |
+|---|---|
+| Plan a `plan:fable` story and run it | Ask the session: "Follow docs/runbooks/fable-story.md for #42." |
+| Take a story of another tier from plan to landing | `/run-issues #42` |
+| Execute a plan | `/orchestrate-plan` |
+| Re-plan a step that two re-plans didn't fix | Ask the session: "Follow docs/runbooks/fable-replan.md for step N in the plan's worktree." |
+| Review | `/review-plan-diff` |
+| Land, then finish | `/ship-plan`, then `/finish-plan` |
 
-In Claude Code, plan in Accept edits mode and execute in Auto.
+Nobody types a planning command, such as `/plan-issue`, `/plan-feature` or `/replan-step`: its front matter names
+another model. Ask a Sonnet session to run it through the `fable-planner` agent, or to follow
+[docs/runbooks/fable-story.md](docs/runbooks/fable-story.md) or
+[docs/runbooks/fable-replan.md](docs/runbooks/fable-replan.md). GitHub Copilot has the same commands for every
+stage but planning: it has no Fable, so a Copilot session executes, reviews and lands a plan and stops before a
+planning stage.
 
 Each plan gets its own git worktree under `.claude/worktrees/`, in every tool, so several sessions can work on different plans at once.
 

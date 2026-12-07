@@ -14,6 +14,8 @@ maintainers say whether it fits.
 
 [//]: # "Maintainers: list what the project plans to do in the next twelve months, one bullet each, linking its epic rather than listing its stories."
 
+- **The ROM set.** Bring the sources of the KERNAL, the BASIC V2, the character set and the 1541 DOS into this
+  repository, with the tools that build them and the tests that run them, and attach the built ROMs to each release.
 - **Supply chain.** Keep external inputs pinned and current
   ([ADR-0008](docs/decisions/project-template/0008-external-inputs-are-pinned-and-kept-current.md)),
   and raise the OpenSSF Scorecard score where the repository controls it
@@ -25,4 +27,6 @@ maintainers say whether it fits.
 
 [//]: # "Maintainers: list what the project rules out, and why."
 
-- Nothing is ruled out yet.
+- **Commodore's ROMs.** The project never holds, serves or links a download of a Commodore ROM image, and never
+  reads one to write its own: the set exists so that nobody needs one.
+- **GPL or LGPL code.** None is copied in, because the whole set stays under the MIT License.

@@ -67,3 +67,4 @@ records are indexed in [project-template/](project-template/README.md).
 
 | ADR | Decision | Status |
 | --- | --- | --- |
+| [1000](1000-fable-plans-every-story-by-its-planning-tier-through-the-fable-planner-agent.md) | Stories carry a planning tier, and Fable plans every tier through the `fable-planner` agent, by runbook for `plan:fable` and in Opus's place in the built-in commands for the rest; Sonnet runs every other stage, and nothing falls back to a weaker model (supersedes project-template 0097 in part) | Accepted |
