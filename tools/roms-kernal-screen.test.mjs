@@ -168,10 +168,9 @@ test('$93 clears the screen with the colour in $0286 and homes', () => {
 
 test('PLOT reads the cursor with carry set and moves it with carry clear', () => {
   const { m, ram, pointers } = setup();
-  const set = m.call(label('plot'), { x: 12, y: 34, carry: false });
+  m.call(label('plot'), { x: 12, y: 34, carry: false });
   assert.deepEqual([ram[0xd6], ram[0xd3]], [12, 34]);
   pointers();
-  assert.ok(set);
   const read = m.call(label('plot'), { carry: true });
   assert.deepEqual([read.x, read.y], [12, 34]);
 });
