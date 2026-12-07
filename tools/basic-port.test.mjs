@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { flatten, ident, port, translate } from './basic-port.mjs';
-import { readLabels } from './roms-build.mjs';
+import { findTass, readLabels } from './roms-build.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -81,7 +81,7 @@ test('the whole source ports without warnings and assembles to 8455 bytes', () =
   try {
     writeFileSync(join(folder, 'basic.asm'), result.text);
     copyFileSync(join(root, 'roms/basic/macros.asm'), join(folder, 'macros.asm'));
-    const tass = process.env.TASS64 || '64tass';
+    const tass = findTass();
     const run = spawnSync(tass, ['--quiet', '--case-sensitive', '-b', '-Wall', '-o', join(folder, 'basic.bin'),
       '--labels', join(folder, 'basic.lbl'), join(folder, 'basic.asm')], { encoding: 'utf8' });
     assert.equal(run.status, 0, `${run.stdout}${run.stderr}`);

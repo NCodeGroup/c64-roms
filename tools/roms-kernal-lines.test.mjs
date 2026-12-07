@@ -330,7 +330,6 @@ test('PLOT with carry set on a line second row returns the screen row and a colu
   assert.deepEqual([read.x, read.y], [1, 45]);
 });
 
-
 test('growing a line, scrolling and inserting leave $02 and $FB-$FE as they were', () => {
   const { print, plot, ram, mark } = setup();
   mark();

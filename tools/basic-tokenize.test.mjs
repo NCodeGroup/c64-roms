@@ -67,8 +67,9 @@ test('an unknown code is an error', () => {
   assert.throws(() => tokenize('10 print "{nope}"\n'), /unknown code \{nope\}/);
 });
 
-test('a line LIST would show longer than 80 characters is an error', () => {
-  assert.throws(() => tokenize(`10 rem ${'x'.repeat(75)}\n`), /lists as 82 characters/);
+test('a line LIST would show as 80 characters is fine, and a longer one is an error', () => {
+  assert.doesNotThrow(() => tokenize(`10 rem ${'x'.repeat(73)}\n`));
+  assert.throws(() => tokenize(`10 rem ${'x'.repeat(74)}\n`), /lists as 81 characters/);
 });
 
 test('a line without a number is an error', () => {
@@ -83,7 +84,9 @@ test('a character PETSCII lacks is an error', () => {
   assert.throws(() => tokenize('10 print "é"\n'), /line 1: character "é" has no PETSCII equivalent; use a \{code\}/);
 });
 
-test('a line number above 63999 is an error', () => {
+test('line number 63999 is fine, and one above it is an error', () => {
+  const prg = tokenize('10 end\n63999 end\n');
+  assert.equal(prg[2 + 6 + 2] | (prg[2 + 6 + 3] << 8), 63999);
   assert.throws(() => tokenize('10 end\n64000 end\n'), /line 2: line number 64000 is above 63999/);
 });
 
