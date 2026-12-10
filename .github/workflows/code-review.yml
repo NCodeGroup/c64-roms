@@ -105,9 +105,6 @@ jobs:
           persist-credentials: false
 
       - name: Review
-        # Cooldown exception (ADR-0009, item 3, in docs/decisions/project-template/): v1.8.0 is pinned before it is
-        # three days old, by the maintainer's decision of 2026-12-07. It ages at 2026-12-09T03:13Z; remove these
-        # three lines after that (issue #3).
         uses: NCodeGroup/code-review@7b14b19eefb946e190d45ec7ff730dec9eb4ff18 # v1.8.0
         with:
           app-private-key: ${{ secrets.NCODE_REVIEW_APP_PRIVATE_KEY }}
