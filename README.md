@@ -102,9 +102,11 @@ Work in Claude Code, from a session on Sonnet:
 Nobody types a planning command, such as `/plan-issue`, `/plan-feature` or `/replan-step`: its front matter names
 another model. Ask a Sonnet session to run it through the `fable-planner` agent, or to follow
 [docs/runbooks/fable-story.md](docs/runbooks/fable-story.md) or
-[docs/runbooks/fable-replan.md](docs/runbooks/fable-replan.md). GitHub Copilot has the same commands for every
-stage but planning: it has no Fable, so a Copilot session executes, reviews and lands a plan and stops before a
-planning stage.
+[docs/runbooks/fable-replan.md](docs/runbooks/fable-replan.md). The template's `/plan-fable` and `/replan-fable`, which
+run a session on Fable itself, are not used either, since Fable is never a session's own model here
+([ADR-1000](docs/decisions/1000-fable-plans-every-story-by-its-planning-tier-through-the-fable-planner-agent.md)).
+GitHub Copilot has the same commands for every stage but planning: it has no Fable, so a Copilot session executes,
+reviews and lands a plan and stops before a planning stage.
 
 Each plan gets its own git worktree under `.claude/worktrees/`, in every tool, so several sessions can work on different plans at once.
 
