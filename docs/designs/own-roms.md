@@ -40,7 +40,7 @@ fast loaders and cartridges beyond the start-up check for one.
 Commodore's ROMs can't be passed on, so an emulator or a web page that starts a C64 asks each person for them. The
 free sets that exist are under copyleft licences or lack a drive's ROM: the MEGA65 project's Open ROMs, under the
 LGPL-3.0, start machine-code programs, but their BASIC doesn't run every BASIC V2 program and no 1541 ROM comes
-with them. [C64 Tank Wars](https://github.com/polewskm/c64-tank-wars), whose web version plays in vc64web, is the
+with them. [C64 Tank Wars](https://github.com/NCodeGroup/c64-tank-wars), whose web version plays in vc64web, is the
 first project that uses these ROMs.
 
 Microsoft published the source of its 6502 BASIC, version 1.1, under the MIT License in 2025. It holds the
@@ -55,7 +55,7 @@ Constraints:
   two addresses as another maker's. It starts the drive's CPU at `$EAA0`, whatever the drive ROM's reset vector holds.
   `ROM_SIGNATURES` in `tools/roms-build.mjs` holds the sizes and first bytes vc64web takes, the build writes no ROM
   that fails them, and the bytes stay even when vc64web loads by slot
-  ([#54](https://github.com/polewskm/c64-tank-wars/issues/54)).
+  ([#54](https://github.com/NCodeGroup/c64-tank-wars/issues/54)).
 - **The interface is public.** The memory map, the KERNAL's jump table, the vectors, the serial bus's protocol, the
   disk's format and the chips' registers are documented in manuals, books and datasheets. Programs depend on them,
   so the ROMs keep them.
@@ -85,14 +85,14 @@ The set is named C64 ROMs. BASIC's banner reads `**** TANK WARS BASIC V2 ****` a
 
 | Iteration | Uses, or is expected to use |
 | --- | --- |
-| [#2](https://github.com/polewskm/c64-tank-wars/issues/2), built | Assembly: a `SYS` line; `$01` set to `$36` with the KERNAL kept; `GETIN` and the keyboard buffer's count at `$C6`, which the KERNAL's interrupt fills; the NMI vector at `$0318` with `$F6BC`, `STOP` and the warm start at `$FE66` for RUN/STOP with RESTORE; the character ROM, copied with interrupts off. BASIC: `POKE`, `PEEK`, `GET`, `WAIT`, `PRINT` with control characters, `SIN`, `COS`, `SQR`, `ABS`, `INT`, `FOR`, `GOSUB`, `ON`, `READ`, `DATA`, `DIM`, arrays and strings, and the top of BASIC lowered through `$37/$38` with `CLR`. |
-| [#9](https://github.com/polewskm/c64-tank-wars/issues/9), built | The disk: `LOAD"*",8` typed by the page; the menu's `LOAD"name",8` and `RUN`, which it prints and starts through the keyboard buffer at `$0277` and `$C6`; the messages `LOAD` prints, on whose rows the menu counts; `$0291`; screen memory at `$0400`. |
-| [#3](https://github.com/polewskm/c64-tank-wars/issues/3) Terrain | A character set copied from the ROM at `$D000` with the interrupt off and `$01` switched, `$D018`, `INPUT`, `DIM`. |
-| [#4](https://github.com/polewskm/c64-tank-wars/issues/4) Wind, [#7](https://github.com/polewskm/c64-tank-wars/issues/7) Weather | `RND`, arithmetic, number formats in `PRINT`. |
-| [#5](https://github.com/polewskm/c64-tank-wars/issues/5) Computer opponent | `SQR`, `ATN`, `LOG`, `EXP`, `TI` as a clock. |
-| [#6](https://github.com/polewskm/c64-tank-wars/issues/6) Sound | The SID through `POKE`: the ROMs touch it only at reset. |
-| [#8](https://github.com/polewskm/c64-tank-wars/issues/8) XC=BASIC | A compiled program's calls through the jump table, and whichever of BASIC's arithmetic routines its runtime calls at their published addresses ([phase 3](#rollout-and-phases)). |
-| [#10](https://github.com/polewskm/c64-tank-wars/issues/10) Weapons, money, players | More of BASIC's strings and arrays, `DEF FN`, a program that loads another, and, if scores are kept, writing to the disk ([phase 4](#rollout-and-phases)). |
+| [#2](https://github.com/NCodeGroup/c64-tank-wars/issues/2), built | Assembly: a `SYS` line; `$01` set to `$36` with the KERNAL kept; `GETIN` and the keyboard buffer's count at `$C6`, which the KERNAL's interrupt fills; the NMI vector at `$0318` with `$F6BC`, `STOP` and the warm start at `$FE66` for RUN/STOP with RESTORE; the character ROM, copied with interrupts off. BASIC: `POKE`, `PEEK`, `GET`, `WAIT`, `PRINT` with control characters, `SIN`, `COS`, `SQR`, `ABS`, `INT`, `FOR`, `GOSUB`, `ON`, `READ`, `DATA`, `DIM`, arrays and strings, and the top of BASIC lowered through `$37/$38` with `CLR`. |
+| [#9](https://github.com/NCodeGroup/c64-tank-wars/issues/9), built | The disk: `LOAD"*",8` typed by the page; the menu's `LOAD"name",8` and `RUN`, which it prints and starts through the keyboard buffer at `$0277` and `$C6`; the messages `LOAD` prints, on whose rows the menu counts; `$0291`; screen memory at `$0400`. |
+| [#3](https://github.com/NCodeGroup/c64-tank-wars/issues/3) Terrain | A character set copied from the ROM at `$D000` with the interrupt off and `$01` switched, `$D018`, `INPUT`, `DIM`. |
+| [#4](https://github.com/NCodeGroup/c64-tank-wars/issues/4) Wind, [#7](https://github.com/NCodeGroup/c64-tank-wars/issues/7) Weather | `RND`, arithmetic, number formats in `PRINT`. |
+| [#5](https://github.com/NCodeGroup/c64-tank-wars/issues/5) Computer opponent | `SQR`, `ATN`, `LOG`, `EXP`, `TI` as a clock. |
+| [#6](https://github.com/NCodeGroup/c64-tank-wars/issues/6) Sound | The SID through `POKE`: the ROMs touch it only at reset. |
+| [#8](https://github.com/NCodeGroup/c64-tank-wars/issues/8) XC=BASIC | A compiled program's calls through the jump table, and whichever of BASIC's arithmetic routines its runtime calls at their published addresses ([phase 3](#rollout-and-phases)). |
+| [#10](https://github.com/NCodeGroup/c64-tank-wars/issues/10) Weapons, money, players | More of BASIC's strings and arrays, `DEF FN`, a program that loads another, and, if scores are kept, writing to the disk ([phase 4](#rollout-and-phases)). |
 
 ### Releases
 
@@ -197,7 +197,7 @@ The decisions are recorded in
 - **Q2.** What the comparison of phase 6 records about a Commodore ROM's behaviour, so that results can be shared
   without sharing anything of the ROM. Decided with [phase 6](#rollout-and-phases), Comparison.
 - **Q3.** Which of BASIC's routines XC=BASIC's runtime calls. Decided with
-  [#8](https://github.com/polewskm/c64-tank-wars/issues/8).
+  [#8](https://github.com/NCodeGroup/c64-tank-wars/issues/8).
 
 ## Rollout and Phases
 
@@ -228,4 +228,4 @@ release; its epic is filed when the phase before it lands.
   [dos1541.md](own-roms/dos1541.md), [chargen.md](own-roms/chargen.md), [simulator.md](own-roms/simulator.md).
 - The [1541 disk format](http://unusedino.de/ec64/technical/formats/d64.html) and the
   [64tass manual](https://tass64.sourceforge.net/).
-- C64 Tank Wars: <https://github.com/polewskm/c64-tank-wars>.
+- C64 Tank Wars: <https://github.com/NCodeGroup/c64-tank-wars>.

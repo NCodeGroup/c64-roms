@@ -61,7 +61,7 @@ asks for both notices, this project's and Microsoft's.
 
 The repository holds no emulator. To try the ROMs, build them, open [vc64web](https://vc64web.github.io/), the
 web port of VirtualC64, and give it the four files of `artifacts/roms/` in its ROM dialog: it knows each by its
-size and first three bytes. [C64 Tank Wars](https://github.com/polewskm/c64-tank-wars), the game the ROMs were
+size and first three bytes. [C64 Tank Wars](https://github.com/NCodeGroup/c64-tank-wars), the game the ROMs were
 written for, plays on them in vc64web; that is how they have been tried so far.
 
 ## Development
