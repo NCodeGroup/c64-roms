@@ -103,7 +103,8 @@ Nobody types a planning command, such as `/plan-issue`, `/plan-feature` or `/rep
 another model. Ask a Sonnet session to run it through the `fable-planner` agent, or to follow
 [docs/runbooks/fable-story.md](docs/runbooks/fable-story.md) or
 [docs/runbooks/fable-replan.md](docs/runbooks/fable-replan.md). The template's `/plan-fable` and `/replan-fable`, which
-run a session on Fable itself, are not used either, since Fable is never a session's own model here
+a person starts in a session on any model to plan on Fable, are not used either: the `fable-planner` agent and the
+runbooks do that work
 ([ADR-1000](docs/decisions/1000-fable-plans-every-story-by-its-planning-tier-through-the-fable-planner-agent.md)).
 GitHub Copilot has the same commands for every stage but planning: it has no Fable, so a Copilot session executes,
 reviews and lands a plan and stops before a planning stage.
