@@ -14,7 +14,6 @@ For an agent working for someone without write access to this repository. First 
 
 - @.github/instructions/project-template.instructions.md — the plan-then-execute workflow and base conventions, from the project template. Template updates replace it; never edit it. To change one of its rules, override it below or in a listed file.
 - `docs/decisions/` — this project's architecture decision records, and in `project-template/` the template's; read the ones a change touches before deciding otherwise.
-- `docs/runbooks/` — the runbooks a Sonnet session follows to plan and run a `plan:fable` story, `fable-story.md`, and to re-plan one step on Fable, `fable-replan.md`.
 - `docs/designs/own-roms.md` — the ROMs' design: what each ROM is, the provenance rules, how the ROMs are verified and released, and the phases; read it, and the annex in `docs/designs/own-roms/` of the part a change touches, before changing `roms/`, `tools/` or `vendor/`.
 - Project instruction files: add one line for each, `@<path> — what it covers`.
 
@@ -24,7 +23,7 @@ Run from the repository root in PowerShell 7.6 or later.
 
 - Build: `./build/build.ps1`
 - Test: `./build/test.ps1`
-- Models: planning and re-planning run on Fable, through the `fable-planner` agent, and every other stage on Sonnet, so start every session and every coordinating command, such as `/run-issues`, on Sonnet ([ADR-1000](docs/decisions/1000-fable-plans-every-story-by-its-planning-tier-through-the-fable-planner-agent.md), which overrides ADR-0097 in `docs/decisions/project-template/` in part; "Model routing and Fable budget" below).
+- Models: planning and re-planning run on Opus and every other stage on Sonnet, so start a coordinating command, such as `/run-issues`, on Sonnet (ADR-0097 in `docs/decisions/project-template/`).
 
 ## Landing
 
@@ -73,7 +72,7 @@ Which model plans what, for every session in every tool ([ADR-1000](docs/decisio
 
 ## Conventions
 
-- Overrides the template's ADR-0097 in part, by [ADR-1000](docs/decisions/1000-fable-plans-every-story-by-its-planning-tier-through-the-fable-planner-agent.md): planning and re-planning run on Fable, through the `fable-planner` agent, and Opus has no stage, as "Model routing and Fable budget" says. Every other stage runs on Sonnet, as ADR-0097 gives it.
+- Overrides the template's ADR-0097 in part, by [ADR-1000](docs/decisions/1000-fable-plans-every-story-by-its-planning-tier-through-the-fable-planner-agent.md) and [ADR-1002](docs/decisions/1002-opus-plans-and-fable-plans-the-timing-critical-stories-through-plan-fable-and-replan-fable.md): a `plan:fable` story is planned on Fable, with the template's `/plan-fable`, which Marcin starts, as "Model routing and Fable budget" says. Every other stage runs on the model ADR-0097 and ADR-0908 give it.
 - **Provenance.** Every file is written for this project, or comes from a source whose licence allows it under the MIT License and is kept with that licence and the place it came from. Never open, copy or paraphrase a Commodore ROM image, listing or disassembly, and never copy GPL or LGPL code, for anything in this repository: a session whose task would need one stops and asks the maintainer.
 - **Releases.** A release ships the ROM images and what makes them: their sources, the tools that build them and the build. A plan has a `Release:` line only when it changes one of those; a plan that changes only repository docs, decision records, agent setup, CI or tests has none (ADR-0032 in `docs/decisions/project-template/`). The Landing section says `release: tag` because the repository's releases are immutable: `tag-release.yml` tags the version, and `.github/workflows/release-roms.yml`, the project's own, builds and tests at the tag, drafts the release, attaches the seven files of `artifacts/release/` and publishes it ([ADR-1001](docs/decisions/1001-the-roms-are-built-from-this-repository-and-released-as-checksummed-files.md)). The files' names and the format of `SHA256SUMS` are what other projects pin: change them only with a decision record.
 - **Tooling.** 64tass is the only outside build tool. Every other tool is a Node.js ES module in `tools/` that uses only Node's built-in modules, with PowerShell 7.6 or later as glue in `build/`; never Python (ADR-1001).
