@@ -1,6 +1,6 @@
 # 1000. Fable plans every story, by its planning tier, through the Fable planner agent
 
-- **Status:** Accepted
+- **Status:** Accepted (amended by 1002)
 - **Date:** 2026-12-07
 - **Deciders:** The maintainers
 - **Supersedes:** project-template ADR-0097, in part: planning and re-planning run on Fable, not on Opus
@@ -83,7 +83,7 @@ maintainer plans this repository on Fable alone.
 ## References
 
 - "Model routing and Fable budget" in [AGENTS.md](../../AGENTS.md#model-routing-and-fable-budget).
-- The runbooks, [fable-story.md](../runbooks/fable-story.md) and [fable-replan.md](../runbooks/fable-replan.md).
+- The runbooks, `docs/runbooks/fable-story.md` and `docs/runbooks/fable-replan.md`.
 - The template's
   [ADR-0003](project-template/0003-agent-work-is-planned-on-a-frontier-model-and-executed-on-a-cheaper-one.md)
   and [ADR-0057](project-template/0057-planning-is-private-and-execution-is-public.md).
