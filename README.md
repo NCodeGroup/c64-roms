@@ -81,33 +81,27 @@ the built ROMs on a test machine in Node.js, `tools/c64sim/`, so build first.
 
 ## AI-Assisted Workflow
 
-This repository is set up for plan-then-execute coding: a planner writes each change into `PLAN.md`, a cheaper
-model executes it one verified step at a time, and any step that needs a decision goes back to the planner. Fable
-plans and re-plans, through the `fable-planner` agent, and Sonnet runs every other stage. Each story carries a
-planning tier, `plan:fable`, `plan:opus` or `plan:pattern`, which says how it is planned, as "Model routing and
-Fable budget" in [AGENTS.md](AGENTS.md#model-routing-and-fable-budget) says. [AGENTS.md](AGENTS.md) is the index
-of the instructions every agent follows.
+This repository is set up for plan-then-execute coding: Claude Opus plans each change into `PLAN.md`, a cheaper model
+executes it one verified step at a time, and any step that needs a decision goes back to Opus. Each story carries a
+planning tier, `plan:fable`, `plan:opus` or `plan:pattern`, and the stories whose design is timing-critical, or that
+later stories build on, are planned on a stronger model, Fable, as "Model routing and Fable budget" in
+[AGENTS.md](AGENTS.md#model-routing-and-fable-budget) says. [AGENTS.md](AGENTS.md) is the index of the instructions
+every agent follows.
 
-Work in Claude Code, from a session on Sonnet:
+Work in Claude Code or GitHub Copilot, and switch whenever you like: both have the same commands, and `PLAN.md` is the
+only state they share, so one can plan and the other execute. Each bills its own subscription.
 
-| Stage | What to run |
-|---|---|
-| Plan a `plan:fable` story and run it | Ask the session: "Follow docs/runbooks/fable-story.md for #42." |
-| Take a story of another tier from plan to landing | `/run-issues #42` |
-| Execute a plan | `/orchestrate-plan` |
-| Re-plan a step that two re-plans didn't fix | Ask the session: "Follow docs/runbooks/fable-replan.md for step N in the plan's worktree." |
-| Review | `/review-plan-diff` |
-| Land, then finish | `/ship-plan`, then `/finish-plan` |
+| Tool | Plan | Execute | Re-plan one step | Review | Land, then finish |
+|---|---|---|---|---|---|
+| Claude Code | `/plan-feature <what to build>` (or `/plan-bugfix`, `/plan-refactor`, `/plan-tests`, …), or `/plan-issue #42` for an issue, then review `PLAN.md` | `/orchestrate-plan` | `/replan-step N` | `/review-plan-diff` | `/ship-plan`, then `/finish-plan` |
+| Copilot Chat in VS Code | The Copilot Planner agent on Opus, or `/plan-feature` or `/plan-issue #42` | Run all steps with subagents, or Execute next step | Re-plan with the planner | Review the work | `/ship-plan`, then `/finish-plan` |
+| Copilot CLI | `copilot --model claude-opus-5.5`, then `/plan-feature` or `/plan-issue #42` | `/model claude-sonnet-5.5`, then `/orchestrate-plan` | `/replan-step N` | `/review-plan-diff` | `/ship-plan`, then `/finish-plan` |
 
-Nobody types a planning command, such as `/plan-issue`, `/plan-feature` or `/replan-step`: its front matter names
-another model. Ask a Sonnet session to run it through the `fable-planner` agent, or to follow
-[docs/runbooks/fable-story.md](docs/runbooks/fable-story.md) or
-[docs/runbooks/fable-replan.md](docs/runbooks/fable-replan.md). The template's `/plan-fable` and `/replan-fable`, which
-a person starts in a session on any model to plan on Fable, are not used either: the `fable-planner` agent and the
-runbooks do that work
-([ADR-1000](docs/decisions/1000-fable-plans-every-story-by-its-planning-tier-through-the-fable-planner-agent.md)).
-GitHub Copilot has the same commands for every stage but planning: it has no Fable, so a Copilot session executes,
-reviews and lands a plan and stops before a planning stage.
+In Claude Code, plan in Accept edits mode and execute in Auto. A `plan:fable` story is planned on Fable with
+`/plan-fable #<number>`, from a Claude Code session on any model, and `/orchestrate-plan` executes it as it does any
+plan; `/replan-fable N` re-plans a step on Fable once Opus re-planned it twice without success
+([ADR-1002](docs/decisions/1002-opus-plans-and-fable-plans-the-timing-critical-stories-through-plan-fable-and-replan-fable.md)).
+Only Claude Code has Fable, so a Copilot session does everything but those two commands.
 
 Each plan gets its own git worktree under `.claude/worktrees/`, in every tool, so several sessions can work on different plans at once.
 
