@@ -18,6 +18,8 @@ flowchart LR
   files --> publish["release-roms.yml: the GitHub release"]
 ```
 
+Each component of the diagram, and the tools and workflow around it, has a role below.
+
 | Component | Role |
 | --- | --- |
 | `roms/basic/` | BASIC V2: Microsoft's source as `tools/basic-port.mjs` ported it, then changed here, each change under a `; C64:` comment ([basic.md](designs/own-roms/basic.md)) |
