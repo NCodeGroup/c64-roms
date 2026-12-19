@@ -5,8 +5,8 @@
 // test machine.
 
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 import { booted, direct } from './c64sim/rig.mjs';
+import { needsRoms, romTest as test } from './test-needs.mjs';
 
 const PRINTS = [
   ['2+2', ' 4'],
@@ -55,7 +55,8 @@ const PRINTS = [
 
 for (const ntsc of [false, true]) {
   const name = ntsc ? 'NTSC' : 'PAL';
-  const shared = booted({ ntsc });
+  // Booted only where romTest runs this file's tests: without 64tass and the built ROMs they are skipped.
+  const shared = needsRoms() ? null : booted({ ntsc });
 
   for (const [expression, shown] of PRINTS) {
     const title = expression === '\xff' ? 'the byte $FF' : expression;
