@@ -10,6 +10,12 @@ name: Release ROMs
 # publishes the release of a tag named by hand, such as after a failed run, when the tag's commit is on the default
 # branch; a tag whose release is published is left alone.
 #
+# Run workflow with dry-run builds and tests a tag and publishes nothing, so the workflow as the default branch has
+# it can be tried on a tag, also one whose release is published, before a release depends on it: find checks the
+# tag as for any tag named by hand, build uploads the release's files as the run's artifact, and publish is
+# skipped. A dry run has a concurrency group of its own, so it neither waits for a release's run nor cancels one
+# that is pending.
+#
 # Three jobs keep the token that can write a release away from the build. find reads which tag to publish. build
 # builds and tests at the tag and uploads the release's files and its notes (.template/Publish-Release.ps1 -Notes,
 # the template's ADR-0087) as a workflow artifact: its token only reads, and no step of it is given one. publish,
@@ -32,12 +38,17 @@ on:
         description: The version tag to publish, such as v0.1.0
         required: true
         type: string
+      dry-run:
+        description: Build and test the tag, and publish nothing
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}
+  group: ${{ github.workflow }}${{ inputs.dry-run && '-dry-run' || '' }}
   cancel-in-progress: false
 
 jobs:
@@ -65,6 +76,7 @@ jobs:
           REPO: ${{ github.repository }}
           EVENT: ${{ github.event_name }}
           INPUT_TAG: ${{ inputs.tag }}
+          DRY_RUN: ${{ inputs.dry-run }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: node tools/release-publish.mjs find
@@ -114,6 +126,7 @@ jobs:
   publish:
     name: Attach and publish
     needs: [find, build]
+    if: ${{ !inputs.dry-run }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

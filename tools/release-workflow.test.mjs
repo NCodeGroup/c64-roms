@@ -74,6 +74,22 @@ test('the workflow follows the workflow and the job of tag-release.yml that tag 
   assert.ok(tagRelease.includes(`\n    name: ${TAG_JOB}\n`), TAG_JOB);
 });
 
+test('dry-run builds and tests the tag, skips publish and has a concurrency group of its own', () => {
+  const input = [
+    '      dry-run:',
+    '        description: Build and test the tag, and publish nothing',
+    '        required: false',
+    '        type: boolean',
+    '        default: false',
+  ];
+  assert.ok(head.includes(`\n${input.join('\n')}\n`));
+  assert.ok(head.includes("\n  group: ${{ github.workflow }}${{ inputs.dry-run && '-dry-run' || '' }}\n"));
+  assert.match(jobs.find, /\n {10}DRY_RUN: \$\{\{ inputs\.dry-run \}\}\n/);
+  assert.match(jobs.publish, /\n {4}needs: \[find, build\]\n {4}if: \$\{\{ !inputs\.dry-run \}\}\n/);
+  assert.doesNotMatch(jobs.build, /dry-run/);
+  assert.match(head, /\n# Run workflow with dry-run builds and tests a tag and publishes nothing, /);
+});
+
 test('no job names an environment, and the first comment says why', () => {
   assert.doesNotMatch(workflow, /^\s*environment:/m);
   assert.match(head, /\n# publish names no environment and waits for no approval\. /);
