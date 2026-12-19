@@ -63,17 +63,20 @@ export function checkSignature(file, bytes) {
 }
 
 // The 64tass the ROMs are built with, pinned as the template's ADR-0008 asks of an outside input: the version its
-// --version line names, Ubuntu 26.04's package of that version, and its source release with the release's SHA-256,
-// which tools/tass-install.mjs builds where no package of that version is offered.
+// --version line names, Ubuntu 26.04's package of that version, its source release with the release's SHA-256, which
+// tools/tass-install.mjs builds where no package of that version is offered, and its Windows build with that zip's
+// SHA-256, whose 64tass.exe tools/tass-install.mjs installs on Windows.
 export const TASS = {
   version: '1.60.3243',
   ubuntu: '1.60.3243-1build1',
   source: 'https://downloads.sourceforge.net/project/tass64/source/64tass-1.60.3243-src.zip',
   sha256: '9d83be3d23a2c55e085b7c7a7856c2f96080447ea120a6a8c21a217ed76427f0',
+  windows: 'https://downloads.sourceforge.net/project/tass64/binaries/64tass-1.60.3243.zip',
+  windowsSha256: '04bf54b7e975c13485f991a59a54e3cb909f9c439aab8288c4927951bdcce781',
 };
 
-// Where tools/tass-install.mjs puts the 64tass it builds from source: a folder of the user's own, so building it
-// needs no privileges.
+// Where tools/tass-install.mjs puts the 64tass it builds from source, or on Windows takes from the Windows build: a
+// folder of the user's own, so installing it needs no privileges.
 export function tassCachePath(env = process.env) {
   const cache = env.XDG_CACHE_HOME || join(homedir(), '.cache');
   return join(cache, 'c64-roms', `64tass-${TASS.version}`, process.platform === 'win32' ? '64tass.exe' : '64tass');

@@ -73,11 +73,14 @@ test('checkTass takes the pinned version and refuses another', () => {
     /\/usr\/bin\/64tass is 64tass 1\.59\.3120, and the ROMs are built with \d+\.\d+\.\d+/);
 });
 
-test('the pin names one version in its package and its source release', () => {
+test('the pin names one version in its package, its source release and its Windows build', () => {
   assert.match(TASS.version, /^\d+\.\d+\.\d+$/);
   assert.ok(TASS.ubuntu.startsWith(`${TASS.version}-`));
   assert.ok(TASS.source.endsWith(`/64tass-${TASS.version}-src.zip`));
   assert.match(TASS.sha256, /^[0-9a-f]{64}$/);
+  assert.ok(TASS.windows.startsWith('https://downloads.sourceforge.net/project/tass64/binaries/'));
+  assert.ok(TASS.windows.endsWith(`/64tass-${TASS.version}.zip`));
+  assert.match(TASS.windowsSha256, /^[0-9a-f]{64}$/);
 });
 
 test('checkSignature takes every table entry and refuses the rest', () => {
