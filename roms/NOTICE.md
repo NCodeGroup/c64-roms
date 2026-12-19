@@ -1,6 +1,7 @@
 # C64 ROMs: notices
 
-The C64 ROMs are Copyright © NCode Group, under the MIT License: [LICENSE.txt](../LICENSE.txt) holds it.
+The C64 ROMs, `https://github.com/NCodeGroup/c64-roms`, are Copyright © NCode Group, under the MIT License. Its text
+is in `LICENSE.txt`, which each release attaches beside this file and the repository holds at its root.
 
 ## Microsoft BASIC
 
