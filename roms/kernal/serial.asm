@@ -6,13 +6,19 @@
 ; being received, $A5 the last-byte flag. Every wait is a counted loop, so the screen's stolen cycles only lengthen
 ; it. Every routine keeps X and Y.
 
-; A the device: LISTEN. The command byte goes out under ATN, which stays low for SECOND.
+; A the device: LISTEN. The command byte goes out under ATN, which stays low for SECOND. It clears status bits 0, 1
+; and 7: bit 6, the end of the last read, and bit 4, a VERIFY's difference, stay for LOAD's close.
 listen
         ora #$20
+        pha
+        lda #$7c
         bne iec_command
-; A the device: TALK.
+; A the device: TALK. It clears the whole status: a new read begins, and CHRIN reads the bus only while it is 0.
 talk
         ora #$40
+        pha
+        lda #0
+; The command byte on the stack, A the mask the status is ANDed with once a held byte has gone out.
 iec_command
         pha
         bit $94
@@ -23,8 +29,8 @@ iec_command
         lda #0
         sta $94
 iec_command_free
-        lda $90
-        and #$7c
+        pla
+        and $90
         sta $90
         jsr iec_clk_pull
         jsr iec_atn_pull

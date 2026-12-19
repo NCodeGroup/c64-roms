@@ -51,6 +51,24 @@ for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
     released(c64);
   });
 
+  test(`${name}: a file left open reads the status again after its last byte`, () => {
+    const c64 = make();
+    const rows = program(c64, [
+      '10 OPEN 15,8,15:INPUT#15,A,B$,C,D:S=ST:INPUT#15,E,F$,G,H:T=ST:CLOSE 15',
+      '20 PRINT A;B$;C;D;S:PRINT E;F$;G;H;T',
+    ], 20000000);
+    assert.deepEqual(rows, [VERSION, OK]);
+    released(c64);
+  });
+
+  test(`${name}: a file left open reads the status after a VERIFY that found a difference`, () => {
+    const c64 = make();
+    const lines = ['10 OPEN 15,8,15:VERIFY"SAMPLE",8', '20 INPUT#15,A,B$,C,D:S=ST:CLOSE 15:PRINT A;B$;C;D;S'];
+    assert.deepEqual(program(c64, lines, 20000000), ['?VERIFY  ERROR IN 10']);
+    assert.deepEqual(direct(c64, 'GOTO 20', 20000000), [OK]);
+    released(c64);
+  });
+
   test(`${name}: commands sent with OPEN`, () => {
     const c64 = make();
     const cases = [
