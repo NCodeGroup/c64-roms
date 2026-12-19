@@ -16,6 +16,13 @@ import { TASS } from './roms-build.mjs';
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const count = (text, part) => text.split(part).length - 1;
 
+// The text of the job `name` in a workflow: from its heading to the blank line that ends it, or to the end of the file.
+const jobOf = (workflow, name) => {
+  const start = workflow.indexOf(`\n  ${name}:\n`);
+  const end = workflow.indexOf('\n\n', start + 1);
+  return workflow.slice(start, end === -1 ? undefined : end + 1);
+};
+
 // The step as ci.yml writes it.
 const step = [
   '      - name: Install 64tass',
@@ -46,7 +53,7 @@ test('the Copilot setup steps install 64tass with that step, in the shell they n
 test('CI builds the pinned 64tass from its source release in a job of its own', () => {
   const workflow = read('.github/workflows/ci.yml');
   assert.equal(count(workflow, '\n  tass-source:\n'), 1);
-  const job = workflow.slice(workflow.indexOf('\n  tass-source:\n'));
+  const job = jobOf(workflow, 'tass-source');
   const run = [
     '        run: |',
     '          node tools/tass-install.mjs --install --from-source',
@@ -55,12 +62,13 @@ test('CI builds the pinned 64tass from its source release in a job of its own', 
   assert.ok(job.includes(`\n${run.join('\n')}\n`));
   assert.match(job, /\n {10}persist-credentials: false\n/);
   assert.doesNotMatch(job, /permissions:|github\.token|secrets\./);
+  assert.doesNotMatch(job, /tass-windows|windows-latest/);
 });
 
 test('CI installs the Windows build of the pinned 64tass in a job of its own on a Windows runner', () => {
   const workflow = read('.github/workflows/ci.yml');
   assert.equal(count(workflow, '\n  tass-windows:\n'), 1);
-  const job = workflow.slice(workflow.indexOf('\n  tass-windows:\n'));
+  const job = jobOf(workflow, 'tass-windows');
   assert.ok(job.startsWith('\n  tass-windows:\n    name: 64tass on Windows\n    runs-on: windows-latest\n'));
   const run = [
     '        shell: pwsh',
