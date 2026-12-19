@@ -171,6 +171,22 @@ test('ADC and SBC in decimal mode', () => {
   assert.equal(borrow.cpu.c, false);
 });
 
+test('SBC in decimal mode borrows from the high digit when the low digit is not a decimal digit', () => {
+  // The NMOS results, as SingleStepTests' 6502 tests e9 af d2 and e5 fa a5 give them (vendor/65x02/README.md).
+  const immediate = machine([0xf8, 0x38, 0xe9, 0xaf]);
+  immediate.cpu.a = 0xf1;
+  run(immediate.cpu, 3);
+  assert.equal(immediate.cpu.a, 0x4c, 'SBC #$AF from $F1 with the carry set');
+  assert.equal(immediate.cpu.c, true);
+
+  const zeroPage = machine([0xf8, 0x18, 0xe5, 0xfa]);
+  zeroPage.mem[0xfa] = 0x8d;
+  zeroPage.cpu.a = 0x60;
+  run(zeroPage.cpu, 3);
+  assert.equal(zeroPage.cpu.a, 0x7c, 'SBC $FA, holding $8D, from $60 with the carry clear');
+  assert.equal(zeroPage.cpu.c, false);
+});
+
 test('CMP, CPX and CPY set the carry, zero and negative flags and keep the register', () => {
   const { cpu } = machine([0xc9, 0x40, 0xc9, 0x50, 0xc9, 0x60, 0xe0, 0x05, 0xc0, 0x09]);
   cpu.a = 0x50;
