@@ -21,8 +21,11 @@ const PRINTS = [
   ['1234567890', ' 1.23456789E+09'],
   ['2^10', ' 1024'],
   ['ATN(1)', ' .785398163'],
-  // The value is pi rounded to 32 bits; Microsoft's FOUT rounds it up on its way to nine digits.
+  // ATN(1)*4 is pi rounded to 32 bits, which FOUT rounds up on its way to nine digits, and the constant pi is one unit
+  // lower. A C64 owner's posted run of 4*ATN(1) and of PRINT π shows ' 3.14159266' and ' 3.14159265', and C64-Wiki's
+  // page on pi gives the second (docs/designs/own-roms/basic.md, section "What BASIC V2 Is Known For").
   ['ATN(1)*4', ' 3.14159266'],
+  ['4*ATN(1)', ' 3.14159266'],
   ['\xff', ' 3.14159265'],
   ['SQR(2)', ' 1.41421356'],
   ['EXP(1)', ' 2.71828183'],

@@ -15,8 +15,9 @@ version 1.1 of 1978, under the MIT License; it holds the configuration Microsoft
   `tools/basic-port.test.mjs` holds the port to. `roms/basic/macros.asm` holds the source's macros.
 - `roms/basic/basic.asm` and `roms/basic/tail.asm` are that output, changed. Every change is the project's own,
   made from this document, and carries or sits under a comment that begins `; C64:` and names what it does. A line
-  the port translated wrongly is corrected in place under a comment that begins `; PORT:` and says what Microsoft's
-  source has.
+  the port translates wrongly is fixed in `tools/basic-port.mjs`, with its case in `tools/basic-port.test.mjs`,
+  never by hand in these files, so the tool's output needs no correction: that test fails on a line that begins
+  `; PORT:` in either file.
 
 Labels are Microsoft's, cut to six characters as its assembler did, in upper case. Never copy a line from a
 Commodore ROM listing or disassembly into these files ([provenance](../own-roms.md#provenance)).
@@ -202,4 +203,13 @@ value is 99,999,999.9 or more, adding one half and taking the whole part. `MUL10
 time, so the ninth digit can be one away from the nearest. `ATN(1)*4` is π rounded to 32 bits, the bytes
 `$82 $49 $0F $DA $A2`, and `PRINT ATN(1)*4` shows ` 3.14159266`: seven of its eight roundings go up. The constant π
 (`$FF`) is one unit lower, `$82 $49 $0F $DA $A1`, and shows ` 3.14159265`. These are kept as Microsoft's code has
-them.
+them. A Commodore 64 owner's posted run shows the same figures, and C64-Wiki's pages fit them:
+
+- A Commodore 64 owner ran `10 PRINT 4*ATN(1)` and `10 PRINT π` and posted `3.14159266` and `3.14159265`
+  ([Science Forums, "Methods of estimating pi", page 4,
+  10 July 2012](https://www.scienceforums.net/topic/66297-methods-of-estimating-pi/page/4/#comment-689798)).
+- [C64-Wiki's page on `ATN`](https://www.c64-wiki.com/wiki/ATN) gives `PRINT ATN(1)` as `0.785398163` and
+  `PRINT ATN(1)*4` as `3.1415266`, a digit short, and says the result differs slightly from π: with its sixth
+  digit, 9, put back it reads `3.14159266`, and no digit put back gives `3.14159265`.
+- [C64-Wiki's page on π](https://www.c64-wiki.com/wiki/Pi) gives `PRINT π` as `3.14159265`, and the C64's π as
+  `$82490FDAA1`, one unit below `$82490FDAA2`, the nearest to π.
