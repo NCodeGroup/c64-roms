@@ -247,4 +247,10 @@ release; its epic is filed when the phase before it lands.
   [dos1541.md](own-roms/dos1541.md), [chargen.md](own-roms/chargen.md), [simulator.md](own-roms/simulator.md).
 - The [1541 disk format](http://unusedino.de/ec64/technical/formats/d64.html) and the
   [64tass manual](https://tass64.sourceforge.net/).
+- The published manuals plans cite for what the KERNAL, the serial bus and the 1541's DOS do, by title, year and
+  address, with the pages plans have used. The Commodore 1541 Disk Drive User's Guide (Commodore, September 1982),
+  <https://archive.org/details/Commodore_1541_Disk_Drive_Users_Guide_1982-09_Commodore>: "Reading the Error
+  Channel", page 18; BLOCK-ALLOCATE, pages 30-31; the first program under "Using Relative Files", page 39. The
+  Commodore 64 Programmer's Reference Guide (Commodore, 1982), <https://archive.org/details/c64-programmer-ref>:
+  STATUS, pages 83-84; READST, page 291. The pages are those printed in the copies at these addresses.
 - C64 Tank Wars: <https://github.com/NCodeGroup/c64-tank-wars>.
