@@ -53,7 +53,7 @@ export async function main() {
     if (!OPCODES[opcode]) continue;
     const name = opcode.toString(16).padStart(2, '0');
     const bytes = await download(`${SOURCE}/6502/v1/${name}.json`, { Range: `bytes=0-${RANGE_BYTES - 1}` });
-    tests.push(...firstTests(bytes.toString('utf8'), TESTS_PER_OPCODE));
+    tests.push(...firstTests(new TextDecoder('utf-8', { fatal: true }).decode(bytes), TESTS_PER_OPCODE));
   }
   const license = await download(`${SOURCE}/LICENSE`);
   mkdirSync(OUT, { recursive: true });
