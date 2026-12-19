@@ -59,8 +59,9 @@ Constraints:
 - **The interface is public.** The memory map, the KERNAL's jump table, the vectors, the serial bus's protocol, the
   disk's format and the chips' registers are documented in manuals, books and datasheets. Programs depend on them,
   so the ROMs keep them.
-- **Tools.** 64tass and Node.js build everything
+- **Tools.** 64tass, at the version `TASS` in `tools/roms-build.mjs` pins, and Node.js build everything
   ([ADR-1001](../decisions/1001-the-roms-are-built-from-this-repository-and-released-as-checksummed-files.md)).
+  `tools/tass-install.mjs` installs that 64tass, and the build refuses any other version.
 
 ## Design
 
@@ -74,9 +75,10 @@ Constraints:
 | `dos1541.rom` | 16384 | `roms/dos1541/`, written here | [dos1541.md](own-roms/dos1541.md), [iec.md](own-roms/iec.md) |
 
 `roms/c64.asm` assembles BASIC and the KERNAL as one program from `$A000` to `$FFFF`, because BASIC's last routines
-live in the KERNAL ROM and each calls the other by name. `tools/roms-build.mjs` runs 64tass, cuts the two ROMs out,
-assembles the drive's ROM, builds the character set, checks each ROM's size, first bytes and the two addresses
-above, and writes all four to `artifacts/roms/`. `./build/build.ps1` runs it, and then `tools/roms-release.mjs`.
+live in the KERNAL ROM and each calls the other by name. `tools/roms-build.mjs` checks that 64tass is the version
+it pins, runs it, cuts the two ROMs out, assembles the drive's ROM, builds the character set, checks each ROM's
+size, first bytes and the two addresses above, and writes all four to `artifacts/roms/`. `./build/build.ps1` runs
+it, and then `tools/roms-release.mjs`.
 
 The set is named C64 ROMs. BASIC's banner reads `**** TANK WARS BASIC V2 ****` and the drive's version text
 `TANK WARS DOS V1 1541`, after the game the ROMs were written for: they name no other maker.

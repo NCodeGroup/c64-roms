@@ -30,7 +30,8 @@ Each component of the diagram, and the tools and workflow around it, has a role 
 | `roms/NOTICE.md` | The project's and Microsoft's copyright notices, which go wherever the ROMs go |
 | `vendor/ms-basic/` | Microsoft's BASIC for the 6502, byte for byte with its licence, pinned by SHA-256 in `tools/vendor-ms-basic.test.mjs`; no build step reads it |
 | `tools/basic-port.mjs` | Ports `vendor/ms-basic/m6502.asm` to 64tass, mechanically; its output, changed, is `roms/basic/basic.asm` and `roms/basic/tail.asm` |
-| `tools/roms-build.mjs` | Runs 64tass on `roms/c64.asm` and `roms/dos1541/dos1541.asm`, builds the character set with `tools/chargen-build.mjs`, checks each ROM's size and first bytes against `ROM_SIGNATURES`, and writes the four ROMs to `artifacts/roms/` |
+| `tools/roms-build.mjs` | Checks that 64tass is the version `TASS` pins, runs it on `roms/c64.asm` and `roms/dos1541/dos1541.asm`, builds the character set with `tools/chargen-build.mjs`, checks each ROM's size and first bytes against `ROM_SIGNATURES`, and writes the four ROMs to `artifacts/roms/` |
+| `tools/tass-install.mjs` | Says whether the 64tass `TASS` pins is there, and with `--install` installs it: Ubuntu's package where `apt-get` offers that version, else its source release, checked by its SHA-256 and built into the user's cache folder |
 | `tools/roms-release.mjs` | Copies the four ROMs, `roms/NOTICE.md` and `LICENSE.txt` into `artifacts/release/` and writes `SHA256SUMS`, the SHA-256 of each |
 | `tools/c64sim/` | The test machine: a C64 and a 1541 in Node.js that the ROM tests run the built ROMs on, as a PAL and an NTSC machine ([simulator.md](designs/own-roms/simulator.md)) |
 | `tools/basic-tokenize.mjs`, `tools/d64-write.mjs`, `tools/fixtures/` | Make the sample disk the drive's tests load: the BASIC listings in `tools/fixtures/`, tokenized into programs on a `.d64` image |
@@ -60,7 +61,9 @@ Each component of the diagram, and the tools and workflow around it, has a role 
 
 CI, `.github/workflows/ci.yml`, runs on every pull request and every push to the default branch. Its
 `build-and-test` job checks the decision index and the file headers, lints every workflow with actionlint, installs
-64tass, and runs `./build/build.ps1` and `./build/test.ps1`; its Markdown checks job checks every relative link.
+64tass with `tools/tass-install.mjs`, and runs `./build/build.ps1` and `./build/test.ps1`; its 64tass from source
+job builds the pinned 64tass from its source release, as `tools/tass-install.mjs` does where Ubuntu's archive
+offers no package of that version; its Markdown checks job checks every relative link.
 
 `AGENTS.md`'s Landing section says `release: tag`: once a pull request whose description has a `Release:` line
 merges, `.github/workflows/tag-release.yml` runs CI on the merge commit and tags it with that version
