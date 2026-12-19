@@ -157,6 +157,24 @@ test('Run workflow refuses a tag whose commit is not on the default branch', () 
   }
 });
 
+test('a dry run names its tag also when its release is published, and still checks the tag', () => {
+  const dispatch = { event: 'workflow_dispatch', inputTag: 'v0.1.0', dryRun: true, repo: REPO };
+  const ref = `api repos/${REPO}/git/ref/tags/v0.1.0`;
+  const compare = `api repos/${REPO}/compare/main...v0.1.0?per_page=1`;
+  const { gh, calls } = fakeGh({
+    [ref]: { ref: 'refs/tags/v0.1.0' },
+    [`api repos/${REPO}`]: { default_branch: 'main' },
+    [compare]: { status: 'behind', ahead_by: 0, behind_by: 3, total_commits: 0, commits: [] },
+    [`api repos/${REPO}/releases/tags/v0.1.0`]: { tag_name: 'v0.1.0', draft: false },
+  });
+  assert.deepEqual(
+    findTag(dispatch, gh),
+    { tag: 'v0.1.0', message: 'Dry run of v0.1.0: the run builds and tests it and publishes nothing.' },
+  );
+  assert.deepEqual(calls, [ref, `api repos/${REPO}`, compare]);
+  assert.throws(() => findTag({ ...dispatch, inputTag: 'main' }, fakeGh({}).gh), /'main' isn't a version tag/);
+});
+
 test("a release's files are the six of RELEASE_FILES and SHA256SUMS", () => {
   assert.deepEqual(
     releaseFileNames(),
@@ -220,6 +238,9 @@ test('the command line finds the tag and publishes it through the gh on PATH', {
     [JOBS]: jobs('success'),
     [TAGS]: tagged('v0.2.0'),
     [RELEASES]: [[{ id: 11, tag_name: 'v0.2.0', draft: true }]],
+    [`api repos/${REPO}/git/ref/tags/v0.1.0`]: { ref: 'refs/tags/v0.1.0' },
+    [`api repos/${REPO}`]: { default_branch: 'main' },
+    [`api repos/${REPO}/compare/main...v0.1.0?per_page=1`]: { total_commits: 0 },
   }));
   writeFileSync(join(bin, 'gh'), [
     '#!/usr/bin/env node',
@@ -261,6 +282,12 @@ test('the command line finds the tag and publishes it through the gh on PATH', {
   assert.equal(refused.status, 1);
   assert.equal(refused.stderr, "'main' isn't a version tag.\n");
   assert.equal(existsSync(none), false);
+
+  const dry = join(bin, 'dry.txt');
+  const tried = run(['find'], { EVENT: 'workflow_dispatch', INPUT_TAG: 'v0.1.0', DRY_RUN: 'true', GITHUB_OUTPUT: dry });
+  assert.equal(tried.status, 0, tried.stderr);
+  assert.equal(tried.stdout, 'Dry run of v0.1.0: the run builds and tests it and publishes nothing.\n');
+  assert.equal(readFileSync(dry, 'utf8'), 'tag=v0.1.0\n');
   assert.equal(run([]).status, 2);
 });
 
