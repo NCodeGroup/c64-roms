@@ -207,7 +207,9 @@ test('buildFromSource copies the 64tass make built to dest and removes its work 
     await buildFromSource(dest, options);
     assert.deepEqual(ran, ['unzip', 'make']);
     assert.equal(readFileSync(dest, 'utf8'), 'the built 64tass');
-    assert.ok(statSync(dest).mode & 0o100);
+    if (process.platform !== 'win32') {
+      assert.ok(statSync(dest).mode & 0o100, 'dest is executable');
+    }
     assert.deepEqual(leftovers(), before);
   } finally {
     rmSync(dir, { recursive: true, force: true });
