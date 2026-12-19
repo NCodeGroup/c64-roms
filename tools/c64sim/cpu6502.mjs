@@ -277,16 +277,19 @@ export class Cpu6502 {
 
   subtract(value) {
     if (this.d) {
+      // The NMOS results for every operand, valid BCD or not, as SingleStepTests' 6502 tests give them
+      // (vendor/65x02/README.md): a low digit below 0 is corrected by 6 and borrows from the high digits, and a
+      // result below 0 is corrected by $60. The flags are those of the binary subtraction.
       const borrow = this.c ? 0 : 1;
       const binary = this.a - value - borrow;
       let low = (this.a & 0x0f) - (value & 0x0f) - borrow;
-      if (low & 0x10) low -= 6;
-      let high = (this.a >> 4) - (value >> 4) - ((low & 0x10) ? 1 : 0);
-      if (high & 0x10) high -= 6;
+      if (low < 0) low = ((low - 0x06) & 0x0f) - 0x10;
+      let result = (this.a & 0xf0) - (value & 0xf0) + low;
+      if (result < 0) result -= 0x60;
       this.v = ((this.a ^ value) & (this.a ^ binary) & 0x80) !== 0;
       this.c = binary >= 0;
       this.setNZ(binary);
-      this.a = ((high << 4) | (low & 0x0f)) & 0xff;
+      this.a = result & 0xff;
       return;
     }
     this.add(value ^ 0xff);
