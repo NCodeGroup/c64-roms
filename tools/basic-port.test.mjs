@@ -12,6 +12,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { flatten, ident, port, translate } from './basic-port.mjs';
 import { findTass, readLabels } from './roms-build.mjs';
+import { tassTest } from './test-needs.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -66,7 +67,7 @@ test('a number with a radix of its own is read once, also in the octal pages', (
   ]);
 });
 
-test('the whole source ports without warnings and assembles to 8455 bytes', () => {
+tassTest('the whole source ports without warnings and assembles to 8455 bytes', () => {
   const result = port(readFileSync(join(root, 'vendor/ms-basic/m6502.asm'), 'latin1'));
   assert.equal(result.text.split('\n').length - 1, 6214);
   assert.equal(result.kept, 188);

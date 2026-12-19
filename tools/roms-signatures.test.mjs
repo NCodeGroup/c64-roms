@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { buildRoms, checkSignature, ROM_SIGNATURES } from './roms-build.mjs';
+import { tassTest } from './test-needs.mjs';
 
 const root = join(import.meta.dirname, '..');
 
@@ -39,7 +40,7 @@ test("ROM_SIGNATURES is vc64web's table", () => {
   assert.deepEqual(table, VC64WEB);
 });
 
-test('each built ROM has its slot, its size and a first three bytes vc64web takes', async () => {
+tassTest('each built ROM has its slot, its size and a first three bytes vc64web takes', async () => {
   const { dir } = await buildRoms(root, { outDir: mkdtempSync(join(tmpdir(), 'c64-roms-')) });
   for (const [file, { size, starts }] of Object.entries(VC64WEB)) {
     const bytes = readFileSync(join(dir, file));
@@ -52,7 +53,7 @@ test('each built ROM has its slot, its size and a first three bytes vc64web take
   }
 });
 
-test('the bytes the signatures stand on are never run', async () => {
+tassTest('the bytes the signatures stand on are never run', async () => {
   const { dir } = await buildRoms(root, { outDir: mkdtempSync(join(tmpdir(), 'c64-roms-')) });
   const kernal = readFileSync(join(dir, 'kernal.rom'));
   assert.equal(kernal[0x0394], 0x4c);
@@ -62,7 +63,7 @@ test('the bytes the signatures stand on are never run', async () => {
   assert.ok(reset >= 0xc003 && reset <= 0xfff9, `reset vector $${reset.toString(16)}`);
 });
 
-test("the drive's ROM starts at $EAA0, where vc64web starts the drive's CPU", async () => {
+tassTest("the drive's ROM starts at $EAA0, where vc64web starts the drive's CPU", async () => {
   const { dir } = await buildRoms(root, { outDir: mkdtempSync(join(tmpdir(), 'c64-roms-')) });
   const dos = readFileSync(join(dir, 'dos1541.rom'));
   assert.equal(dos[0x3ffc] | (dos[0x3ffd] << 8), 0xeaa0);
