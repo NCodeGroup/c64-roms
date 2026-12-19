@@ -11,9 +11,9 @@
 //
 // Without --install it installs nothing and asks for no privilege. --install takes Ubuntu's package of that version
 // with apt-get where the archive offers it, as on Ubuntu 26.04, through sudo unless it runs as root. Anywhere else on
-// Linux or macOS it downloads the source release, checks it against TASS's SHA-256 and builds it with cc, make and
-// unzip into the user's own cache folder, where tools/roms-build.mjs looks first, so that path needs no privilege.
-// On Windows, or without those tools, it fails and names the manual step.
+// Linux or macOS, and where that install fails, it downloads the source release, checks it against TASS's SHA-256 and
+// builds it with cc, make and unzip into the user's own cache folder, where tools/roms-build.mjs looks first, so that
+// path needs no privilege. On Windows, or without those tools, it fails and names the manual step.
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -122,6 +122,21 @@ function finish(d) {
   return 0;
 }
 
+// Installs Ubuntu's package of the pinned version with apt-get, and throws unless that 64tass is ready afterwards;
+// returns false, having installed nothing, when the archive offers no package of that version.
+function installPackage(d) {
+  const { update, install } = aptCommands(d.root);
+  d.log(`Running ${update.join(' ')}`);
+  d.run(update);
+  if (!aptOffers(d.read(['apt-cache', 'madison', '64tass']))) {
+    return false;
+  }
+  d.log(`Running ${install.join(' ')}`);
+  d.run(install);
+  finish(d);
+  return true;
+}
+
 // Runs the command line `argv`; returns the exit code. `overrides` replaces the system calls, for the tests.
 export async function main(argv, overrides = {}) {
   const d = { ...defaults(), ...overrides };
@@ -144,13 +159,12 @@ export async function main(argv, overrides = {}) {
     throw new Error(`TASS64 names the 64tass to use, so --install changes nothing: unset it, or ${MANUAL}.`);
   }
   if (!fromSource && d.platform === 'linux' && d.has('apt-get', d.env) && (d.root || d.has('sudo', d.env))) {
-    const { update, install: command } = aptCommands(d.root);
-    d.log(`Running ${update.join(' ')}`);
-    d.run(update);
-    if (aptOffers(d.read(['apt-cache', 'madison', '64tass']))) {
-      d.log(`Running ${command.join(' ')}`);
-      d.run(command);
-      return finish(d);
+    try {
+      if (installPackage(d)) {
+        return 0;
+      }
+    } catch (error) {
+      d.log(`Ubuntu's package didn't install (${error.message}); building the source release instead.`);
     }
   }
   if (d.platform !== 'linux' && d.platform !== 'darwin') {

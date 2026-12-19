@@ -115,6 +115,19 @@ test('--install builds the source release where apt offers another version', asy
   assert.equal(m.lines.at(-1), `64tass ${TASS.version}: ${dest}`);
 });
 
+test('--install builds the source release when the package install fails', async () => {
+  const m = machine();
+  m.run = (args) => {
+    m.calls.push(args.join(' '));
+    throw new Error('sudo: a password is required');
+  };
+  const dest = tassCachePath(m.env);
+  assert.equal(await main(['--install'], m), 0);
+  assert.deepEqual(m.calls, ['sudo apt-get update -qq', `build ${dest}`]);
+  assert.match(m.lines.join('\n'), /\(sudo: a password is required\); building the source release instead/);
+  assert.equal(m.lines.at(-1), `64tass ${TASS.version}: ${dest}`);
+});
+
 test('--install builds the source release on macOS and without apt-get', async () => {
   for (const m of [machine({ platform: 'darwin' }), machine({ has: (name) => name !== 'apt-get' })]) {
     assert.equal(await main(['--install'], m), 0);
