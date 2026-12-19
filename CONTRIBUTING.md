@@ -23,7 +23,7 @@ Once in each clone, run `git config core.hooksPath .githooks`. It turns on `.git
 
 CI runs the same commands on every pull request.
 
-A test that runs 64tass or reads the built ROMs is declared with `tassTest` or `romTest` from `tools/test-needs.mjs` in place of `node:test`'s `test`, and its file's top-level code that does either runs only when `needsTass()` or `needsRoms()` returns `false`, so `node --test tools/*.test.mjs` passes where `findTass()` finds no 64tass, skipping each such test with the reason unless the ROMs a `romTest` reads are in `artifacts/roms/`, while CI, which installs 64tass and sets `CI` to `true`, runs every test.
+A test that runs 64tass or reads the built ROMs is declared with `tassTest` or `romTest` from `tools/test-needs.mjs`, so `node --test tools/*.test.mjs` passes where `findTass()` finds no 64tass, as the ROM tests bullet of [docs/designs/own-roms.md](docs/designs/own-roms.md#verification) says in full.
 
 ## Make a Change
 
