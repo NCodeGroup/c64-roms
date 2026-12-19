@@ -36,7 +36,7 @@ test('findTass fails when TASS64 names a missing file', () => {
   assert.throws(() => findTass({ TASS64: join(root, 'no', 'such', '64tass') }), /TASS64 names .*doesn't exist/);
 });
 
-test('findTass takes the 64tass tools/tass-install.mjs built before one on PATH', () => {
+test('findTass takes the 64tass tools/tass-install.mjs installed in the cache folder before one on PATH', () => {
   const cache = mkdtempSync(join(tmpdir(), 'c64-roms-cache-'));
   try {
     const built = tassCachePath({ XDG_CACHE_HOME: cache });

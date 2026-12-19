@@ -348,8 +348,8 @@ test('installBinary names a missing tar and downloads nothing', async () => {
   }
 });
 
-// On Windows, the real tar.exe extracts 64tass.exe from a zip it made, so the arguments installBinary gives it are the
-// ones bsdtar takes; elsewhere there is no Windows tar to run.
+// On Windows, the real tar.exe extracts only 64tass.exe from a zip it made, so the arguments installBinary gives it
+// are the ones bsdtar takes; elsewhere there is no Windows tar to run.
 test('installBinary extracts with Windows\' own tar', { skip: process.platform !== 'win32' }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'tass-install-test-'));
   try {
@@ -362,8 +362,13 @@ test('installBinary extracts with Windows\' own tar', { skip: process.platform !
     const bytes = readFileSync(zip);
     const sha256 = createHash('sha256').update(bytes).digest('hex');
     const dest = join(dir, 'cache', '64tass.exe');
-    const run = (args) => execFileSync(args[0], args.slice(1));
+    const extracted = [];
+    const run = (args) => {
+      execFileSync(args[0], args.slice(1));
+      extracted.push(...readdirSync(join(args[4], `64tass-${TASS.version}`)));
+    };
     await installBinary(dest, { fetchFile: async () => bytes, run, sha256 });
+    assert.deepEqual(extracted, ['64tass.exe']);
     assert.equal(readFileSync(dest, 'utf8'), 'the Windows 64tass');
   } finally {
     rmSync(dir, { recursive: true, force: true });
