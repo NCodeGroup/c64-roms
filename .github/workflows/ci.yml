@@ -47,10 +47,12 @@ jobs:
       - name: Check the file headers
         run: ./.template/Test-FileHeaders.ps1
       # actionlint checks every workflow in .github/workflows/, so one GitHub Actions would refuse fails here, such as
-      # release-roms.yml, which runs only for a release or by hand. go run builds the version it names, whose module
-      # Go's checksum database verifies, and actionlint runs the runner's shellcheck on each bash script.
+      # release-roms.yml, which runs only for a release or by hand. go tool builds the actionlint that the Go module in
+      # .github/actionlint/ names, at the version its go.mod pins and Dependabot moves, from modules its go.sum
+      # verifies; actionlint finds the workflows from that folder and runs the runner's shellcheck on each bash script.
       - name: Lint the workflows
-        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+        working-directory: .github/actionlint
+        run: go tool actionlint
       # The assembler that builds the ROMs (the project's ADR-1001).
       - name: Install 64tass
         run: |
