@@ -155,6 +155,7 @@ test('--install fails when the 64tass it installed is still not ready', async ()
     throw new Error('another version');
   };
   await assert.rejects(main(['--install'], m), /still isn't ready after the install: another version/);
+  assert.deepEqual(m.calls.filter((call) => call.startsWith('build')), []);
 });
 
 test('buildFromSource names a missing build tool and refuses a download with another SHA-256', async () => {

@@ -12,8 +12,9 @@
 // Without --install it installs nothing and asks for no privilege. --install takes Ubuntu's package of that version
 // with apt-get where the archive offers it, as on Ubuntu 26.04, through sudo unless it runs as root. Anywhere else on
 // Linux or macOS, and where that install fails, it downloads the source release, checks it against TASS's SHA-256 and
-// builds it with cc, make and unzip into the user's own cache folder, where tools/roms-build.mjs looks first, so that
-// path needs no privilege. On Windows, or without those tools, it fails and names the manual step.
+// builds it with cc, make and unzip into the user's own cache folder, which tools/roms-build.mjs looks in after TASS64
+// and before PATH, so that path needs no privilege. On Windows, or without those tools, it fails and names the
+// manual step.
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -60,12 +61,25 @@ export function readyTass({ env = process.env, find = findTass, check = checkTas
   }
 }
 
-async function download(url) {
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`${url} answered ${response.status}.`);
+// How long a download, or a command it runs, may take before it fails instead of blocking the install for ever: a
+// stalled transfer, a sudo that waits for a password or a make that hangs.
+const DOWNLOAD_MS = 120_000;
+const COMMAND_MS = 900_000;
+
+// The bytes at `url`; an error when it answers with a failure or doesn't finish within DOWNLOAD_MS.
+export async function download(url, fetchUrl = fetch) {
+  try {
+    const response = await fetchUrl(url, { signal: AbortSignal.timeout(DOWNLOAD_MS) });
+    if (!response.ok) {
+      throw new Error(`${url} answered ${response.status}.`);
+    }
+    return Buffer.from(await response.arrayBuffer());
+  } catch (error) {
+    if (error.name === 'TimeoutError') {
+      throw new Error(`${url} didn't finish within ${DOWNLOAD_MS / 1000} seconds.`, { cause: error });
+    }
+    throw error;
   }
-  return Buffer.from(await response.arrayBuffer());
 }
 
 // Builds the source release into the file `dest`: downloads it, checks its SHA-256, unzips it and runs make.
@@ -106,8 +120,8 @@ const defaults = () => ({
   has: onPath,
   find: findTass,
   check: checkTass,
-  run: (args) => execFileSync(args[0], args.slice(1), { stdio: 'inherit' }),
-  read: (args) => execFileSync(args[0], args.slice(1), { encoding: 'utf8' }),
+  run: (args) => execFileSync(args[0], args.slice(1), { stdio: 'inherit', timeout: COMMAND_MS }),
+  read: (args) => execFileSync(args[0], args.slice(1), { encoding: 'utf8', timeout: COMMAND_MS }),
   build: buildFromSource,
   log: console.log,
 });
@@ -122,8 +136,8 @@ function finish(d) {
   return 0;
 }
 
-// Installs Ubuntu's package of the pinned version with apt-get, and throws unless that 64tass is ready afterwards;
-// returns false, having installed nothing, when the archive offers no package of that version.
+// Installs Ubuntu's package of the pinned version with apt-get: true once the install ran, and false, having
+// installed nothing, when the archive offers no package of that version. finish checks the result.
 function installPackage(d) {
   const { update, install } = aptCommands(d.root);
   d.log(`Running ${update.join(' ')}`);
@@ -133,7 +147,6 @@ function installPackage(d) {
   }
   d.log(`Running ${install.join(' ')}`);
   d.run(install);
-  finish(d);
   return true;
 }
 
@@ -159,12 +172,14 @@ export async function main(argv, overrides = {}) {
     throw new Error(`TASS64 names the 64tass to use, so --install changes nothing: unset it, or ${MANUAL}.`);
   }
   if (!fromSource && d.platform === 'linux' && d.has('apt-get', d.env) && (d.root || d.has('sudo', d.env))) {
+    let installed = false;
     try {
-      if (installPackage(d)) {
-        return 0;
-      }
+      installed = installPackage(d);
     } catch (error) {
       d.log(`Ubuntu's package didn't install (${error.message}); building the source release instead.`);
+    }
+    if (installed) {
+      return finish(d);
     }
   }
   if (d.platform !== 'linux' && d.platform !== 'darwin') {
