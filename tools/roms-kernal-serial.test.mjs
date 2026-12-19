@@ -173,6 +173,20 @@ test('CIOUT keeps A, X and Y', () => {
   m.call(UNLSN);
 });
 
+test('TALK clears the whole status and LISTEN clears bits 0, 1 and 7', () => {
+  const { m } = setup();
+  m.c64.ram[STATUS] = 0xff;
+  m.call(TALK, { a: 8 });
+  assert.equal(m.c64.ram[STATUS], 0, 'TALK leaves the status 0');
+  m.call(TKSA, { a: 0x6f });
+  m.call(UNTLK);
+  m.c64.ram[STATUS] = 0xff;
+  m.call(LISTEN, { a: 8 });
+  assert.equal(m.c64.ram[STATUS], 0x7c, 'LISTEN leaves the status $7C');
+  m.call(SECOND, { a: 0x6f });
+  m.call(UNLSN);
+});
+
 test('TALK 8 and TKSA $60 leave the C64 holding DATA with ATN and CLK released, and UNTLK sends $5F', () => {
   const { m, bus, received } = setup();
   m.call(TALK, { a: 8 });
