@@ -4,8 +4,9 @@
 // Tests, on the files' text, that every place that builds the ROMs installs 64tass, the one outside build tool
 // (ADR-1001), at the version tools/roms-build.mjs pins: CI's build-and-test job, the build job of release-roms.yml and
 // the Copilot cloud agent's setup steps run tools/tass-install.mjs in the same step on their Ubuntu runner, CI builds
-// it from its source release in a job of its own, and the dev container's image installs Ubuntu's package of it as
-// it is built, so ./build/build.ps1 runs in each without a step by hand.
+// it from its source release in a job of its own and installs its Windows build in another, on a Windows runner, and
+// the dev container's image installs Ubuntu's package of it as it is built, so ./build/build.ps1 runs in each without
+// a step by hand.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -54,6 +55,23 @@ test('CI builds the pinned 64tass from its source release in a job of its own', 
   assert.ok(job.includes(`\n${run.join('\n')}\n`));
   assert.match(job, /\n {10}persist-credentials: false\n/);
   assert.doesNotMatch(job, /permissions:|github\.token|secrets\./);
+});
+
+test('CI installs the Windows build of the pinned 64tass in a job of its own on a Windows runner', () => {
+  const workflow = read('.github/workflows/ci.yml');
+  assert.equal(count(workflow, '\n  tass-windows:\n'), 1);
+  const job = workflow.slice(workflow.indexOf('\n  tass-windows:\n'));
+  assert.ok(job.startsWith('\n  tass-windows:\n    name: 64tass on Windows\n    runs-on: windows-latest\n'));
+  const run = [
+    '        shell: pwsh',
+    '        run: |',
+    '          node tools/tass-install.mjs --install',
+    '          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }',
+    '          node tools/tass-install.mjs',
+  ];
+  assert.ok(job.includes(`\n${run.join('\n')}\n`));
+  assert.match(job, /\n {10}persist-credentials: false\n/);
+  assert.doesNotMatch(job, /permissions:|github\.token|secrets\.|--from-source/);
 });
 
 test('the docs that name a 64tass version name the one TASS pins', () => {
