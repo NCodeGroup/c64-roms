@@ -95,8 +95,8 @@ export function findOnPath(names, env = process.env) {
   return null;
 }
 
-// The 64tass to run: the TASS64 path, which must exist, else the one tools/tass-install.mjs built, else 64tass on
-// PATH.
+// The 64tass to run: the TASS64 path, which must exist, else the one tools/tass-install.mjs put in the cache folder,
+// else 64tass on PATH.
 export function findTass(env = process.env) {
   if (env.TASS64) {
     if (!existsSync(env.TASS64)) {
