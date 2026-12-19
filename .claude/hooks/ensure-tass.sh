@@ -8,7 +8,8 @@
 # docs/decisions/project-template/). In a cloud session (CLAUDE_CODE_REMOTE is "true") with Node.js on PATH, it runs
 # tools/tass-install.mjs with --install, which does nothing when the 64tass that TASS in tools/roms-build.mjs pins is
 # already there, and otherwise installs Ubuntu's package of it or builds its source release, checked by its SHA-256.
-# It does nothing on a developer's own machine, prints one line when it installs 64tass or fails, and always exits 0.
+# It does nothing on a developer's own machine, prints one line when it installs 64tass or fails, ending with the
+# installer's last line, and always exits 0.
 #
 # This file belongs to the project: template updates leave it alone.
 
@@ -26,6 +27,6 @@ fi
 if output="$(node "$project/tools/tass-install.mjs" --install 2>&1)"; then
     echo "ensure-tass: $(printf '%s\n' "$output" | tail -n 1)"
 else
-    echo "ensure-tass: 64tass was not installed; run node tools/tass-install.mjs --install to see why."
+    echo "ensure-tass: 64tass was not installed: $(printf '%s\n' "$output" | tail -n 1)"
 fi
 exit 0
