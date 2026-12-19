@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -97,4 +97,16 @@ test("tassTest skips each test it declares, with or without options, giving need
     assert.equal(run.status, 0, `${run.stdout}${run.stderr}`);
     assert.equal(run.stdout.match(/ # SKIP needs 64tass 1\.60\.3243, /g)?.length, 2, run.stdout);
   });
+});
+
+// What shows that a test file runs 64tass or reads the built ROMs: an import of tools/c64sim/rig.mjs, which does
+// both, a call of loadRoms, findTass or buildRoms, or a path into artifacts/roms/.
+const NEEDS = /from '\.\/c64sim\/rig\.mjs'|\b(?:loadRoms|findTass|buildRoms)\(|artifacts\/roms\/|'artifacts', 'roms'/;
+
+test('each test file that runs 64tass or reads the built ROMs marks its tests with tools/test-needs.mjs', () => {
+  const unmarked = readdirSync(import.meta.dirname).filter((name) => name.endsWith('.test.mjs')).filter((name) => {
+    const text = readFileSync(join(import.meta.dirname, name), 'utf8');
+    return NEEDS.test(text) && !text.includes("from './test-needs.mjs';");
+  });
+  assert.deepEqual(unmarked, []);
 });
