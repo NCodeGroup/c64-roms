@@ -5,13 +5,13 @@
 // and a drive inside a machine, with small ROMs the test assembles.
 
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 import { SerialBus } from './c64sim/c64.mjs';
 import { Drive1541 } from './c64sim/drive1541.mjs';
 import { decodeGcr, diskFromD64 } from './c64sim/gcr.mjs';
 import { Machine } from './c64sim/machine.mjs';
 import { assemble, callDrive } from './c64sim/rig.mjs';
 import { sampleDisk } from './c64sim/sample-disk.mjs';
+import { needsTass, tassTest as test } from './test-needs.mjs';
 
 // A 16 KB drive ROM whose code starts at $C000 and whose three vectors name it.
 function rom(code) {
@@ -26,7 +26,8 @@ function rom(code) {
   ].join('\n'));
 }
 
-const IDLE = rom('        jmp start');
+// Assembled only where tassTest runs this file's tests: without 64tass they are skipped and nothing runs it.
+const IDLE = needsTass() ? null : rom('        jmp start');
 const SAMPLE = sampleDisk();
 
 // A reset drive on a bus of its own.
