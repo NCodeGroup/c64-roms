@@ -35,7 +35,7 @@ Every class takes plain `Uint8Array` ROM images and never reads a file; `loadRom
 - `setOverflow()` sets `v`: the drive's byte-ready line.
 - Cycle counts are the documented ones, with the extra cycle for a page crossed on indexed reads and for a branch
   taken, and one more for a branch taken to another page.
-- Decimal mode: `ADC` and `SBC` give the NMOS results for valid BCD operands.
+- Decimal mode: `ADC` and `SBC` give the NMOS results for every operand, valid BCD or not.
 - An undocumented opcode throws `Error("undocumented opcode $xx at $xxxx")`: no ROM in `roms/` uses one.
 
 ## C64
@@ -211,7 +211,9 @@ image or absent.
 
 The rig is checked by tests of its own, on code and small ROMs the tests write:
 
-- `tools/c64sim-cpu.test.mjs` runs the 6502 on small programs given as bytes;
+- `tools/c64sim-cpu.test.mjs` runs the 6502 on small programs given as bytes, and on the 3,775 tests of
+  `vendor/65x02/6502.jsonl`, the first 25 of SingleStepTests' tests for each documented opcode: each test is one
+  instruction, with the registers and the memory before and after it and the cycles it takes;
 - `tools/c64sim-c64.test.mjs`, `tools/c64sim-drive.test.mjs` and `tools/c64sim-machine.test.mjs` run the memory
   map, the chips, the bus between the two machines and the helpers;
 - `tools/c64sim-gcr.test.mjs` round-trips every sector of the sample disk through `diskFromD64` and `decodeGcr`.

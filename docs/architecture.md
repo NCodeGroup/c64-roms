@@ -29,6 +29,7 @@ Each component of the diagram, and the tools and workflow around it, has a role 
 | `roms/dos1541/` | The 1541 drive's DOS, written here from the drive's published hardware and disk format ([dos1541.md](designs/own-roms/dos1541.md), [iec.md](designs/own-roms/iec.md)) |
 | `roms/NOTICE.md` | The project's and Microsoft's copyright notices, which go wherever the ROMs go |
 | `vendor/ms-basic/` | Microsoft's BASIC for the 6502, byte for byte with its licence, pinned by SHA-256 in `tools/vendor-ms-basic.test.mjs`; no build step reads it |
+| `vendor/65x02/` | A subset of SingleStepTests' MIT-licensed 6502 tests with their licence, which `tools/vendor-65x02.mjs` downloads and `tools/c64sim-cpu.test.mjs` runs on the test machine's CPU, pinned by SHA-256 in `tools/vendor-65x02.test.mjs` |
 | `tools/basic-port.mjs` | Ports `vendor/ms-basic/m6502.asm` to 64tass, mechanically; its output, changed, is `roms/basic/basic.asm` and `roms/basic/tail.asm` |
 | `tools/roms-build.mjs` | Checks that 64tass is the version `TASS` pins, runs it on `roms/c64.asm` and `roms/dos1541/dos1541.asm`, builds the character set with `tools/chargen-build.mjs`, checks each ROM's size and first bytes against `ROM_SIGNATURES`, and writes the four ROMs to `artifacts/roms/` |
 | `tools/tass-install.mjs` | Says whether the 64tass `TASS` pins is there, and with `--install` installs it: Ubuntu's package where `apt-get` offers that version, else its source release, checked by its SHA-256 and built into the user's cache folder |

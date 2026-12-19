@@ -133,7 +133,10 @@ What may be used, and how:
 4. **As facts:** published documentation of the interface: manuals, books and datasheets on the memory map, the
    jump table, the vectors, the character codes, the bus, the disk and the chips, and the words the machine prints.
    Programs and people depend on those words and on which rows they land, so the ROMs print the same ones.
-5. **Never:** Commodore's ROM images, their disassemblies and commented listings. They are not read while writing
+5. **As test data:** SingleStepTests' 65x02 tests (MIT), whose first 25 tests for each documented opcode of the 6502
+   are vendored in `vendor/65x02/` with their licence, for `tools/c64sim-cpu.test.mjs` to run on the test machine's
+   CPU. Nothing in the ROMs comes from them.
+6. **Never:** Commodore's ROM images, their disassemblies and commented listings. They are not read while writing
    or reviewing this code, and are never in the repository, the build, the tests or a release.
 
 Each source file's first comment says where it comes from. In `roms/basic/`, a change to Microsoft's code carries a
@@ -229,6 +232,7 @@ release; its epic is filed when the phase before it lands.
 ## References
 
 - Microsoft's BASIC for the 6502: <https://github.com/microsoft/BASIC-M6502>, MIT.
+- SingleStepTests' 65x02 tests: <https://github.com/SingleStepTests/65x02>, MIT.
 - Pascuals-BASIC, <https://github.com/Pascual-Candel-Palazon/Pascuals-BASIC>, and Pascual_DOS-1541, MIT.
 - The MEGA65 project's Open ROMs: <https://github.com/MEGA65/open-roms>, LGPL-3.0.
 - vc64web: <https://github.com/vc64web/virtualc64web>, GPL-3.0.
