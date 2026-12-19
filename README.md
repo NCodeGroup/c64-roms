@@ -75,9 +75,11 @@ Run from the repository root in PowerShell 7.6 or later:
 | Build | `./build/build.ps1` |
 | Test | `./build/test.ps1` |
 
-The build needs [64tass](https://tass64.sourceforge.net/) on `PATH`, or its path in the `TASS64` environment
-variable. It writes the ROMs to `artifacts/roms/` and a release's files to `artifacts/release/`. The tests run
-the built ROMs on a test machine in Node.js, `tools/c64sim/`, so build first.
+The build needs [64tass](https://tass64.sourceforge.net/) 1.60.3243: `node tools/tass-install.mjs --install`
+installs it, as [CONTRIBUTING.md](CONTRIBUTING.md#prerequisites) says, and the build finds it at the path in the
+`TASS64` environment variable, where that command built it, or on `PATH`. It writes the ROMs to `artifacts/roms/`
+and a release's files to `artifacts/release/`. The tests run the built ROMs on a test machine in Node.js,
+`tools/c64sim/`, so build first.
 
 ## AI-Assisted Workflow
 

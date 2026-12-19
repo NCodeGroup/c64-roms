@@ -28,7 +28,8 @@ The trust boundary is the repository's default branch and the GitHub Actions run
 reaches the default branch only through a reviewed pull request, and a release is made only by
 `.github/workflows/release-roms.yml`, at a tag whose commit is on that branch. Inside it, the project trusts the
 people and agents who write the ROMs, Microsoft's repository at the pinned commit, the build tools, Node.js at the
-release `.node-version` names and 64tass from the runner's Ubuntu archive, the actions, each pinned to a commit, and
+release `.node-version` names and 64tass at the version `tools/roms-build.mjs` pins, from Ubuntu's archive or from
+its source release, which `tools/tass-install.mjs` checks by its SHA-256, the actions, each pinned to a commit, and
 GitHub. Outside it are the emulators and machines the ROMs run on, and the programs and disks they load. The
 threats are those [the ROMs' design](designs/own-roms.md#security-analysis) lists.
 
@@ -90,8 +91,10 @@ threats are those [the ROMs' design](designs/own-roms.md#security-analysis) list
 - **Dependencies:** pinned, and moved by reviewed updates
   ([ADR-0008](decisions/project-template/0008-external-inputs-are-pinned-and-kept-current.md)) that wait three days for
   a new version ([ADR-0009](decisions/project-template/0009-new-dependency-versions-wait-a-cooldown.md)). Dependabot
-  proposes the updates. 64tass is the exception: CI, the release build, the Copilot setup steps and the dev container
-  install the version their Ubuntu release's archive carries.
+  proposes the updates, except for 64tass, which Dependabot doesn't track: `TASS` in `tools/roms-build.mjs` pins its
+  version, Ubuntu's package of it and its source release's SHA-256, the build refuses any other version,
+  `tools/tass-install.mjs` installs that version, and `tools/dev-setup.test.mjs` keeps the dev container's package
+  the same. A new version moves there by hand, in a reviewed pull request.
 - **Response:** [SECURITY.md](../SECURITY.md) defines private reporting, coordinated disclosure and credit.
 
 ## Security Reviews
