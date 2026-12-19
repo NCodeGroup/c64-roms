@@ -6,34 +6,76 @@ the design and the way it is built meet them. [architecture.md](architecture.md)
 
 ## Security Requirements
 
-[//]: # "Maintainers: list what the project is expected to do as R1, R2, ..., and what users must not rely on."
+- **R1.** Every file the ROMs are built from is written for this project, or comes from a source whose licence
+  allows it under the MIT License and is kept with that licence and its origin. No line comes from a Commodore ROM
+  image, listing or disassembly, and no GPL or LGPL code is copied ([provenance](designs/own-roms.md#provenance)).
+- **R2.** A release's ROMs are built and tested from its tagged commit, and the release attaches them with
+  `NOTICE.md`, `LICENSE.txt` and `SHA256SUMS`, which holds the SHA-256 of each and which `sha256sum -c SHA256SUMS`
+  checks. A published release can't change
+  ([ADR-1001](decisions/1001-the-roms-are-built-from-this-repository-and-released-as-checksummed-files.md)).
+- **R3.** `vendor/ms-basic/` holds Microsoft's published BASIC source byte for byte, at the commit its `README.md`
+  pins.
+- **R4.** Code that runs while a release is built or tested can't write the release.
 
-Not written yet.
+Users must not rely on the ROMs as a security boundary: like Commodore's, they run whatever program or disk image
+their user loads, with the whole machine at its disposal. They aren't Commodore's ROMs byte for byte, and they
+differ from them where the [phases](designs/own-roms.md#rollout-and-phases) haven't reached yet. A file that doesn't
+come from a release, or whose SHA-256 isn't the one that release's `SHA256SUMS` gives, isn't the project's.
 
 ## Threat Model
 
-[//]: # "Maintainers: add a table (Threat, In scope, Countered by) and state the trust boundary."
+The trust boundary is the repository's default branch and the GitHub Actions runs that build from it: a change
+reaches the default branch only through a reviewed pull request, and a release is made only by
+`.github/workflows/release-roms.yml`, at a tag whose commit is on that branch. Inside it, the project trusts the
+people and agents who write the ROMs, Microsoft's repository at the pinned commit, the build tools, Node.js at the
+release `.node-version` names and 64tass from the runner's Ubuntu archive, the actions, each pinned to a commit, and
+GitHub. Outside it are the emulators and machines the ROMs run on, and the programs and disks they load. The
+threats are those [the ROMs' design](designs/own-roms.md#security-analysis) lists.
 
-Not written yet.
+| Threat | In scope | Countered by |
+| --- | --- | --- |
+| Code from a Commodore ROM, or from a GPL or LGPL project, enters the ROMs | Yes | R1: the provenance rules; each source file's first comment, which names its origin; a `; C64:` comment on every change to Microsoft's code; the review checklist of each plan |
+| The vendored Microsoft source differs from the published one | Yes | R3: `tools/vendor-ms-basic.test.mjs` pins each file's SHA-256, and `./build/test.ps1` runs it |
+| A released ROM differs from its sources | Yes | R2: `release-roms.yml` builds the ROMs from the tagged commit, tests them and attaches them with `SHA256SUMS` before the release is published, and a published release is immutable |
+| Code that runs in a release's build or tests changes a release | Yes | R4: `release-roms.yml` builds and tests in a job whose token only reads; the job that may write a release runs no build, only `tools/release-publish.mjs`, which refuses a folder that isn't the seven files or whose `SHA256SUMS` doesn't match them; `tools/release-workflow.test.mjs` holds the workflow to that |
+| A Commodore ROM ends up in the repository or a release | Yes | R1 and R2: `artifacts/` is ignored, so no built file is committed; a release attaches only the files the build wrote; the review checklist of each plan |
+| A program or disk image misuses the ROMs | No | The ROMs run inside an emulator or on a C64 and handle only what their user loads: they are no security boundary |
 
 ## Secure Design Principles Applied
 
-[//]: # "Maintainers: say how the design applies economy of mechanism, fail-safe defaults, complete mediation, least
-privilege and open design."
-
-Not written yet.
+- **Economy of mechanism.** 64tass is the only outside build tool, and every other tool is a Node.js ES module that
+  uses only Node's built-in modules, so the build has no package dependencies.
+- **Fail-safe defaults.** The build writes no ROM whose size or first bytes are wrong, and fails when a memory
+  region outgrows its addresses. `release-roms.yml` publishes nothing when the run's commit has no version tag, and
+  `tools/release-publish.mjs` stops on any failure of `gh` but GitHub's answer that something isn't there.
+- **Complete mediation.** Every change reaches the default branch through a pull request with passing CI, and every
+  release goes through the build and the tests at its tag; a tag named by hand is published only when its commit is
+  on the default branch.
+- **Least privilege.** Each workflow's token holds at most read access unless a job asks for more. In
+  `release-roms.yml`, only the job that runs no build may write, no step of the build job is given a token, and no
+  checkout keeps one.
+- **Open design.** The sources, the build, the tests, the design and its provenance rules are public, and anyone
+  checks a release's files with `sha256sum -c SHA256SUMS`: nothing rests on a secret.
 
 ## Common Weaknesses Countered
 
-[//]: # "Maintainers: list the CWE ids the design counters, each with the requirement that counters it."
-
-Not written yet.
+- **CWE-494** (Download of Code Without Integrity Check): R2. Each release's `SHA256SUMS` gives the SHA-256 by which
+  a project that ships the ROMs pins each file.
+- **CWE-829** (Inclusion of Functionality from Untrusted Control Sphere): R1 and R3. Only sources the provenance
+  rules allow enter the ROMs, and the vendored source is pinned by SHA-256.
+- **CWE-250** (Execution with Unnecessary Privileges): R4. The release is built with a token that only reads, and
+  only the job that runs no build may write it.
 
 ## Evidence
 
-[//]: # "Maintainers: add the tests and the coverage the project keeps."
-
 - **Gate:** CI runs the project's commands on every pull request.
+- **Tests:** `./build/test.ps1` runs `tools/*.test.mjs`: the build tools, the test machine, the vendored files' pins
+  in `tools/vendor-ms-basic.test.mjs`, the release workflow's rules in `tools/release-workflow.test.mjs`,
+  `tools/release-publish.mjs` with a stand-in for `gh`, and the built ROMs on the test machine, as a PAL and an NTSC
+  machine. CI runs them on every pull request, and `release-roms.yml` at each version tag before it publishes.
+- **Releases:** each release attaches `SHA256SUMS`, which `sha256sum -c SHA256SUMS` checks, and can't change once
+  published
+  ([ADR-1001](decisions/1001-the-roms-are-built-from-this-repository-and-released-as-checksummed-files.md)).
 - **Static analysis:** with `.github/workflows/codeql.yml`, which runs CodeQL on every pull request, a fork's too, or
   else CodeQL's default setup configured and analyzing at least one language, the repository ruleset blocks a pull
   request that adds a CodeQL alert at warning level or above, or a security alert of any severity
@@ -48,7 +90,8 @@ Not written yet.
 - **Dependencies:** pinned, and moved by reviewed updates
   ([ADR-0008](decisions/project-template/0008-external-inputs-are-pinned-and-kept-current.md)) that wait three days for
   a new version ([ADR-0009](decisions/project-template/0009-new-dependency-versions-wait-a-cooldown.md)). Dependabot
-  proposes the updates.
+  proposes the updates. 64tass is the exception: CI, the release build, the Copilot setup steps and the dev container
+  install the version their Ubuntu release's archive carries.
 - **Response:** [SECURITY.md](../SECURITY.md) defines private reporting, coordinated disclosure and credit.
 
 ## Security Reviews
