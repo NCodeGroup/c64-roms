@@ -7,7 +7,7 @@ This repository is public for transparency and doesn't take outside contribution
 A GitHub Codespace or a dev container has Git, PowerShell 7, Node.js and 64tass: [.devcontainer/devcontainer.json](.devcontainer/devcontainer.json) and its [Dockerfile](.devcontainer/Dockerfile) install them when it is created. Without one, install:
 
 - Git, and PowerShell 7.6 or later (`pwsh`), in which every command here runs from the repository root.
-- [64tass](https://tass64.sourceforge.net/), which assembles the ROMs, on `PATH`: on Debian or Ubuntu, `sudo apt-get install 64tass`. Node.js, the release `.node-version` names, runs every other tool.
+- [64tass](https://tass64.sourceforge.net/) 1.60.3243, which assembles the ROMs: the build takes no other version. `node tools/tass-install.mjs` says whether it is there, and `node tools/tass-install.mjs --install` installs it: where `apt-get` offers that version, as on Ubuntu 26.04, Ubuntu's package, with `apt-get` through `sudo` unless it runs as root; elsewhere on Linux and on macOS, and where that install fails, its source release, checked by its SHA-256 and built with `cc`, `make` and `unzip` into `$XDG_CACHE_HOME/c64-roms/`, or `~/.cache/c64-roms/`, which needs no privilege. On Windows, take `64tass.exe` from `64tass-1.60.3243.zip` in the project's [binaries](https://sourceforge.net/projects/tass64/files/binaries/) and put it on `PATH`, or set `TASS64` to its path. The build looks at `TASS64` first, then the copy `--install` built, then `PATH`. Node.js, the release `.node-version` names, runs every other tool.
 - On Windows, `git config --global core.longpaths true`, once: a plan's worktree under `.claude/worktrees/` can pass Windows' 260-character path limit.
 
 ## Set Up

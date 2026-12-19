@@ -1,0 +1,249 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: MIT
+
+// Tests tools/tass-install.mjs with stand-ins for 64tass, apt-get, the download and make, so no test needs 64tass,
+// a network or a privilege: what it runs on each platform, and that it installs nothing unless --install asks.
+
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import {
+  existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { TASS, tassCachePath } from './roms-build.mjs';
+import { aptCommands, aptOffers, buildFromSource, download, main, readyTass } from './tass-install.mjs';
+
+// The work folders of buildFromSource and of these tests that are in the temporary folder now.
+const leftovers = () => readdirSync(tmpdir()).filter((name) => name.startsWith('tass-install-'));
+
+const madison = (version) =>
+  ` 64tass | ${version} | http://archive.ubuntu.com/ubuntu resolute/universe amd64 Packages\n`;
+
+// A machine where 64tass is missing until something installs it; `calls` records every command run.
+function machine(overrides = {}) {
+  const calls = [];
+  const lines = [];
+  let installed = null;
+  const state = {
+    calls,
+    lines,
+    env: { XDG_CACHE_HOME: '/cache' },
+    platform: 'linux',
+    root: false,
+    has: (name) => ['apt-get', 'sudo', 'cc', 'make', 'unzip'].includes(name),
+    find: () => {
+      if (!installed) {
+        throw new Error(`64tass ${TASS.version} is needed: node tools/tass-install.mjs --install installs it.`);
+      }
+      return installed;
+    },
+    check: () => TASS.version,
+    run: (args) => {
+      calls.push(args.join(' '));
+      if (args.includes(`64tass=${TASS.ubuntu}`)) {
+        installed = '/usr/bin/64tass';
+      }
+    },
+    read: (args) => {
+      calls.push(args.join(' '));
+      return madison(TASS.ubuntu);
+    },
+    build: async (dest) => {
+      calls.push(`build ${dest}`);
+      installed = dest;
+    },
+    log: (line) => lines.push(line),
+    ...overrides,
+  };
+  return state;
+}
+
+test('aptCommands installs the pinned package, through sudo unless it runs as root', () => {
+  const user = aptCommands(false);
+  assert.deepEqual(user.update, ['sudo', 'apt-get', 'update', '-qq']);
+  assert.equal(user.install[0], 'sudo');
+  assert.equal(user.install.at(-1), `64tass=${TASS.ubuntu}`);
+  assert.ok(user.install.includes('--allow-downgrades'));
+  assert.equal(aptCommands(true).install[0], 'env');
+});
+
+test('aptOffers reads apt-cache madison', () => {
+  assert.ok(aptOffers(madison(TASS.ubuntu)));
+  assert.ok(!aptOffers(madison('1.59.3120-1')));
+  assert.ok(!aptOffers(''));
+});
+
+test('readyTass gives null and the reason when the check fails', () => {
+  const why = [];
+  const tass = readyTass({ find: () => '/usr/bin/64tass', check: () => { throw new Error('another version'); },
+    note: (message) => why.push(message) });
+  assert.equal(tass, null);
+  assert.deepEqual(why, ['another version']);
+});
+
+test('without --install it names the command and installs nothing', async () => {
+  const m = machine();
+  assert.equal(await main([], m), 1);
+  assert.deepEqual(m.calls, []);
+  assert.match(m.lines.join('\n'), /node tools\/tass-install\.mjs --install installs it/);
+});
+
+test('a ready 64tass needs nothing, even with --install', async () => {
+  const m = machine({ find: () => '/usr/bin/64tass' });
+  assert.equal(await main(['--install'], m), 0);
+  assert.deepEqual(m.calls, []);
+  assert.deepEqual(m.lines, [`64tass ${TASS.version}: /usr/bin/64tass`]);
+});
+
+test('--install takes the Ubuntu package where apt offers it, through sudo', async () => {
+  const m = machine();
+  assert.equal(await main(['--install'], m), 0);
+  assert.deepEqual(m.calls, [
+    'sudo apt-get update -qq',
+    'apt-cache madison 64tass',
+    "sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends --allow-downgrades " +
+      `64tass=${TASS.ubuntu}`,
+  ]);
+  assert.equal(m.lines.at(-1), `64tass ${TASS.version}: /usr/bin/64tass`);
+});
+
+test('--install builds the source release where apt offers another version', async () => {
+  const m = machine({ root: true });
+  m.read = (args) => {
+    m.calls.push(args.join(' '));
+    return madison('1.59.3120-1');
+  };
+  const dest = tassCachePath(m.env);
+  assert.equal(await main(['--install'], m), 0);
+  assert.deepEqual(m.calls, ['apt-get update -qq', 'apt-cache madison 64tass', `build ${dest}`]);
+  assert.equal(m.lines.at(-1), `64tass ${TASS.version}: ${dest}`);
+});
+
+test('--install builds the source release when the package install fails', async () => {
+  const m = machine();
+  m.run = (args) => {
+    m.calls.push(args.join(' '));
+    throw new Error('sudo: a password is required');
+  };
+  const dest = tassCachePath(m.env);
+  assert.equal(await main(['--install'], m), 0);
+  assert.deepEqual(m.calls, ['sudo apt-get update -qq', `build ${dest}`]);
+  assert.match(m.lines.join('\n'), /\(sudo: a password is required\); building the source release instead/);
+  assert.equal(m.lines.at(-1), `64tass ${TASS.version}: ${dest}`);
+});
+
+test('--install builds the source release on macOS and without apt-get', async () => {
+  for (const m of [machine({ platform: 'darwin' }), machine({ has: (name) => name !== 'apt-get' })]) {
+    assert.equal(await main(['--install'], m), 0);
+    assert.deepEqual(m.calls, [`build ${tassCachePath(m.env)}`]);
+  }
+});
+
+test('--from-source builds even where apt offers the package', async () => {
+  const m = machine({ find: () => '/usr/bin/64tass' });
+  assert.equal(await main(['--install', '--from-source'], m), 0);
+  assert.deepEqual(m.calls, [`build ${tassCachePath(m.env)}`]);
+});
+
+test('--install refuses Windows, TASS64 and a bad command line, naming the manual step', async () => {
+  await assert.rejects(main(['--install'], machine({ platform: 'win32' })),
+    /Linux and macOS only: get 64tass \d+\.\d+\.\d+ from https:\/\/sourceforge\.net\/projects\/tass64\/files\//);
+  await assert.rejects(main(['--install'], machine({ env: { TASS64: '/opt/64tass' } })), /unset it, or get 64tass/);
+  await assert.rejects(main(['--from-source'], machine()), /Usage: node tools\/tass-install\.mjs/);
+  await assert.rejects(main(['--force'], machine()), /Usage: node tools\/tass-install\.mjs/);
+});
+
+test('--install fails when the 64tass it installed is still not ready', async () => {
+  const m = machine();
+  m.check = () => {
+    throw new Error('another version');
+  };
+  await assert.rejects(main(['--install'], m), /still isn't ready after the install: another version/);
+  assert.deepEqual(m.calls.filter((call) => call.startsWith('build')), []);
+});
+
+test('buildFromSource names a missing build tool and refuses a download with another SHA-256', async () => {
+  const dest = join(mkdtempSync(join(tmpdir(), 'tass-install-test-')), '64tass');
+  try {
+    await assert.rejects(buildFromSource(dest, { has: (name) => name !== 'make', run: () => {} }),
+      /needs make on PATH: install it, or get 64tass/);
+    const ran = [];
+    const before = leftovers();
+    await assert.rejects(buildFromSource(dest, { has: () => true, fetchFile: async () => Buffer.from('not a zip'),
+      run: (args) => ran.push(args) }), /has the SHA-256 [0-9a-f]{64}, not [0-9a-f]{64}: nothing was built/);
+    assert.deepEqual(ran, []);
+    assert.equal(existsSync(dest), false);
+    assert.deepEqual(leftovers(), before);
+  } finally {
+    rmSync(join(dest, '..'), { recursive: true, force: true });
+  }
+});
+
+// Stand-ins for the download, unzip and make: unzip makes the source folder, and make writes the 64tass there unless
+// `nothing`. `options.sha256` is the hash of the bytes the stand-in download gives.
+function sourceBuild({ nothing = false } = {}) {
+  const bytes = Buffer.from('a source release');
+  const ran = [];
+  const run = (args) => {
+    ran.push(args[0]);
+    if (args[0] === 'unzip') {
+      mkdirSync(join(args[4], `64tass-${TASS.version}-src`));
+    } else if (!nothing) {
+      writeFileSync(join(args[2], '64tass'), 'the built 64tass');
+    }
+  };
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  return { ran, options: { has: () => true, fetchFile: async () => bytes, run, sha256 } };
+}
+
+test('buildFromSource copies the 64tass make built to dest and removes its work folder', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tass-install-test-'));
+  const dest = join(dir, 'cache', '64tass');
+  const before = leftovers();
+  try {
+    const { ran, options } = sourceBuild();
+    await buildFromSource(dest, options);
+    assert.deepEqual(ran, ['unzip', 'make']);
+    assert.equal(readFileSync(dest, 'utf8'), 'the built 64tass');
+    if (process.platform !== 'win32') {
+      assert.ok(statSync(dest).mode & 0o100, 'dest is executable');
+    }
+    assert.deepEqual(leftovers(), before);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('buildFromSource leaves nothing at dest when make wrote no 64tass or the download fails', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tass-install-test-'));
+  const dest = join(dir, 'cache', '64tass');
+  const before = leftovers();
+  try {
+    await assert.rejects(buildFromSource(dest, sourceBuild({ nothing: true }).options), /make wrote no .*64tass/);
+    const failing = { has: () => true, run: () => {}, fetchFile: async () => { throw new Error('no network'); } };
+    await assert.rejects(buildFromSource(dest, failing), /no network/);
+    assert.equal(existsSync(dest), false);
+    assert.deepEqual(leftovers(), before);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('download gives the bytes, and names a failed status or a timeout', async () => {
+  const url = 'https://example.test/a.zip';
+  const signals = [];
+  const answer = (response) => async (_url, options) => {
+    signals.push(options.signal);
+    return response;
+  };
+  const ok = { ok: true, arrayBuffer: async () => new TextEncoder().encode('abc').buffer };
+  assert.equal((await download(url, answer(ok))).toString(), 'abc');
+  await assert.rejects(download(url, answer({ ok: false, status: 503 })), /a\.zip answered 503\./);
+  const timedOut = async () => {
+    throw new DOMException('timed out', 'TimeoutError');
+  };
+  await assert.rejects(download(url, timedOut), /a\.zip didn't finish within \d+ seconds\./);
+  assert.ok(signals.length === 2 && signals.every((signal) => signal instanceof AbortSignal));
+});

@@ -54,12 +54,10 @@ jobs:
       - name: Lint the workflows
         working-directory: .github/actionlint
         run: go tool actionlint
-      # The assembler that builds the ROMs (the project's ADR-1001).
+      # The assembler that builds the ROMs (the project's ADR-1001), at the version tools/roms-build.mjs pins:
+      # tools/tass-install.mjs installs Ubuntu's package of that version.
       - name: Install 64tass
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq 64tass
-          64tass --version
+        run: node tools/tass-install.mjs --install
       - name: Build
         run: |
           ./build/build.ps1
@@ -81,3 +79,22 @@ jobs:
           persist-credentials: false
       - name: Check the Markdown links
         run: node .template/check-markdown.mjs
+
+  # Builds the pinned 64tass from its source release, as node tools/tass-install.mjs --install does where Ubuntu's
+  # archive offers no package of that version, such as on Ubuntu 24.04 or macOS, so that path is tested on every pull
+  # request. It holds no permission beyond the workflow's contents: read.
+  tass-source:
+    name: 64tass from source
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Build 64tass from source
+        run: |
+          node tools/tass-install.mjs --install --from-source
+          node tools/tass-install.mjs

@@ -2,13 +2,15 @@
 // SPDX-License-Identifier: MIT
 
 // Tests, on the files' text, that every place that builds the ROMs installs 64tass, the one outside build tool
-// (ADR-1001): CI's build-and-test job, the build job of release-roms.yml and the Copilot cloud agent's setup steps
-// run the same step on their Ubuntu runner, and the dev container's image installs it from the same archive as it
-// is built, so ./build/build.ps1 runs in each without a step by hand.
+// (ADR-1001), at the version tools/roms-build.mjs pins: CI's build-and-test job, the build job of release-roms.yml and
+// the Copilot cloud agent's setup steps run tools/tass-install.mjs in the same step on their Ubuntu runner, CI builds
+// it from its source release in a job of its own, and the dev container's image installs Ubuntu's package of it as
+// it is built, so ./build/build.ps1 runs in each without a step by hand.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { TASS } from './roms-build.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const count = (text, part) => text.split(part).length - 1;
@@ -16,10 +18,7 @@ const count = (text, part) => text.split(part).length - 1;
 // The step as ci.yml writes it.
 const step = [
   '      - name: Install 64tass',
-  '        run: |',
-  '          sudo apt-get update -qq',
-  '          sudo apt-get install -y -qq 64tass',
-  '          64tass --version',
+  '        run: node tools/tass-install.mjs --install',
 ];
 
 test('CI and the release build install 64tass with the same step', () => {
@@ -27,26 +26,52 @@ test('CI and the release build install 64tass with the same step', () => {
     const workflow = read(path);
     assert.ok(workflow.includes(`\n${step.join('\n')}\n`), path);
     assert.equal(count(workflow, '- name: Install 64tass'), 1, path);
+    assert.doesNotMatch(workflow, /apt-get install/, path);
   }
 });
 
 test('the Copilot setup steps install 64tass with that step, in the shell they name', () => {
   const workflow = read('.github/workflows/copilot-setup-steps.yml');
-  const named = [step[0], '        shell: bash', ...step.slice(1)];
+  const named = [step[0], '        shell: bash', step[1]];
   assert.ok(workflow.includes(`\n${named.join('\n')}\n`));
   assert.equal(count(workflow, '- name: Install 64tass'), 1);
+  assert.doesNotMatch(workflow, /apt-get install/);
+  // Its push and pull_request triggers name each file of the repository the step runs.
+  for (const path of ['tools/roms-build.mjs', 'tools/tass-install.mjs']) {
+    assert.equal(count(workflow, `\n      - ${path}\n`), 2, path);
+  }
 });
 
-test('the dev container image installs 64tass after its pinned base image', () => {
+test('CI builds the pinned 64tass from its source release in a job of its own', () => {
+  const workflow = read('.github/workflows/ci.yml');
+  assert.equal(count(workflow, '\n  tass-source:\n'), 1);
+  const job = workflow.slice(workflow.indexOf('\n  tass-source:\n'));
+  const run = [
+    '        run: |',
+    '          node tools/tass-install.mjs --install --from-source',
+    '          node tools/tass-install.mjs',
+  ];
+  assert.ok(job.includes(`\n${run.join('\n')}\n`));
+  assert.match(job, /\n {10}persist-credentials: false\n/);
+  assert.doesNotMatch(job, /permissions:|github\.token|secrets\./);
+});
+
+test('the docs that name a 64tass version name the one TASS pins', () => {
+  for (const path of ['README.md', 'CONTRIBUTING.md', 'AGENTS.md']) {
+    assert.deepEqual([...new Set(read(path).match(/\b1\.\d+\.\d{4}\b/g))], [TASS.version], path);
+  }
+});
+
+test('the dev container image installs the pinned 64tass after its pinned base image', () => {
   const dockerfile = read('.devcontainer/Dockerfile');
   const run = [
     'RUN apt-get update \\',
     '    && export DEBIAN_FRONTEND=noninteractive \\',
-    '    && apt-get install -y --no-install-recommends 64tass \\',
+    `    && apt-get install -y --no-install-recommends 64tass=${TASS.ubuntu} \\`,
     '    && 64tass --version \\',
     '    && rm -rf /var/lib/apt/lists/*',
   ];
   assert.equal(count(dockerfile, '\nFROM '), 1);
-  assert.match(dockerfile, /^FROM mcr\.microsoft\.com\/devcontainers\/base:noble@sha256:[0-9a-f]{64}$/m);
+  assert.match(dockerfile, /^FROM mcr\.microsoft\.com\/devcontainers\/base:resolute@sha256:[0-9a-f]{64}$/m);
   assert.ok(dockerfile.endsWith(`\n${run.join('\n')}\n`));
 });

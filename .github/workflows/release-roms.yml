@@ -101,10 +101,7 @@ jobs:
         with:
           node-version-file: .node-version
       - name: Install 64tass
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq 64tass
-          64tass --version
+        run: node tools/tass-install.mjs --install
       - name: Build and test
         run: |
           ./build/build.ps1
