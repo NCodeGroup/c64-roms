@@ -81,8 +81,11 @@ export async function download(url, fetchUrl = fetch) {
   }
 }
 
-// Builds the source release into the file `dest`: downloads it, checks its SHA-256, unzips it and runs make.
-export async function buildFromSource(dest, { env = process.env, has = onPath, fetchFile = download, run } = {}) {
+// Builds the source release into the file `dest`: downloads it, checks its SHA-256, unzips it and runs make. `sha256`
+// is the hash the download must have, TASS's, and only the tests give another.
+export async function buildFromSource(dest, {
+  env = process.env, has = onPath, fetchFile = download, run, sha256 = TASS.sha256,
+} = {}) {
   for (const tool of ['cc', 'make', 'unzip']) {
     if (!has(tool, env)) {
       throw new Error(`Building 64tass ${TASS.version} needs ${tool} on PATH: install it, or ${MANUAL}.`);
@@ -91,9 +94,9 @@ export async function buildFromSource(dest, { env = process.env, has = onPath, f
   const work = mkdtempSync(join(tmpdir(), 'tass-install-'));
   try {
     const bytes = await fetchFile(TASS.source);
-    const sha256 = createHash('sha256').update(bytes).digest('hex');
-    if (sha256 !== TASS.sha256) {
-      throw new Error(`${TASS.source} has the SHA-256 ${sha256}, not ${TASS.sha256}: nothing was built.`);
+    const actual = createHash('sha256').update(bytes).digest('hex');
+    if (actual !== sha256) {
+      throw new Error(`${TASS.source} has the SHA-256 ${actual}, not ${sha256}: nothing was built.`);
     }
     const zip = join(work, 'source.zip');
     writeFileSync(zip, bytes);

@@ -5,12 +5,18 @@
 // a network or a privilege: what it runs on each platform, and that it installs nothing unless --install asks.
 
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import {
+  existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { TASS, tassCachePath } from './roms-build.mjs';
-import { aptCommands, aptOffers, buildFromSource, main, readyTass } from './tass-install.mjs';
+import { aptCommands, aptOffers, buildFromSource, download, main, readyTass } from './tass-install.mjs';
+
+// The work folders of buildFromSource and of these tests that are in the temporary folder now.
+const leftovers = () => readdirSync(tmpdir()).filter((name) => name.startsWith('tass-install-'));
 
 const madison = (version) =>
   ` 64tass | ${version} | http://archive.ubuntu.com/ubuntu resolute/universe amd64 Packages\n`;
@@ -164,10 +170,78 @@ test('buildFromSource names a missing build tool and refuses a download with ano
     await assert.rejects(buildFromSource(dest, { has: (name) => name !== 'make', run: () => {} }),
       /needs make on PATH: install it, or get 64tass/);
     const ran = [];
+    const before = leftovers();
     await assert.rejects(buildFromSource(dest, { has: () => true, fetchFile: async () => Buffer.from('not a zip'),
       run: (args) => ran.push(args) }), /has the SHA-256 [0-9a-f]{64}, not [0-9a-f]{64}: nothing was built/);
     assert.deepEqual(ran, []);
+    assert.equal(existsSync(dest), false);
+    assert.deepEqual(leftovers(), before);
   } finally {
     rmSync(join(dest, '..'), { recursive: true, force: true });
   }
+});
+
+// Stand-ins for the download, unzip and make: unzip makes the source folder, and make writes the 64tass there unless
+// `nothing`. `options.sha256` is the hash of the bytes the stand-in download gives.
+function sourceBuild({ nothing = false } = {}) {
+  const bytes = Buffer.from('a source release');
+  const ran = [];
+  const run = (args) => {
+    ran.push(args[0]);
+    if (args[0] === 'unzip') {
+      mkdirSync(join(args[4], `64tass-${TASS.version}-src`));
+    } else if (!nothing) {
+      writeFileSync(join(args[2], '64tass'), 'the built 64tass');
+    }
+  };
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  return { ran, options: { has: () => true, fetchFile: async () => bytes, run, sha256 } };
+}
+
+test('buildFromSource copies the 64tass make built to dest and removes its work folder', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tass-install-test-'));
+  const dest = join(dir, 'cache', '64tass');
+  const before = leftovers();
+  try {
+    const { ran, options } = sourceBuild();
+    await buildFromSource(dest, options);
+    assert.deepEqual(ran, ['unzip', 'make']);
+    assert.equal(readFileSync(dest, 'utf8'), 'the built 64tass');
+    assert.ok(statSync(dest).mode & 0o100);
+    assert.deepEqual(leftovers(), before);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('buildFromSource leaves nothing at dest when make wrote no 64tass or the download fails', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tass-install-test-'));
+  const dest = join(dir, 'cache', '64tass');
+  const before = leftovers();
+  try {
+    await assert.rejects(buildFromSource(dest, sourceBuild({ nothing: true }).options), /make wrote no .*64tass/);
+    const failing = { has: () => true, run: () => {}, fetchFile: async () => { throw new Error('no network'); } };
+    await assert.rejects(buildFromSource(dest, failing), /no network/);
+    assert.equal(existsSync(dest), false);
+    assert.deepEqual(leftovers(), before);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('download gives the bytes, and names a failed status or a timeout', async () => {
+  const url = 'https://example.test/a.zip';
+  const signals = [];
+  const answer = (response) => async (_url, options) => {
+    signals.push(options.signal);
+    return response;
+  };
+  const ok = { ok: true, arrayBuffer: async () => new TextEncoder().encode('abc').buffer };
+  assert.equal((await download(url, answer(ok))).toString(), 'abc');
+  await assert.rejects(download(url, answer({ ok: false, status: 503 })), /a\.zip answered 503\./);
+  const timedOut = async () => {
+    throw new DOMException('timed out', 'TimeoutError');
+  };
+  await assert.rejects(download(url, timedOut), /a\.zip didn't finish within \d+ seconds\./);
+  assert.ok(signals.length === 2 && signals.every((signal) => signal instanceof AbortSignal));
 });
