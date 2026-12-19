@@ -4,8 +4,8 @@
 // Tests BASIC's error messages (docs/designs/own-roms/basic.md, section "Errors") on the test machine.
 
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 import { booted, screenRows } from './c64sim/rig.mjs';
+import { romTest as test } from './test-needs.mjs';
 
 const CASES = [
   ['X', '?SYNTAX  ERROR'],

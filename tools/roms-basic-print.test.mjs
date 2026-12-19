@@ -5,8 +5,8 @@
 // Functions That Differ") on the test machine.
 
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 import { booted, screenRows, typedRows } from './c64sim/rig.mjs';
+import { romTest as test } from './test-needs.mjs';
 
 const STATEMENTS = [
   ['PRINT 2+3', [' 5'], 9],

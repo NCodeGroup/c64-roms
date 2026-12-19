@@ -5,11 +5,11 @@
 // the test machine: `read_sector` is called in the drive's own CPU, on a disk made from the sample disk.
 
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 import { sectorsOnTrack } from './d64-write.mjs';
 import { decodeGcr, diskFromD64, encodeGcr } from './c64sim/gcr.mjs';
 import { callDrive, dosLabel, machine } from './c64sim/rig.mjs';
 import { sampleDisk } from './c64sim/sample-disk.mjs';
+import { romTest as test } from './test-needs.mjs';
 
 const image = sampleDisk();
 const BUFFER = 0x0500;

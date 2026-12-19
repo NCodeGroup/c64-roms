@@ -5,8 +5,8 @@
 // machine: each case types a short program and checks what it prints.
 
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 import { booted, direct, program } from './c64sim/rig.mjs';
+import { romTest as test } from './test-needs.mjs';
 
 const screenRows = (m) => m.screenText().split('\n');
 
