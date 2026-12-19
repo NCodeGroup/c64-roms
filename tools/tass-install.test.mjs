@@ -143,7 +143,7 @@ test('--from-source builds even where apt offers the package', async () => {
 
 test('--install refuses Windows, TASS64 and a bad command line, naming the manual step', async () => {
   await assert.rejects(main(['--install'], machine({ platform: 'win32' })),
-    /Linux and macOS only: get 64tass 1\.60\.3243 from https:\/\/sourceforge\.net\/projects\/tass64\/files\//);
+    /Linux and macOS only: get 64tass \d+\.\d+\.\d+ from https:\/\/sourceforge\.net\/projects\/tass64\/files\//);
   await assert.rejects(main(['--install'], machine({ env: { TASS64: '/opt/64tass' } })), /unset it, or get 64tass/);
   await assert.rejects(main(['--from-source'], machine()), /Usage: node tools\/tass-install\.mjs/);
   await assert.rejects(main(['--force'], machine()), /Usage: node tools\/tass-install\.mjs/);

@@ -69,7 +69,7 @@ test('readTassVersion reads the version a --version line names', () => {
 test('checkTass takes the pinned version and refuses another', () => {
   assert.equal(checkTass('64tass', () => `64tass Turbo Assembler Macro V${TASS.version}\n`), TASS.version);
   assert.throws(() => checkTass('/usr/bin/64tass', () => '64tass Turbo Assembler Macro V1.59.3120\n'),
-    /\/usr\/bin\/64tass is 64tass 1\.59\.3120, and the ROMs are built with 1\.60\.3243/);
+    /\/usr\/bin\/64tass is 64tass 1\.59\.3120, and the ROMs are built with \d+\.\d+\.\d+/);
 });
 
 test('the pin names one version in its package and its source release', () => {

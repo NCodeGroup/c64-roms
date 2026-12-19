@@ -56,6 +56,12 @@ test('CI builds the pinned 64tass from its source release in a job of its own', 
   assert.doesNotMatch(job, /permissions:|github\.token|secrets\./);
 });
 
+test('the docs that name a 64tass version name the one TASS pins', () => {
+  for (const path of ['README.md', 'CONTRIBUTING.md', 'AGENTS.md']) {
+    assert.deepEqual([...new Set(read(path).match(/\b1\.\d+\.\d{4}\b/g))], [TASS.version], path);
+  }
+});
+
 test('the dev container image installs the pinned 64tass after its pinned base image', () => {
   const dockerfile = read('.devcontainer/Dockerfile');
   const run = [
