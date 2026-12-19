@@ -15,6 +15,17 @@ import { findTass, readLabels } from './roms-build.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
+// Lines where Microsoft's source gives a number a radix of its own in its octal pages: the port reads each once, as
+// Microsoft's assembler does, so roms/basic/basic.asm holds them as the port writes them.
+const OWN_RADIX_LINES = [
+  'FADD1   #CMPI 256-7 ;FOR SPEED AND NECESSITY.  GETS',
+  '        #LDXI 256-3-ADDPRC ;SETUP PROCEDURE.',
+  '        #LDAI 255 ;ASSUME NEGATIVE.',
+  '        #CMPI 256-7',
+  '        #LDAI 256-3*ADDPRC-6',
+  '        #ADCI 255 ;NUMBER OF PLACES BEFORE DECIMAL POINT.',
+];
+
 test('a symbol keeps six upper-case characters and 64tass-safe punctuation', () => {
   assert.equal(ident('Foobarbaz'), 'FOOBAR');
   assert.equal(ident('A$B'), 'AS_B');
@@ -63,14 +74,7 @@ test('the whole source ports without warnings and assembles to 8455 bytes', () =
   assert.deepEqual(result.warnings, []);
 
   const lines = result.text.split('\n');
-  for (const line of [
-    'FADD1   #CMPI 256-7 ;FOR SPEED AND NECESSITY.  GETS',
-    '        #LDXI 256-3-ADDPRC ;SETUP PROCEDURE.',
-    '        #LDAI 255 ;ASSUME NEGATIVE.',
-    '        #CMPI 256-7',
-    '        #LDAI 256-3*ADDPRC-6',
-    '        #ADCI 255 ;NUMBER OF PLACES BEFORE DECIMAL POINT.',
-  ]) {
+  for (const line of OWN_RADIX_LINES) {
     assert.equal(lines.filter((l) => l === line).length, 1, line);
   }
   assert.doesNotMatch(result.text, /174-/);
@@ -103,4 +107,15 @@ test('a REPEAT that is not "count,<instruction>" is a warning that names its lin
   assert.ok(lines.includes('; ?? \tREPEAT\t4'));
   assert.ok(lines.includes('        .rept 2'));
   assert.ok(lines.includes('        nop'));
+});
+
+test('roms/basic/ holds the port lines with no correction by hand', () => {
+  for (const file of ['roms/basic/basic.asm', 'roms/basic/tail.asm']) {
+    const lines = readFileSync(join(root, file), 'utf8').split('\n');
+    assert.deepEqual(lines.filter((line) => line.startsWith('; PORT:')), [], file);
+  }
+  const basic = readFileSync(join(root, 'roms/basic/basic.asm'), 'utf8').split('\n');
+  for (const line of OWN_RADIX_LINES) {
+    assert.equal(basic.filter((l) => l === line).length, 1, line);
+  }
 });
