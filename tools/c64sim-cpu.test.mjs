@@ -1,10 +1,13 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: MIT
 
-// Tests the test machine's 6502 (tools/c64sim/cpu6502.mjs) on small programs given as byte arrays.
+// Tests the test machine's 6502 (tools/c64sim/cpu6502.mjs) on small programs given as byte arrays, and on the tests
+// vendored from SingleStepTests in vendor/65x02/6502.jsonl.
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { isDeepStrictEqual } from 'node:util';
 import { Cpu6502, OPCODES } from './c64sim/cpu6502.mjs';
 
 const START = 0x0200;
@@ -490,4 +493,61 @@ test('a loop of repeated addition gives 13 times 11 and takes the cycles counted
   assert.equal(cpu.a, 143);
   assert.equal(cpu.x, 0);
   assert.equal(cpu.cycles, 120);
+});
+
+test('the 6502 passes the 25 tests of each documented opcode vendored from SingleStepTests', () => {
+  // Each line of vendor/65x02/6502.jsonl is one test of one instruction: the registers and the memory before and
+  // after it, and its bus cycles (vendor/65x02/README.md). Cpu6502 runs an instruction at once, so the test compares
+  // the number of cycles, not each one, and checks that the instruction touches only the memory the test lists.
+  // Bits 4 and 5 of p are no flags: Cpu6502 keeps neither, so the comparison leaves them out.
+  const lines = readFileSync(new URL('../vendor/65x02/6502.jsonl', import.meta.url), 'utf8').trimEnd().split('\n');
+  const counts = new Map();
+  const failures = [];
+  for (const line of lines) {
+    const { name, initial, final, cycles } = JSON.parse(line);
+    const mem = new Uint8Array(0x10000);
+    const listed = new Set(final.ram.map(([address]) => address));
+    for (const [address, value] of initial.ram) {
+      mem[address] = value;
+      listed.add(address);
+    }
+    const touched = [];
+    const cpu = new Cpu6502({
+      read: (address) => {
+        touched.push(address);
+        return mem[address];
+      },
+      write: (address, value) => {
+        touched.push(address);
+        mem[address] = value;
+      },
+    });
+    cpu.pc = initial.pc;
+    cpu.sp = initial.s;
+    cpu.a = initial.a;
+    cpu.x = initial.x;
+    cpu.y = initial.y;
+    cpu.setFlags(initial.p);
+    const opcode = mem[initial.pc];
+    counts.set(opcode, (counts.get(opcode) ?? 0) + 1);
+    const taken = cpu.step();
+    const got = {
+      pc: cpu.pc, s: cpu.sp, a: cpu.a, x: cpu.x, y: cpu.y, p: cpu.flags(false) & 0xcf, cycles: taken,
+      ram: final.ram.map(([address]) => [address, mem[address]]),
+      unlisted: touched.filter((address) => !listed.has(address)),
+    };
+    const want = {
+      pc: final.pc, s: final.s, a: final.a, x: final.x, y: final.y, p: final.p & 0xcf, cycles: cycles.length,
+      ram: final.ram,
+      unlisted: [],
+    };
+    if (!isDeepStrictEqual(got, want)) failures.push({ name, got, want });
+  }
+  assert.equal(lines.length, 3775);
+  assert.equal(counts.size, 151);
+  for (const [opcode, count] of counts) {
+    assert.ok(OPCODES[opcode], `$${opcode.toString(16)} is a documented opcode`);
+    assert.equal(count, 25, `$${opcode.toString(16)} has 25 tests`);
+  }
+  assert.equal(failures.length, 0, `${failures.length} tests fail, the first: ${JSON.stringify(failures[0])}`);
 });
