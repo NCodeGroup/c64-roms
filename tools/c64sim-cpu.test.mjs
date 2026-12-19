@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
 import { Cpu6502, OPCODES } from './c64sim/cpu6502.mjs';
+import { TESTS_PER_OPCODE } from './vendor-65x02.mjs';
 
 const START = 0x0200;
 
@@ -495,7 +496,7 @@ test('a loop of repeated addition gives 13 times 11 and takes the cycles counted
   assert.equal(cpu.cycles, 120);
 });
 
-test('the 6502 passes the 25 tests of each documented opcode vendored from SingleStepTests', () => {
+test(`the 6502 passes the ${TESTS_PER_OPCODE} tests of each documented opcode vendored from SingleStepTests`, () => {
   // Each line of vendor/65x02/6502.jsonl is one test of one instruction: the registers and the memory before and
   // after it, and its bus cycles (vendor/65x02/README.md). Cpu6502 runs an instruction at once, so the test compares
   // the number of cycles, not each one, and checks that the instruction touches only the memory the test lists.
@@ -543,11 +544,13 @@ test('the 6502 passes the 25 tests of each documented opcode vendored from Singl
     };
     if (!isDeepStrictEqual(got, want)) failures.push({ name, got, want });
   }
-  assert.equal(lines.length, 3775);
-  assert.equal(counts.size, 151);
+  const documented = OPCODES.filter(Boolean).length;
+  assert.equal(lines.length, documented * TESTS_PER_OPCODE,
+    `the file holds ${TESTS_PER_OPCODE} tests for each of the ${documented} documented opcodes`);
+  assert.equal(counts.size, documented, `the file holds tests of each of the ${documented} documented opcodes`);
   for (const [opcode, count] of counts) {
     assert.ok(OPCODES[opcode], `$${opcode.toString(16)} is a documented opcode`);
-    assert.equal(count, 25, `$${opcode.toString(16)} has 25 tests`);
+    assert.equal(count, TESTS_PER_OPCODE, `$${opcode.toString(16)} has ${TESTS_PER_OPCODE} tests`);
   }
   assert.equal(failures.length, 0, `${failures.length} tests fail, the first: ${JSON.stringify(failures[0])}`);
 });
