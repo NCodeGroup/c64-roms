@@ -5,8 +5,9 @@
 //
 //   node tools/release-publish.mjs find
 //     Prints which version tag the run publishes, and adds tag=<tag> to the file GITHUB_OUTPUT names; with no tag to
-//     publish it adds nothing. The environment gives EVENT, INPUT_TAG, RUN_ID, HEAD_SHA and REPO. A tag named by hand
-//     is published only when its commit is on the default branch.
+//     publish it adds nothing. The environment gives EVENT, INPUT_TAG, DRY_RUN, RUN_ID, HEAD_SHA and REPO. A tag named
+//     by hand is published only when its commit is on the default branch. DRY_RUN=true, for a run started by hand
+//     that builds and tests its tag and publishes nothing, names the tag also when its release is published.
 //   node tools/release-publish.mjs publish <folder> <notes file>
 //     Drafts the release of the tag TAG names in the repository REPO names, attaches the folder's files and
 //     publishes it. The folder must hold exactly a release's files, and its SHA256SUMS must match them.
@@ -55,9 +56,10 @@ function getOrNull(gh, path) {
 
 /**
  * The version tag a run of the workflow publishes, as { tag, message }; `tag` is '' when there is nothing to
- * publish, and `message` says why. `gh` runs gh with an array of arguments and returns what it printed.
+ * publish, and `message` says why. `dryRun` is true for a run started by hand that builds and tests its tag and
+ * publishes nothing. `gh` runs gh with an array of arguments and returns what it printed.
  */
-export function findTag({ event, inputTag, runId, headSha, repo }, gh = runGh) {
+export function findTag({ event, inputTag, dryRun = false, runId, headSha, repo }, gh = runGh) {
   let tag;
   if (event === 'workflow_dispatch') {
     if (!VERSION_TAG.test(inputTag ?? '')) throw new Error(`'${inputTag}' isn't a version tag.`);
@@ -73,6 +75,8 @@ export function findTag({ event, inputTag, runId, headSha, repo }, gh = runGh) {
       throw new Error(`The tag ${inputTag} isn't on ${branch}: ${compared.total_commits} of its commits aren't.`);
     }
     tag = inputTag;
+    // A dry run publishes nothing, so a release that is published already doesn't stop it.
+    if (dryRun) return { tag, message: `Dry run of ${tag}: the run builds and tests it and publishes nothing.` };
   } else {
     const jobs = pages(gh, `repos/${repo}/actions/runs/${runId}/jobs?per_page=100`).flatMap((page) => page.jobs);
     const conclusion = jobs.find((job) => job.name === TAG_JOB)?.conclusion ?? 'no such job';
@@ -133,7 +137,8 @@ function main(argv, env) {
   const [command, ...rest] = argv;
   if (command === 'find' && rest.length === 0) {
     const { tag, message } = findTag({
-      event: env.EVENT, inputTag: env.INPUT_TAG, runId: env.RUN_ID, headSha: env.HEAD_SHA, repo: env.REPO,
+      event: env.EVENT, inputTag: env.INPUT_TAG, dryRun: env.DRY_RUN === 'true', runId: env.RUN_ID,
+      headSha: env.HEAD_SHA, repo: env.REPO,
     });
     console.log(message);
     if (tag && env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `tag=${tag}\n`);

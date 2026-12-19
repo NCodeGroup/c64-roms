@@ -25,6 +25,19 @@ updates:
       github-actions-security:
         applies-to: security-updates
         patterns: ["*"]
+  # actionlint, which CI's build-and-test job runs on every workflow, pinned by the tool directive and the require
+  # line of .github/actionlint/go.mod. Go marks a tool's module indirect, and Dependabot takes an indirect module
+  # only when an allow entry's dependency-type is all, so this entry allows actionlint alone, at any type; each
+  # other module there moves as the new actionlint's go.mod requires.
+  - package-ecosystem: gomod
+    directory: /.github/actionlint
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    allow:
+      - dependency-name: github.com/rhysd/actionlint
+        dependency-type: all
   # The dev container's image, a tag and digest in .devcontainer/Dockerfile (the template's ADR-0062); a new major is a
   # planned migration, as a new .NET SDK major is.
   - package-ecosystem: docker

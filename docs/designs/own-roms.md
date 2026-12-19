@@ -108,6 +108,12 @@ release, and it runs no build: it drafts the GitHub release, attaches the files 
 `tools/release-publish.mjs` holds what the first and third jobs decide, and its tests run it with a stand-in for
 `gh`. The repository's releases are immutable, so the files are attached while the release is a draft.
 
+Run workflow with the `dry-run` input builds and tests a tag and publishes nothing: the second job's artifact,
+`release`, holds the seven files and the notes, and the third job is skipped, so the workflow as the default
+branch has it can be tried on a tag, also one whose release is published, before a release depends on it.
+`release-roms.yml` runs only after a run of `tag-release.yml` or by hand, so CI's `build-and-test` job lints every
+workflow with actionlint, at the version `.github/actionlint/go.mod` pins and Dependabot moves, on each pull request.
+
 A project that ships the ROMs downloads the files of one tag, pins each by the SHA-256 that release's `SHA256SUMS`
 gives, and ships `NOTICE.md` and `LICENSE.txt` with them.
 
