@@ -66,7 +66,7 @@ written for, plays on them in vc64web; that is how they have been tried so far.
 
 ## Development
 
-The quickest way to start is the dev container: open the repository in a GitHub Codespace, or in VS Code with the Dev Containers extension, and [.devcontainer/devcontainer.json](.devcontainer/devcontainer.json) installs PowerShell 7, Node.js and 64tass, the assembler the build needs, so the commands below run as they are. [CONTRIBUTING.md](CONTRIBUTING.md#prerequisites) says what to install without the container.
+The quickest way to start is the dev container: open the repository in a GitHub Codespace, or in VS Code with the Dev Containers extension, and [.devcontainer/devcontainer.json](.devcontainer/devcontainer.json) and its [Dockerfile](.devcontainer/Dockerfile) install PowerShell 7, Node.js and 64tass, the assembler the build needs, so the commands below run as they are. [CONTRIBUTING.md](CONTRIBUTING.md#prerequisites) says what to install without the container.
 
 Run from the repository root in PowerShell 7.6 or later:
 
