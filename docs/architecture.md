@@ -65,6 +65,10 @@ CI, `.github/workflows/ci.yml`, runs on every pull request and every push to the
 job builds the pinned 64tass from its source release, as `tools/tass-install.mjs` does where Ubuntu's archive
 offers no package of that version; its Markdown checks job checks every relative link.
 
+A Claude Code cloud session installs the pinned 64tass at its start: `.claude/hooks/session-start.sh` runs
+`.claude/hooks/ensure-tass.sh`, which runs `tools/tass-install.mjs --install`, so the environment's setup script needs
+no step for a tool only this repository uses.
+
 `AGENTS.md`'s Landing section says `release: tag`: once a pull request whose description has a `Release:` line
 merges, `.github/workflows/tag-release.yml` runs CI on the merge commit and tags it with that version
 ([ADR-0016](decisions/project-template/0016-releases-are-tagged-and-published-when-their-pull-request-merges.md)).
