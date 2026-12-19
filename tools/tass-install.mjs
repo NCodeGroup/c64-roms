@@ -20,7 +20,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, win32 } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { checkTass, findOnPath, findTass, TASS, tassCachePath } from './roms-build.mjs';
 
@@ -110,6 +110,42 @@ export async function buildFromSource(dest, {
     mkdirSync(dirname(dest), { recursive: true });
     copyFileSync(built, dest);
     chmodSync(dest, 0o755);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+// Windows' own tar, bsdtar, which reads a zip: Windows 10 and later ship it in System32. A tar found on PATH may be
+// Git's GNU tar, which reads no zip.
+export function systemTar(env = process.env) {
+  return win32.join(env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
+}
+
+// Installs the Windows build into the file `dest`: downloads its zip, checks its SHA-256 and extracts its 64tass.exe
+// with `tar`. `sha256` is the hash the download must have, TASS's, and `tar` is Windows' own: only the tests give
+// others.
+export async function installBinary(dest, {
+  fetchFile = download, run, sha256 = TASS.windowsSha256, tar = systemTar(),
+} = {}) {
+  if (!existsSync(tar)) {
+    throw new Error(`Installing 64tass ${TASS.version} needs ${tar}, which Windows 10 and later ship: ${MANUAL}.`);
+  }
+  const work = mkdtempSync(join(tmpdir(), 'tass-install-'));
+  try {
+    const bytes = await fetchFile(TASS.windows);
+    const actual = createHash('sha256').update(bytes).digest('hex');
+    if (actual !== sha256) {
+      throw new Error(`${TASS.windows} has the SHA-256 ${actual}, not ${sha256}: nothing was installed.`);
+    }
+    const zip = join(work, 'windows.zip');
+    writeFileSync(zip, bytes);
+    run([tar, '-xf', zip, '-C', work, `64tass-${TASS.version}/64tass.exe`]);
+    const extracted = join(work, `64tass-${TASS.version}`, '64tass.exe');
+    if (!existsSync(extracted)) {
+      throw new Error(`tar extracted no ${extracted}: ${MANUAL}.`);
+    }
+    mkdirSync(dirname(dest), { recursive: true });
+    copyFileSync(extracted, dest);
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

@@ -5,6 +5,7 @@
 // a network or a privilege: what it runs on each platform, and that it installs nothing unless --install asks.
 
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync,
@@ -13,7 +14,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { TASS, tassCachePath } from './roms-build.mjs';
-import { aptCommands, aptOffers, buildFromSource, download, main, readyTass } from './tass-install.mjs';
+import {
+  aptCommands, aptOffers, buildFromSource, download, installBinary, main, readyTass, systemTar,
+} from './tass-install.mjs';
 
 // The work folders of buildFromSource and of these tests that are in the temporary folder now.
 const leftovers = () => readdirSync(tmpdir()).filter((name) => name.startsWith('tass-install-'));
@@ -246,4 +249,106 @@ test('download gives the bytes, and names a failed status or a timeout', async (
   };
   await assert.rejects(download(url, timedOut), /a\.zip didn't finish within \d+ seconds\./);
   assert.ok(signals.length === 2 && signals.every((signal) => signal instanceof AbortSignal));
+});
+
+test('systemTar names the tar.exe in Windows\' System32 folder', () => {
+  assert.equal(systemTar({ SystemRoot: 'D:\\Windows' }), 'D:\\Windows\\System32\\tar.exe');
+  assert.equal(systemTar({}), 'C:\\Windows\\System32\\tar.exe');
+});
+
+// Stand-ins for the Windows build's download and for Windows' tar: tar makes the release's folder in the folder -C
+// names and writes 64tass.exe there unless `nothing`. `options.tar` is an empty file in `dir` that stands in for
+// tar.exe, and `options.sha256` is the hash of the bytes the stand-in download gives.
+function binaryInstall(dir, { nothing = false } = {}) {
+  const bytes = Buffer.from('a Windows build');
+  const tar = join(dir, 'tar.exe');
+  writeFileSync(tar, '');
+  const ran = [];
+  const run = (args) => {
+    ran.push(args);
+    const folder = join(args[4], `64tass-${TASS.version}`);
+    mkdirSync(folder);
+    if (!nothing) {
+      writeFileSync(join(folder, '64tass.exe'), 'the Windows 64tass');
+    }
+  };
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  return { ran, options: { fetchFile: async () => bytes, run, sha256, tar } };
+}
+
+test('installBinary extracts 64tass.exe with tar to dest and removes its work folder', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tass-install-test-'));
+  const dest = join(dir, 'cache', '64tass.exe');
+  const before = leftovers();
+  try {
+    const { ran, options } = binaryInstall(dir);
+    await installBinary(dest, options);
+    assert.equal(ran.length, 1);
+    const [tar, extract, zip, into, folder, member] = ran[0];
+    assert.deepEqual([tar, extract, into, member], [options.tar, '-xf', '-C', `64tass-${TASS.version}/64tass.exe`]);
+    assert.equal(zip, join(folder, 'windows.zip'));
+    assert.equal(readFileSync(dest, 'utf8'), 'the Windows 64tass');
+    assert.deepEqual(leftovers(), before);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('installBinary leaves nothing at dest on another SHA-256, an empty extract or a failed download', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tass-install-test-'));
+  const dest = join(dir, 'cache', '64tass.exe');
+  const before = leftovers();
+  try {
+    const other = binaryInstall(dir);
+    await assert.rejects(installBinary(dest, { ...other.options, fetchFile: async () => Buffer.from('not a zip') }),
+      /has the SHA-256 [0-9a-f]{64}, not [0-9a-f]{64}: nothing was installed/);
+    assert.deepEqual(other.ran, []);
+    await assert.rejects(installBinary(dest, binaryInstall(dir, { nothing: true }).options),
+      /tar extracted no .*64tass\.exe/);
+    const failing = { ...binaryInstall(dir).options, fetchFile: async () => { throw new Error('no network'); } };
+    await assert.rejects(installBinary(dest, failing), /no network/);
+    assert.equal(existsSync(dest), false);
+    assert.deepEqual(leftovers(), before);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('installBinary names a missing tar and downloads nothing', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tass-install-test-'));
+  try {
+    let fetched = false;
+    const fetchFile = async () => {
+      fetched = true;
+      return Buffer.from('');
+    };
+    const options = { ...binaryInstall(dir).options, tar: join(dir, 'no-tar.exe'), fetchFile };
+    await assert.rejects(installBinary(join(dir, '64tass.exe'), options),
+      /needs .*no-tar\.exe, which Windows 10 and later ship: get 64tass/);
+    assert.equal(fetched, false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// On Windows, the real tar.exe extracts 64tass.exe from a zip it made, so the arguments installBinary gives it are the
+// ones bsdtar takes; elsewhere there is no Windows tar to run.
+test('installBinary extracts with Windows\' own tar', { skip: process.platform !== 'win32' }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tass-install-test-'));
+  try {
+    const release = join(dir, 'release');
+    mkdirSync(join(release, `64tass-${TASS.version}`), { recursive: true });
+    writeFileSync(join(release, `64tass-${TASS.version}`, '64tass.exe'), 'the Windows 64tass');
+    writeFileSync(join(release, `64tass-${TASS.version}`, 'README'), 'not extracted');
+    const zip = join(dir, 'made.zip');
+    execFileSync(systemTar(), ['-a', '-cf', zip, '-C', release, `64tass-${TASS.version}`]);
+    const bytes = readFileSync(zip);
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    const dest = join(dir, 'cache', '64tass.exe');
+    const run = (args) => execFileSync(args[0], args.slice(1));
+    await installBinary(dest, { fetchFile: async () => bytes, run, sha256 });
+    assert.equal(readFileSync(dest, 'utf8'), 'the Windows 64tass');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
