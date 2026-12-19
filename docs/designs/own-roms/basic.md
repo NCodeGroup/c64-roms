@@ -203,7 +203,7 @@ value is 99,999,999.9 or more, adding one half and taking the whole part. `MUL10
 time, so the ninth digit can be one away from the nearest. `ATN(1)*4` is π rounded to 32 bits, the bytes
 `$82 $49 $0F $DA $A2`, and `PRINT ATN(1)*4` shows ` 3.14159266`: seven of its eight roundings go up. The constant π
 (`$FF`) is one unit lower, `$82 $49 $0F $DA $A1`, and shows ` 3.14159265`. These are kept as Microsoft's code has
-them, and a C64 shows the same figures:
+them. A Commodore 64 owner's posted run shows the same figures, and C64-Wiki's pages fit them:
 
 - A Commodore 64 owner ran `10 PRINT 4*ATN(1)` and `10 PRINT π` and posted `3.14159266` and `3.14159265`
   ([Science Forums, "Methods of estimating pi", page 4,
