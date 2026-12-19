@@ -32,7 +32,7 @@ Each component of the diagram, and the tools and workflow around it, has a role 
 | `vendor/65x02/` | A subset of SingleStepTests' MIT-licensed 6502 tests with their licence, which `tools/vendor-65x02.mjs` downloads and `tools/c64sim-cpu.test.mjs` runs on the test machine's CPU, pinned by SHA-256 in `tools/vendor-65x02.test.mjs` |
 | `tools/basic-port.mjs` | Ports `vendor/ms-basic/m6502.asm` to 64tass, mechanically; its output, changed, is `roms/basic/basic.asm` and `roms/basic/tail.asm` |
 | `tools/roms-build.mjs` | Checks that 64tass is the version `TASS` pins, runs it on `roms/c64.asm` and `roms/dos1541/dos1541.asm`, builds the character set with `tools/chargen-build.mjs`, checks each ROM's size and first bytes against `ROM_SIGNATURES`, and writes the four ROMs to `artifacts/roms/` |
-| `tools/tass-install.mjs` | Says whether the 64tass `TASS` pins is there, and with `--install` installs it: Ubuntu's package where `apt-get` offers that version, else its source release, checked by its SHA-256 and built into the user's cache folder |
+| `tools/tass-install.mjs` | Says whether the 64tass `TASS` pins is there, and with `--install` installs it: Ubuntu's package where `apt-get` offers that version; on Windows, its Windows build, checked by its SHA-256 and extracted with Windows' own `tar` into the user's cache folder; elsewhere its source release, checked by its SHA-256 and built into the user's cache folder |
 | `tools/roms-release.mjs` | Copies the four ROMs, `roms/NOTICE.md` and `LICENSE.txt` into `artifacts/release/` and writes `SHA256SUMS`, the SHA-256 of each |
 | `tools/c64sim/` | The test machine: a C64 and a 1541 in Node.js that the ROM tests run the built ROMs on, as a PAL and an NTSC machine ([simulator.md](designs/own-roms/simulator.md)) |
 | `tools/basic-tokenize.mjs`, `tools/d64-write.mjs`, `tools/fixtures/` | Make the sample disk the drive's tests load: the BASIC listings in `tools/fixtures/`, tokenized into programs on a `.d64` image |
@@ -64,7 +64,9 @@ CI, `.github/workflows/ci.yml`, runs on every pull request and every push to the
 `build-and-test` job checks the decision index and the file headers, lints every workflow with actionlint, installs
 64tass with `tools/tass-install.mjs`, and runs `./build/build.ps1` and `./build/test.ps1`; its 64tass from source
 job builds the pinned 64tass from its source release, as `tools/tass-install.mjs` does where Ubuntu's archive
-offers no package of that version; its Markdown checks job checks every relative link.
+offers no package of that version; its 64tass on Windows job installs the pinned 64tass's Windows build on a Windows
+runner, as `tools/tass-install.mjs` does on Windows, and runs `tools/tass-install.test.mjs`, whose test of Windows' own
+`tar` runs only on Windows; its Markdown checks job checks every relative link.
 
 A Claude Code cloud session installs the pinned 64tass at its start: `.claude/hooks/session-start.sh` runs
 `.claude/hooks/ensure-tass.sh`, which runs `tools/tass-install.mjs --install`, so the environment's setup script needs

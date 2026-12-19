@@ -98,3 +98,30 @@ jobs:
         run: |
           node tools/tass-install.mjs --install --from-source
           node tools/tass-install.mjs
+
+  # Installs the pinned 64tass's Windows build, as node tools/tass-install.mjs --install does on Windows: it downloads
+  # the zip TASS pins, checks its SHA-256 and extracts 64tass.exe with Windows' own tar, so that path is tested on
+  # every pull request. Then it runs tools/tass-install.test.mjs, whose test of installBinary with Windows' own tar runs
+  # only on Windows. It holds no permission beyond the workflow's contents: read.
+  tass-windows:
+    name: 64tass on Windows
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      # pwsh goes on to a script's next line after a command fails, so the script stops itself on a failed install.
+      - name: Install the Windows build of 64tass
+        shell: pwsh
+        run: |
+          node tools/tass-install.mjs --install
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tools/tass-install.mjs
+      # One command, so the step fails when a test fails. No other job runs the test of Windows' own tar.
+      - name: Run the installer's tests on Windows
+        shell: pwsh
+        run: node --test tools/tass-install.test.mjs

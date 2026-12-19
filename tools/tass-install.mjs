@@ -13,14 +13,16 @@
 // with apt-get where the archive offers it, as on Ubuntu 26.04, through sudo unless it runs as root. Anywhere else on
 // Linux or macOS, and where that install fails, it downloads the source release, checks it against TASS's SHA-256 and
 // builds it with cc, make and unzip into the user's own cache folder, which tools/roms-build.mjs looks in after TASS64
-// and before PATH, so that path needs no privilege. On Windows, or without those tools, it fails and names the
-// manual step.
+// and before PATH, so that path needs no privilege. On Windows it downloads the Windows build, checks it against
+// TASS's windowsSha256 and extracts its 64tass.exe with Windows' own tar into that cache folder, which needs no
+// privilege either; --from-source builds on Linux and macOS only. On another system, or without the tools it needs,
+// it fails and names the manual step.
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, win32 } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { checkTass, findOnPath, findTass, TASS, tassCachePath } from './roms-build.mjs';
 
@@ -115,6 +117,42 @@ export async function buildFromSource(dest, {
   }
 }
 
+// Windows' own tar, bsdtar, which reads a zip: Windows 10 and later ship it in System32. A tar found on PATH may be
+// Git's GNU tar, which reads no zip.
+export function systemTar(env = process.env) {
+  return win32.join(env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
+}
+
+// Installs the Windows build into the file `dest`: downloads its zip, checks its SHA-256 and extracts its 64tass.exe
+// with `tar`. `sha256` is the hash the download must have, TASS's, and `tar` is Windows' own: only the tests give
+// others.
+export async function installBinary(dest, {
+  fetchFile = download, run, sha256 = TASS.windowsSha256, tar = systemTar(),
+} = {}) {
+  if (!existsSync(tar)) {
+    throw new Error(`Installing 64tass ${TASS.version} needs ${tar}, which Windows 10 and later ship: ${MANUAL}.`);
+  }
+  const work = mkdtempSync(join(tmpdir(), 'tass-install-'));
+  try {
+    const bytes = await fetchFile(TASS.windows);
+    const actual = createHash('sha256').update(bytes).digest('hex');
+    if (actual !== sha256) {
+      throw new Error(`${TASS.windows} has the SHA-256 ${actual}, not ${sha256}: nothing was installed.`);
+    }
+    const zip = join(work, 'windows.zip');
+    writeFileSync(zip, bytes);
+    run([tar, '-xf', zip, '-C', work, `64tass-${TASS.version}/64tass.exe`]);
+    const extracted = join(work, `64tass-${TASS.version}`, '64tass.exe');
+    if (!existsSync(extracted)) {
+      throw new Error(`tar extracted no ${extracted}: ${MANUAL}.`);
+    }
+    mkdirSync(dirname(dest), { recursive: true });
+    copyFileSync(extracted, dest);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
 const defaults = () => ({
   env: process.env,
   platform: process.platform,
@@ -125,6 +163,7 @@ const defaults = () => ({
   run: (args) => execFileSync(args[0], args.slice(1), { stdio: 'inherit', timeout: COMMAND_MS }),
   read: (args) => execFileSync(args[0], args.slice(1), { encoding: 'utf8', timeout: COMMAND_MS }),
   build: buildFromSource,
+  binary: installBinary,
   log: console.log,
 });
 
@@ -173,6 +212,15 @@ export async function main(argv, overrides = {}) {
   if (d.env.TASS64) {
     throw new Error(`TASS64 names the 64tass to use, so --install changes nothing: unset it, or ${MANUAL}.`);
   }
+  if (d.platform === 'win32') {
+    if (fromSource) {
+      throw new Error(`--from-source builds 64tass on Linux and macOS only: ${MANUAL}.`);
+    }
+    const dest = tassCachePath(d.env);
+    d.log(`Installing 64tass ${TASS.version} from ${TASS.windows} into ${dest}`);
+    await d.binary(dest, { run: d.run, tar: systemTar(d.env) });
+    return finish(d);
+  }
   if (!fromSource && d.platform === 'linux' && d.has('apt-get', d.env) && (d.root || d.has('sudo', d.env))) {
     let installed = false;
     try {
@@ -185,7 +233,7 @@ export async function main(argv, overrides = {}) {
     }
   }
   if (d.platform !== 'linux' && d.platform !== 'darwin') {
-    throw new Error(`--install installs 64tass on Linux and macOS only: ${MANUAL}.`);
+    throw new Error(`--install installs 64tass on Linux, macOS and Windows only: ${MANUAL}.`);
   }
   const dest = tassCachePath(d.env);
   d.log(`Building 64tass ${TASS.version} from ${TASS.source} into ${dest}`);

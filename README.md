@@ -75,11 +75,30 @@ Run from the repository root in PowerShell 7.6 or later:
 | Build | `./build/build.ps1` |
 | Test | `./build/test.ps1` |
 
-The build needs [64tass](https://tass64.sourceforge.net/) 1.60.3243: `node tools/tass-install.mjs --install`
-installs it, as [CONTRIBUTING.md](CONTRIBUTING.md#prerequisites) says, and the build finds it at the path in the
-`TASS64` environment variable, where that command built it, or on `PATH`. It writes the ROMs to `artifacts/roms/`
-and a release's files to `artifacts/release/`. The tests run the built ROMs on a test machine in Node.js,
-`tools/c64sim/`, so build first.
+The build writes the ROMs to `artifacts/roms/` and a release's files to `artifacts/release/`. The tests run the
+built ROMs on a test machine in Node.js, `tools/c64sim/`, so build first.
+
+### Install 64tass
+
+The build needs [64tass](https://tass64.sourceforge.net/) 1.60.3243, the one outside tool it uses, and takes no other
+version. `node tools/tass-install.mjs` says whether that 64tass is there and installs nothing, and
+`node tools/tass-install.mjs --install` installs it where it is missing or another version. How it gets there
+depends on where the build runs:
+
+| Where | How 64tass gets there |
+| --- | --- |
+| Dev container or Codespace | Its image has Ubuntu's package of 64tass 1.60.3243, so there is nothing to run. |
+| CI, the release build and the Copilot cloud agent | Their workflows run `node tools/tass-install.mjs --install`. |
+| Claude Code cloud session | `.claude/hooks/ensure-tass.sh` runs `node tools/tass-install.mjs --install` as the session starts. |
+| Linux with `apt-get` | `--install` installs Ubuntu's package of that version where `apt-get` offers it, as on Ubuntu 26.04, with `apt-get` through `sudo` unless it runs as root. |
+| Other Linux, macOS, or where that package doesn't install | `--install` downloads 64tass's source release, checks it by its SHA-256 and builds it with `cc`, `make` and `unzip` into `$XDG_CACHE_HOME/c64-roms/`, or `~/.cache/c64-roms/`, with no privilege. |
+| Windows 10 or later | `--install` downloads 64tass's own Windows build, `64tass-1.60.3243.zip`, checks it by its SHA-256 and extracts `64tass.exe` with Windows' own `tar` into `%USERPROFILE%\.cache\c64-roms\`, or `%XDG_CACHE_HOME%\c64-roms\` when that is set, with no privilege. |
+| Any other system | `--install` fails and names the manual step: take 64tass 1.60.3243 from the project's [files](https://sourceforge.net/projects/tass64/files/) and put it on `PATH`. |
+
+The build looks for 64tass at the path in the `TASS64` environment variable first, then at the copy `--install`
+put in the user's cache folder, then on `PATH`. Set `TASS64` to use a 64tass of your own: `--install` changes
+nothing while it is set. `node tools/tass-install.mjs --install --from-source` builds the source release on Linux
+or macOS even where Ubuntu's package is offered.
 
 ## AI-Assisted Workflow
 
