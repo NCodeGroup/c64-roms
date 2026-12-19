@@ -28,7 +28,7 @@ Commodore ROM listing or disassembly into these files ([provenance](../own-roms.
 | --- | --- | --- | --- |
 | page zero, page one | | `basic/basic.asm` | The variables, as `.virtual` blocks |
 | `$A000` | `$A003` | `basic/basic.asm` | `.word $E394, $E37B`: the cold and warm start, which emulators also know the ROM by |
-| `$A004` | `$A00B` | `basic/basic.asm` | `.text "TANKWARS"` |
+| `$A004` | `$A00B` | `basic/basic.asm` | `.text "NCODEBAS"`, the ROM's name ([ADR-1003](../../decisions/1003-the-roms-print-ncode-groups-name.md)) |
 | `$A00C` | `$BFFF` | `basic/basic.asm` | From `STMDSP`, the statement table, to the routine before `SQR` |
 | `$E006` | `$E37A` | `basic/tail.asm` | From `SQR` to the end of `ATN`'s constants |
 
@@ -180,12 +180,12 @@ In `roms/kernal/basic_init.asm`.
   start of the next, and `READY`'s own 13 leaves that row blank.
 - **`basic_warm`**, behind `$E37B`: `CLRCHN`, `CHANNL` = 0, `STKINI`, enable interrupts, go to `READY`.
 
-The banner is a blank line, six spaces and `**** TANK WARS BASIC V2 ****`, a blank line, and
-` 64K RAM SYSTEM  38911 BASIC BYTES FREE`. After it, a blank line and `READY.`:
+The banner is a blank line, eight spaces and `**** NCODE BASIC V2 ****`, which the spaces put in the middle of the
+40-column row, a blank line, and ` 64K RAM SYSTEM  38911 BASIC BYTES FREE`. After it, a blank line and `READY.`:
 
 ```text
 
-      **** TANK WARS BASIC V2 ****
+        **** NCODE BASIC V2 ****
 
  64K RAM SYSTEM  38911 BASIC BYTES FREE
 

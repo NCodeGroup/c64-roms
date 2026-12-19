@@ -104,9 +104,11 @@ basic_banner
         #LDWDI banner_tail
         jmp STROUT
 
+; The banner names NCode Group, which makes the ROMs (ADR-1003): eight spaces put its 24 characters in the middle
+; of the 40-column row.
 banner_head
         .byte 13
-        .text "      **** TANK WARS BASIC V2 ****"
+        .text "        **** NCODE BASIC V2 ****"
         .byte 13, 13
         .text " 64K RAM SYSTEM  "
         .byte 0

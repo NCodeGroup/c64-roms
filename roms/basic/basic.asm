@@ -875,9 +875,9 @@ FBUFFR  .fill 3*ADDPRC+13 ;BUFFER FOR "FOUT".
 
         .endv
         * = ROMLOC
-; C64: the cold and warm start vectors and the ROM's name, which emulators know the ROM by.
+; C64: the cold and warm start vectors, which emulators know the ROM by, and the ROM's name.
         .word $e394, $e37b
-        .text "TANKWARS"
+        .text "NCODEBAS"
 
 STMDSP  #ADR (END-1)
         #ADR (FOR-1)

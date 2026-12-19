@@ -1,7 +1,8 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: MIT
 
-// Tests tools/roms-release.mjs: the format of SHA256SUMS and the folder a release's files are collected in.
+// Tests tools/roms-release.mjs: the format of SHA256SUMS and the folder a release's files are collected in, and
+// that roms/NOTICE.md, which a release attaches beside LICENSE.txt, links no file by a relative path.
 
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -52,4 +53,18 @@ test('writeRelease names a missing file and the command that builds it', () => {
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('NOTICE.md names its licence without a link that leaves the release', () => {
+  const notice = readFileSync(new URL('../roms/NOTICE.md', import.meta.url), 'utf8');
+  const targets = [...notice.matchAll(/\]\(\s*<?([^)\s>]+)|^ {0,3}\[[^\]]+\]:\s*<?([^\s>]+)/gm)].map(
+    (match) => match[1] ?? match[2],
+  );
+  const relative = targets.filter((target) => !/^[a-z][a-z0-9+.-]*:/i.test(target) && !target.startsWith('#'));
+  assert.deepEqual(relative, [], 'NOTICE.md links a file outside the release');
+  assert.ok(
+    notice.includes('Copyright © NCode Group, under the MIT License'),
+    'NOTICE.md names its copyright and its licence',
+  );
+  assert.ok(notice.includes('`LICENSE.txt`'), 'NOTICE.md names LICENSE.txt');
 });

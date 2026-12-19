@@ -14,7 +14,7 @@ import { sampleDisk } from './c64sim/sample-disk.mjs';
 const disk = sampleDisk();
 
 const READ = '10 OPEN 15,8,15:INPUT#15,A,B$,C,D:S=ST:CLOSE 15:PRINT A;B$;C;D;S';
-const VERSION = ' 73 TANK WARS DOS V1 1541 0  0  64';
+const VERSION = ' 73 NCODE DOS V1 1541 0  0  64';
 const OK = ' 0 OK 0  0  64';
 const PROTECT = ' 26 WRITE PROTECT ON 0  0  64';
 const SYNTAX = ' 31 SYNTAX ERROR 0  0  64';

@@ -80,8 +80,9 @@ it pins, runs it, cuts the two ROMs out, assembles the drive's ROM, builds the c
 size, first bytes and the two addresses above, and writes all four to `artifacts/roms/`. `./build/build.ps1` runs
 it, and then `tools/roms-release.mjs`.
 
-The set is named C64 ROMs. BASIC's banner reads `**** TANK WARS BASIC V2 ****` and the drive's version text
-`TANK WARS DOS V1 1541`, after the game the ROMs were written for: they name no other maker.
+The set is named C64 ROMs. BASIC's banner reads `**** NCODE BASIC V2 ****`, the drive's version text
+`NCODE DOS V1 1541` and the BASIC ROM's name at `$A004` `NCODEBAS`, after NCode Group, which makes them: they name
+no other maker ([ADR-1003](../decisions/1003-the-roms-print-ncode-groups-name.md)).
 
 ### What C64 Tank Wars uses
 
@@ -101,6 +102,8 @@ The set is named C64 ROMs. BASIC's banner reads `**** TANK WARS BASIC V2 ****` a
 `tools/roms-release.mjs` copies the four ROMs, `roms/NOTICE.md` and `LICENSE.txt` into `artifacts/release/` and
 writes `SHA256SUMS` there: a line for each of the six files, its SHA-256 as 64 lower-case hexadecimal digits, two
 spaces and its name, sorted by name, which `sha256sum -c SHA256SUMS` checks. No built ROM is committed.
+`roms/NOTICE.md` names the MIT License and `LICENSE.txt` in words and links no file, so it holds true beside the
+release's other files as in the repository: `tools/roms-release.test.mjs` fails on a relative link in it.
 
 A merged pull request whose description has a `Release:` line is tagged by `.github/workflows/tag-release.yml`.
 `.github/workflows/release-roms.yml` follows it, in three jobs. The first finds the version tag at the run's commit.

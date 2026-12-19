@@ -1,12 +1,18 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: MIT
 
-// Tests BASIC's start-up and its six vectors (docs/designs/own-roms/basic.md, sections "Memory" and "Start-up") on
-// the test machine.
+// Tests BASIC's name, its start-up and its six vectors (docs/designs/own-roms/basic.md, sections "Layout", "Memory"
+// and "Start-up") on the test machine.
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { booted, label, screenRows } from './c64sim/rig.mjs';
+
+test('basic.rom holds its name, NCODEBAS, at $A004', () => {
+  const rom = readFileSync(new URL('../artifacts/roms/basic.rom', import.meta.url));
+  assert.equal(rom.subarray(4, 12).toString('latin1'), 'NCODEBAS');
+});
 
 for (const ntsc of [false, true]) {
   const name = ntsc ? 'NTSC' : 'PAL';
@@ -19,7 +25,7 @@ for (const ntsc of [false, true]) {
   test(`${name}: the banner and the memory pointers`, () => {
     const m = booted({ ntsc });
     const screen = screenRows(m);
-    assert.equal(screen[1], '      **** TANK WARS BASIC V2 ****');
+    assert.equal(screen[1], '        **** NCODE BASIC V2 ****');
     assert.equal(screen[3], ' 64K RAM SYSTEM  38911 BASIC BYTES FREE');
     assert.equal(screen[5], 'READY.');
     assert.deepEqual([screen[0], screen[2], screen[4]], ['', '', '']);
