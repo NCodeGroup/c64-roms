@@ -64,7 +64,8 @@ CI, `.github/workflows/ci.yml`, runs on every pull request and every push to the
 64tass with `tools/tass-install.mjs`, and runs `./build/build.ps1` and `./build/test.ps1`; its 64tass from source
 job builds the pinned 64tass from its source release, as `tools/tass-install.mjs` does where Ubuntu's archive
 offers no package of that version; its 64tass on Windows job installs the pinned 64tass's Windows build on a Windows
-runner, as `tools/tass-install.mjs` does on Windows; its Markdown checks job checks every relative link.
+runner, as `tools/tass-install.mjs` does on Windows, and runs `tools/tass-install.test.mjs`, whose test of Windows' own
+`tar` runs only on Windows; its Markdown checks job checks every relative link.
 
 A Claude Code cloud session installs the pinned 64tass at its start: `.claude/hooks/session-start.sh` runs
 `.claude/hooks/ensure-tass.sh`, which runs `tools/tass-install.mjs --install`, so the environment's setup script needs

@@ -4,9 +4,9 @@
 // Tests, on the files' text, that every place that builds the ROMs installs 64tass, the one outside build tool
 // (ADR-1001), at the version tools/roms-build.mjs pins: CI's build-and-test job, the build job of release-roms.yml and
 // the Copilot cloud agent's setup steps run tools/tass-install.mjs in the same step on their Ubuntu runner, CI builds
-// it from its source release in a job of its own and installs its Windows build in another, on a Windows runner, and
-// the dev container's image installs Ubuntu's package of it as it is built, so ./build/build.ps1 runs in each without
-// a step by hand.
+// it from its source release in a job of its own and installs its Windows build in another, on a Windows runner, where
+// it also runs the installer's tests, and the dev container's image installs Ubuntu's package of it as it is built, so
+// ./build/build.ps1 runs in each without a step by hand.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -80,6 +80,17 @@ test('CI installs the Windows build of the pinned 64tass in a job of its own on 
   assert.ok(job.includes(`\n${run.join('\n')}\n`));
   assert.match(job, /\n {10}persist-credentials: false\n/);
   assert.doesNotMatch(job, /permissions:|github\.token|secrets\.|--from-source/);
+});
+
+test('CI runs the installer\'s tests in its Windows job, after the install', () => {
+  const job = jobOf(read('.github/workflows/ci.yml'), 'tass-windows');
+  const tests = [
+    '      - name: Run the installer\'s tests on Windows',
+    '        shell: pwsh',
+    '        run: node --test tools/tass-install.test.mjs',
+  ];
+  assert.ok(job.includes(`\n${tests.join('\n')}\n`));
+  assert.ok(job.indexOf('node tools/tass-install.mjs --install') < job.indexOf('node --test'));
 });
 
 test('the docs that name a 64tass version name the one TASS pins', () => {
