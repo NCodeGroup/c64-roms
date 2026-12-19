@@ -10,23 +10,25 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { buildChargen } from './chargen-build.mjs';
+import { needsRoms, romTest } from './test-needs.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const glyphs = readFileSync(join(root, 'roms', 'chargen', 'glyphs.txt'), 'utf8');
-const rom = readFileSync(join(root, 'artifacts', 'roms', 'chargen.rom'));
+// Read only where romTest runs the tests that need it: without 64tass and the built ROMs they are skipped.
+const rom = needsRoms() ? null : readFileSync(join(root, 'artifacts', 'roms', 'chargen.rom'));
 
 const glyph = (set, code) => [...rom.subarray((set - 1) * 2048 + code * 8, (set - 1) * 2048 + code * 8 + 8)];
 const hexes = (bytes) => bytes.map((byte) => byte.toString(16).padStart(2, '0')).join(' ');
 const letters = Array.from({ length: 26 }, (_, i) => i + 1);
 const digits = Array.from({ length: 10 }, (_, i) => 0x30 + i);
 
-test('the ROM is the build of the drawings, 4096 bytes starting $00 $3C $66', () => {
+romTest('the ROM is the build of the drawings, 4096 bytes starting $00 $3C $66', () => {
   assert.equal(rom.length, 4096);
   assert.deepEqual([...rom.subarray(0, 3)], [0x00, 0x3c, 0x66]);
   assert.deepEqual([...buildChargen(glyphs)], [...rom]);
 });
 
-test('the second half of each set is the first half with every bit flipped', () => {
+romTest('the second half of each set is the first half with every bit flipped', () => {
   for (const set of [1, 2]) {
     for (let code = 0; code < 0x80; code++) {
       assert.deepEqual(glyph(set, code + 0x80), glyph(set, code).map((byte) => byte ^ 0xff), `set ${set} code ${code}`);
@@ -34,14 +36,14 @@ test('the second half of each set is the first half with every bit flipped', () 
   }
 });
 
-test('set 2 has set 1 upper case at $41-$5A and its own lower case at $01-$1A', () => {
+romTest('set 2 has set 1 upper case at $41-$5A and its own lower case at $01-$1A', () => {
   for (const code of letters) {
     assert.deepEqual(glyph(2, code + 0x40), glyph(1, code), `upper case ${code}`);
     assert.notDeepEqual(glyph(2, code), glyph(1, code), `lower case ${code}`);
   }
 });
 
-test('no two of set 1 codes $01 to $3F are equal, and only $20 is empty', () => {
+romTest('no two of set 1 codes $01 to $3F are equal, and only $20 is empty', () => {
   const seen = new Map();
   for (let code = 1; code <= 0x3f; code++) {
     const key = hexes(glyph(1, code));
@@ -51,14 +53,14 @@ test('no two of set 1 codes $01 to $3F are equal, and only $20 is empty', () => 
   }
 });
 
-test('code $20 is empty and $A0 is full in both sets', () => {
+romTest('code $20 is empty and $A0 is full in both sets', () => {
   for (const set of [1, 2]) {
     assert.deepEqual(glyph(set, 0x20), new Array(8).fill(0x00));
     assert.deepEqual(glyph(set, 0xa0), new Array(8).fill(0xff));
   }
 });
 
-test('letters and digits keep columns 0 and 7 empty, and set 1 ones row 7 too', () => {
+romTest('letters and digits keep columns 0 and 7 empty, and set 1 ones row 7 too', () => {
   const inside = (bytes) => bytes.every((byte) => (byte & 0x81) === 0);
   for (const code of [...letters, ...digits]) {
     assert.ok(inside(glyph(1, code)), `set 1 code ${code}`);
@@ -67,13 +69,13 @@ test('letters and digits keep columns 0 and 7 empty, and set 1 ones row 7 too', 
   for (const code of letters) assert.ok(inside(glyph(2, code)), `set 2 code ${code}`);
 });
 
-test('zero differs from O, and one from I and l', () => {
+romTest('zero differs from O, and one from I and l', () => {
   assert.notDeepEqual(glyph(1, 0x30), glyph(1, 0x0f));
   assert.notDeepEqual(glyph(1, 0x31), glyph(1, 0x09));
   assert.notDeepEqual(glyph(1, 0x31), glyph(2, 0x0c));
 });
 
-test('the generated characters match the Graphics table', () => {
+romTest('the generated characters match the Graphics table', () => {
   assert.deepEqual(glyph(1, 0x40), [0x00, 0x00, 0x00, 0xff, 0xff, 0x00, 0x00, 0x00]);
   assert.deepEqual(glyph(1, 0x66), [0xaa, 0x55, 0xaa, 0x55, 0xaa, 0x55, 0xaa, 0x55]);
   assert.deepEqual(glyph(1, 0x7f), [0xf0, 0xf0, 0xf0, 0xf0, 0x0f, 0x0f, 0x0f, 0x0f]);

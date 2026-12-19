@@ -7,9 +7,9 @@
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { test } from 'node:test';
 import { KEYWORDS, tokenize } from './basic-tokenize.mjs';
 import { booted, label } from './c64sim/rig.mjs';
+import { romTest as test } from './test-needs.mjs';
 
 const ROOT = new URL('../', import.meta.url);
 

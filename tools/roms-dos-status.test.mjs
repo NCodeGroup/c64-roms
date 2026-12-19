@@ -7,9 +7,9 @@
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { test } from 'node:test';
 import { booted, direct, program } from './c64sim/rig.mjs';
 import { sampleDisk } from './c64sim/sample-disk.mjs';
+import { romTest as test } from './test-needs.mjs';
 
 const disk = sampleDisk();
 

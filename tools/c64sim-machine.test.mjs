@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import { Drive1541 } from './c64sim/drive1541.mjs';
 import { Machine, loadRoms } from './c64sim/machine.mjs';
 import { sampleDisk } from './c64sim/sample-disk.mjs';
+import { romTest } from './test-needs.mjs';
 
 // A machine whose ROMs are zeros and whose reset vector points at $0200.
 function blank(options = {}) {
@@ -25,7 +26,7 @@ function blank(options = {}) {
   return machine;
 }
 
-test('loadRoms reads the four built ROMs, and names no other set', () => {
+romTest('loadRoms reads the four built ROMs, and names no other set', () => {
   const roms = loadRoms('c64-roms');
   assert.deepEqual(
     Object.entries(roms).map(([slot, bytes]) => [slot, bytes.length]),

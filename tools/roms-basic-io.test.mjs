@@ -4,8 +4,8 @@
 // Tests BASIC's I/O statements (docs/designs/own-roms/basic.md, section "I/O Statements") on the test machine.
 
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 import { booted, screenRows, typedRows } from './c64sim/rig.mjs';
+import { romTest as test } from './test-needs.mjs';
 
 // A typed line, what it prints between itself and READY., and the row READY. lands on.
 const DIRECT = [

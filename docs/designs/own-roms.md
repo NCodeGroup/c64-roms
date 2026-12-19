@@ -150,9 +150,13 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
 
 - **The test machine.** [`tools/c64sim/`](own-roms/simulator.md) is a C64 and a 1541 in Node.js, with tests of its
   own on code and small ROMs the tests write.
-- **ROM tests.** `tools/roms-*.test.mjs` run the ROMs on it: the KERNAL's routines by call, BASIC by typing
-  programs and reading the screen, and the drive by loading from a sample disk the tests build, on a PAL and an
-  NTSC machine. `./build/test.ps1` runs them all.
+- **ROM tests.** `tools/roms-*.test.mjs` run the ROMs on it: the KERNAL's routines by call, BASIC by typing programs
+  and reading the screen, and the drive by loading from a sample disk the tests build, on a PAL and an NTSC machine.
+  `./build/test.ps1` runs them all. A test that runs 64tass or reads the built ROMs is declared with `tassTest` or
+  `romTest` from `tools/test-needs.mjs` in place of `node:test`'s `test`, and its file's top-level code that does
+  either runs only when `needsTass()` or `needsRoms()` returns `false`, so `node --test tools/*.test.mjs` passes where
+  `findTass()` finds no 64tass, skipping each such test with the reason unless the ROMs a `romTest` reads are in
+  `artifacts/roms/`, while CI, which installs 64tass and sets `CI` to `true`, runs every test.
 - **A real emulator.** Nothing in this repository runs one, so `./build/test.ps1` needs no browser. A person tries
   the built ROMs in vc64web before a change to them lands, as [README.md](../../README.md) says, and a project
   that ships the ROMs plays its own programs on them in its own tests.

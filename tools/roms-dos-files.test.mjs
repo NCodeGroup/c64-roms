@@ -7,10 +7,10 @@
 // bus.
 
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 import { readD64, writeD64 } from './d64-write.mjs';
 import { booted, direct, program } from './c64sim/rig.mjs';
 import { sampleDisk } from './c64sim/sample-disk.mjs';
+import { romTest as test } from './test-needs.mjs';
 
 const disk = sampleDisk();
 const sample = readD64(disk);

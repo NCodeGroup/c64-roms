@@ -5,8 +5,8 @@
 // "Vectors" and "Channels") on the test machine.
 
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 import { kernalReady, label, machine } from './c64sim/rig.mjs';
+import { romTest as test } from './test-needs.mjs';
 
 for (const ntsc of [false, true]) {
   const name = ntsc ? 'an NTSC' : 'a PAL';

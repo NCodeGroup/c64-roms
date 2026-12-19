@@ -5,8 +5,8 @@
 // "The Screen") on the test machine.
 
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 import { kernalReady, label } from './c64sim/rig.mjs';
+import { romTest as test } from './test-needs.mjs';
 
 // A ready machine and helpers: print a byte, put the cursor somewhere, read the screen.
 function setup() {

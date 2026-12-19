@@ -13,6 +13,7 @@ import {
   buildRoms, checkSignature, checkTass, findOnPath, findTass, readLabels, readTassVersion, ROM_SIGNATURES, TASS,
   tassCachePath,
 } from './roms-build.mjs';
+import { tassTest } from './test-needs.mjs';
 
 const root = join(import.meta.dirname, '..');
 
@@ -102,7 +103,7 @@ test('checkSignature takes every table entry and refuses the rest', () => {
   assert.throws(() => checkSignature('other.rom', basic([0x94, 0xE3, 0x7B])), /other\.rom/);
 });
 
-test('the built BASIC and KERNAL ROMs have their sizes, first bytes and vectors', async () => {
+tassTest('the built BASIC and KERNAL ROMs have their sizes, first bytes and vectors', async () => {
   const { dir, labels } = await buildRoms(root, { outDir: mkdtempSync(join(tmpdir(), 'c64-roms-')) });
   const basic = readFileSync(join(dir, 'basic.rom'));
   const kernal = readFileSync(join(dir, 'kernal.rom'));

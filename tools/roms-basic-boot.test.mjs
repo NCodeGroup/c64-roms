@@ -6,8 +6,8 @@
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { test } from 'node:test';
 import { booted, label, screenRows } from './c64sim/rig.mjs';
+import { romTest as test } from './test-needs.mjs';
 
 test('basic.rom holds its name, NCODEBAS, at $A004', () => {
   const rom = readFileSync(new URL('../artifacts/roms/basic.rom', import.meta.url));

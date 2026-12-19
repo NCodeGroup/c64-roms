@@ -5,8 +5,8 @@
 // "Interrupts" and "The Clock and the STOP Key") on the test machine.
 
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 import { kernalReady, label } from './c64sim/rig.mjs';
+import { romTest as test } from './test-needs.mjs';
 
 const STOP_KEY = 63;
 const SCREEN = 0x0400;

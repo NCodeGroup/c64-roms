@@ -83,7 +83,15 @@ ROMs run on, and the programs and disks they load. The threats are those
   request that adds a CodeQL alert at warning level or above, or a security alert of any severity
   ([ADR-0005](decisions/project-template/0005-the-default-branch-accepts-changes-only-through-pull-requests.md),
   [ADR-0030](decisions/project-template/0030-the-code-scanning-rule-is-added-only-where-codeql-analyzes-a-language.md),
-  [ADR-0044](decisions/project-template/0044-a-fork-pull-request-merges-without-a-bypass.md)).
+  [ADR-0044](decisions/project-template/0044-a-fork-pull-request-merges-without-a-bypass.md)). CodeQL's
+  `js/http-to-file-access` rule flags each write of data from the network to a file; a person dismisses its alert on
+  each write named here, and no change to the code is made to quiet it: `buildFromSource` and `installBinary` in
+  `tools/tass-install.mjs` write a zip only once its SHA-256 equals the one `TASS` in `tools/roms-build.mjs` pins, to
+  a name the code gives it in a folder `mkdtempSync` makes, so nothing the download holds picks the path or the bytes,
+  and their alerts are false positives; `node tools/vendor-65x02.mjs`, run by hand, writes `vendor/65x02/6502.jsonl`
+  and `vendor/65x02/LICENSE` from files at the commit `COMMIT` pins, to paths the code gives, and
+  `tools/vendor-65x02.test.mjs` pins each file's SHA-256, so writing what it downloads is its purpose, and its alerts
+  are won't fix.
 - **Review:** every change reaches the default branch through a pull request with passing CI and every conversation
   resolved, and the ruleset refuses force pushes and deletion
   ([ADR-0005](decisions/project-template/0005-the-default-branch-accepts-changes-only-through-pull-requests.md),
