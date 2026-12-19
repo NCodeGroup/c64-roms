@@ -3,9 +3,10 @@
 
 // Marks the tests that need 64tass or the ROMs ./build/build.ps1 builds, so `node --test tools/*.test.mjs` passes on
 // a machine without 64tass. tassTest and romTest declare a test as node:test's test does, and skip it, giving the
-// reason, when this machine can't give it what it needs; a file whose every test needs one imports it as `test`.
-// Top-level code that runs 64tass or reads the ROMs runs only when needsTass() or needsRoms() returns false. CI, which
-// installs 64tass and sets CI to true, runs every test, so there a test that can't run fails instead.
+// reason, when this machine can't give it what it needs; a file whose every test needs one imports the matching
+// function aliased as `test`, such as `import { romTest as test } from './test-needs.mjs';`. Top-level code that runs
+// 64tass or reads the ROMs runs only when needsTass() or needsRoms() returns false. CI, which installs 64tass and sets
+// CI to true, runs every test, so there a test that can't run fails instead.
 
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
