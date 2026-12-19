@@ -329,12 +329,15 @@ error 5.
   A, X and Y.
 - **`clall`** `$FFE7`: `$98` = 0, then `clrchn`.
 
-The serial bus's own routines, `LISTEN` `$FFB1`, `TALK` `$FFB4`, `SECOND` `$FF93`, `TKSA` `$FF96`, `CIOUT`
-`$FFA8`, `ACPTR` `$FFA5`, `UNLSN` `$FFAE` and `UNTLK` `$FFAB`, follow [iec.md](iec.md). `LISTEN` and `TALK` take
-the device in A; `SECOND` and `TKSA` the whole byte to send in A, as `open`, `close`, `chkin` and `chkout` build
-it; `CIOUT` the data byte in A, and `ACPTR` returns its byte in A. `CIOUT` holds each byte
-back in `$95` until the next one comes, so `UNLSN` can send the last with EOI. Each clears the status's bits 0, 1
-and 7 only when a new `LISTEN` or `TALK` begins; `open`, `LOAD` and `SAVE` set the status to 0 first.
+The serial bus's own routines, `LISTEN` `$FFB1`, `TALK` `$FFB4`, `SECOND` `$FF93`, `TKSA` `$FF96`, `CIOUT` `$FFA8`,
+`ACPTR` `$FFA5`, `UNLSN` `$FFAE` and `UNTLK` `$FFAB`, follow [iec.md](iec.md). `LISTEN` and `TALK` take the device in A;
+`SECOND` and `TKSA` the whole byte to send in A, as `open`, `close`, `chkin` and `chkout` build it; `CIOUT` the data
+byte in A, and `ACPTR` returns its byte in A. `CIOUT` holds each byte back in `$95` until the next one comes, so `UNLSN`
+can send the last with EOI. Of these routines only `TALK` and `LISTEN` clear the status's bits, once a byte `CIOUT` held
+has gone out. `TALK` sets the status to 0: a new read begins, and `chrin` reads the bus only while the status is 0, so a
+file left open reads again after its last byte, as a program that reads the drive's command channel after each command
+does. `LISTEN` clears bits 0, 1 and 7 and keeps bit 6 and `VERIFY`'s bit 4, which `LOAD` leaves after its close. `open`,
+`LOAD` and `SAVE` set the status to 0 first.
 
 ## LOAD and SAVE
 
