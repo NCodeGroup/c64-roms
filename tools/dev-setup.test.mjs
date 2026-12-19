@@ -10,6 +10,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { TASS } from './roms-build.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const count = (text, part) => text.split(part).length - 1;
@@ -55,16 +56,16 @@ test('CI builds the pinned 64tass from its source release in a job of its own', 
   assert.doesNotMatch(job, /permissions:|github\.token|secrets\./);
 });
 
-test('the dev container image installs 64tass after its pinned base image', () => {
+test('the dev container image installs the pinned 64tass after its pinned base image', () => {
   const dockerfile = read('.devcontainer/Dockerfile');
   const run = [
     'RUN apt-get update \\',
     '    && export DEBIAN_FRONTEND=noninteractive \\',
-    '    && apt-get install -y --no-install-recommends 64tass \\',
+    `    && apt-get install -y --no-install-recommends 64tass=${TASS.ubuntu} \\`,
     '    && 64tass --version \\',
     '    && rm -rf /var/lib/apt/lists/*',
   ];
   assert.equal(count(dockerfile, '\nFROM '), 1);
-  assert.match(dockerfile, /^FROM mcr\.microsoft\.com\/devcontainers\/base:noble@sha256:[0-9a-f]{64}$/m);
+  assert.match(dockerfile, /^FROM mcr\.microsoft\.com\/devcontainers\/base:resolute@sha256:[0-9a-f]{64}$/m);
   assert.ok(dockerfile.endsWith(`\n${run.join('\n')}\n`));
 });
