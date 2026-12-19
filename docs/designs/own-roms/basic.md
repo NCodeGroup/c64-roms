@@ -15,8 +15,9 @@ version 1.1 of 1978, under the MIT License; it holds the configuration Microsoft
   `tools/basic-port.test.mjs` holds the port to. `roms/basic/macros.asm` holds the source's macros.
 - `roms/basic/basic.asm` and `roms/basic/tail.asm` are that output, changed. Every change is the project's own,
   made from this document, and carries or sits under a comment that begins `; C64:` and names what it does. A line
-  the port translated wrongly is corrected in place under a comment that begins `; PORT:` and says what Microsoft's
-  source has.
+  the port translates wrongly is fixed in `tools/basic-port.mjs`, with its case in `tools/basic-port.test.mjs`,
+  never by hand in these files, so the tool's output needs no correction: that test fails on a line that begins
+  `; PORT:` in either file.
 
 Labels are Microsoft's, cut to six characters as its assembler did, in upper case. Never copy a line from a
 Commodore ROM listing or disassembly into these files ([provenance](../own-roms.md#provenance)).
