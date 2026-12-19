@@ -6,8 +6,16 @@
 // names each pin.
 
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { firstTests } from './vendor-65x02.mjs';
+
+const FOLDER = new URL('../vendor/65x02/', import.meta.url);
+const PINS = {
+  '6502.jsonl': '7ce2350ee90898ef41de99c7914461f56a53e260f9ac5c5d335a14dccfb7e7cf',
+  LICENSE: '5fb64d1f2e4d74fabc85c768e1f6ffa73b95dc93e217c55acfe7e4a89ba32b04',
+};
 
 const line = (name) => `{ "name": "${name}", "initial": {}, "final": {}, "cycles": [] },`;
 
@@ -23,4 +31,17 @@ test('firstTests refuses a file that does not open with [, holds too few tests o
   assert.throws(() => firstTests(short, 2), { message: 'the file holds fewer than 2 tests' });
   const cut = ['[', line('a9 01 02'), '{ "name": "a9'].join('\n');
   assert.throws(() => firstTests(cut, 2), { message: 'test 2 is not a whole line that ends with },' });
+});
+
+test('each vendored file is byte for byte what the tool wrote from the pinned commit', () => {
+  for (const [name, sha256] of Object.entries(PINS)) {
+    const bytes = readFileSync(new URL(name, FOLDER));
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), sha256, name);
+  }
+});
+
+test('the folder holds the pinned files and a README.md that names each pin', () => {
+  assert.deepEqual(readdirSync(FOLDER).sort(), ['6502.jsonl', 'LICENSE', 'README.md']);
+  const readme = readFileSync(new URL('README.md', FOLDER), 'utf8');
+  for (const sha256 of Object.values(PINS)) assert.ok(readme.includes(sha256), sha256);
 });
