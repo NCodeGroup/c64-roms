@@ -14,10 +14,14 @@ on:
     paths:
       - .github/workflows/copilot-setup-steps.yml
       - .node-version
+      - tools/roms-build.mjs
+      - tools/tass-install.mjs
   pull_request:
     paths:
       - .github/workflows/copilot-setup-steps.yml
       - .node-version
+      - tools/roms-build.mjs
+      - tools/tass-install.mjs
 
 # Read-only by default, so a job added later can't hold more without saying so.
 permissions:
@@ -39,12 +43,10 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
-      # 64tass, the assembler that builds the ROMs (the project's ADR-1001), installed as ci.yml's build-and-test
-      # job installs it, so ./build/build.ps1 runs in the session without a step by hand. .devcontainer/Dockerfile
-      # installs it in the dev container, and tools/dev-setup.test.mjs keeps the installs alike.
+      # 64tass, the assembler that builds the ROMs (the project's ADR-1001), at the version tools/roms-build.mjs pins,
+      # installed as ci.yml's build-and-test job installs it, so ./build/build.ps1 runs in the session without a step
+      # by hand. .devcontainer/Dockerfile installs it in the dev container, and tools/dev-setup.test.mjs keeps the
+      # installs alike.
       - name: Install 64tass
         shell: bash
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq 64tass
-          64tass --version
+        run: node tools/tass-install.mjs --install
