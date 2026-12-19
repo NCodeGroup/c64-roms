@@ -79,6 +79,19 @@ export function tassCachePath(env = process.env) {
   return join(cache, 'c64-roms', `64tass-${TASS.version}`, process.platform === 'win32' ? '64tass.exe' : '64tass');
 }
 
+// The first file named one of `names` in a folder on PATH, or null: a folder where a name isn't a file is skipped.
+export function findOnPath(names, env = process.env) {
+  for (const dir of (env.PATH ?? env.Path ?? '').split(delimiter).filter(Boolean)) {
+    for (const name of names) {
+      const path = join(dir, name);
+      if (existsSync(path) && statSync(path).isFile()) {
+        return path;
+      }
+    }
+  }
+  return null;
+}
+
 // The 64tass to run: the TASS64 path, which must exist, else the one tools/tass-install.mjs built, else 64tass on
 // PATH.
 export function findTass(env = process.env) {
@@ -92,14 +105,9 @@ export function findTass(env = process.env) {
   if (existsSync(built) && statSync(built).isFile()) {
     return built;
   }
-  const names = process.platform === 'win32' ? ['64tass.exe', '64tass'] : ['64tass'];
-  for (const dir of (env.PATH ?? env.Path ?? '').split(delimiter).filter(Boolean)) {
-    for (const name of names) {
-      const path = join(dir, name);
-      if (existsSync(path) && statSync(path).isFile()) {
-        return path;
-      }
-    }
+  const found = findOnPath(process.platform === 'win32' ? ['64tass.exe', '64tass'] : ['64tass'], env);
+  if (found) {
+    return found;
   }
   throw new Error(`64tass ${TASS.version} is needed: node tools/tass-install.mjs --install installs it, as ` +
     'CONTRIBUTING.md says.');

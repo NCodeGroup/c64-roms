@@ -7,10 +7,11 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { test } from 'node:test';
 import {
-  buildRoms, checkSignature, checkTass, findTass, readLabels, readTassVersion, ROM_SIGNATURES, TASS, tassCachePath,
+  buildRoms, checkSignature, checkTass, findOnPath, findTass, readLabels, readTassVersion, ROM_SIGNATURES, TASS,
+  tassCachePath,
 } from './roms-build.mjs';
 
 const root = join(import.meta.dirname, '..');
@@ -108,4 +109,20 @@ test('the built BASIC and KERNAL ROMs have their sizes, first bytes and vectors'
   assert.deepEqual([...kernal.subarray(0, 3)], [0xA9, 0x93, 0x20]);
   assert.deepEqual([...kernal.subarray(8186)], [0x43, 0xFE, 0xE2, 0xFC, 0x48, 0xFF]);
   assert.equal(labels.get('SQR'), 0xE006);
+});
+
+test('findOnPath gives the first file with one of the names in a folder on PATH, else null', () => {
+  const work = mkdtempSync(join(tmpdir(), 'roms-build-test-'));
+  try {
+    const first = join(work, 'a');
+    const second = join(work, 'b');
+    mkdirSync(join(first, 'tool'), { recursive: true });
+    mkdirSync(second);
+    writeFileSync(join(second, 'tool'), 'x');
+    assert.equal(findOnPath(['tool'], { PATH: [first, second].join(delimiter) }), join(second, 'tool'));
+    assert.equal(findOnPath(['other'], { PATH: first }), null);
+    assert.equal(findOnPath(['tool'], {}), null);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
 });

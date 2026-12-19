@@ -18,11 +18,11 @@
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { checkTass, findTass, TASS, tassCachePath } from './roms-build.mjs';
+import { checkTass, findOnPath, findTass, TASS, tassCachePath } from './roms-build.mjs';
 
 const MANUAL = `get 64tass ${TASS.version} from https://sourceforge.net/projects/tass64/files/ and put it on PATH or ` +
   'set TASS64 to its path';
@@ -30,8 +30,7 @@ const USAGE = 'Usage: node tools/tass-install.mjs [--install [--from-source]]';
 
 // Whether a file named `name` is in a folder on PATH.
 export function onPath(name, env = process.env) {
-  return (env.PATH ?? env.Path ?? '').split(delimiter).filter(Boolean)
-    .some((dir) => existsSync(join(dir, name)) && statSync(join(dir, name)).isFile());
+  return findOnPath([name], env) !== null;
 }
 
 // The commands that install Ubuntu's package of the pinned version, as argument lists: through sudo unless `root`.
