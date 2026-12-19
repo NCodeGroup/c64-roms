@@ -5,8 +5,8 @@
 // against a listener written here that follows iec.md.
 
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 import { kernalReady } from './c64sim/rig.mjs';
+import { romTest as test } from './test-needs.mjs';
 
 const SECOND = 0xff93;
 const TKSA = 0xff96;

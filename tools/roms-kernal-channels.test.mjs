@@ -5,8 +5,8 @@
 // on the test machine.
 
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 import { kernalReady } from './c64sim/rig.mjs';
+import { romTest as test } from './test-needs.mjs';
 
 const SETLFS = 0xffba;
 const SETNAM = 0xffbd;
