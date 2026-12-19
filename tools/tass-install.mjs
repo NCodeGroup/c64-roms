@@ -13,8 +13,10 @@
 // with apt-get where the archive offers it, as on Ubuntu 26.04, through sudo unless it runs as root. Anywhere else on
 // Linux or macOS, and where that install fails, it downloads the source release, checks it against TASS's SHA-256 and
 // builds it with cc, make and unzip into the user's own cache folder, which tools/roms-build.mjs looks in after TASS64
-// and before PATH, so that path needs no privilege. On Windows, or without those tools, it fails and names the
-// manual step.
+// and before PATH, so that path needs no privilege. On Windows it downloads the Windows build, checks it against
+// TASS's windowsSha256 and extracts its 64tass.exe with Windows' own tar into that cache folder, which needs no
+// privilege either; --from-source builds on Linux and macOS only. On another system, or without the tools it needs,
+// it fails and names the manual step.
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -161,6 +163,7 @@ const defaults = () => ({
   run: (args) => execFileSync(args[0], args.slice(1), { stdio: 'inherit', timeout: COMMAND_MS }),
   read: (args) => execFileSync(args[0], args.slice(1), { encoding: 'utf8', timeout: COMMAND_MS }),
   build: buildFromSource,
+  binary: installBinary,
   log: console.log,
 });
 
@@ -209,6 +212,15 @@ export async function main(argv, overrides = {}) {
   if (d.env.TASS64) {
     throw new Error(`TASS64 names the 64tass to use, so --install changes nothing: unset it, or ${MANUAL}.`);
   }
+  if (d.platform === 'win32') {
+    if (fromSource) {
+      throw new Error(`--from-source builds 64tass on Linux and macOS only: ${MANUAL}.`);
+    }
+    const dest = tassCachePath(d.env);
+    d.log(`Installing 64tass ${TASS.version} from ${TASS.windows} into ${dest}`);
+    await d.binary(dest, { run: d.run, tar: systemTar(d.env) });
+    return finish(d);
+  }
   if (!fromSource && d.platform === 'linux' && d.has('apt-get', d.env) && (d.root || d.has('sudo', d.env))) {
     let installed = false;
     try {
@@ -221,7 +233,7 @@ export async function main(argv, overrides = {}) {
     }
   }
   if (d.platform !== 'linux' && d.platform !== 'darwin') {
-    throw new Error(`--install installs 64tass on Linux and macOS only: ${MANUAL}.`);
+    throw new Error(`--install installs 64tass on Linux, macOS and Windows only: ${MANUAL}.`);
   }
   const dest = tassCachePath(d.env);
   d.log(`Building 64tass ${TASS.version} from ${TASS.source} into ${dest}`);

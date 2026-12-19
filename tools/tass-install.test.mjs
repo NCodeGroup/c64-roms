@@ -57,6 +57,10 @@ function machine(overrides = {}) {
       calls.push(`build ${dest}`);
       installed = dest;
     },
+    binary: async (dest) => {
+      calls.push(`binary ${dest}`);
+      installed = dest;
+    },
     log: (line) => lines.push(line),
     ...overrides,
   };
@@ -150,9 +154,22 @@ test('--from-source builds even where apt offers the package', async () => {
   assert.deepEqual(m.calls, [`build ${tassCachePath(m.env)}`]);
 });
 
-test('--install refuses Windows, TASS64 and a bad command line, naming the manual step', async () => {
-  await assert.rejects(main(['--install'], machine({ platform: 'win32' })),
-    /Linux and macOS only: get 64tass \d+\.\d+\.\d+ from https:\/\/sourceforge\.net\/projects\/tass64\/files\//);
+test('--install installs the Windows build on Windows, with no apt-get and no build', async () => {
+  const m = machine({ platform: 'win32' });
+  const dest = tassCachePath(m.env);
+  assert.equal(await main(['--install'], m), 0);
+  assert.deepEqual(m.calls, [`binary ${dest}`]);
+  assert.equal(m.lines[0], `Installing 64tass ${TASS.version} from ${TASS.windows} into ${dest}`);
+  assert.equal(m.lines.at(-1), `64tass ${TASS.version}: ${dest}`);
+});
+
+test('--install refuses another system, --from-source on Windows, TASS64 and a bad command line', async () => {
+  await assert.rejects(main(['--install'], machine({ platform: 'freebsd' })),
+    /Linux, macOS and Windows only: get 64tass \d+\.\d+\.\d+ from https:\/\/sourceforge\.net\/projects\/tass64\//);
+  const windows = machine({ platform: 'win32' });
+  await assert.rejects(main(['--install', '--from-source'], windows),
+    /--from-source builds 64tass on Linux and macOS only: get 64tass/);
+  assert.deepEqual(windows.calls, []);
   await assert.rejects(main(['--install'], machine({ env: { TASS64: '/opt/64tass' } })), /unset it, or get 64tass/);
   await assert.rejects(main(['--from-source'], machine()), /Usage: node tools\/tass-install\.mjs/);
   await assert.rejects(main(['--force'], machine()), /Usage: node tools\/tass-install\.mjs/);
