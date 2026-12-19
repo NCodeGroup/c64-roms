@@ -36,7 +36,7 @@ The rest of the banner, its blank rows and its memory line, is as
 
 ## Options considered
 
-- **The name of the game the ROMs were written for:** it ties a set that serves any program to one game.
+- **The name of one program that uses the ROMs:** it ties a set that serves any program to one program.
 - **`NCODE GROUP` in full:** `NCODE GROUP DOS V1 1541` is 23 characters, past the 21 the status text leaves for a
   message, and the name at `$A004` holds eight bytes, so the three texts would name the maker in two forms.
 - **`NBASIC` and `NDOS`:** they fit, but read as no one's name; `NCODE` fits all three texts and names the maker.
