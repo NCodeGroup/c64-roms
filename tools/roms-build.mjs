@@ -11,6 +11,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -61,13 +62,35 @@ export function checkSignature(file, bytes) {
   }
 }
 
-// The 64tass to run: the TASS64 path, which must exist, else 64tass on PATH.
+// The 64tass the ROMs are built with, pinned as the template's ADR-0008 asks of an outside input: the version its
+// --version line names, Ubuntu 26.04's package of that version, and its source release with the release's SHA-256,
+// which tools/tass-install.mjs builds where no package of that version is offered.
+export const TASS = {
+  version: '1.60.3243',
+  ubuntu: '1.60.3243-1build1',
+  source: 'https://downloads.sourceforge.net/project/tass64/source/64tass-1.60.3243-src.zip',
+  sha256: '9d83be3d23a2c55e085b7c7a7856c2f96080447ea120a6a8c21a217ed76427f0',
+};
+
+// Where tools/tass-install.mjs puts the 64tass it builds from source: a folder of the user's own, so building it
+// needs no privileges.
+export function tassCachePath(env = process.env) {
+  const cache = env.XDG_CACHE_HOME || join(homedir(), '.cache');
+  return join(cache, 'c64-roms', `64tass-${TASS.version}`, process.platform === 'win32' ? '64tass.exe' : '64tass');
+}
+
+// The 64tass to run: the TASS64 path, which must exist, else the one tools/tass-install.mjs built, else 64tass on
+// PATH.
 export function findTass(env = process.env) {
   if (env.TASS64) {
     if (!existsSync(env.TASS64)) {
       throw new Error(`TASS64 names ${env.TASS64}, which doesn't exist.`);
     }
     return env.TASS64;
+  }
+  const built = tassCachePath(env);
+  if (existsSync(built) && statSync(built).isFile()) {
+    return built;
   }
   const names = process.platform === 'win32' ? ['64tass.exe', '64tass'] : ['64tass'];
   for (const dir of (env.PATH ?? env.Path ?? '').split(delimiter).filter(Boolean)) {
@@ -78,8 +101,27 @@ export function findTass(env = process.env) {
       }
     }
   }
-  throw new Error('64tass is needed: apt install 64tass, brew install 64tass, or the binaries at ' +
-    'https://sourceforge.net/projects/tass64/files/binaries/ (then put it on PATH or set TASS64).');
+  throw new Error(`64tass ${TASS.version} is needed: node tools/tass-install.mjs --install installs it, as ` +
+    'CONTRIBUTING.md says.');
+}
+
+// The version a 64tass --version line names, such as 1.60.3243 in "64tass Turbo Assembler Macro V1.60.3243".
+export function readTassVersion(text) {
+  const match = /^64tass Turbo Assembler Macro V(\d+\.\d+\.\d+)\b/m.exec(text);
+  if (!match) {
+    throw new Error(`64tass --version printed no version: ${text.trim().slice(0, 80)}`);
+  }
+  return match[1];
+}
+
+// Throws unless the 64tass at `tass` is the version TASS pins; `run` gives what `tass --version` prints.
+export function checkTass(tass, run = (file) => execFileSync(file, ['--version'], { encoding: 'utf8' })) {
+  const version = readTassVersion(run(tass));
+  if (version !== TASS.version) {
+    throw new Error(`${tass} is 64tass ${version}, and the ROMs are built with ${TASS.version}: ` +
+      'node tools/tass-install.mjs --install installs it, as CONTRIBUTING.md says.');
+  }
+  return version;
 }
 
 // A Map of label name to number from a 64tass label file: NAME<tabs>= <decimal or $hexadecimal>.
@@ -116,6 +158,7 @@ function writeRom(out, file, bytes) {
 }
 
 export async function buildRoms(root, { tass = findTass(), outDir = join(root, ROMS_OUT) } = {}) {
+  checkTass(tass);
   const out = outDir;
   mkdirSync(out, { recursive: true });
 

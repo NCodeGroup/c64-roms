@@ -1,14 +1,17 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: MIT
 
-// Tests tools/roms-build.mjs: the label reader, the 64tass finder, the signature check and the build itself.
+// Tests tools/roms-build.mjs: the label reader, the 64tass finder and its version check, the signature check and the
+// build itself.
 
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { buildRoms, checkSignature, findTass, readLabels, ROM_SIGNATURES } from './roms-build.mjs';
+import {
+  buildRoms, checkSignature, checkTass, findTass, readLabels, readTassVersion, ROM_SIGNATURES, TASS, tassCachePath,
+} from './roms-build.mjs';
 
 const root = join(import.meta.dirname, '..');
 
@@ -30,6 +33,50 @@ test('readLabels reads a label file with Windows line ends', () => {
 
 test('findTass fails when TASS64 names a missing file', () => {
   assert.throws(() => findTass({ TASS64: join(root, 'no', 'such', '64tass') }), /TASS64 names .*doesn't exist/);
+});
+
+test('findTass takes the 64tass tools/tass-install.mjs built before one on PATH', () => {
+  const cache = mkdtempSync(join(tmpdir(), 'c64-roms-cache-'));
+  try {
+    const built = tassCachePath({ XDG_CACHE_HOME: cache });
+    assert.equal(dirname(built), join(cache, 'c64-roms', `64tass-${TASS.version}`));
+    const other = join(cache, 'bin');
+    mkdirSync(dirname(built), { recursive: true });
+    mkdirSync(other);
+    writeFileSync(built, '');
+    writeFileSync(join(other, '64tass'), '');
+    writeFileSync(join(other, '64tass.exe'), '');
+    assert.equal(findTass({ XDG_CACHE_HOME: cache, PATH: other }), built);
+  } finally {
+    rmSync(cache, { recursive: true, force: true });
+  }
+});
+
+test('findTass names the install command when it finds no 64tass', () => {
+  const cache = mkdtempSync(join(tmpdir(), 'c64-roms-cache-'));
+  try {
+    assert.throws(() => findTass({ XDG_CACHE_HOME: cache, PATH: '' }), /node tools\/tass-install\.mjs --install/);
+  } finally {
+    rmSync(cache, { recursive: true, force: true });
+  }
+});
+
+test('readTassVersion reads the version a --version line names', () => {
+  assert.equal(readTassVersion('64tass Turbo Assembler Macro V1.60.3243\n'), '1.60.3243');
+  assert.throws(() => readTassVersion('64tass: command not found'), /printed no version/);
+});
+
+test('checkTass takes the pinned version and refuses another', () => {
+  assert.equal(checkTass('64tass', () => `64tass Turbo Assembler Macro V${TASS.version}\n`), TASS.version);
+  assert.throws(() => checkTass('/usr/bin/64tass', () => '64tass Turbo Assembler Macro V1.59.3120\n'),
+    /\/usr\/bin\/64tass is 64tass 1\.59\.3120, and the ROMs are built with 1\.60\.3243/);
+});
+
+test('the pin names one version in its package and its source release', () => {
+  assert.match(TASS.version, /^\d+\.\d+\.\d+$/);
+  assert.ok(TASS.ubuntu.startsWith(`${TASS.version}-`));
+  assert.ok(TASS.source.endsWith(`/64tass-${TASS.version}-src.zip`));
+  assert.match(TASS.sha256, /^[0-9a-f]{64}$/);
 });
 
 test('checkSignature takes every table entry and refuses the rest', () => {
