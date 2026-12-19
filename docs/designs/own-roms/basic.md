@@ -206,7 +206,8 @@ time, so the ninth digit can be one away from the nearest. `ATN(1)*4` is π roun
 them, and a C64 shows the same figures:
 
 - A Commodore 64 owner ran `10 PRINT 4*ATN(1)` and `10 PRINT π` and posted `3.14159266` and `3.14159265`
-  ([Science Forums, "Methods of estimating pi", page 4, 10 July 2012](https://www.scienceforums.net/topic/66297-methods-of-estimating-pi/page/4/#comment-689798)).
+  ([Science Forums, "Methods of estimating pi", page 4,
+  10 July 2012](https://www.scienceforums.net/topic/66297-methods-of-estimating-pi/page/4/#comment-689798)).
 - [C64-Wiki's page on `ATN`](https://www.c64-wiki.com/wiki/ATN) gives `PRINT ATN(1)` as `0.785398163` and
   `PRINT ATN(1)*4` as `3.1415266`, a digit short, and says the result differs slightly from π: with its sixth
   digit, 9, put back it reads `3.14159266`, and no digit put back gives `3.14159265`.
