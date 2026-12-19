@@ -345,7 +345,7 @@ msg_no_channel
         .text " NO CHANNEL"
         .byte 0
 msg_version
-        .text "TANK WARS DOS V1 1541"
+        .text "NCODE DOS V1 1541"
         .byte 0
 msg_not_ready
         .text " DRIVE NOT READY"
