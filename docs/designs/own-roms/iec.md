@@ -79,12 +79,12 @@ a loop that reads the port twice, 31 cycles, is 71 µs apart and lets a 60 µs a
   no talker: status bit 7.
 - **A command byte** is sent as [a byte](#a-byte), never with EOI, with ATN held low throughout.
 - **A device** that sees ATN low stops what it is doing on the bus within 1000 µs, releases CLK, pulls DATA and listens:
-  the drive's ROM here leaves a byte it is receiving, at any cycle of the byte, within 500 cycles, which the tests in
-  `tools/roms-dos-bus.test.mjs` hold. When the byte is not for it (another device's number, or a secondary address while
-  it is not addressed), it stops pulling DATA within 1000 µs of ATN going high and stays off the bus until ATN is pulled
-  again: the drive's ROM here takes under 100 cycles, which the test "after commands for another device the drive lets
-  go of DATA within 100 cycles of ATN high" in `tools/roms-dos-status.test.mjs` holds. A device told to listen keeps
-  DATA low, without a gap, from ATN going high until the talker is ready to send.
+  the drive's ROM here leaves a byte it is receiving or sending, at any cycle of the byte, within 500 cycles, which the
+  tests in `tools/roms-dos-bus.test.mjs` hold. When the byte is not for it (another device's number, or a secondary
+  address while it is not addressed), it stops pulling DATA within 1000 µs of ATN going high and stays off the bus until
+  ATN is pulled again: the drive's ROM here takes under 100 cycles, which the test "after commands for another device
+  the drive lets go of DATA within 100 cycles of ATN high" in `tools/roms-dos-status.test.mjs` holds. A device told to
+  listen keeps DATA low, without a gap, from ATN going high until the talker is ready to send.
 - **After LISTEN** and its secondary address, the C64 releases ATN, keeps CLK low, waits 1000 µs and reads DATA.
   The listener still pulls it, and every other device has let go. If DATA is high, no device took the listener's
   role: the status gets bit 7, "device not present", and the C64 releases CLK. Otherwise the C64 sends bytes as the
