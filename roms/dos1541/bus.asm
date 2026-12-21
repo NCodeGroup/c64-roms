@@ -18,6 +18,15 @@ bus_read
         ora #0
         rts
 
+; A the port's value once two reads agree, with bit 7 turned around under ATN: bit 7, and with it the N flag, is set
+; when ATN has left the state the byte is received in, low under ATN and high otherwise.
+bus_rx_read
+        lda $1800
+        cmp $1800
+        bne bus_rx_read
+        eor under_atn
+        rts
+
 ; A times 5 cycles plus 12; A is not 0.
 bus_delay
         sec
@@ -27,11 +36,11 @@ bus_delay_loop
         rts
 
 ; Receives a byte: carry clear and the byte in A, or carry set when it gave up. Under ATN it gives up when ATN goes
-; high, otherwise when it goes low.
+; high, otherwise when it goes low: every wait for CLK gives up when ATN changes, except the count of 250 us in
+; bus_rx_look, which runs out.
 bus_receive
 bus_rx_wait
-        jsr bus_read
-        eor under_atn
+        jsr bus_rx_read
         bmi bus_rx_giveup
         and #$04
         bne bus_rx_wait
@@ -56,13 +65,15 @@ bus_rx_look
         and #$fd
         sta $1800
 bus_rx_clk_low
-        jsr bus_read
+        jsr bus_rx_read
+        bmi bus_rx_giveup
         and #$04
         beq bus_rx_clk_low
 bus_rx_bits
         ldx #8
 bus_rx_bit
-        jsr bus_read
+        jsr bus_rx_read
+        bmi bus_rx_giveup
         tay
         and #$04
         bne bus_rx_bit
@@ -71,7 +82,8 @@ bus_rx_bit
         lsr a
         ror bus_byte
 bus_rx_low
-        jsr bus_read
+        jsr bus_rx_read
+        bmi bus_rx_giveup
         and #$04
         beq bus_rx_low
         dex
