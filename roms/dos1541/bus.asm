@@ -36,7 +36,8 @@ bus_delay_loop
         rts
 
 ; Receives a byte: carry clear and the byte in A, or carry set when it gave up. Under ATN it gives up when ATN goes
-; high, otherwise when it goes low: every wait for CLK looks at ATN, but the count of 250 us, which runs out.
+; high, otherwise when it goes low: every wait for CLK gives up when ATN changes, except the count of 250 us in
+; bus_rx_look, which runs out.
 bus_receive
 bus_rx_wait
         jsr bus_rx_read
