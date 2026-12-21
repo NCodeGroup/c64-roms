@@ -122,14 +122,17 @@ C64's `bus`; a `SerialBus` of its own when left out) and `disk` what `diskFromD6
   each of the drive's outputs is a bit of `orb & ddrb`: after `reset()`, with every bit an input, the drive pulls
   no line, the phase is 0, the motor and the LED are off and the bit rate is `00`. An input the lists below give
   no reading for reads 1.
-- VIA 1 port B: bit 0 reads 1 while `data` is low; bit 1 written 1 pulls `data`; bit 2 reads 1 while `clk` is low;
-  bit 3 written 1 pulls `clk`; bit 4 is ATNA; bits 5 and 6 read `device - 8`; bit 7 reads 1 while `atn` is low. The
-  drive also pulls `data` whenever bit 7's state differs from ATNA: the hardware's answer to ATN. CA1 is flagged
-  when `atn` goes low. Bits 0 and 2 read the lines as they stand, the drive's own pull included.
-- `watchBus()` brings the drive up to date with the lines: it flags CA1 when `atn` is low and was high at the
-  call before, pulls or releases `data` by bit 1 and by ATNA against `atn`, and sets the CPU's `irq`. The drive
-  calls it when VIA 1's port B or its direction is written and before and after each instruction in `step()`,
-  and the machine calls it after each C64 instruction: the answer to ATN needs no instruction of the drive's.
+- VIA 1 port B: bit 0 reads 1 while `data` is low; bit 1 written 1 pulls `data`; bit 2 reads 1 while `clk` is low; bit 3
+  written 1 pulls `clk`; bit 4 is ATNA; bits 5 and 6 read `device - 8`; bit 7 reads 1 while `atn` is low. The drive also
+  pulls `data` whenever bit 7's state differs from ATNA: the hardware's answer to ATN. CA1 is bit 7's signal, high while
+  `atn` is low, as [dos1541.md](dos1541.md#hardware) says: it is flagged when `atn` goes low while PCR bit 0 is 1, CA1's
+  positive edge, and when `atn` goes high while that bit is 0. Bits 0 and 2 read the lines as they stand, the drive's
+  own pull included.
+- `watchBus()` brings the drive up to date with the lines: it flags CA1 when `atn` has changed since the call before, to
+  low with PCR bit 0 set or to high with it clear, pulls or releases `data` by bit 1 and by ATNA against `atn`, and sets
+  the CPU's `irq`. The drive calls it when VIA 1's port B or its direction is written and before and after each
+  instruction in `step()`, and the machine calls it after each C64 instruction: the answer to ATN needs no instruction
+  of the drive's.
 - VIA 2 port B: bits 0 and 1 are the stepper's phase, bit 2 the motor, bit 3 the LED, bit 4 reads 1 (not write
   protected) when a disk is in, bits 5 and 6 the bit rate, bit 7 reads 0 while a sync mark is under the head. Port A
   reads the last byte read from the disk while VIA 2's ACR bit 0, the port's latch, is set (`$1C0B`). With the bit

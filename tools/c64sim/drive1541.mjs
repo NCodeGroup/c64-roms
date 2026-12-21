@@ -120,7 +120,9 @@ export class Drive1541 {
   /** Brings the drive up to date with the bus lines: the answer to ATN, CA1 and the interrupt line. */
   watchBus() {
     const { bus } = this;
-    if (bus.atnLow && !this.lastAtn) this.via1.ca1();
+    // CA1 is high while ATN is low: PCR bit 0 set makes ATN going low its active edge, and clear, ATN going high.
+    const edge = (this.via1.pcr & 0x01) !== 0;
+    if (bus.atnLow !== this.lastAtn && bus.atnLow === edge) this.via1.ca1();
     this.lastAtn = bus.atnLow;
     bus.driveData = this.dataPull || bus.atnLow !== this.atna;
     this.cpu.irq = this.via1.irq || this.via2.irq;
