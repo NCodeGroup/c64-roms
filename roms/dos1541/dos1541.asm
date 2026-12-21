@@ -62,6 +62,8 @@ entry           .byte ?
 out             .byte ?
 free            .word ?
 spin            .word ?
+; Not 0 once the disk is up to speed (disk.asm).
+speed           .byte ?
         .endv
 
 ; The command's bytes (41 at most) and the status text (31 at most).
