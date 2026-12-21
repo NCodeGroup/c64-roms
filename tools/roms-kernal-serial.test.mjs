@@ -1,8 +1,8 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: MIT
 
-// Tests the KERNAL's serial bus (docs/designs/own-roms/iec.md and kernal.md, section "Channels") on the test machine,
-// against a listener written here that follows iec.md.
+// Tests the KERNAL's serial bus (docs/designs/own-roms/iec.md and kernal.md, sections "Channels" and "LOAD and SAVE")
+// on the test machine, against a device written here that follows iec.md.
 
 import assert from 'node:assert/strict';
 import { kernalReady } from './c64sim/rig.mjs';
@@ -16,8 +16,17 @@ const UNTLK = 0xffab;
 const UNLSN = 0xffae;
 const LISTEN = 0xffb1;
 const TALK = 0xffb4;
+const SETLFS = 0xffba;
+const SETNAM = 0xffbd;
+const OPEN = 0xffc0;
+const CHKOUT = 0xffc9;
+const LOAD = 0xffd5;
+const SAVE = 0xffd8;
 
 const STATUS = 0x90;
+const FILES = 0x98;
+const OUTPUT = 0x9a;
+const NAME = 0xc100;
 
 // A machine after start-up with interrupts running and, when `present`, a device 8 on its bus: after every C64
 // instruction it reads the bus's lines and sets the drive's. It pulls DATA while ATN is low; for each byte it
@@ -126,6 +135,14 @@ function setup({ present = true, readyAfter = 0, leaveAfter = 0 } = {}) {
     };
   }
   return { m, bus, received };
+}
+
+// Sets the file OPEN, LOAD and SAVE use: its logical number, device and secondary address, and a name of `length`
+// letters X at $C100.
+function file(m, number, device, secondary, length) {
+  m.c64.ram.fill(0x58, NAME, NAME + length);
+  m.call(SETNAM, { a: length, x: NAME & 0xff, y: NAME >> 8 });
+  m.call(SETLFS, { a: number, x: device, y: secondary });
 }
 
 test('with no device LISTEN 8 sets status bit 7 within 5000 cycles and leaves ATN and CLK released', () => {
@@ -297,3 +314,46 @@ test('a byte sent after LISTEN 9 and SECOND beside a device 8 ends in a write ti
   assert.deepEqual(received.map((entry) => entry.byte), [0x29, 0x6f, 0x3f]);
   assert.deepEqual([bus.c64Atn, bus.c64Clk, bus.c64Data], [false, false, false]);
 });
+
+test('OPEN with a name to device 9 beside a device 8 returns error 5 after SECOND and sends no name', () => {
+  const { m, bus, received } = setup();
+  file(m, 1, 9, 1, 1);
+  const result = m.call(OPEN);
+  assert.equal(result.carry, true);
+  assert.equal(result.a, 5);
+  assert.deepEqual(received.map((entry) => entry.byte), [0x29, 0xf1]);
+  assert.equal(m.c64.ram[STATUS], 0x80);
+  assert.equal(m.c64.ram[FILES], 1);
+  assert.deepEqual([bus.c64Atn, bus.c64Clk, bus.c64Data], [false, false, false]);
+});
+
+test('OPEN without a name to device 9 sends nothing, and CHKOUT then returns error 5 after SECOND', () => {
+  const { m, bus, received } = setup();
+  file(m, 2, 9, 2, 0);
+  const opened = m.call(OPEN);
+  assert.equal(opened.carry, false);
+  assert.deepEqual(received, []);
+  const result = m.call(CHKOUT, { x: 2 });
+  assert.equal(result.carry, true);
+  assert.equal(result.a, 5);
+  assert.deepEqual(received.map((entry) => entry.byte), [0x29, 0x62]);
+  assert.equal(m.c64.ram[STATUS], 0x80);
+  assert.equal(m.c64.ram[OUTPUT], 3);
+  assert.deepEqual([bus.c64Atn, bus.c64Clk, bus.c64Data], [false, false, false]);
+});
+
+for (const [what, command, call] of [
+  ['LOAD from', 0xf0, (m) => m.call(LOAD, { a: 0, x: 0, y: 0x08 })],
+  ['SAVE to', 0xf1, (m) => m.call(SAVE, { a: 0xfb, x: 0, y: 0x10 })],
+]) {
+  test(`${what} device 9 beside a device 8 returns error 5 after SECOND and sends no name`, () => {
+    const { m, bus, received } = setup();
+    file(m, 1, 9, 0, 1);
+    const result = call(m);
+    assert.equal(result.carry, true);
+    assert.equal(result.a, 5);
+    assert.deepEqual(received.map((entry) => entry.byte), [0x29, command]);
+    assert.equal(m.c64.ram[STATUS], 0x80);
+    assert.deepEqual([bus.c64Atn, bus.c64Clk, bus.c64Data], [false, false, false]);
+  });
+}

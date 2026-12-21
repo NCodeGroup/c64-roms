@@ -129,6 +129,8 @@ ls_load_absent
 ls_load_listened
         lda #$f0
         jsr second
+        lda $90
+        bmi ls_load_absent
         jsr ls_send_name
         jsr unlsn
         lda $ba
@@ -218,6 +220,8 @@ ls_save_ok
         bmi ls_save_absent
         lda #$f1
         jsr second
+        lda $90
+        bmi ls_save_absent
         jsr ls_send_name
         jsr unlsn
         lda $ba
