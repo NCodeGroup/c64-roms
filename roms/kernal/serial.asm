@@ -40,6 +40,8 @@ iec_command_free
         jsr iec_bus_read
         bpl iec_present
         pla
+; No device holds DATA: status bit 7, with ATN and CLK released. SECOND comes here too.
+iec_absent
         lda $90
         ora #$80
         sta $90
@@ -51,11 +53,18 @@ iec_present
         jsr iec_send
         rts
 
-; A the whole byte to send to the listener, with ATN low: the secondary address. ATN is released after it.
+; A the whole byte to send to the listener, with ATN low: the secondary address. ATN is released after it, and
+; 1000 us later the listener still holds DATA while every other device has let go. Status bit 7 when DATA is high:
+; nobody took the listener's role, and CLK is released.
 second
         clc
         jsr iec_send
-        jmp iec_atn_rel
+        jsr iec_atn_rel
+        lda #225
+        jsr iec_delay
+        jsr iec_bus_read
+        bmi iec_absent
+        rts
 
 ; A the whole byte to send to the talker: the secondary address, then the turnaround with interrupts off.
 ; Status bit 7 when no device pulls CLK: nobody took the talker's role.

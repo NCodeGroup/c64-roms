@@ -25,7 +25,9 @@ const STATUS = 0x90;
 // rising CLK edges, lowest bit first, and pulls DATA again. After TALK and a secondary address it does the
 // turnaround, holds CLK for 100 cycles and lets go: it has nothing to send.
 // With readyAfter it lets that many cycles pass, outside ATN, before it releases DATA for a byte.
-function setup({ present = true, readyAfter = 0 } = {}) {
+// When ATN goes high and it is neither the listener nor the talker, as after commands for another device, it lets go
+// of DATA and CLK leaveAfter cycles later and stays off the bus until ATN is low again.
+function setup({ present = true, readyAfter = 0, leaveAfter = 0 } = {}) {
   const m = kernalReady();
   const { c64 } = m;
   c64.cpu.i = false;
@@ -40,6 +42,7 @@ function setup({ present = true, readyAfter = 0 } = {}) {
     let last = false;
     let clk = false;
     let talking = false;
+    let listening = false;
     let command = 0;
     let since = null;
     const finish = () => {
@@ -47,8 +50,10 @@ function setup({ present = true, readyAfter = 0 } = {}) {
       received.push({ byte, atn: bus.atnLow, last });
       if (bus.atnLow) {
         command = byte;
-        if (byte === 0x48) talking = true;
+        if (byte >= 0x20 && byte < 0x40) listening = byte === 0x28;
+        if (byte >= 0x40 && byte < 0x60) talking = byte === 0x48;
         if (byte === 0x28) talking = false;
+        if (byte === 0x48) listening = false;
       }
       state = 'ready';
     };
@@ -71,6 +76,9 @@ function setup({ present = true, readyAfter = 0 } = {}) {
           bus.driveData = false;
           mark = now;
           state = 'talk';
+        } else if (!listening) {
+          mark = now;
+          state = 'leave';
         }
       }
       atn = atnLow;
@@ -109,7 +117,7 @@ function setup({ present = true, readyAfter = 0 } = {}) {
         clk = bus.c64Clk;
       } else if (state === 'low' && bus.c64Clk) {
         finish();
-      } else if (state === 'talk' && now - mark >= 100) {
+      } else if ((state === 'talk' && now - mark >= 100) || (state === 'leave' && now - mark >= leaveAfter)) {
         bus.driveClk = false;
         bus.driveData = false;
         state = 'idle';
@@ -246,4 +254,46 @@ test('UNTLK and UNLSN pull CLK before ATN', () => {
     m.call(third);
     assert.deepEqual(pulled, [true]);
   }
+});
+
+test('LISTEN 9 and SECOND $6F beside a device 8 set status bit 7 and leave the bus released', () => {
+  for (const leaveAfter of [0, 100, 950]) {
+    const { m, bus, received } = setup({ leaveAfter });
+    m.call(LISTEN, { a: 9 });
+    assert.equal(m.c64.ram[STATUS], 0);
+    const result = m.call(SECOND, { a: 0x6f, x: 3, y: 4 });
+    assert.deepEqual(received, [
+      { byte: 0x29, atn: true, last: false },
+      { byte: 0x6f, atn: true, last: false },
+    ]);
+    assert.equal(m.c64.ram[STATUS], 0x80, `device 8 leaves after ${leaveAfter} cycles`);
+    assert.ok(result.cycles < 6000, `${result.cycles} cycles`);
+    assert.deepEqual([result.x, result.y], [3, 4]);
+    assert.equal(m.c64.cpu.i, false);
+    assert.deepEqual([bus.c64Atn, bus.c64Clk, bus.c64Data], [false, false, false]);
+  }
+});
+
+test('SECOND to a device that listens leaves the status 0, CLK held and the listener holding DATA', () => {
+  const { m, bus } = setup();
+  m.call(LISTEN, { a: 8 });
+  m.call(SECOND, { a: 0x6f });
+  assert.equal(m.c64.ram[STATUS], 0);
+  assert.deepEqual([bus.c64Atn, bus.c64Clk, bus.c64Data, bus.driveData], [false, true, false, true]);
+  m.call(UNLSN);
+  assert.deepEqual([bus.c64Atn, bus.c64Clk, bus.c64Data], [false, false, false]);
+});
+
+test('a byte sent after LISTEN 9 and SECOND beside a device 8 ends in a write time-out, status bit 0', () => {
+  const { m, bus, received } = setup();
+  m.call(LISTEN, { a: 9 });
+  m.call(SECOND, { a: 0x6f });
+  m.call(CIOUT, { a: 0x41 });
+  assert.equal(m.c64.ram[STATUS], 0x80);
+  m.call(CIOUT, { a: 0x42 });
+  assert.equal(m.c64.ram[STATUS], 0x81);
+  m.call(UNLSN);
+  assert.equal(m.c64.ram[STATUS], 0x81);
+  assert.deepEqual(received.map((entry) => entry.byte), [0x29, 0x6f, 0x3f]);
+  assert.deepEqual([bus.c64Atn, bus.c64Clk, bus.c64Data], [false, false, false]);
 });
