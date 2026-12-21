@@ -172,13 +172,14 @@ bus_tx_done
         clc
         rts
 
-; The status text, sent while the C64 reads channel 15: made first when none is left, then one byte at a time until
-; the C64 stops taking them.
+; The status text, sent while the C64 reads channel 15: made first when none is left, which ATN going low ends, then
+; one byte at a time until the C64 stops taking them.
 send_status
         lda text_at
         cmp text_len
         bne send_next
         jsr make_text
+        bcs send_end
 send_next
         ldx text_at
         cpx text_len
@@ -266,12 +267,14 @@ serve_count
         inc cmd_len
         jmp serve_get
 
-; About to talk: CLK held for 200 us, then the channel's bytes.
+; About to talk: CLK held for 200 us, then a look at ATN, then the channel's bytes.
 serve_talk
         lda #$08
         sta $1800
         lda #38
         jsr bus_delay
+        jsr bus_read
+        bmi serve_talk_end
         lda channel
         cmp #15
         beq serve_status
