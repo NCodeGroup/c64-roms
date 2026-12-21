@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 // Tests the drive's side of the serial bus (docs/designs/own-roms/iec.md, sections "A Byte", "Under ATN" and "The
-// Turnaround", and docs/designs/own-roms/dos1541.md, section "Receiving a byte") on the test machine's drive alone,
-// with the test as the controller: it pulls the bus's lines itself and steps the drive's CPU, so it can give up on a
-// byte at any cycle of it, which the KERNAL does only when a byte goes wrong.
+// Turnaround", and docs/designs/own-roms/dos1541.md, sections "Receiving a byte" and "Sending a byte") on the test
+// machine's drive alone, with the test as the controller: it pulls the bus's lines itself and steps the drive's CPU,
+// so it can give up on a byte at any cycle of it, which the KERNAL does only when a byte goes wrong.
 
 import assert from 'node:assert/strict';
 import { Drive1541 } from './c64sim/drive1541.mjs';
@@ -13,12 +13,13 @@ import { dosLabel } from './c64sim/rig.mjs';
 import { romTest as test } from './test-needs.mjs';
 
 // The cycles iec.md gives a device to answer on the bus, the cycles within which the drive's ROM leaves a byte, the
-// cycles the drive gets to make its status text, and the cycles a byte takes from the talker's "ready to send" on,
-// with room.
+// cycles the drive gets to make its status text, the cycles a byte takes from the talker's "ready to send" on, with
+// room, and the cycles the drive takes to send a byte's eight bits from its own "ready to send" on, with room.
 const LIMIT = 1000;
 const LEAVES = 500;
 const MAKES = 100000;
 const BYTE = 1400;
+const SENDS = 1900;
 const STILL_LOW = 'the drive is still in the byte 1000 cycles after ATN went low';
 const STILL_HIGH = 'the drive is still in the byte 1000 cycles after ATN went high';
 const GAVE_UP = new Error('the controller gave up on the byte');
@@ -113,9 +114,14 @@ function controller() {
     assert.equal(bus.driveData, true, 'the drive listens');
   };
 
-  // "The C64 Listening": a byte the drive sends that is not its last.
-  const receive = () => {
+  // "The C64 Listening", step 1: the drive is ready to send.
+  const ready = () => {
     assert.notEqual(until(() => !bus.clkLow, MAKES), null, 'the drive is ready to send');
+  };
+
+  // Steps 2 to 5: ready for data, then the eight bits of a byte that is not the drive's last. It ends with the byte
+  // not yet accepted.
+  const take = () => {
     bus.c64Data = false;
     assert.notEqual(until(() => bus.clkLow, 250), null, 'the drive sends a byte that is not its last');
     let byte = 0;
@@ -124,25 +130,37 @@ function controller() {
       if (!bus.dataLow) byte |= 1 << bit;
       assert.notEqual(until(() => bus.clkLow), null, 'the drive pulls CLK after a bit');
     }
+    return byte;
+  };
+
+  // Steps 1 to 6: a byte the drive sends that is not its last, accepted.
+  const receive = () => {
+    ready();
+    const byte = take();
     bus.c64Data = true;
     return byte;
   };
 
-  // With ATN low: TALK and channel 15, the turnaround, and the first two characters of the drive's status.
-  const status = () => {
+  // With ATN low: TALK and channel 15, then the turnaround.
+  const talk = () => {
     send(0x48);
     send(0x6f);
     bus.c64Data = true;
     bus.c64Atn = false;
     bus.c64Clk = false;
     assert.notEqual(until(() => bus.driveClk), null, "the drive takes the talker's role");
+  };
+
+  // With ATN low: the drive talks, and the first two characters of its status.
+  const status = () => {
+    talk();
     return String.fromCharCode(receive(), receive());
   };
 
   // ATNA, bit 4 of VIA 1's port B as the drive's ROM wrote it: set while the drive serves ATN.
   const atna = () => (drive.read(0x1800) & 0x10) !== 0;
 
-  return { bus, after, run, until, attention, begin, bits, listen, status, atna };
+  return { bus, after, run, until, attention, begin, bits, listen, talk, ready, take, status, atna };
 }
 
 // Sends `byte` with `giveUp` called `cycles` cycles after "ready to send", which ends the byte there.
@@ -195,6 +213,28 @@ test('ATN high at any cycle of a command byte: the drive leaves the byte, and th
     });
     left(c.until(() => !c.atna()), STILL_HIGH, cycles);
     c.attention();
+    assert.equal(c.status(), '73', `${cycles} cycles into the byte`);
+  }
+});
+
+test('ATN low at any cycle of a byte the drive sends: it leaves the byte, serves ATN and then sends its status', () => {
+  for (let cycles = 0; cycles < SENDS; cycles += 1) {
+    const c = controller();
+    c.attention();
+    c.talk();
+    c.ready();
+    c.after(cycles, () => {
+      c.bus.c64Clk = true;
+      c.bus.c64Atn = true;
+      c.bus.c64Data = false;
+      throw GAVE_UP;
+    });
+    assert.throws(() => {
+      c.take();
+      c.run(LIMIT);
+    }, (error) => error === GAVE_UP);
+    left(c.until(() => c.atna()), STILL_LOW, cycles);
+    c.run(LIMIT);
     assert.equal(c.status(), '73', `${cycles} cycles into the byte`);
   }
 });
