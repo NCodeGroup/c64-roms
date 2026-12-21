@@ -99,7 +99,8 @@ bus_rx_giveup
         rts
 
 ; Sends bus_byte, as the last one when `last` isn't 0: carry clear when the listener took it, carry set when ATN
-; went low or nobody took it.
+; went low or nobody took it. It looks at ATN in every wait for DATA and once in each bit: that look and the count
+; after it are the 70 us a bit's DATA is held before CLK is released.
 bus_send
         lda $1800
         and #$f7
@@ -139,7 +140,9 @@ bus_tx_bit
         ora #$02
 bus_tx_one
         sta $1800
-        lda #12
+        jsr bus_read
+        bmi bus_tx_fail
+        lda #7
         jsr bus_delay
         lda $1800
         and #$f7
