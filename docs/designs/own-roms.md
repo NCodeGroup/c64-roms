@@ -252,5 +252,9 @@ release; its epic is filed when the phase before it lands.
   <https://archive.org/details/Commodore_1541_Disk_Drive_Users_Guide_1982-09_Commodore>: "Reading the Error
   Channel", page 18; BLOCK-ALLOCATE, pages 30-31; the first program under "Using Relative Files", page 39. The
   Commodore 64 Programmer's Reference Guide (Commodore, 1982), <https://archive.org/details/c64-programmer-ref>:
-  STATUS, pages 83-84; READST, page 291. The pages are those printed in the copies at these addresses.
+  STATUS, pages 84-85; CHKIN, page 275; CHKOUT, page 276; CIOUT, page 279; CLOSE, page 281; LOAD, page 286; OPEN,
+  page 289; READST, page 292; SAVE, pages 293-294; the KERNAL's error codes, page 306; the serial bus's timing,
+  page 365; DEVICE NOT PRESENT among the error messages, page 400. Jim Butterfield, "How The VIC/64 Serial Bus
+  Works", COMPUTE! issue 38 (July 1983), pages 178-184, <https://archive.org/details/1983-07-compute-magazine>. The
+  pages are those printed in the copies at these addresses.
 - C64 Tank Wars: <https://github.com/NCodeGroup/c64-tank-wars>.

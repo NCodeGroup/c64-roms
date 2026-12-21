@@ -314,9 +314,12 @@ error 5.
   error 2; ten open, error 1; device 1 or 2, error 5, checked in that order, and none of them adds a file. Add the
   file after the last one and add 1 to `$98`: number, device, and secondary address with its bits 5 and 6 set.
   On the serial bus, when the name is not empty: `LISTEN`, `SECOND` with `$F0` plus the secondary address's low
-  four bits, the name through `CIOUT`, `UNLSN`; status bit 7 after `LISTEN` is error 5.
+  four bits, the name through `CIOUT`, `UNLSN`; status bit 7 after `LISTEN` or after `SECOND` is error 5, with
+  nothing more sent, and the file stays added. With an empty name nothing is sent, so a device that isn't there
+  shows at the file's first `chkin` or `chkout`.
 - **`close`** `$FFC3`, A the logical number: a number that isn't open is no error. On the serial bus: `LISTEN`,
-  `SECOND` with `$E0` plus the low four bits, `UNLSN`. Remove the file by moving the last one into its place.
+  `SECOND` with `$E0` plus the low four bits, `UNLSN`, whatever the status: a device that isn't there is no error.
+  Remove the file by moving the last one into its place.
 - **`chkin`** `$FFC6`, X the logical number: not open is error 3. The keyboard and the screen become `$99`. On the
   serial bus: `TALK`, `TKSA` with the stored secondary address; status bit 7 is error 5; the device becomes `$99`.
 - **`chkout`** `$FFC9`: not open is error 3; the keyboard is error 7; the screen becomes `$9A`. On the serial bus:
@@ -339,21 +342,26 @@ file left open reads again after its last byte, as a program that reads the driv
 does. `LISTEN` clears bits 0, 1 and 7 and keeps bit 6 and `VERIFY`'s bit 4, which `LOAD` leaves after its close. `open`,
 `LOAD` and `SAVE` set the status to 0 first.
 
+Four of them report a device that isn't there with status bit 7: `LISTEN` and `TALK` when no device answers ATN,
+`SECOND` when no device stays as the listener once ATN is released, and `TKSA` when none takes the talker's role.
+`CIOUT` never sets it: a byte no listener accepts ends in a write time-out, status bit 0.
+
 ## LOAD and SAVE
 
 - **`LOAD`** `$FFD5`, A 0 to load or 1 to verify, X and Y the address to load to when the secondary address is 0:
   store them in `$93` and `$C3/$C4` and jump through `($0330)` to `load`. Devices 0 and 3 are error 9; 1 and 2
   error 5; an empty name is error 8. Print `SEARCHING FOR` and the name. `LISTEN`, `SECOND` `$F0`, the name,
-  `UNLSN`; `TALK`, `TKSA` `$60`; read two bytes with `ACPTR`. Status bit 7 after `LISTEN` or after `TKSA` is error
-  5, with nothing more sent. Status bit 1 after either byte is error 4, after `UNTLK` and the close below. The two
-  bytes are the address, unless the secondary address is 0: then `$C3/$C4` is. Print `LOADING`, or `VERIFYING`.
-  Then for each byte until status bit 6: `STOP`, which ends the load with error 0; `ACPTR`; store it, or compare it
-  and set status bit 4 on a difference; move `$AE/$AF` on. `UNTLK`; close with `LISTEN`, `SECOND` `$E0`, `UNLSN`.
-  Return with carry clear and X and Y = `$AE/$AF`.
+  `UNLSN`; `TALK`, `TKSA` `$60`; read two bytes with `ACPTR`. Status bit 7 after `LISTEN`, after `SECOND` or after
+  `TKSA` is error 5, with nothing more sent. Status bit 1 after either byte is error 4, after `UNTLK` and the close
+  below. The two bytes are the address, unless the secondary address is 0: then `$C3/$C4` is. Print `LOADING`, or
+  `VERIFYING`. Then for each byte until status bit 6: `STOP`, which ends the load with error 0; `ACPTR`; store it,
+  or compare it and set status bit 4 on a difference; move `$AE/$AF` on. `UNTLK`; close with `LISTEN`, `SECOND`
+  `$E0`, `UNLSN`. Return with carry clear and X and Y = `$AE/$AF`.
 - **`SAVE`** `$FFD8`, A the zero-page address of the start pointer, X and Y the address after the last byte:
   store them and jump through `($0332)` to `save`. Devices and the empty name as for `LOAD`. Print `SAVING` and the
-  name. `LISTEN`, `SECOND` `$F1`, the name, `UNLSN`; status bit 7 is error 5. `LISTEN`, `SECOND` `$61`; `CIOUT` the
-  start address, low byte first, then each byte, with `STOP` checked as for `LOAD`; `UNLSN`; close with `$E1`.
+  name. `LISTEN`, `SECOND` `$F1`, the name, `UNLSN`; status bit 7 after that `LISTEN` or `SECOND` is error 5, with
+  nothing more sent. `LISTEN`, `SECOND` `$61`; `CIOUT` the start address, low byte first, then each byte, with
+  `STOP` checked as for `LOAD`; `UNLSN`; close with `$E1`.
 - **Messages**, printed only while bit 7 of `$9D` is set, each beginning on a new line: `SEARCHING FOR <name>`,
   `LOADING`, `VERIFYING`, `SAVING <name>`. Each is a `$0D` and the words: nothing after them.
 

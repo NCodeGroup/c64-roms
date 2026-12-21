@@ -1,8 +1,8 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: MIT
 
-// Tests the KERNAL's serial bus (docs/designs/own-roms/iec.md and kernal.md, section "Channels") on the test machine,
-// against a listener written here that follows iec.md.
+// Tests the KERNAL's serial bus (docs/designs/own-roms/iec.md and kernal.md, sections "Channels" and "LOAD and SAVE")
+// on the test machine, against a device written here that follows iec.md.
 
 import assert from 'node:assert/strict';
 import { kernalReady } from './c64sim/rig.mjs';
@@ -16,8 +16,17 @@ const UNTLK = 0xffab;
 const UNLSN = 0xffae;
 const LISTEN = 0xffb1;
 const TALK = 0xffb4;
+const SETLFS = 0xffba;
+const SETNAM = 0xffbd;
+const OPEN = 0xffc0;
+const CHKOUT = 0xffc9;
+const LOAD = 0xffd5;
+const SAVE = 0xffd8;
 
 const STATUS = 0x90;
+const FILES = 0x98;
+const OUTPUT = 0x9a;
+const NAME = 0xc100;
 
 // A machine after start-up with interrupts running and, when `present`, a device 8 on its bus: after every C64
 // instruction it reads the bus's lines and sets the drive's. It pulls DATA while ATN is low; for each byte it
@@ -25,7 +34,9 @@ const STATUS = 0x90;
 // rising CLK edges, lowest bit first, and pulls DATA again. After TALK and a secondary address it does the
 // turnaround, holds CLK for 100 cycles and lets go: it has nothing to send.
 // With readyAfter it lets that many cycles pass, outside ATN, before it releases DATA for a byte.
-function setup({ present = true, readyAfter = 0 } = {}) {
+// When ATN goes high and it is neither the listener nor the talker, as after commands for another device, it lets go
+// of DATA and CLK leaveAfter cycles later and stays off the bus until ATN is low again.
+function setup({ present = true, readyAfter = 0, leaveAfter = 0 } = {}) {
   const m = kernalReady();
   const { c64 } = m;
   c64.cpu.i = false;
@@ -40,6 +51,7 @@ function setup({ present = true, readyAfter = 0 } = {}) {
     let last = false;
     let clk = false;
     let talking = false;
+    let listening = false;
     let command = 0;
     let since = null;
     const finish = () => {
@@ -47,8 +59,10 @@ function setup({ present = true, readyAfter = 0 } = {}) {
       received.push({ byte, atn: bus.atnLow, last });
       if (bus.atnLow) {
         command = byte;
-        if (byte === 0x48) talking = true;
+        if (byte >= 0x20 && byte < 0x40) listening = byte === 0x28;
+        if (byte >= 0x40 && byte < 0x60) talking = byte === 0x48;
         if (byte === 0x28) talking = false;
+        if (byte === 0x48) listening = false;
       }
       state = 'ready';
     };
@@ -71,6 +85,9 @@ function setup({ present = true, readyAfter = 0 } = {}) {
           bus.driveData = false;
           mark = now;
           state = 'talk';
+        } else if (!listening) {
+          mark = now;
+          state = 'leave';
         }
       }
       atn = atnLow;
@@ -109,7 +126,7 @@ function setup({ present = true, readyAfter = 0 } = {}) {
         clk = bus.c64Clk;
       } else if (state === 'low' && bus.c64Clk) {
         finish();
-      } else if (state === 'talk' && now - mark >= 100) {
+      } else if ((state === 'talk' && now - mark >= 100) || (state === 'leave' && now - mark >= leaveAfter)) {
         bus.driveClk = false;
         bus.driveData = false;
         state = 'idle';
@@ -118,6 +135,14 @@ function setup({ present = true, readyAfter = 0 } = {}) {
     };
   }
   return { m, bus, received };
+}
+
+// Sets the file OPEN, LOAD and SAVE use: its logical number, device and secondary address, and a name of `length`
+// letters X at $C100.
+function file(m, number, device, secondary, length) {
+  m.c64.ram.fill(0x58, NAME, NAME + length);
+  m.call(SETNAM, { a: length, x: NAME & 0xff, y: NAME >> 8 });
+  m.call(SETLFS, { a: number, x: device, y: secondary });
 }
 
 test('with no device LISTEN 8 sets status bit 7 within 5000 cycles and leaves ATN and CLK released', () => {
@@ -247,3 +272,88 @@ test('UNTLK and UNLSN pull CLK before ATN', () => {
     assert.deepEqual(pulled, [true]);
   }
 });
+
+test('LISTEN 9 and SECOND $6F beside a device 8 set status bit 7 and leave the bus released', () => {
+  for (const leaveAfter of [0, 100, 950]) {
+    const { m, bus, received } = setup({ leaveAfter });
+    m.call(LISTEN, { a: 9 });
+    assert.equal(m.c64.ram[STATUS], 0);
+    const result = m.call(SECOND, { a: 0x6f, x: 3, y: 4 });
+    assert.deepEqual(received, [
+      { byte: 0x29, atn: true, last: false },
+      { byte: 0x6f, atn: true, last: false },
+    ]);
+    assert.equal(m.c64.ram[STATUS], 0x80, `device 8 leaves after ${leaveAfter} cycles`);
+    assert.ok(result.cycles < 6000, `${result.cycles} cycles`);
+    assert.deepEqual([result.x, result.y], [3, 4]);
+    assert.equal(m.c64.cpu.i, false);
+    assert.deepEqual([bus.c64Atn, bus.c64Clk, bus.c64Data], [false, false, false]);
+  }
+});
+
+test('SECOND to a device that listens leaves the status 0, CLK held and the listener holding DATA', () => {
+  const { m, bus } = setup();
+  m.call(LISTEN, { a: 8 });
+  m.call(SECOND, { a: 0x6f });
+  assert.equal(m.c64.ram[STATUS], 0);
+  assert.deepEqual([bus.c64Atn, bus.c64Clk, bus.c64Data, bus.driveData], [false, true, false, true]);
+  m.call(UNLSN);
+  assert.deepEqual([bus.c64Atn, bus.c64Clk, bus.c64Data], [false, false, false]);
+});
+
+test('a byte sent after LISTEN 9 and SECOND beside a device 8 ends in a write time-out, status bit 0', () => {
+  const { m, bus, received } = setup();
+  m.call(LISTEN, { a: 9 });
+  m.call(SECOND, { a: 0x6f });
+  m.call(CIOUT, { a: 0x41 });
+  assert.equal(m.c64.ram[STATUS], 0x80);
+  m.call(CIOUT, { a: 0x42 });
+  assert.equal(m.c64.ram[STATUS], 0x81);
+  m.call(UNLSN);
+  assert.equal(m.c64.ram[STATUS], 0x81);
+  assert.deepEqual(received.map((entry) => entry.byte), [0x29, 0x6f, 0x3f]);
+  assert.deepEqual([bus.c64Atn, bus.c64Clk, bus.c64Data], [false, false, false]);
+});
+
+test('OPEN with a name to device 9 beside a device 8 returns error 5 after SECOND and sends no name', () => {
+  const { m, bus, received } = setup();
+  file(m, 1, 9, 1, 1);
+  const result = m.call(OPEN);
+  assert.equal(result.carry, true);
+  assert.equal(result.a, 5);
+  assert.deepEqual(received.map((entry) => entry.byte), [0x29, 0xf1]);
+  assert.equal(m.c64.ram[STATUS], 0x80);
+  assert.equal(m.c64.ram[FILES], 1);
+  assert.deepEqual([bus.c64Atn, bus.c64Clk, bus.c64Data], [false, false, false]);
+});
+
+test('OPEN without a name to device 9 sends nothing, and CHKOUT then returns error 5 after SECOND', () => {
+  const { m, bus, received } = setup();
+  file(m, 2, 9, 2, 0);
+  const opened = m.call(OPEN);
+  assert.equal(opened.carry, false);
+  assert.deepEqual(received, []);
+  const result = m.call(CHKOUT, { x: 2 });
+  assert.equal(result.carry, true);
+  assert.equal(result.a, 5);
+  assert.deepEqual(received.map((entry) => entry.byte), [0x29, 0x62]);
+  assert.equal(m.c64.ram[STATUS], 0x80);
+  assert.equal(m.c64.ram[OUTPUT], 3);
+  assert.deepEqual([bus.c64Atn, bus.c64Clk, bus.c64Data], [false, false, false]);
+});
+
+for (const [what, command, call] of [
+  ['LOAD from', 0xf0, (m) => m.call(LOAD, { a: 0, x: 0, y: 0x08 })],
+  ['SAVE to', 0xf1, (m) => m.call(SAVE, { a: 0xfb, x: 0, y: 0x10 })],
+]) {
+  test(`${what} device 9 beside a device 8 returns error 5 after SECOND and sends no name`, () => {
+    const { m, bus, received } = setup();
+    file(m, 1, 9, 0, 1);
+    const result = call(m);
+    assert.equal(result.carry, true);
+    assert.equal(result.a, 5);
+    assert.deepEqual(received.map((entry) => entry.byte), [0x29, command]);
+    assert.equal(m.c64.ram[STATUS], 0x80);
+    assert.deepEqual([bus.c64Atn, bus.c64Clk, bus.c64Data], [false, false, false]);
+  });
+}

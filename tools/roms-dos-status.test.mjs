@@ -127,8 +127,37 @@ for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
     const c64 = make();
     assert.deepEqual(program(c64, ['10 OPEN 15,9,15:INPUT#15,A']), ['?DEVICE NOT PRESENT  ERROR IN 10']);
     assert.deepEqual(direct(c64, 'CLOSE 15'), []);
+    assert.deepEqual(direct(c64, 'OPEN 1,9,1,"X"'), ['?DEVICE NOT PRESENT  ERROR']);
+    assert.deepEqual(direct(c64, 'PRINT ST'), ['-128']);
+    assert.deepEqual(direct(c64, 'CLOSE 1'), []);
+    assert.deepEqual(direct(c64, 'OPEN 2,9'), []);
+    assert.deepEqual(direct(c64, 'PRINT#2,"A"'), ['?DEVICE NOT PRESENT  ERROR']);
+    assert.deepEqual(direct(c64, 'CMD 2'), ['?DEVICE NOT PRESENT  ERROR']);
+    assert.deepEqual(direct(c64, 'CLOSE 2'), []);
+    assert.deepEqual(direct(c64, 'SAVE"X",9'), ['SAVING X', '?DEVICE NOT PRESENT  ERROR']);
     assert.deepEqual(direct(c64, 'LOAD"X",9'), ['SEARCHING FOR X', '?DEVICE NOT PRESENT  ERROR']);
     assert.deepEqual(program(c64, [READ]), [VERSION]);
     released(c64);
+  });
+
+  test(`${name}: after commands for another device the drive lets go of DATA within 100 cycles of ATN high`, () => {
+    const c64 = make();
+    const { bus } = c64.c64;
+    const took = [];
+    const step = c64.step.bind(c64);
+    let atn = false;
+    let mark = null;
+    c64.step = () => {
+      step();
+      if (atn && !bus.c64Atn && bus.driveData) mark = c64.c64.cycles;
+      if (mark !== null && !bus.driveData) {
+        took.push(c64.c64.cycles - mark);
+        mark = null;
+      }
+      atn = bus.c64Atn;
+    };
+    assert.deepEqual(direct(c64, 'OPEN 2,9:PRINT#2,"A"'), ['?DEVICE NOT PRESENT  ERROR']);
+    assert.equal(took.length, 1);
+    assert.ok(took[0] < 100, `${took[0]} cycles`);
   });
 }

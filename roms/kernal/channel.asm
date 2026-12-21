@@ -85,6 +85,8 @@ open
         and #$0f
         ora #$f0
         jsr second
+        lda $90
+        bmi open_absent
         ldy #0
 open_name
         tya
