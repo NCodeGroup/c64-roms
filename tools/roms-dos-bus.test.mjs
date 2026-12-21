@@ -8,26 +8,33 @@
 
 import assert from 'node:assert/strict';
 import { Drive1541 } from './c64sim/drive1541.mjs';
+import { diskFromD64 } from './c64sim/gcr.mjs';
 import { loadRoms } from './c64sim/machine.mjs';
 import { dosLabel } from './c64sim/rig.mjs';
+import { writeD64 } from './d64-write.mjs';
 import { romTest as test } from './test-needs.mjs';
 
-// The cycles iec.md gives a device to answer on the bus, the cycles within which the drive's ROM leaves a byte, the
-// cycles the drive gets to make its status text, the cycles a byte takes from the talker's "ready to send" on, with
-// room, and the cycles the drive takes to send a byte's eight bits from its own "ready to send" on, with room.
+// The cycles iec.md gives a device to answer on the bus, the cycles within which the drive's ROM leaves a byte or
+// serves ATN, the cycles the drive gets to make its status text, the cycles a byte takes from the talker's "ready to
+// send" on, with room, the cycles the drive takes to send a byte's eight bits from its own "ready to send" on, with
+// room, the cycles from the turnaround's end to the first byte of a status, with room, the cycles the drive gets to
+// open a file, and the cycles it gets to read a block of one.
 const LIMIT = 1000;
 const LEAVES = 500;
 const MAKES = 100000;
 const BYTE = 1400;
 const SENDS = 1900;
+const PREPARES = 1300;
+const OPENS = 5000000;
+const READS = 400000;
 const STILL_LOW = 'the drive is still in the byte 1000 cycles after ATN went low';
 const STILL_HIGH = 'the drive is still in the byte 1000 cycles after ATN went high';
 const GAVE_UP = new Error('the controller gave up on the byte');
 
-// A drive that has run to its main loop, with the controller's moves on its bus. Times are cycles of the drive's
-// CPU, and a line is pulled while its flag on `bus` is true.
-function controller() {
-  const drive = new Drive1541({ rom: loadRoms('c64-roms').drive });
+// A drive that has run to its main loop, with `disk` in it, if any, and the controller's moves on its bus. Times are
+// cycles of the drive's CPU, and a line is pulled while its flag on `bus` is true.
+function controller(disk = null) {
+  const drive = new Drive1541({ rom: loadRoms('c64-roms').drive, disk });
   const { bus } = drive;
   let alarm = null;
   drive.reset();
@@ -141,10 +148,10 @@ function controller() {
     return byte;
   };
 
-  // With ATN low: TALK and channel 15, then the turnaround.
-  const talk = () => {
+  // With ATN low: TALK and `channel`, then the turnaround.
+  const talk = (channel = 15) => {
     send(0x48);
-    send(0x6f);
+    send(0x60 + channel);
     bus.c64Data = true;
     bus.c64Atn = false;
     bus.c64Clk = false;
@@ -160,7 +167,32 @@ function controller() {
   // ATNA, bit 4 of VIA 1's port B as the drive's ROM wrote it: set while the drive serves ATN.
   const atna = () => (drive.read(0x1800) & 0x10) !== 0;
 
-  return { bus, after, run, until, attention, begin, bits, listen, talk, ready, take, status, atna };
+  // The drive's status number, which its next status text then carries.
+  const setStatus = (number) => {
+    drive.write(dosLabel('status'), number);
+  };
+
+  // LISTEN, the open of channel 2 with `name` and UNLISTEN: the drive reads the file's first block and is back in its
+  // main loop.
+  const open = (name) => {
+    attention();
+    send(0x28);
+    send(0xf2);
+    bus.c64Atn = false;
+    run(LIMIT);
+    assert.equal(bus.driveData, true, 'the drive listens');
+    for (const letter of name) send(letter.charCodeAt(0));
+    attention();
+    send(0x3f);
+    bus.c64Atn = false;
+    bus.c64Clk = false;
+    bus.c64Data = false;
+    assert.notEqual(until(() => drive.cpu.pc === main, OPENS), null, 'the drive opens the file');
+  };
+
+  return {
+    bus, after, run, until, attention, begin, bits, listen, talk, ready, take, receive, status, atna, setStatus, open,
+  };
 }
 
 // Sends `byte` with `giveUp` called `cycles` cycles after "ready to send", which ends the byte there.
@@ -180,6 +212,25 @@ function abandoned(c, byte, cycles, giveUp) {
 function left(took, still, cycles) {
   assert.notEqual(took, null, `${still}, ${cycles} cycles into the byte`);
   assert.ok(took < LEAVES, `${took} cycles to leave, ${cycles} cycles into the byte`);
+}
+
+// `took` is the cycles the drive took to serve ATN, or null when it had not served it 1000 cycles after ATN went low.
+// `from` says where the drive was, and `cycles` how far into it.
+function served(took, from, cycles) {
+  assert.notEqual(took, null, `the drive has not served ATN 1000 cycles after it went low, ${cycles} cycles ${from}`);
+  assert.ok(took < LEAVES, `${took} cycles to serve ATN, ${cycles} cycles ${from}`);
+}
+
+// Calls `work`, which ends with ATN going low `cycles` cycles after it starts: CLK pulled, ATN pulled and DATA
+// released, as the C64 does it under ATN.
+function interrupted(c, cycles, work) {
+  c.after(cycles, () => {
+    c.bus.c64Clk = true;
+    c.bus.c64Atn = true;
+    c.bus.c64Data = false;
+    throw GAVE_UP;
+  });
+  assert.throws(work, (error) => error === GAVE_UP);
 }
 
 test('the drive takes TALK and channel 15 from the test and sends its status', () => {
@@ -236,5 +287,84 @@ test('ATN low at any cycle of a byte the drive sends: it leaves the byte, serves
     left(c.until(() => c.atna()), STILL_LOW, cycles);
     c.run(LIMIT);
     assert.equal(c.status(), '73', `${cycles} cycles into the byte`);
+  }
+});
+
+// The statuses the drive's message map names, and one it doesn't, which gets the syntax error's message.
+const STATUSES = [0, 20, 21, 22, 23, 24, 26, 27, 30, 61, 62, 64, 70, 73, 74];
+
+// A file of three blocks: the first two hold 254 bytes each, so the drive reads the second block when the 254th byte
+// is accepted.
+const FILE = Uint8Array.from({ length: 600 }, (_, index) => (index * 7 + 3) & 0xff);
+const DISK = diskFromD64(writeD64({ name: 'TEST', id: 'TD', files: [{ name: 'TWO', data: FILE }] }));
+
+test('ATN low at any cycle after the turnaround: the drive serves ATN and then sends its status', () => {
+  for (let cycles = 0; cycles < PREPARES; cycles += 1) {
+    const c = controller();
+    c.attention();
+    c.talk();
+    interrupted(c, cycles, () => c.run(2 * PREPARES));
+    served(c.until(() => c.atna()), 'after the turnaround', cycles);
+    c.run(LIMIT);
+    assert.equal(c.status(), '73', `${cycles} cycles after the turnaround`);
+  }
+});
+
+test('ATN low after the turnaround, whichever the status: the drive serves ATN and then sends it', () => {
+  for (const number of STATUSES) {
+    const digits = String(number).padStart(2, '0');
+    for (let cycles = 0; cycles < PREPARES; cycles += 4) {
+      const c = controller();
+      c.setStatus(number);
+      c.attention();
+      c.talk();
+      interrupted(c, cycles, () => c.run(2 * PREPARES));
+      served(c.until(() => c.atna()), `after the turnaround, status ${number}`, cycles);
+      c.run(LIMIT);
+      assert.equal(c.status(), digits, `status ${number}, ${cycles} cycles after the turnaround`);
+    }
+  }
+});
+
+test('ATN low after the turnaround of a file, or after a byte of it: the drive serves ATN and the file goes on', () => {
+  for (const taken of [0, 1]) {
+    for (let cycles = 0; cycles < 700; cycles += 13) {
+      const c = controller(DISK);
+      c.open('TWO');
+      c.attention();
+      c.talk(2);
+      for (let index = 0; index < taken; index += 1) assert.equal(c.receive(), FILE[index], `byte ${index}`);
+      // The 40 cycles let the drive see the accept: ATN within 17 cycles of it makes the drive send the byte again.
+      c.run(40);
+      interrupted(c, cycles, () => c.run(PREPARES));
+      served(c.until(() => c.atna()), `after ${taken} bytes of the file`, cycles);
+      c.run(LIMIT);
+      c.attention();
+      c.talk(2);
+      assert.equal(c.receive(), FILE[taken], `byte ${taken}, ATN ${cycles} cycles after ${taken} bytes`);
+    }
+  }
+});
+
+test('ATN low during the read of the next block of a file: the drive serves ATN after it and the file goes on', () => {
+  for (let cycles = 0; cycles < READS; cycles += 9001) {
+    const c = controller(DISK);
+    c.open('TWO');
+    c.attention();
+    c.talk(2);
+    for (let index = 0; index < 254; index += 1) assert.equal(c.receive(), FILE[index], `byte ${index}`);
+    c.run(300);
+    interrupted(c, cycles, () => c.run(READS));
+    c.run(30);
+    assert.equal(c.bus.driveData, true, `DATA is pulled, ATN ${cycles} cycles into the read`);
+    // A read takes at least 54,000 cycles, so the drive is in it, holding CLK, for the first 50,000.
+    if (cycles < 50000) assert.equal(c.bus.driveClk, true, `CLK is held, ATN ${cycles} cycles into the read`);
+    assert.notEqual(c.until(() => c.atna(), READS), null, `the drive serves ATN, ${cycles} cycles into the read`);
+    c.run(LIMIT);
+    c.attention();
+    c.talk(2);
+    for (let index = 254; index < 258; index += 1) {
+      assert.equal(c.receive(), FILE[index], `byte ${index}, ATN ${cycles} cycles into the read`);
+    }
   }
 });

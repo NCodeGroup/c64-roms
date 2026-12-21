@@ -229,11 +229,14 @@ write_commands
         .text "NSRCV"
 
 ; Makes the status text at text_buf: two digits, a comma, the message, a comma, the track, a comma, the sector and
-; a 13. The status is then 0.
+; a 13. The status is then 0, and carry is clear. It looks at ATN between its parts: with ATN low it ends there with
+; carry set, and the status, text_len and text_at as they were.
 make_text
         ldx #0
         lda status
         jsr put_two
+        jsr bus_read
+        bmi make_leave
         lda #$2c
         sta text_buf,x
         inx
@@ -249,10 +252,13 @@ msg_find
         bne msg_find
 msg_syntax
         ldy #msg_syntax_text - messages
-        bne msg_copy
+        bne msg_look
 msg_known
         lda msg_map+1,y
         tay
+msg_look
+        jsr bus_read
+        bmi make_leave
 msg_copy
         lda messages,y
         beq msg_done
@@ -261,6 +267,8 @@ msg_copy
         iny
         bne msg_copy
 msg_done
+        jsr bus_read
+        bmi make_leave
         lda #$2c
         sta text_buf,x
         inx
@@ -277,7 +285,11 @@ msg_done
         stx text_len
         lda #0
         sta text_at
+        clc
         jmp set_error
+make_leave
+        sec
+        rts
 
 ; A under 100 as two digits at text_buf,x; X moves past them.
 put_two

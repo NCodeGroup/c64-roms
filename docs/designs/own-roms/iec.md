@@ -79,8 +79,12 @@ a loop that reads the port twice, 31 cycles, is 71 µs apart and lets a 60 µs a
   no talker: status bit 7.
 - **A command byte** is sent as [a byte](#a-byte), never with EOI, with ATN held low throughout.
 - **A device** that sees ATN low stops what it is doing on the bus within 1000 µs, releases CLK, pulls DATA and listens:
-  the drive's ROM here leaves a byte it is receiving or sending, at any cycle of the byte, within 500 cycles, which the
-  tests in `tools/roms-dos-bus.test.mjs` hold. When the byte is not for it (another device's number, or a secondary
+  the drive's ROM here leaves a byte it is receiving or sending, at any cycle of the byte, and serves ATN at any cycle
+  from the turnaround to its first byte and between the bytes of a file, all within 500 cycles, which the tests in
+  `tools/roms-dos-bus.test.mjs` hold. It reads the disk without a look at ATN, so while it does, for a file's next
+  block, which takes about 55,000 to 270,000 cycles on the test machine, it serves ATN only when the read ends. It
+  holds CLK meanwhile and the hardware pulls DATA, so the C64 waits for "ready for data", as [a byte](#a-byte) says,
+  and the file goes on at the byte it was at. When the byte is not for it (another device's number, or a secondary
   address while it is not addressed), it stops pulling DATA within 1000 µs of ATN going high and stays off the bus until
   ATN is pulled again: the drive's ROM here takes under 100 cycles, which the test "after commands for another device
   the drive lets go of DATA within 100 cycles of ATN high" in `tools/roms-dos-status.test.mjs` holds. A device told to
