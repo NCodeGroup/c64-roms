@@ -9,9 +9,11 @@
 dir_buf = raw_buf
 
 ; Reads the sector job_track/job_sector into job_buffer; a read restarts the two seconds before the motor goes off.
-; The carry is the read's.
+; The carry is the read's. It returns with the interrupts off, so what the caller then writes of a channel is written
+; whole.
 read_job
         jsr read_sector
+        sei
         lda #0
         sta spin
         sta spin+1
@@ -434,12 +436,9 @@ fill_dir
         jsr read_dir
         bcc fill_dir_read
         rts
+; The lines are made with the interrupts on.
 fill_dir_read
-        ldx slot
-        lda dir_buf
-        sta slot_track,x
-        lda dir_buf+1
-        sta slot_sector,x
+        cli
         lda #0
         sta entry
 fill_entry
@@ -543,8 +542,17 @@ fill_entry_next
         clc
         adc #32
         sta entry
-        beq fill_end
+        beq fill_dir_end
         jmp fill_entry
+; The lines are made: the directory's next sector is the slot's, written with the interrupts off.
+fill_dir_end
+        sei
+        ldx slot
+        lda dir_buf
+        sta slot_track,x
+        lda dir_buf+1
+        sta slot_sector,x
+        jmp fill_end
 ; The last line: the free blocks, the sum of the BAM's counts without track 18's.
 fill_bam
         lda #18
@@ -554,7 +562,9 @@ fill_bam
         jsr read_dir
         bcc fill_bam_go
         rts
+; The line is made with the interrupts on, and the slot written with them off.
 fill_bam_go
+        cli
         lda #0
         sta free
         sta free+1
@@ -594,6 +604,7 @@ fill_bam_text
         jsr put_byte
         jsr put_byte
         jsr put_byte
+        sei
         ldx slot
         lda #0
         sta slot_more,x
@@ -638,7 +649,10 @@ send_loop
         lda slot_more,x
         bne send_fill
         rts
+; The buffer is filled with the interrupts on, so ATN going low drops the filling (atn_irq in bus.asm); fill_slot
+; returns with them off.
 send_fill
+        cli
         jsr fill_slot
         bcc send_loop
         ldx slot

@@ -100,6 +100,11 @@ dos_clear
         lda #$7f
         sta $180e
         sta $1c0e
+; CA1's interrupt alone: its active edge is the rising one, which is ATN going low.
+        lda #$01
+        sta $180c
+        lda #$82
+        sta $180e
         lda $1800
         lsr a
         lsr a
@@ -379,4 +384,4 @@ dos_start
 
         .cerror * > $fffa, "the DOS runs past its vectors"
         .fill $fffa - *, $ff
-        .word dos_rti, dos_start, dos_rti
+        .word dos_rti, dos_start, atn_irq
