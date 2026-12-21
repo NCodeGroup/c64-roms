@@ -258,4 +258,12 @@ release; its epic is filed when the phase before it lands.
   page 365; DEVICE NOT PRESENT among the error messages, page 400. Jim Butterfield, "How The VIC/64 Serial Bus
   Works", COMPUTE! issue 38 (July 1983), pages 178-184, <https://archive.org/details/1983-07-compute-magazine>. The
   pages are those printed in the copies at these addresses.
+- The published documents the annexes cite for the 1541's hardware. The 1540/1541 Service Manual (Commodore, November
+  1985, part number 314002-01),
+  <https://archive.org/details/Service_Manual_1540-1541_Disk_Drive_1985-11_Commodore_PN-314002-01>: "The Serial
+  Interface" under "1541 Circuit Theory". The R6522 Versatile Interface Adapter data sheet (Rockwell), as the text at
+  <https://ist.uwaterloo.ca/~schepers/MJK/ascii/6522-via.txt>: the IRQ output, the peripheral control register, the
+  interrupt flag register and the interrupt enable register. The page "VIA 6522" of the C-64 Workshop,
+  <https://ist.uwaterloo.ca/~schepers/MJK/via.html>, which marks itself as not verified: the IRQ output's connection in
+  the 1541.
 - C64 Tank Wars: <https://github.com/NCodeGroup/c64-tank-wars>.
