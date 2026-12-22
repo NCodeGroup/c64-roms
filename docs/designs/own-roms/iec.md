@@ -165,5 +165,4 @@ The KERNAL keeps the bus's status in `$90`, which `READST` returns and BASIC's `
 | 6 | 64 | End of file: the byte just read was the last |
 | 7 | 128 | Device not present |
 
-A new `TALK` sets the status to 0 and a new `LISTEN` clears bits 0, 1 and 7, as [kernal.md](kernal.md#channels)
-says.
+A new `TALK` sets the status to 0 and a new `LISTEN` clears bits 0 and 7, as [kernal.md](kernal.md#channels) says.

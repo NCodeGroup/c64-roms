@@ -141,8 +141,8 @@ In `roms/kernal/basic_io.asm`; the statement table's entries for `LOAD`, `SAVE`,
   - `SAVE`: `$FFD8` with A = `TXTTAB`'s address, X and Y = `VARTAB`.
   - `LOAD` and `VERIFY`: `VERCK` = 0 or 1; `$FFD5` with A = `VERCK`, X and Y = `TXTTAB`.
   - A set carry is an error, as [above](#errors).
-  - After `VERIFY`: status bit 4 is error 28; otherwise print a new line, `OK` and a new line, so what a program
-    prints next begins on a row of its own.
+  - After `VERIFY`: status bit 4, a difference, or bit 1, a read time-out, is error 28; otherwise print a new line,
+    `OK` and a new line, so what a program prints next begins on a row of its own.
   - After `LOAD`: any status bit but 6 is error 29. In direct mode, set `VARTAB` to X and Y, print the `REDDY`
     message and jump to `FINI`, which clears the variables, links the lines and goes on at `MAIN`. In a program,
     keep `VARTAB`, call `STXTPT`, `LNKPRG`, the `RESTORE` statement's routine and `STKINI`, and go on at `NEWSTT`:

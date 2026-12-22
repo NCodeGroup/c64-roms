@@ -198,7 +198,7 @@ test('CIOUT keeps A, X and Y', () => {
   m.call(UNLSN);
 });
 
-test('TALK clears the whole status and LISTEN clears bits 0, 1 and 7', () => {
+test('TALK clears the whole status and LISTEN clears bits 0 and 7', () => {
   const { m } = setup();
   m.c64.ram[STATUS] = 0xff;
   m.call(TALK, { a: 8 });
@@ -207,7 +207,7 @@ test('TALK clears the whole status and LISTEN clears bits 0, 1 and 7', () => {
   m.call(UNTLK);
   m.c64.ram[STATUS] = 0xff;
   m.call(LISTEN, { a: 8 });
-  assert.equal(m.c64.ram[STATUS], 0x7c, 'LISTEN leaves the status $7C');
+  assert.equal(m.c64.ram[STATUS], 0x7e, 'LISTEN leaves the status $7E');
   m.call(SECOND, { a: 0x6f });
   m.call(UNLSN);
 });

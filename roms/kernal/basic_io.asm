@@ -147,7 +147,8 @@ basic_save
 loadsave_error
         jmp basic_io_error
 
-; VERIFY and LOAD: VERCK is 1 or 0.
+; VERIFY and LOAD: VERCK is 1 or 0. After a VERIFY, status bit 4, a difference, and bit 1, a read time-out, are the
+; error; after a LOAD, every bit but 6 is.
 basic_verify
         lda #1
         bne load_go
@@ -165,7 +166,7 @@ load_go
         lda VERCK
         beq load_done
         lda CQSTAT
-        and #$10
+        and #$12
         beq verify_ok
         ldx #28
         jmp ERROR
