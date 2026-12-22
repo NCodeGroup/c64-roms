@@ -16,7 +16,10 @@ touches anything else.
 | `tools/c64sim/cia6526.mjs` | `Cia6526` | The C64's two CIAs: ports, timers A and B, the interrupt register |
 | `tools/c64sim/gcr.mjs` | `encodeGcr`, `decodeGcr`, `tryDecodeGcr`, `diskFromD64`, `blankDisk`, `sectorsOfRing`, `d64FromDisk`, `NO_BYTE`, `bitRateOf`, `byteTime` | The 1541's group code, a disk's tracks as the head reads and writes them, their bit rates and byte times, and the sectors and the image they decode to |
 | `tools/c64sim/drive1541.mjs` | `Drive1541` | The drive: its CPU, RAM, ROM, VIAs, motor, head and disk |
-| `tools/c64sim/c64.mjs` | `C64` | The computer: its CPU, memory map, VIC-II and SID registers, CIAs, keyboard and bus |
+| `tools/c64sim/c64.mjs` | `C64` | The computer: its CPU, memory map, VIC-II and SID registers, CIAs, keyboard and bus, and the cassette port and the user port, which the deck and the peer plug into |
+| `tools/c64sim/tape-format.mjs` | `encodeProgram`, `decodePrograms` and ten more | [The tape format](#the-tape-format): a tape's pulses, written and read back |
+| `tools/c64sim/tape-deck.mjs` | `TapeDeck` | [The tape deck](#the-tape-deck) on the cassette port |
+| `tools/c64sim/rs232-peer.mjs` | `Rs232Peer` | [The RS-232 peer](#the-rs-232-peer) on the user port |
 | `tools/c64sim/machine.mjs` | `Machine`, `loadRoms` | A C64 with or without a drive, stepped together, with the helpers the tests use |
 | `tools/c64sim/floats.mjs` | `writeFloat`, `readFloat`, `writeFac1`, `readFac1` and five more | [BASIC's numbers](#basics-numbers), in memory and in the accumulators |
 
@@ -45,8 +48,9 @@ Every class takes plain `Uint8Array` ROM images and never reads a file; `loadRom
 
 ### Memory
 
-64 KB of RAM. The CPU port at `$00` (direction) and `$01` (data) picks what the CPU sees; a port bit that is an
-input reads 1. With `l`, `h` and `c` the low three bits of the port's value:
+64 KB of RAM. The CPU port at `$00` (direction) and `$01` (data) picks what the CPU sees; a port bit that is an input
+reads 1, except bit 4 while a key of [the tape deck](#the-tape-deck) is down. With `l`, `h` and `c` the low three bits
+of the port's value:
 
 | Address | Reads | Writes |
 | --- | --- | --- |
@@ -80,6 +84,12 @@ timer, bit 3 is one-shot, bit 4 force-loads). Timer B counts cycles only. Regist
 what is written; register 12 reads 0. CIA 1's interrupt drives the CPU's `irq`; CIA 2's drives `nmi()` on its
 rising edge. `restoreKey()` on the machine also calls `nmi()`.
 
+`flag()` is a falling edge on a CIA's FLAG pin: it sets bit 4 of the flags whether the mask enables it or not, as the
+[6526's data sheet](https://archive.6502.org/datasheets/mos_6526_cia_recreated.pdf) says of the pin. CIA 1's FLAG is the
+cassette port's read line and CIA 2's the user port's pin B, which is Sin. The machine runs a whole instruction at a
+time: the timers count its cycles when it ends, and an edge that falls within it is flagged then, so a program sees
+either from its next instruction on. `restoreKey()` sets no flag of CIA 2.
+
 CIA 1's ports are the keyboard and the joysticks. `keys` is a set of key numbers 0 to 63, `column * 8 + row`, as
 [kernal.md](kernal.md#the-keyboard) lists them. Port A's pins are the columns and port B's the rows:
 
@@ -89,7 +99,9 @@ CIA 1's ports are the keyboard and the joysticks. `keys` is a set of key numbers
   key joins its column to a row whose port B pin is an output writing 0.
 - Every other pin reads 1.
 
-CIA 2's port A carries the serial bus, as [iec.md](iec.md#the-lines) lays out; bits 0 to 2 read what was written.
+CIA 2's port A carries the serial bus, as [iec.md](iec.md#the-lines) lays out; bits 0 to 2 read what was written. Bit 2
+is also Sout and port B's bit 0 is Sin, the data lines of [the RS-232 peer](#the-rs-232-peer); port B's other bits read
+1 as inputs.
 
 ## The serial bus
 
@@ -216,6 +228,81 @@ or `null` for no disk, and `writeProtected` whether the disk's write-protect tab
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Code | 01010 | 01011 | 10010 | 10011 | 01110 | 01111 | 10110 | 10111 | 01001 | 11001 | 11010 | 11011 | 01101 | 11101 | 11110 | 10101 |
 
+## The tape deck
+
+`new TapeDeck({ tape })` is a Datassette, and `c64.deck = deck` plugs it into the cassette port, `machine.c64.deck` on a
+[machine](#machine): the field is `null` until then, and `reset()` leaves the deck as it is. A tape is a list of pulses,
+each the cycles from one falling edge of the read line to the next, the same list on PAL and NTSC.
+
+- The CPU port's bit 3 is the write line, bit 4 the sense line and bit 5 the motor line (the
+  [Programmer's Reference Guide](https://archive.org/details/c64-programmer-ref), page 260). Bit 4 as an input reads 0
+  while a key is down (C64-Wiki, [Cassette Port](https://www.c64-wiki.com/wiki/Cassette_Port);
+  [ADR-1005](../../decisions/1005-programs-on-tape-use-the-published-datassette-format-and-data-files-are-left-out.md)).
+  `c64.motor` is true while bit 5 is 0, which powers the motor (pages 320 and 321), and `c64.tapeWrite` while bit 3 is
+  1; an input bit counts as 1.
+- `play()` presses PLAY and `record()` RECORD with it, `stop()` lets them up and `rewind()` winds the tape to its start.
+  `keyDown` is true while a key is down: one switch serves every key.
+- The tape moves a cycle for each cycle of the C64, and only while the motor line is on and a key is down; that it needs
+  a key is the model's rule. `position` is the index of the pulse at the head and `elapsed` its cycles gone by.
+- Playing: as a pulse ends, the read line falls, which is `flag()` on CIA 1 when that instruction ends.
+- Recording: `record()` cuts the tape at the head. From then on each rising edge of the write line, taken when its
+  instruction ends, adds a pulse of the cycles since the rising edge before it, so `n + 1` edges write `n` pulses: a
+  pulse is measured between rising edges of the write line and falling edges of the read line (C64-Wiki,
+  [Datassette Encoding](https://www.c64-wiki.com/wiki/Datassette_Encoding)), so a recorded tape plays back as written.
+- The C64 calls `run(cycles, motor, write)` after each instruction, which returns the read line's falling edges.
+
+### The tape format
+
+`tools/c64sim/tape-format.mjs` writes and reads the published Datassette format, from C64-Wiki's
+[Datassette Encoding](https://www.c64-wiki.com/wiki/Datassette_Encoding),
+[Simon's Mostly Reliable Guide to the Commodore Tape Format](https://eden.mose.org.uk/download/Commodore%20Tape%20Format.pdf)
+and SID Preservation's [Tape Format](https://sidpreservation.6581.org/tape-format/), and from no ROM. Where they differ,
+the encoder writes one of them and the decoder reads them all.
+
+- A pulse is `SHORT`, `MEDIUM` or `LONG`, 360, 524 or 688 cycles: twice ADR-1005's half-periods, and the wiki's 352, 512
+  and 672 microseconds at 1,022,727 Hz. `pulseType(cycles)` gives `'S'` below 442 cycles, `'M'` up to 605 and `'L'`
+  above, as ADR-1005 tells them apart.
+- A 0 bit is short then medium and a 1 bit medium then short. A byte is 20 pulses: long then medium, its bits from bit 0
+  up, and a parity bit that makes the 1 bits odd in number.
+- `encodeBlock(payload, { leader, gap })` gives `leader` short pulses, then two copies: the countdown `$89` to `$81`,
+  `$09` to `$01` in the second, the payload, the exclusive-or of its bytes, a long pulse and `gap` short ones.
+  `tapeHeader({ type, start, end, name })` gives a header's 192 bytes: type 1 or 3, the start address, the address after
+  the last byte, 16 characters of name and spaces.
+- `encodeProgram({ name, start, bytes, type, leader, blockLeader, gap })` gives the header's block, then the bytes as
+  one block of any length. `LEADER` and `BLOCK_LEADER`, 27,136 and 6,656 short pulses, are the `$6A00` and `$1A00` of
+  Simon's guide and SID Preservation, where ADR-1005 estimates 28,000 and 5,600; `GAP`, 60, is the wiki's, where the
+  other two have 78 to 80.
+- `decodeTape(pulses)` gives each copy as `{ leader, second, payload, checksum, parity, ended }`: the short pulses
+  before it, whether its countdown starts at `$09`, whether its checksum holds, its bytes with a wrong parity bit, and
+  whether a long and a short pulse, the end-of-data marker, follow. It passes over every pulse outside a copy, so any
+  gap, a silence and ADR-1005's layout, where the second copy follows the first's marker, read too.
+- `decodePrograms(pulses)` gives `{ type, start, end, name, bytes }` for each header of type 1 or 3, with `bytes` the
+  next block's payload, or `null`. A block's payload is that of its first copy whose checksum and parity hold and
+  whose length is the block's, 192 bytes for a header and `end - start` for a program: a copy cut short at a bad pulse
+  can pass its checksum.
+
+## The RS-232 peer
+
+`new Rs232Peer({ bitCycles, dataBits = 8, parity = 'none', stopBits = 1 })` is the device at the other end of the user
+port's three-line RS-232 interface, and `c64.peer = peer` plugs it in, as a deck is.
+
+- Sout, which the C64 sends on, is CIA 2's port A bit 2, and Sin is port B's bit 0 and the FLAG pin together (the
+  Programmer's Reference Guide, table 6-1, page 355), at 0 and 5 volts (page 348). A line is high when idle and for a 1
+  bit and low for a start bit and a 0 bit: closing a file leaves Sout high (page 354), and
+  [ADR-1006](../../decisions/1006-rs-232-runs-from-cia-2s-nmi-with-eight-standard-rates-and-a-three-line-handshake.md)
+  takes a start bit from FLAG's falling edge. `c64.sout` and `peer.sin` are true while their line is high.
+- `bitCycles` is a bit cell in cycles, whole or not: the `2 * (value + 100)` of ADR-1006's table, 852 on NTSC and 822 on
+  PAL at 1200 baud. `dataBits` is 5 to 8, `parity` is `'none'`, `'odd'`, `'even'`, `'mark'` or `'space'`, and `stopBits`
+  is 1 or 2 (the guide's pages 350 and 351). The constructor throws a `RangeError` for any other value.
+- `frame(byte)` gives a frame's cells, 0 for low: a start bit, the data bits from bit 0 up, the parity bit unless
+  `parity` is `'none'`, and the stop bits.
+- `send(bytes)` queues a frame for each byte and `sendCells(cells)` cells as they are, for a fault or a break; `sending`
+  is true until the last cell has ended. A low cell after a high one is `flag()` on CIA 2.
+- A falling edge of Sout starts a frame. The peer samples half a cell later, where a high line is no start bit, then
+  once a cell, up to the first stop bit. The byte goes to `received`; a wrong parity bit, where `'mark'` wants 1 and
+  `'space'` 0, counts in `parityErrors`, and a low stop bit in `framingErrors`.
+- The C64 calls `run(cycles, sout)` after each instruction, which returns the falling edges the peer made on Sin.
+
 ## Machine
 
 `new Machine({ kernal, basic, chargen, drive, disk, ntsc })`: `drive` is a 1541 ROM image or absent, `disk` a `.d64`
@@ -305,6 +392,10 @@ The rig is checked by tests of its own, on code and small ROMs the tests write, 
   instruction, with the registers and the memory before and after it and the cycles it takes;
 - `tools/c64sim-c64.test.mjs`, `tools/c64sim-drive.test.mjs` and `tools/c64sim-machine.test.mjs` run the memory
   map, the chips, the bus between the two machines and the helpers;
+- `tools/c64sim-tape-format.test.mjs` decodes what the encoder writes, a damaged copy, a tape that runs fast or slow and
+  the other descriptions' layouts; `tools/c64sim-tape-deck.test.mjs` runs the deck alone and under two programs that
+  time a tape's pulses and write some; `tools/c64sim-rs232-peer.test.mjs` runs the peer alone and against CIA 2's
+  registers; in both files, the tests that use a C64 run on PAL and NTSC;
 - `tools/c64sim-floats.test.mjs` checks the bytes of BASIC's numbers, and calls the built BASIC's arithmetic with them;
 - `tools/c64sim-drive.test.mjs` also writes: a program on the drive's CPU writes a sector that decodes to the same
   bytes, a protected disk stays as it was, and a write longer than the track goes on over its start;

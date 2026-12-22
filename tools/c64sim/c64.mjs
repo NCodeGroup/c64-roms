@@ -3,7 +3,8 @@
 
 // The test machine's Commodore 64 (docs/designs/own-roms/simulator.md, sections "C64" and "The serial bus"): its CPU,
 // the memory map the CPU port picks, the VIC-II and SID registers, colour RAM, the two CIAs with the keyboard and the
-// joysticks, and the serial bus's three lines.
+// joysticks, the serial bus's three lines, and the cassette port and the user port's RS-232 lines, which a tape deck
+// in `deck` and a peer in `peer` are wired to.
 
 import { Cia6526 } from './cia6526.mjs';
 import { Cpu6502 } from './cpu6502.mjs';
@@ -49,12 +50,18 @@ export class C64 {
     this.keys = new Set();
     this.joy1 = 0;
     this.joy2 = 0;
+    this.deck = null;
+    this.peer = null;
     this.cpu = new Cpu6502({
       read: (address) => this.read(address),
       write: (address, value) => this.write(address, value),
     });
     this.cia1 = new Cia6526({ externalA: () => this.keyboardColumns(), externalB: () => this.keyboardRows() });
-    this.cia2 = new Cia6526({ externalA: () => this.busPins(), onPorts: () => this.driveBus() });
+    this.cia2 = new Cia6526({
+      externalA: () => this.busPins(),
+      externalB: () => this.userPins(),
+      onPorts: () => this.driveBus(),
+    });
     this.resetState();
   }
 
@@ -112,9 +119,31 @@ export class C64 {
     this.bus.c64Data = (out & 0x20) !== 0;
   }
 
-  // The CPU port's value as the CPU sees it: an input bit reads 1.
+  // CIA 2 port B: bit 0, Sin, reads 0 while the peer on the user port holds its line low.
+  userPins() {
+    return this.peer && !this.peer.sin ? 0xfe : 0xff;
+  }
+
+  /** Sout, CIA 2 port A's bit 2 on the user port: true while the line is high. */
+  get sout() {
+    return (this.cia2.pinsA() & 0x04) !== 0;
+  }
+
+  // The CPU port's value as the CPU sees it: an input bit reads 1, but bit 4, the cassette sense line, reads 0 while
+  // a key of the deck is down.
   port() {
-    return (this.portData & this.portDirection) | (~this.portDirection & 0xff);
+    const pins = this.deck && this.deck.keyDown ? 0xef : 0xff;
+    return (this.portData & this.portDirection) | (~this.portDirection & pins);
+  }
+
+  /** The cassette motor line: true while bit 5 of the CPU port is 0, which powers the deck's motor. */
+  get motor() {
+    return (this.port() & 0x20) === 0;
+  }
+
+  /** The cassette write line: true while bit 3 of the CPU port is 1. */
+  get tapeWrite() {
+    return (this.port() & 0x08) !== 0;
   }
 
   read(address) {
@@ -226,6 +255,9 @@ export class C64 {
     this.cycles += added;
     this.cia1.step(added);
     this.cia2.step(added);
+    // The deck and the peer run for the same cycles, and an edge of theirs is a FLAG edge as the instruction ends.
+    if (this.deck && this.deck.run(added, this.motor, this.tapeWrite)) this.cia1.flag();
+    if (this.peer && this.peer.run(added, this.sout)) this.cia2.flag();
     this.updateInterrupts();
     return added;
   }

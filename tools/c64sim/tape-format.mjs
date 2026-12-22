@@ -1,0 +1,153 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: MIT
+
+// The published Datassette format (docs/designs/own-roms/simulator.md, section "The tape format"): a tape is a list
+// of pulses, each the cycles from one falling edge of the read line to the next. An encoder writes a block or a
+// program as such a list and a decoder reads one back, both from the published descriptions the annex names.
+
+// A pulse's length in cycles: twice ADR-1005's half-periods of 180, 262 and 344 cycles.
+export const SHORT = 360;
+export const MEDIUM = 524;
+export const LONG = 688;
+
+// The short pulses before a file's first block, before each later block, and after each copy's long pulse.
+export const LEADER = 0x6a00;
+export const BLOCK_LEADER = 0x1a00;
+export const GAP = 60;
+
+const HEADER_LENGTH = 192;
+const COUNTDOWN = 9;
+
+/** 'S', 'M' or 'L' for a pulse of `cycles` cycles, by ADR-1005's thresholds. */
+export function pulseType(cycles) {
+  if (cycles < 442) return 'S';
+  return cycles <= 605 ? 'M' : 'L';
+}
+
+// A byte is a marker of long then medium, eight bits from bit 0 up and a bit that makes the count of ones odd. A 0
+// bit is short then medium and a 1 bit medium then short.
+function putByte(pulses, byte) {
+  pulses.push(LONG, MEDIUM);
+  let parity = 1;
+  for (let bit = 0; bit < 8; bit += 1) {
+    const one = (byte >> bit) & 1;
+    parity ^= one;
+    if (one) pulses.push(MEDIUM, SHORT);
+    else pulses.push(SHORT, MEDIUM);
+  }
+  if (parity) pulses.push(MEDIUM, SHORT);
+  else pulses.push(SHORT, MEDIUM);
+}
+
+/** A block's pulses: `leader` short ones, then twice a countdown, the payload, its checksum, a long pulse and a gap. */
+export function encodeBlock(payload, { leader = BLOCK_LEADER, gap = GAP } = {}) {
+  const pulses = new Array(leader).fill(SHORT);
+  for (const first of [0x89, 0x09]) {
+    for (let count = 0; count < COUNTDOWN; count += 1) putByte(pulses, first - count);
+    let checksum = 0;
+    for (const byte of payload) {
+      putByte(pulses, byte);
+      checksum ^= byte;
+    }
+    putByte(pulses, checksum);
+    pulses.push(LONG);
+    for (let count = 0; count < gap; count += 1) pulses.push(SHORT);
+  }
+  return pulses;
+}
+
+/** A header's 192 bytes: the type, the start address, the address after the last byte, 16 characters and spaces. */
+export function tapeHeader({ type = 1, start = 0, end = 0, name = '' } = {}) {
+  const header = new Uint8Array(HEADER_LENGTH).fill(0x20);
+  header.set([type, start & 0xff, start >> 8, end & 0xff, end >> 8]);
+  for (let index = 0; index < name.length && index < 16; index += 1) header[5 + index] = name.charCodeAt(index) & 0xff;
+  return header;
+}
+
+/** A program's pulses: its header block, then its bytes as one block. */
+export function encodeProgram({ name = '', start, bytes, type = 1, leader = LEADER, blockLeader = BLOCK_LEADER, gap }) {
+  const header = tapeHeader({ type, start, end: start + bytes.length, name });
+  return encodeBlock(header, { leader, gap }).concat(encodeBlock(bytes, { leader: blockLeader, gap }));
+}
+
+// The byte whose marker is at `index`, as { value, odd }, or null when one of its nine pairs is no bit.
+function readByte(types, index) {
+  let value = 0;
+  let ones = 0;
+  for (let bit = 0; bit < 9; bit += 1) {
+    const pair = types[index + 2 + 2 * bit] + types[index + 3 + 2 * bit];
+    if (pair !== 'SM' && pair !== 'MS') return null;
+    if (pair === 'MS') {
+      ones += 1;
+      if (bit < 8) value |= 1 << bit;
+    }
+  }
+  return { value, odd: ones % 2 === 1 };
+}
+
+/**
+ * The copies on a tape, in order, each `{ leader, second, payload, checksum, parity, ended }`: a run of bytes that
+ * begins with a countdown. Every pulse outside such a run is passed over.
+ */
+export function decodeTape(pulses) {
+  const types = Array.from(pulses, pulseType);
+  const copies = [];
+  let leader = 0;
+  let index = 0;
+  while (index < types.length) {
+    if (types[index] === 'S') {
+      leader += 1;
+      index += 1;
+      continue;
+    }
+    const bytes = [];
+    let parity = 0;
+    while (types[index] === 'L' && types[index + 1] === 'M') {
+      const byte = readByte(types, index);
+      if (!byte) break;
+      bytes.push(byte.value);
+      if (!byte.odd) parity += 1;
+      index += 20;
+    }
+    const second = bytes[0] === 0x09;
+    const counted = bytes.length > COUNTDOWN &&
+      bytes.slice(0, COUNTDOWN).every((byte, count) => byte === (second ? 0x09 : 0x89) - count);
+    if (counted) {
+      const payload = Uint8Array.from(bytes.slice(COUNTDOWN, -1));
+      const checksum = payload.reduce((sum, byte) => sum ^ byte, 0) === bytes.at(-1);
+      const ended = types[index] === 'L' && types[index + 1] === 'S';
+      copies.push({ leader, second, payload, checksum, parity, ended });
+    }
+    if (bytes.length === 0) index += 1;
+    leader = 0;
+  }
+  return copies;
+}
+
+/**
+ * The programs on a tape: `{ type, start, end, name, bytes }` for each header of type 1 or 3, with `bytes` the
+ * payload of the block after it, or null. A block's payload is that of its first copy whose checksum and parity hold
+ * and whose length is the block's: 192 bytes for a header, `end - start` for a program. A copy cut short at a bad
+ * pulse can pass its checksum, and its length gives it away.
+ */
+export function decodePrograms(pulses) {
+  const blocks = [];
+  for (const copy of decodeTape(pulses)) {
+    if (!copy.second || blocks.length === 0 || blocks.at(-1).closed) blocks.push({ sound: [], closed: false });
+    const block = blocks.at(-1);
+    if (copy.second) block.closed = true;
+    if (copy.checksum && copy.parity === 0) block.sound.push(copy.payload);
+  }
+  const programs = [];
+  for (let index = 0; index < blocks.length; index += 1) {
+    const header = blocks[index].sound.find((payload) => payload.length === HEADER_LENGTH);
+    if (!header || (header[0] !== 1 && header[0] !== 3)) continue;
+    const start = header[1] | (header[2] << 8);
+    const end = header[3] | (header[4] << 8);
+    const name = String.fromCharCode(...header.subarray(5, 21)).replace(/ +$/, '');
+    index += 1;
+    const bytes = blocks[index]?.sound.find((payload) => payload.length === ((end - start) & 0xffff)) ?? null;
+    programs.push({ type: header[0], start, end, name, bytes });
+  }
+  return programs;
+}
