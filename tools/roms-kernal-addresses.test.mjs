@@ -92,3 +92,72 @@ for (const [name, ntsc] of MACHINES) {
     assert.equal(c64.cia1.latchA, ntsc ? 0x4295 : 0x4025);
   });
 }
+
+// The channels' state: how many files are open, the input device and the output device.
+const channels = ({ c64: { ram } }) => [ram[0x98], ram[0x99], ram[0x9a]];
+
+// A machine with file 1 open on the screen, device 3, through $F34A.
+function openScreen(ntsc) {
+  const m = kernalReady({ ntsc });
+  m.call(0xffba, { a: 1, x: 3, y: 0 });
+  m.call(0xffbd, { a: 0 });
+  assert.equal(m.call(0xf34a).carry, false);
+  assert.deepEqual(channels(m), [1, 0, 3]);
+  assert.deepEqual([m.c64.ram[0x0259], m.c64.ram[0x0263], m.c64.ram[0x026d]], [1, 3, 0x60]);
+  return m;
+}
+
+for (const [name, ntsc] of MACHINES) {
+  test(`${name}: $F34A opens a file and $F291 closes it`, () => {
+    const m = openScreen(ntsc);
+    assert.equal(m.call(0xf291, { a: 1 }).carry, false);
+    assert.deepEqual(channels(m), [0, 0, 3]);
+  });
+
+  test(`${name}: $F20E makes the file the input and $F157 reads the screen's line from it`, () => {
+    const m = openScreen(ntsc);
+    for (const a of [0x48, 0x49]) m.call(0xe716, { a });
+    m.call(0xe566);
+    assert.equal(m.call(0xf20e, { x: 1 }).carry, false);
+    assert.deepEqual(channels(m), [1, 3, 3]);
+    const read = () => registers(m.call(0xf157, { x: 5, y: 7 }));
+    assert.deepEqual([read(), read(), read()], [[0x48, 5, 7], [0x49, 5, 7], [0x0d, 5, 7]]);
+  });
+
+  test(`${name}: $F250 makes the file the output and $F1CA prints to it`, () => {
+    const m = openScreen(ntsc);
+    m.c64.ram[0x9a] = 0;
+    assert.equal(m.call(0xf250, { x: 1 }).carry, false);
+    assert.deepEqual(channels(m), [1, 0, 3]);
+    assert.deepEqual(registers(m.call(0xf1ca, { a: 0x41, x: 5, y: 7 })), [0x41, 5, 7]);
+    assert.equal(screenRows(m)[0], 'A');
+  });
+
+  test(`${name}: $F20E and $F250 return error 3 for a file that is not open`, () => {
+    const m = kernalReady({ ntsc });
+    for (const address of [0xf20e, 0xf250]) {
+      const { a, carry } = m.call(address, { x: 1 });
+      assert.deepEqual([a, carry], [3, true]);
+    }
+  });
+
+  test(`${name}: $F13E takes a key from the buffer, and returns 0 when it is empty`, () => {
+    const m = kernalReady({ ntsc });
+    const { ram } = m.c64;
+    ram.set([0x41, 0x42], 0x0277);
+    ram[0xc6] = 2;
+    const keys = [1, 2, 3].map(() => m.call(0xf13e).a);
+    assert.deepEqual(keys, [0x41, 0x42, 0]);
+  });
+
+  test(`${name}: $F333 goes back to the keyboard and the screen, and $F32F closes every file too`, () => {
+    const m = openScreen(ntsc);
+    const { ram } = m.c64;
+    ram.set([3, 0], 0x99);
+    assert.equal(m.call(0xf333).carry, false);
+    assert.deepEqual(channels(m), [1, 0, 3]);
+    ram.set([3, 0], 0x99);
+    assert.equal(m.call(0xf32f).carry, false);
+    assert.deepEqual(channels(m), [0, 0, 3]);
+  });
+}

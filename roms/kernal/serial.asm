@@ -6,6 +6,9 @@
 ; being received, $A5 the last-byte flag. Three waits have no limit, each for a line that then stays as it is until
 ; the C64 goes on: iec_wait_ready, iec_send_ready and iec_send_acked. Every other wait is a counted loop, so the
 ; screen's stolen cycles only lengthen it. Every routine keeps X and Y.
+; A branch taken across a page costs a cycle more, and the figures below count none. With this code no branch crosses
+; a page while listen stands from $EF24 to $EF2D; a change of the code's length moves that range (ADR-1022).
+#anchor $ef24
 
 ; A the device: LISTEN. The command byte goes out under ATN, which stays low for SECOND. It clears status bits 0 and
 ; 7: bit 6, the end of the last read, bit 1, its read time-out, and bit 4, a VERIFY's difference, stay for LOAD's close.

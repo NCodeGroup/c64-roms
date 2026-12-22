@@ -207,15 +207,15 @@ program is shown using them.
 | `$E38B` | `IERROR` default | A stub with 9 bytes of room that leads to `IERROR`, `$0300`'s default | ADR-1011; ADR-1014 item 5; L p69 | #96 | to place |
 | `$EB48` | `KEYLOG` default | Reads `$028D`, picks a decode table and stores its address in `$F5/$F6`; the scan decodes through `jmp ($028F)` | ADR-1014 item 2; L pp59 and 220; used: L (64word) | #119 | to place |
 | `$EB81` | first decode table | 65 bytes; the second table is at `$EBC2` | ADR-1015 item 5 | #119 | to place |
-| `$F13E` | `GETIN` | The default of `$032A`; a routine, or a stub that leads to it, stands here | ADR-1014 item 1; ADR-1015 | #93 | to place |
-| `$F157` | `CHRIN` | The default of `$0324`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | to place |
-| `$F1CA` | `CHROUT` | The default of `$0326`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | to place |
-| `$F20E` | `CHKIN` | The default of `$031E`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | to place |
-| `$F250` | `CHKOUT` | The default of `$0320`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | to place |
-| `$F291` | `CLOSE` | The default of `$031C`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | to place |
-| `$F32F` | `CLALL` | The default of `$032C`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | to place |
-| `$F333` | `CLRCHN` | The default of `$0322`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | to place |
-| `$F34A` | `OPEN` | The default of `$031A`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | to place |
+| `$F13E` | `GETIN` | The default of `$032A`; a routine, or a stub that leads to it, stands here | ADR-1014 item 1; ADR-1015 | #93 | placed |
+| `$F157` | `CHRIN` | The default of `$0324`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | placed |
+| `$F1CA` | `CHROUT` | The default of `$0326`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | placed |
+| `$F20E` | `CHKIN` | The default of `$031E`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | placed |
+| `$F250` | `CHKOUT` | The default of `$0320`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | placed |
+| `$F291` | `CLOSE` | The default of `$031C`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | placed |
+| `$F32F` | `CLALL` | The default of `$032C`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | placed |
+| `$F333` | `CLRCHN` | The default of `$0322`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | placed |
+| `$F34A` | `OPEN` | The default of `$031A`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | placed |
 | `$F4A5` | `LOAD` | The default of `$0330`, Butterfield's address; a routine behind the jump table's entry | ADR-1014 item 1; B p196 | #93 | to place |
 | `$F5ED` | `SAVE` | The default of `$0332`, Butterfield's address; a routine behind the jump table's entry | ADR-1014 item 1; B p196 | #93 | to place |
 
@@ -240,16 +240,16 @@ vectors at `$FFFA` are in [Held by kernal.md](#held-by-kernalmd).
 | `$0314` | `CINV` (IRQ) | `$EA31` | L pp73 to 76; B p196 | #93 | placed |
 | `$0316` | `CBINV` (BRK) | `$FE66` | L pp73 to 76; B p196 | #93 | placed |
 | `$0318` | `NMINV` (NMI) | `$FE47` | L pp73 to 76; B p196 | #93 | placed |
-| `$031A` | `IOPEN` | `$F34A` | L pp73 to 76; B p196 | #93 | to place |
-| `$031C` | `ICLOSE` | `$F291` | L pp73 to 76; B p196 | #93 | to place |
-| `$031E` | `ICHKIN` | `$F20E` | L pp73 to 76; B p196 | #93 | to place |
-| `$0320` | `ICKOUT` | `$F250` | L pp73 to 76; B p196 | #93 | to place |
-| `$0322` | `ICLRCH` | `$F333` | L pp73 to 76; B p196 | #93 | to place |
-| `$0324` | `IBASIN` | `$F157` | L pp73 to 76; B p196 | #93 | to place |
-| `$0326` | `IBSOUT` | `$F1CA` | L pp73 to 76; B p196 | #93 | to place |
+| `$031A` | `IOPEN` | `$F34A` | L pp73 to 76; B p196 | #93 | placed |
+| `$031C` | `ICLOSE` | `$F291` | L pp73 to 76; B p196 | #93 | placed |
+| `$031E` | `ICHKIN` | `$F20E` | L pp73 to 76; B p196 | #93 | placed |
+| `$0320` | `ICKOUT` | `$F250` | L pp73 to 76; B p196 | #93 | placed |
+| `$0322` | `ICLRCH` | `$F333` | L pp73 to 76; B p196 | #93 | placed |
+| `$0324` | `IBASIN` | `$F157` | L pp73 to 76; B p196 | #93 | placed |
+| `$0326` | `IBSOUT` | `$F1CA` | L pp73 to 76; B p196 | #93 | placed |
 | `$0328` | `ISTOP` | `$F6ED` | L pp73 to 76; B p196 | #93 | placed |
-| `$032A` | `IGETIN` | `$F13E` | L pp73 to 76; B p196 | #93 | to place |
-| `$032C` | `ICLALL` | `$F32F` | L pp73 to 76; B p196 | #93 | to place |
+| `$032A` | `IGETIN` | `$F13E` | L pp73 to 76; B p196 | #93 | placed |
+| `$032C` | `ICLALL` | `$F32F` | L pp73 to 76; B p196 | #93 | placed |
 | `$032E` | `USRCMD` | `$FE66` | L pp73 to 76; B p196 | #93 | placed |
 | `$0330` | `ILOAD` | `$F4A5`; Leemon prints `$F49E`, which ADR-1014 item 1 rejects | B p196; M83 p2 | #93 | to place |
 | `$0332` | `ISAVE` | `$F5ED`; Leemon prints `$F5DD`, which ADR-1014 item 1 rejects | B p196; M83 p2 | #93 | to place |

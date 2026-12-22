@@ -178,7 +178,7 @@ vector_in
 
 vector_defaults
         .word $ea31, $fe66, $fe47
-        .word open, close, chkin, chkout, clrchn, chrin, chrout
+        .word open, close, chkin, chkout, clrchn_entry, chrin, chrout
         .word $f6ed
         .word getin, clall
         .word $fe66
