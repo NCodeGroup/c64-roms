@@ -145,6 +145,7 @@ test("VIA 1's port B carries the serial bus", () => {
   assert.equal(bus.clkLow, true);
   assert.equal(d.read(0x1800), 0x0c);
   d.write(0x1800, 0);
+  d.write(0x180c, 0x01);
   bus.c64Atn = true;
   assert.equal(bus.dataLow, false);
   assert.equal(d.read(0x180d) & 2, 0);
@@ -168,6 +169,14 @@ test("VIA 1's port B carries the serial bus", () => {
   d.step();
   assert.equal(d.cpu.irq, true);
   d.read(0x1801);
+  d.step();
+  assert.equal(d.cpu.irq, false);
+  d.write(0x180c, 0x00);
+  bus.c64Atn = false;
+  d.step();
+  assert.equal(d.cpu.irq, true);
+  d.write(0x180d, 0x02);
+  bus.c64Atn = true;
   d.step();
   assert.equal(d.cpu.irq, false);
 });
@@ -273,6 +282,7 @@ test('the drive answers ATN without an instruction of its own', () => {
   m.c64.ram.set([0xa9, 0x3f, 0x8d, 0x02, 0xdd, 0xa9, 0x08, 0x8d, 0x00, 0xdd, 0xad, 0x00, 0xdd, 0x85, 0x10, 0x4c, 0x0f,
     0x03], 0x0300);
   m.c64.cpu.pc = 0x0300;
+  m.drive.via1.write(12, 0x01);
   m.run(40);
   assert.equal(m.c64.ram[0x10] & 0x80, 0);
   assert.equal(m.drive.ram[0x10], 0x9b);

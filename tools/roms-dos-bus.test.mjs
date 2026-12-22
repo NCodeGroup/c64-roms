@@ -190,8 +190,17 @@ function controller(disk = null) {
     assert.notEqual(until(() => drive.cpu.pc === main, OPENS), null, 'the drive opens the file');
   };
 
+  // ATN pulled and released before the drive's next instruction: CA1 is flagged, and ATN is high when the drive looks.
+  const pulse = () => {
+    bus.c64Atn = true;
+    drive.watchBus();
+    bus.c64Atn = false;
+    drive.watchBus();
+  };
+
   return {
     bus, after, run, until, attention, begin, bits, listen, talk, ready, take, receive, status, atna, setStatus, open,
+    pulse,
   };
 }
 
@@ -346,25 +355,84 @@ test('ATN low after the turnaround of a file, or after a byte of it: the drive s
   }
 });
 
-test('ATN low during the read of the next block of a file: the drive serves ATN after it and the file goes on', () => {
-  for (let cycles = 0; cycles < READS; cycles += 9001) {
+// What the drive fills a channel's buffer with from the disk: the stream's name, the bytes the C64 takes of it before
+// the filling, and the four bytes that come next. A file's next block, a directory sector's lines, and the last
+// line, which the BAM gives: 664 blocks less the file's 3.
+const FILLS = [
+  { name: 'TWO', taken: 254, next: [FILE[254], FILE[255], FILE[256], FILE[257]] },
+  { name: '$', taken: 32, next: [0x01, 0x01, 0x03, 0x00] },
+  { name: '$', taken: 63, next: [0x01, 0x01, 0x95, 0x02] },
+];
+
+// A drive that talks on a channel with `fill`'s stream, of which the C64 has taken `fill.taken` bytes: the drive has
+// seen the last one accepted and begins to fill the buffer.
+function filling(fill) {
+  const c = controller(DISK);
+  c.open(fill.name);
+  c.attention();
+  c.talk(2);
+  for (let index = 0; index < fill.taken; index += 1) {
+    assert.notEqual(c.until(() => !c.bus.clkLow, READS), null, `the drive is ready to send byte ${index}`);
+    c.receive();
+  }
+  c.run(40);
+  return c;
+}
+
+// The cycles into a filling at which a test pulls ATN, when the drive is ready to send `whole` cycles into it: every
+// 7th of the first 420, where the interrupt goes on, every 2999th from there, and every 7th of the 420 before and
+// the 210 after "ready to send", where the interrupt goes off and the drive looks at ATN again.
+function moments(whole) {
+  const at = [];
+  for (let cycles = 0; cycles < 420; cycles += 7) at.push(cycles);
+  for (let cycles = 420; cycles < whole - 420; cycles += 2999) at.push(cycles);
+  for (let cycles = whole - 420; cycles < whole + 210; cycles += 7) at.push(cycles);
+  return at;
+}
+
+test('ATN low while the drive fills a buffer from the disk: it serves ATN and the stream goes on', () => {
+  for (const fill of FILLS) {
+    const from = `into the filling after ${fill.taken} bytes of ${fill.name}`;
+    const first = filling(fill);
+    const whole = first.until(() => !first.bus.clkLow, READS);
+    assert.notEqual(whole, null, `the drive fills the buffer, ${from}`);
+    for (const cycles of moments(whole)) {
+      const c = filling(fill);
+      interrupted(c, cycles, () => c.run(READS));
+      served(c.until(() => c.atna()), from, cycles);
+      c.run(LIMIT);
+      c.attention();
+      c.talk(2);
+      for (const byte of fill.next) {
+        const ready = c.until(() => !c.bus.clkLow, READS);
+        assert.notEqual(ready, null, `the drive fills the buffer again, ATN ${cycles} cycles ${from}`);
+        assert.equal(c.receive(), byte, `ATN ${cycles} cycles ${from}`);
+      }
+    }
+  }
+});
+
+test('ATN low for an instant while the drive fills a buffer from the disk: the filling goes on', () => {
+  const [fill] = FILLS;
+  for (let cycles = 0; cycles < 180000; cycles += 14999) {
+    const c = filling(fill);
+    c.after(cycles, () => c.pulse());
+    for (const byte of fill.next) {
+      assert.notEqual(c.until(() => !c.bus.clkLow, 3 * READS), null, `the drive fills the buffer, ATN at ${cycles}`);
+      assert.equal(c.receive(), byte, `ATN ${cycles} cycles into the filling`);
+    }
+  }
+});
+
+test('ATN low during an open: the drive serves ATN when the open ends, and the file is open', () => {
+  for (const cycles of [100000, 500000]) {
     const c = controller(DISK);
-    c.open('TWO');
-    c.attention();
-    c.talk(2);
-    for (let index = 0; index < 254; index += 1) assert.equal(c.receive(), FILE[index], `byte ${index}`);
-    c.run(300);
-    interrupted(c, cycles, () => c.run(READS));
-    c.run(30);
-    assert.equal(c.bus.driveData, true, `DATA is pulled, ATN ${cycles} cycles into the read`);
-    // A read takes at least 54,000 cycles, so the drive is in it, holding CLK, for the first 50,000.
-    if (cycles < 50000) assert.equal(c.bus.driveClk, true, `CLK is held, ATN ${cycles} cycles into the read`);
-    assert.notEqual(c.until(() => c.atna(), READS), null, `the drive serves ATN, ${cycles} cycles into the read`);
+    interrupted(c, cycles, () => c.open('TWO'));
+    assert.equal(c.until(() => c.atna()), null, `the drive is in the open, ATN ${cycles} cycles after its LISTEN`);
+    assert.notEqual(c.until(() => c.atna(), OPENS), null, `the drive serves ATN, ${cycles} cycles after the LISTEN`);
     c.run(LIMIT);
     c.attention();
     c.talk(2);
-    for (let index = 254; index < 258; index += 1) {
-      assert.equal(c.receive(), FILE[index], `byte ${index}, ATN ${cycles} cycles into the read`);
-    }
+    assert.equal(c.receive(), FILE[0], `byte 0, ATN ${cycles} cycles after the open's LISTEN`);
   }
 });

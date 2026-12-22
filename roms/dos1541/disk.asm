@@ -242,10 +242,16 @@ read_track_ok
         sta bad_headers
         lda #5
         sta tries
-; The motor, with 300 ms for the disk to come up to speed when it was off, and the LED.
+; The motor, with 300 ms for the disk to come up to speed when it was off, or when a read was left during that wait,
+; and the LED.
         lda $1c00
         and #$04
+        beq read_spin_up
+        lda speed
         bne read_spinning
+read_spin_up
+        lda #0
+        sta speed
         lda $1c00
         ora #$04
         sta $1c00
@@ -253,6 +259,7 @@ read_track_ok
         jsr delay_ms
         ldx #150
         jsr delay_ms
+        inc speed
 read_spinning
         lda $1c00
         ora #$08
@@ -293,23 +300,32 @@ read_home
         bne read_home
         lda #1
         sta head_track
+; From a track's first half step until its second is done the head's track is unknown, 0, and `count` holds it: a
+; read left in between homes the head the next time. Stepping outwards ends on track 1 or more, so the branch after
+; `dec count` is always taken.
 read_seek
         lda head_track
         cmp job_track
         beq read_rate
+        sta count
+        lda #0
+        sta head_track
         bcc read_inward
         lda #3
         jsr step_head
         lda #3
         jsr step_head
-        dec head_track
-        jmp read_seek
+        dec count
+        bne read_stepped
 read_inward
         lda #1
         jsr step_head
         lda #1
         jsr step_head
-        inc head_track
+        inc count
+read_stepped
+        lda count
+        sta head_track
         jmp read_seek
 read_rate
         jsr set_rate
@@ -466,7 +482,9 @@ read_bad_headers
         bne read_fail
 read_no_sector
         lda #20
+; The interrupts go off first: a filling that ATN drops has set the whole status or none of it.
 read_fail
+        sei
         jsr set_error
         lda job_track
         sta status_track

@@ -39,6 +39,23 @@ function read(c64, track, sector, limit) {
   return callDrive(c64, dosLabel('read_sector'), {}, limit);
 }
 
+// Starts read_sector for a sector as `read` does and steps the drive until `stop(drive)` holds: the read is left
+// there, as when ATN drops it, and the next call starts another.
+function leave(c64, track, sector, stop) {
+  const { drive } = c64;
+  const { cpu, ram } = drive;
+  ram[dosLabel('job_track')] = track;
+  ram[dosLabel('job_sector')] = sector;
+  ram[dosLabel('job_buffer')] = BUFFER & 0xff;
+  ram[dosLabel('job_buffer') + 1] = BUFFER >> 8;
+  cpu.pc = dosLabel('read_sector');
+  const start = drive.cycles;
+  while (!stop(drive)) {
+    assert.ok(drive.cycles - start < 3000000, 'the read reaches the place it is left at');
+    drive.step();
+  }
+}
+
 test('read_sector reads sectors of the tracks 1, 17, 18, 19 and 35', () => {
   const c64 = driveReady({ disk: image });
   const cases = [[18, 0], [18, 1], [1, 0], [17, 20], [19, 0], [35, 16]];
@@ -90,4 +107,35 @@ test('read_sector answers error 20 for a sector the track does not have', () => 
   const { carry } = read(c64, 18, 19);
   assert.equal(carry, true);
   assert.equal(c64.drive.ram[dosLabel('status')], 20);
+});
+
+test('a read left between the two half steps of a track: the next read homes the head and reads the sector', () => {
+  const c64 = driveReady({ disk: image });
+  assert.equal(read(c64, 18, 0).carry, false);
+  leave(c64, 19, 0, (drive) => drive.halfTrack === 35);
+  assert.equal(read(c64, 19, 0).carry, false);
+  assert.equal(c64.drive.halfTrack, 36);
+  assert.deepEqual(c64.drive.ram.subarray(BUFFER, BUFFER + 256), sectorOf(19, 0));
+});
+
+test('a read left while the disk comes up to speed: the next read waits the 300 ms again', () => {
+  const c64 = driveReady({ disk: image });
+  const { drive } = c64;
+  assert.equal(read(c64, 18, 0).carry, false);
+  drive.write(0x1c00, drive.read(0x1c00) & 0xfb);
+  leave(c64, 18, 0, () => drive.motor);
+  const waited = read(c64, 18, 0);
+  assert.equal(waited.carry, false);
+  assert.ok(waited.cycles >= 300000, `${waited.cycles} cycles with the wait`);
+  const next = read(c64, 18, 0);
+  assert.equal(next.carry, false);
+  assert.ok(next.cycles < 300000, `${next.cycles} cycles without it`);
+});
+
+test('a read that fails turns the interrupts off before it sets the status, so ATN cannot leave half of it', () => {
+  const c64 = driveReady({ disk: image });
+  const { cpu, ram } = c64.drive;
+  cpu.i = false;
+  leave(c64, 18, 19, () => ram[dosLabel('status')] === 20);
+  assert.equal(cpu.i, true);
 });

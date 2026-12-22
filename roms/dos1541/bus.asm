@@ -6,9 +6,29 @@
 ; bit 3 pulls CLK and bit 4 is ATNA. An output bit reads back as it was written, so a bit changes with a read, a
 ; mask and a write.
 
-; An interrupt that never comes: the ROM polls.
+; The NMI, which never comes.
 dos_rti
         rti
+
+; The interrupt: ATN went low, CA1's active edge, while the interrupts were on, which they are only while a channel's
+; buffer is filled from the disk (files.asm). With ATN still low the filling is dropped where it is: the stack is
+; emptied, the two seconds before the motor goes off start again, and the main loop serves ATN, with the interrupts
+; off as the interrupt left them. With ATN high again the filling goes on, and only A was used.
+atn_irq
+        pha
+        lda #$02
+        sta $180d
+        lda $1800
+        bmi atn_drop
+        pla
+        rti
+atn_drop
+        ldx #$ff
+        txs
+        lda #0
+        sta spin
+        sta spin+1
+        jmp main
 
 ; A the port's value once two reads agree, with its flags.
 bus_read
@@ -200,10 +220,13 @@ send_byte
 send_end
         rts
 
-; ATN is low: release CLK, pull DATA, set ATNA, and take the command bytes. Then, with ATN high, what the role asks.
+; ATN is low: release CLK, pull DATA, set ATNA, clear CA1's flag, which this ATN set, and take the command bytes.
+; Then, with ATN high, what the role asks.
 serve_atn
         lda #$12
         sta $1800
+        lda #$02
+        sta $180d
         lda #$80
         sta under_atn
         lda #0

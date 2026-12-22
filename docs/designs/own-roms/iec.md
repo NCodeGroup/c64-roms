@@ -81,14 +81,15 @@ a loop that reads the port twice, 31 cycles, is 71 µs apart and lets a 60 µs a
 - **A device** that sees ATN low stops what it is doing on the bus within 1000 µs, releases CLK, pulls DATA and listens:
   the drive's ROM here leaves a byte it is receiving or sending, at any cycle of the byte, and serves ATN at any cycle
   from the turnaround to its first byte and between the bytes of a file, all within 500 cycles, which the tests in
-  `tools/roms-dos-bus.test.mjs` hold. It reads the disk without a look at ATN, so while it does, for a file's next
-  block, which takes about 55,000 to 270,000 cycles on the test machine, it serves ATN only when the read ends. It
-  holds CLK meanwhile and the hardware pulls DATA, so the C64 waits for "ready for data", as [a byte](#a-byte) says,
-  and the file goes on at the byte it was at. When the byte is not for it (another device's number, or a secondary
-  address while it is not addressed), it stops pulling DATA within 1000 µs of ATN going high and stays off the bus until
-  ATN is pulled again: the drive's ROM here takes under 100 cycles, which the test "after commands for another device
-  the drive lets go of DATA within 100 cycles of ATN high" in `tools/roms-dos-status.test.mjs` holds. A device told to
-  listen keeps DATA low, without a gap, from ATN going high until the talker is ready to send.
+  `tools/roms-dos-bus.test.mjs` hold. While it fills a channel's buffer from the disk, ATN interrupts it, as
+  [dos1541.md](dos1541.md#the-interrupt) says: it serves ATN within 500 cycles there too, and the stream goes on at the
+  byte it was at. While it reads the disk for an open or a command, it serves ATN only when that ends, up to about
+  1,150,000 cycles later on the test machine; the hardware pulls DATA meanwhile, so the C64 waits for "ready for data",
+  as [a byte](#a-byte) says. When the byte is not for it (another device's number, or a secondary address while it is
+  not addressed), it stops pulling DATA within 1000 µs of ATN going high and stays off the bus until ATN is pulled
+  again: the drive's ROM here takes under 100 cycles, which the test "after commands for another device the drive lets
+  go of DATA within 100 cycles of ATN high" in `tools/roms-dos-status.test.mjs` holds. A device told to listen keeps
+  DATA low, without a gap, from ATN going high until the talker is ready to send.
 - **After LISTEN** and its secondary address, the C64 releases ATN, keeps CLK low, waits 1000 µs and reads DATA.
   The listener still pulls it, and every other device has let go. If DATA is high, no device took the listener's
   role: the status gets bit 7, "device not present", and the C64 releases CLK. Otherwise the C64 sends bytes as the
