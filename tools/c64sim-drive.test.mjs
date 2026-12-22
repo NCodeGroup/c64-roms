@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { SerialBus } from './c64sim/c64.mjs';
 import { Drive1541 } from './c64sim/drive1541.mjs';
-import { blankDisk, decodeGcr, diskFromD64 } from './c64sim/gcr.mjs';
+import { blankDisk, d64FromDisk, decodeGcr, diskFromD64, encodeGcr, NO_BYTE, sectorsOfRing } from './c64sim/gcr.mjs';
 import { Machine } from './c64sim/machine.mjs';
 import { assemble, callDrive } from './c64sim/rig.mjs';
 import { sampleDisk } from './c64sim/sample-disk.mjs';
@@ -310,4 +310,245 @@ test('an unformatted disk gives no sync and reads $00', () => {
   assert.ok(m.drive.position > 14000);
   assert.equal(m.drive.read(0x1c00) & 0x90, 0x90);
   assert.equal(m.drive.read(0x1c01), 0x00);
+});
+
+// Code that finds the header whose ten bytes are at $0200 and writes the 325 bytes at $0300 behind it as a data block:
+// 8 bytes of the gap pass, then the head writes a sync mark of 5 bytes $FF, the block and one $55, each byte stored at
+// a byte-ready.
+function writeBlock(control) {
+  return `        lda #$6f
+        sta $1c02
+        lda #$ee
+        sta $1c0c
+        lda #$01
+        sta $1c0b
+        lda #${control}
+        sta $1c00
+find    bit $1c00
+        bmi find
+        clv
+        ldx #0
+match   bvc match
+        clv
+        lda $1c01
+        cmp $0200,x
+        bne find
+        inx
+        cpx #10
+        bne match
+        lda #$ff
+        sta $1c01
+        ldx #8
+gap     bvc gap
+        clv
+        dex
+        bne gap
+        sta $1c03
+        lda #$ce
+        sta $1c0c
+        ldx #4
+mark    bvc mark
+        clv
+        dex
+        bne mark
+        ldy #0
+low     bvc low
+        clv
+        lda $0300,y
+        sta $1c01
+        iny
+        bne low
+high    bvc high
+        clv
+        lda $0400,y
+        sta $1c01
+        iny
+        cpy #69
+        bne high
+tail    bvc tail
+        clv
+        lda #$55
+        sta $1c01
+last    bvc last
+        clv
+        lda #$ee
+        sta $1c0c
+        lda #$00
+        sta $1c03
+        rts`;
+}
+
+// Runs writeBlock on the sample disk for sector 5 of track 18, with `setup` done to the drive first, and lets the cell
+// pass in which the program switched the head back.
+function written(setup = () => {}) {
+  const m = machine(writeBlock('$44'), SAMPLE);
+  const before = m.drive.disk.map((ring) => ring.slice());
+  const id1 = SAMPLE[0x165a2];
+  const id2 = SAMPLE[0x165a3];
+  const data = Uint8Array.from({ length: 256 }, (_, index) => (index * 13 + 5) & 0xff);
+  const block = encodeGcr([0x07, ...data, data.reduce((sum, byte) => sum ^ byte, 0), 0x00, 0x00]);
+  m.drive.ram.set(encodeGcr([0x08, 5 ^ 18 ^ id2 ^ id1, 5, 18, id2, id1, 0x0f, 0x0f]), 0x0200);
+  m.drive.ram.set(block, 0x0300);
+  setup(m.drive);
+  const { cycles } = callDrive(m, 0xc000);
+  m.drive.turn(28);
+  return { drive: m.drive, before, id1, id2, data, block, cycles };
+}
+
+test('a program on the drive writes a sector that decodes to the same bytes', () => {
+  const { drive: d, before, id1, id2, data, block } = written();
+  // Sector 5 is bytes 1815 to 2177 of the ring: its sync mark, its header, 9 bytes of gap, then the data block's sync
+  // mark at 1839, the block at 1844 and the tail gap at 2169. A byte stored at a byte-ready is written in the cell
+  // after the one passing then, so the mark and the block lie where they lay, and the cells in which the head was
+  // switched, the gap's last and the tail gap's first, hold no byte.
+  const expected = before[17].slice();
+  expected[1838] = NO_BYTE;
+  expected.set(block, 1844);
+  expected[2169] = NO_BYTE;
+  assert.deepEqual(d.disk[17], expected);
+  d.disk.forEach((ring, index) => {
+    if (index !== 17) assert.deepEqual(ring, before[index]);
+  });
+  assert.deepEqual(sectorsOfRing(d.disk[17])[5], { track: 18, sector: 5, id1, id2, data, error: null });
+  const image = SAMPLE.slice();
+  image.set(data, 0x16500 + 5 * 256);
+  assert.deepEqual(d64FromDisk(d.disk), image);
+  assert.equal(d.via2.pcr, 0xee);
+  assert.equal(d.via2.ddra, 0x00);
+});
+
+test('a protected disk stays unchanged, and the program that writes takes the same cycles', () => {
+  const { drive: d, before, cycles } = written((drive) => { drive.writeProtected = true; });
+  assert.deepEqual(d.disk, before);
+  assert.deepEqual(d64FromDisk(d.disk), SAMPLE);
+  assert.equal(d.read(0x1c00) & 0x10, 0);
+  assert.equal(cycles, written().cycles);
+});
+
+// Code that waits for a byte-ready, switches the head to writing with 1 in port A, stores 2 to 50 at the byte-readys
+// that follow, and switches the head back two byte-readys after the one at which it stored 50.
+function writeCount(control) {
+  return `        lda #$6f
+        sta $1c02
+        lda #$ee
+        sta $1c0c
+        lda #${control}
+        sta $1c00
+        lda #1
+        sta $1c01
+        clv
+ready   bvc ready
+        clv
+        lda #$ff
+        sta $1c03
+        lda #$ce
+        sta $1c0c
+        ldx #2
+count   bvc count
+        clv
+        stx $1c01
+        inx
+        cpx #51
+        bne count
+        ldx #2
+rest    bvc rest
+        clv
+        dex
+        bne rest
+        lda #$ee
+        sta $1c0c
+        lda #$00
+        sta $1c03
+        rts`;
+}
+
+test('a write longer than the track goes on over its start', () => {
+  // 50 bytes onto a ring of 40 cells: 40 to 50 lie over 1 to 11, the cell after them is the one the head was switched
+  // back in, and 12 to 39 stay.
+  const m = machine(writeCount('$44'));
+  m.drive.disk = blankDisk();
+  m.drive.disk[17] = new Uint8Array(40).fill(0x55);
+  callDrive(m, 0xc000);
+  m.drive.turn(28);
+  const ring = [...m.drive.disk[17]];
+  const start = ring.indexOf(40);
+  const numbers = (from, to) => Array.from({ length: to - from + 1 }, (_, index) => from + index);
+  assert.deepEqual([...ring.slice(start), ...ring.slice(0, start)], [...numbers(40, 50), NO_BYTE, ...numbers(12, 39)]);
+  // Track 35 of a disk made from an image is 6171 cells: a turn and three cells of one byte fill every one.
+  const d = drive({ disk: diskFromD64(SAMPLE) });
+  d.halfTrack = 68;
+  d.write(0x1c02, 0x6f);
+  d.write(0x1c00, 0x04);
+  d.write(0x1c03, 0xff);
+  d.write(0x1c01, 0xaa);
+  d.write(0x1c0c, 0xce);
+  d.turn(32 * 6174);
+  assert.equal(d.position, 6174);
+  assert.equal(d.disk[34].length, 6171);
+  assert.ok(d.disk[34].every((byte) => byte === 0xaa));
+});
+
+test('byte-ready paces a write, and a cell the head cannot write whole holds no byte', () => {
+  // A drive whose head is over a ring of eight cells on track 18, with the motor on and $A5 in port A.
+  const made = (control = 0x44, options = {}) => {
+    const d = drive({ disk: blankDisk(), ...options });
+    if (d.disk) d.disk[17] = new Uint8Array(8).fill(0x55);
+    d.write(0x1c02, 0x6f);
+    d.write(0x1c00, control);
+    d.write(0x1c03, 0xff);
+    d.write(0x1c01, 0xa5);
+    return d;
+  };
+  // Two cells' time with the head writing from the first cycle.
+  const twoCells = (pcr, ...rest) => {
+    const d = made(...rest);
+    d.write(0x1c0c, pcr);
+    d.turn(56);
+    return d;
+  };
+
+  // The head reads for 10 cycles of a cell and writes from then on: byte-ready comes when the cell's 28 cycles are up.
+  let d = made();
+  d.write(0x1c0c, 0xee);
+  d.turn(10);
+  d.write(0x1c0c, 0xce);
+  d.cpu.v = false;
+  d.turn(17);
+  assert.equal(d.cpu.v, false);
+  d.turn(1);
+  assert.equal(d.cpu.v, true);
+  // $5A, stored in the second cell, is written in the third, and the head is switched back in the fourth.
+  d.write(0x1c01, 0x5a);
+  d.turn(56);
+  assert.equal(d.read(0x1c00) & 0x80, 0x80);
+  assert.equal(d.read(0x1c01), 0x5a);
+  d.write(0x1c0c, 0xee);
+  d.turn(28);
+  assert.deepEqual([...d.disk[17]], [NO_BYTE, 0xa5, 0x5a, NO_BYTE, 0x55, 0x55, 0x55, 0x55]);
+
+  // With CA2 not held high the head writes all the same, and no byte is ready.
+  d = twoCells(0xc0);
+  assert.equal(d.cpu.v, false);
+  assert.equal(d.disk[17][1], 0xa5);
+  // At another bit rate than the track's, the cells it passes hold no byte.
+  d = twoCells(0xce, 0x04);
+  assert.equal(d.cpu.v, true);
+  assert.deepEqual([...d.disk[17]], [NO_BYTE, NO_BYTE, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55]);
+  // A protected disk, no disk and a head between two tracks: byte-ready comes, and nothing is written.
+  d = twoCells(0xce, 0x44, { writeProtected: true });
+  assert.equal(d.cpu.v, true);
+  assert.ok(d.disk[17].every((byte) => byte === 0x55));
+  assert.equal(twoCells(0xce, 0x44, { disk: null }).cpu.v, true);
+  d = made();
+  d.halfTrack = 35;
+  d.write(0x1c0c, 0xce);
+  d.turn(56);
+  assert.equal(d.cpu.v, true);
+  assert.ok(d.disk[17].every((byte) => byte === 0x55));
+  assert.ok(d.disk[18].every((byte) => byte === NO_BYTE));
+  // With the motor off the disk stands still.
+  d = twoCells(0xce, 0x40);
+  assert.equal(d.cpu.v, false);
+  assert.equal(d.position, 0);
+  assert.ok(d.disk[17].every((byte) => byte === 0x55));
 });
