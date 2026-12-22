@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import { sectorsOnTrack } from './d64-write.mjs';
 import {
   bitRateOf, blankDisk, byteTime, d64FromDisk, decodeGcr, diskFromD64, encodeGcr, NO_BYTE, sectorsOfRing,
+  tryDecodeGcr,
 } from './c64sim/gcr.mjs';
 import { sampleDisk } from './c64sim/sample-disk.mjs';
 import { Via6522 } from './c64sim/via6522.mjs';
@@ -25,6 +26,12 @@ test('decodeGcr undoes encodeGcr for 256 bytes and rejects a code the table lack
   const bytes = Uint8Array.from({ length: 256 }, (_, i) => (i * 37 + 11) & 0xff);
   assert.deepEqual(decodeGcr(encodeGcr(bytes)), bytes);
   assert.throws(() => decodeGcr(Uint8Array.of(0, 0, 0, 0, 0)));
+});
+
+test('tryDecodeGcr gives null for a code the table lacks and throws any other error', () => {
+  assert.deepEqual(tryDecodeGcr(encodeGcr([8, 1, 2, 3])), Uint8Array.of(8, 1, 2, 3));
+  assert.equal(tryDecodeGcr(Uint8Array.of(0, 0, 0, 0, 0)), null);
+  assert.throws(() => tryDecodeGcr(new Uint8Array(4)), /multiple of 5 bytes, not 4/);
 });
 
 test('every sector of the sample disk is in its track\'s ring as a header block and a data block', () => {

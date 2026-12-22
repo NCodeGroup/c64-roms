@@ -66,6 +66,9 @@ export function encodeGcr(bytes) {
   return out;
 }
 
+// What `decodeGcr` throws on a five-bit code the table doesn't hold.
+class UnknownCodeError extends Error {}
+
 /** Turns each 5 bytes back into 4; throws on a five-bit code the table doesn't hold. */
 export function decodeGcr(bytes) {
   if (bytes.length % 5 !== 0) throw new Error(`decodeGcr takes a multiple of 5 bytes, not ${bytes.length}`);
@@ -78,7 +81,9 @@ export function decodeGcr(bytes) {
     while (count >= 5) {
       const code = (bits >> (count - 5)) & 0x1f;
       const nybble = CODES.indexOf(code);
-      if (nybble < 0) throw new Error(`group code ${code.toString(2).padStart(5, '0')} is not in the table`);
+      if (nybble < 0) {
+        throw new UnknownCodeError(`group code ${code.toString(2).padStart(5, '0')} is not in the table`);
+      }
       nybbles.push(nybble);
       count -= 5;
     }
@@ -87,6 +92,16 @@ export function decodeGcr(bytes) {
   const out = new Uint8Array(nybbles.length / 2);
   for (let i = 0; i < out.length; i += 1) out[i] = (nybbles[2 * i] << 4) | nybbles[2 * i + 1];
   return out;
+}
+
+/** What `decodeGcr` gives, or null for bytes that hold a code the table lacks; any other error is thrown. */
+export function tryDecodeGcr(bytes) {
+  try {
+    return decodeGcr(bytes);
+  } catch (error) {
+    if (error instanceof UnknownCodeError) return null;
+    throw error;
+  }
 }
 
 /** A disk image's 35 tracks as rings of group-coded bytes, index 0 for track 1. */
@@ -137,15 +152,6 @@ export function blankDisk() {
   return Array.from({ length: TRACKS }, (_, index) => new Uint8Array(trackLength(index + 1)).fill(NO_BYTE));
 }
 
-// `bytes` decoded, or null when they hold a code the table lacks.
-function decoded(bytes) {
-  try {
-    return decodeGcr(bytes);
-  } catch {
-    return null;
-  }
-}
-
 /**
  * The sectors a ring holds, in the order their headers pass the head from the ring's first byte: each is
  * `{ track, sector, id1, id2, data, error }`, with `data` the sector's 256 bytes and `error` null, or `data` null and
@@ -162,11 +168,11 @@ export function sectorsOfRing(ring) {
   }
   const sectors = [];
   starts.forEach((start, index) => {
-    const header = decoded(take(start, HEADER_LENGTH));
+    const header = tryDecodeGcr(take(start, HEADER_LENGTH));
     if (!header || header[0] !== HEADER_MARK) return;
     const [, checksum, sector, track, id2, id1] = header;
     const found = { track, sector, id1, id2, data: null, error: null };
-    const block = decoded(take(starts[(index + 1) % starts.length], BLOCK_LENGTH));
+    const block = tryDecodeGcr(take(starts[(index + 1) % starts.length], BLOCK_LENGTH));
     if (checksum !== (sector ^ track ^ id2 ^ id1)) found.error = 'header checksum';
     else if (!block || block[0] !== DATA_MARK) found.error = 'no data block';
     else if (block[257] !== block.subarray(1, 257).reduce((sum, byte) => sum ^ byte, 0)) found.error = 'data checksum';
