@@ -318,3 +318,22 @@ test('a FLAG edge sets bit 4 on either CIA, masked or not, and a read of the reg
     assert.equal(c64.read(register), 0x10);
   }
 });
+
+test("the CPU port reads a deck's key on bit 4 and gives the motor and write lines", () => {
+  const c64 = machine();
+  assert.equal(c64.read(1), 0xf7);
+  c64.deck = { keyDown: false, run: () => 0 };
+  assert.equal(c64.read(1), 0xf7);
+  c64.deck.keyDown = true;
+  assert.equal(c64.read(1), 0xe7);
+  assert.equal(c64.read(0xa000), 0xb0);
+  c64.write(0, 0x3f);
+  assert.equal(c64.read(1), 0xf7);
+  c64.write(0, 0x2f);
+  assert.deepEqual([c64.motor, c64.tapeWrite], [false, false]);
+  c64.write(1, 0x1f);
+  assert.deepEqual([c64.motor, c64.tapeWrite], [true, true]);
+  c64.write(1, 0x37);
+  c64.write(0, 0x07);
+  assert.deepEqual([c64.motor, c64.tapeWrite], [false, true]);
+});
