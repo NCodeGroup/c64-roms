@@ -30,7 +30,7 @@ differs from those records is wrong.
   and p. 196, with `B p231` for a page; **M83**: his *VIC 20 / Commodore 64 Memory Map* sheet of 1983.
 - **PRG**: *Commodore 64 Programmer's Reference Guide* (Commodore, 1982).
 - **A**: Sheldon Leemon, "Adding New Keywords to BASIC", *COMPUTE!'s Second Book of Commodore 64* (1984).
-- **T**: Neil Boyle, "Improving the SYS Command", *The Transactor* 7:01 (July 1986), pp. 62 to 63.
+- **T**: Neil Boyle, "Improving the SYS Command", *The Transactor* 7:01 (July 1986), pp. 63 to 65.
 - **G**: Mark Greenshields, *40 Best Machine Code Routines for the 64* (Duckworth, 1984), pp. 25 to 26.
 - **S**: Volker Sasse, *Compiler Design and Implementation for the C-64 & C-128* (Abacus, 1985).
 - **W**: the articles of *Your Commodore* issue 17, among them "Build a Better Basic".
@@ -76,7 +76,7 @@ The 86 addresses a permitted source shows a program using, and `$FD15`, `RESTOR`
 | `$A6EF` | `PRIT4` (A) | `JMP PRIT4` in a `$0306` hook after the last keyword letter: A = letter, `$49` = saved index (inferred) | A; used: A; in no map; single source | #96 | to place |
 | `$A6F3` | `PLOOP` (A) | `JMP PLOOP` from `PRINT1` in a `$0306` hook for a non-token: A = character, Y = line index as LIST left it (inferred) | A; used: A; in no map; single source | #96 | to place |
 | `$A71A` | `IQPLOP` default | `JMP` to it from a `$0306` hook to use the old detokeniser (A calls it `QPLOP`) | A (+L for the vector defaults); used: A | #96 | to place |
-| `$A7AE` | `NEWSTT` | `JMP $A7AE` after a statement (A, W, T); W prose misprints decimal 42946 | L ch5; used: W, A, T | #96 | to place |
+| `$A7AE` | `NEWSTT` | `JMP $A7AE` after a statement (A, W); W prose misprints decimal 42946 | L ch5; used: W, A | #96 | to place |
 | `$A7E4` | `GONE` | Not said by the sources (`$0308` default); A ends its hook with `JMP GONE+3` (`$A7E7`) instead | L ch5; used: A; B has execute-statement at `$A7ED` | #96 | to place |
 | `$AAA0` | `PRINT` | `JSR` CHRGET (`$0073`) first, then `JMP $AAA0` (T) | L ch5; B p232; used: T | #97 | to place |
 | `$AB1E` | `STROUT` | `JSR $AB1E`, A = low, Y = high of the zero-terminated string | L ch5; B p232; used: Y, W, S | #97 | to place |
@@ -87,7 +87,7 @@ The 86 addresses a permitted source shows a program using, and `$FD15`, `RESTOR`
 | `$AEA8` | `PIVAL` | Data: pi constant, read by a program; N lists `$AEA8: PI` | L ch5; B p232; used: N | #97 | to place |
 | `$AEF1` | `PARCHK` | `JSR $AEF1` evaluates an expression in parentheses | L ch5; B p232; used: Y, A | #97 | to place |
 | `$AEF7` | `CHKCLS` | `JSR $AEF7` requires ")" | L ch5; B p232; used: Y | #97 | to place |
-| `$AEFD` | check and skip comma | `JSR $AEFD`; SYNTAX ERROR if no comma; L and B have `$AEFF` instead | G p.25-26; T p.62-63; used: G, T; in no map | #97 | to place |
+| `$AEFD` | check and skip comma | `JSR $AEFD`; SYNTAX ERROR if no comma; L and B have `$AEFF` instead | G p.25-26; T p.63-65; used: G, T; in no map | #97 | to place |
 | `$AF08` | `SNERR` | `JMP $AF08` raises SYNTAX ERROR (Y, W) | L ch5; B p232; used: Y, W | #97 | to place |
 | `$B08B` | `PTRGET` | `JSR $B08B` finds or creates a variable (Y) | L ch5; B p233; used: Y | #97 | to place |
 | `$B1A5` | `N32768` | Data: constant -32768 (B: value 32768), read by a program; N lists `$B1A5: 32768` | L ch5; B p233; used: N | #97 | to place |
@@ -95,7 +95,7 @@ The 86 addresses a permitted source shows a program using, and `$FD15`, `RESTOR`
 | `$B1BF` | `AYINT` | `JSR $B1BF`: `$64` = high, `$65` = low; ILLEGAL QUANTITY outside -32768..32767 | L ch5; used: Y, X2 | #97 | to place |
 | `$B391` | `GIVAYF` | `JSR` or `JMP $B391`: A = high, Y = low, signed 16-bit into FAC1 | L ch5; B p233; used: Y, W, T, L says programs may use it, X2 | #97 | to place |
 | `$B79B` | `GETBYTC` | out X; does `jsr CHRGET` first (ADR-1011); call form not said | L ch5; B p233; used: L says programs may use it; ADR-1011: the `jsr CHRGET` before `GETBYT` stands here | #97 | to place |
-| `$B79E` | expression 0-255 into X | `JSR` after `JSR $AEFD` (T); out X, 0-255; TXTPTR at next comma | G p.25-26; T p.62-63; used: T, G; in no map; ADR-1011: `GETBYT`'s own address | #97 | to place |
+| `$B79E` | expression 0-255 into X | `JSR` after `JSR $AEFD` (T); out X, 0-255; TXTPTR at next comma | G p.25-26; T p.63-65; used: T, G; in no map; ADR-1011: `GETBYT`'s own address | #97 | to place |
 | `$B7B5` | `STRVAL` (X2) | `JSR` (S); string pointer low `$22`, high `$23`, A = length; result in FAC1 | S; X2 lib/nucleus.asm:49; used: S, X2; in no map | #97 | to place |
 | `$B7EB` | `GETNUM` | reads 16-bit value, comma, byte; out `$14`/`$15` and X; call form not said | L ch5; B p233; used: A, G | #97 | to place |
 | `$B7F7` | `GETADR` | `JSR GETADR` (A); FAC1 in; out `$14`/`$15`, A = high, Y = low; error if not 0..65535 | L ch5; B p234; used: W, A, G | #97 | to place |
@@ -119,7 +119,7 @@ The 86 addresses a permitted source shows a program using, and `$FD15`, `RESTOR`
 | `$BBD4` | FAC1 to memory | `JSR` or `JMP` (S, N); X = low, Y = high of the target; stores FAC1 there | S p.252-258; Y; used: Y, W, S, N, X2; in no map; maps print `$BBC7` | #94 | to place |
 | `$BC0C` | `MOVAF` | `JSR` (N); rounds FAC1 into FAC2; registers not said | L ch5; B p234; used: N | #94 | to place |
 | `$BC39` | `SGN` | operand in FAC1; X2 calls it, S lists it as the `SGN` entry; call form not said | L ch5; B p234; used: S, X2 | #94 | to place |
-| `$BC3C` | A to FAC1 | `JSR $BC3C` (N); A in, FAC1 out; signed or unsigned not said by N or T | T p.62-63; N; used: T, N; in no map; X2 defines it and no call is found | #94 | to place |
+| `$BC3C` | A to FAC1 | `JSR $BC3C` (N); A in, FAC1 out; signed or unsigned not said by N or T | T p.64; N; used: T, N; in no map; X2 defines it and no call is found | #94 | to place |
 | `$BC49` | `FLOATC` (A) | `JSR FLOATC` (A), `JMP` (Y): X = `$90`, carry set, `$62` high, `$63` low; Y zeroes `$0D`, `$0E` first | A; used: A, Y; in no map | #94 | to place |
 | `$BC58` | `ABS` | operand in FAC1; X2 calls it, S lists it as the `ABS` entry; call form not said | L ch5; B p234; used: S, X2 | #94 | to place |
 | `$BC5B` | `FCOMP` | `JSR $BC5B` (S); A, Y point to the memory number; out A = 0, 1 or `$FF` | L ch5; B p234; used: S, X2 | #94 | to place |
@@ -168,10 +168,10 @@ the other six, whose region ADR-1015 fixes.
 | `$AD9E` | `FRMEVL` | `JSR $AD9E` ("get text in quotes"); T says to use it; any expression, type in $0D | L ch5; B p232; used: W, T | #118 | to place |
 | `$AE8D` | `EVAL`+7 (A) | `JMP EVAL+7`: the old evaluator | A; used: A; in no map; single source; A uses $AE8D, not $AE86 (L, `IEVAL` default) | #118 | to place |
 | `$AEFA` | `CHKOPN` | `JSR $AEFA` ("scan '('") | L ch5; used: Y; G and T use $AEFD (comma), a different address | #118 | to place |
-| `$B3A2` | unsigned byte in Y to FAC1 | T lists it as a routine to use; Y holds the byte | T p.62-63; used: T; in no map; single source (T's prose list) | #118 | to place |
+| `$B3A2` | unsigned byte in Y to FAC1 | T lists it as a routine to use; Y holds the byte | T p.64; used: T; in no map; single source (T's prose list) | #118 | to place |
 | `$B6A3` | `FRESTR` | `JSR $B6A3`; registers not said by the sources | L ch5; B p233; used: W | #118 | to place |
-| `$B7A1` | FAC1 to byte in X | T lists it as a routine to use; byte (0 to 255) comes back in X | T p.62-63; used: T; in no map; single source (T prints `$b7al`, OCR for $B7A1) | #118 | to place |
-| `$BC44` | integer in $62/$63 to FAC1 | T lists it as a routine to use; the integer is in $62/$63 | T p.62-63; used: T; in no map; single source; A and Y use $BC49, a different address | #118 | to place |
+| `$B7A1` | FAC1 to byte in X | T lists it as a routine to use; byte (0 to 255) comes back in X | T p.64; used: T; in no map; single source | #118 | to place |
+| `$BC44` | integer in $62/$63 to FAC1 | T lists it as a routine to use; the integer is in $62/$63 | T p.64; used: T; in no map; single source; A and Y use $BC49, a different address | #118 | to place |
 | `$BC9B` | `QINT` | T lists it as a routine to use; FAC1 to a 4-byte signed integer in $62-$65 | L ch5; B p234; used: T; X2 defines it, no call found | #118 | to place |
 | `$E0F9` | BASIC's error-checked Kernal calls | `JMP $E0F9` ("send error"), twice, error code in A; inside the $E0F9-$E263 area | L ch7; B p235; used: W | #119 | to place |
 | `$E1C1` | inside `OPEN` | `JMP $E1C1` ("OPEN"): enters 3 bytes inside `OPEN` ($E1BE); in no map | not in either map; used: W; single source | #119 | to place |
