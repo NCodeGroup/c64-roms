@@ -16,6 +16,18 @@ export const CLOCKS = { PAL: 985248, NTSC: 1022730 };
 const SPACE = 60;
 const LIMIT = 30000000;
 
+// The zero page that is read, as docs/designs/own-roms/kernal.md lists it: the clock, highest byte first, the screen
+// address of the first row of the cursor's logical line, low byte first, and the cursor's column in that line.
+const TI = 0xa0;
+const LINE = 0xd1;
+const COLUMN = 0xd3;
+
+// What is counted for each timing: the clock's jiffies, the blink's changes, a held key's repeats and the interrupts.
+const TICKS = 300;
+const BLINKS = 8;
+const REPEATS = 6;
+const INTERRUPTS = 240;
+
 /** A figure someone counted: only the same number matches it. */
 export function counted(value, text = String(value)) {
   return { text, low: value, high: value, slack: 0 };
@@ -44,7 +56,7 @@ export function summary(samples, show = String) {
   return `${show(usual)} (${show(Math.min(...samples))} to ${show(Math.max(...samples))})`;
 }
 
-const jiffies = (m) => (m.c64.ram[0xa0] << 16) | (m.c64.ram[0xa1] << 8) | m.c64.ram[0xa2];
+const jiffies = (m) => (m.c64.ram[TI] << 16) | (m.c64.ram[TI + 1] << 8) | m.c64.ram[TI + 2];
 
 // The jiffies between each of `count + 1` changes, one after the other, of what `read` returns.
 function gaps(m, read, count) {
@@ -57,31 +69,31 @@ function gaps(m, read, count) {
   return at.slice(1).map((value, index) => value - at[index]);
 }
 
-// The jiffies the clock counts in a minute, to the nearest whole one, worked out from the time 300 of them take.
+// The jiffies the clock counts in a minute, to the nearest whole one, worked out from the time TICKS of them take.
 function jiffiesAMinute(m, clock) {
   const start = jiffies(m);
   m.runUntil(() => jiffies(m) > start, LIMIT);
   const from = m.c64.cycles;
-  m.runUntil(() => jiffies(m) > start + 300, LIMIT);
-  return [Math.round((300 * 60 * clock) / (m.c64.cycles - from))];
+  m.runUntil(() => jiffies(m) > start + TICKS, LIMIT);
+  return [Math.round((TICKS * 60 * clock) / (m.c64.cycles - from))];
 }
 
 // The jiffies between changes of the character at the cursor, whose bit 7 the blink flips.
 function blink(m) {
   const { ram } = m.c64;
-  return gaps(m, () => ram[(ram[0xd1] | (ram[0xd2] << 8)) + ram[0xd3]] & 0x80, 8);
+  return gaps(m, () => ram[(ram[LINE] | (ram[LINE + 1] << 8)) + ram[COLUMN]] & 0x80, BLINKS);
 }
 
 // The jiffies between the characters a held SPACE enters, each of which moves the cursor one column.
 function repeats(m) {
   const { ram, keys } = m.c64;
-  m.runUntil(() => ram[0xd3] === 0, LIMIT);
+  m.runUntil(() => ram[COLUMN] === 0, LIMIT);
   keys.add(SPACE);
-  return gaps(m, () => ram[0xd3], 6);
+  return gaps(m, () => ram[COLUMN], REPEATS);
 }
 
-// The CPU's cycles in each of 240 interrupts, four seconds of them, from taking it to the end of its RTI, which puts
-// the stack pointer back. The cycles the VIC-II takes from the CPU aren't counted.
+// The CPU's cycles in each of INTERRUPTS interrupts, from taking it to the end of its RTI, which puts the stack pointer
+// back. The cycles the VIC-II takes from the CPU aren't counted.
 function interrupts(m, key) {
   const { cpu, keys } = m.c64;
   if (key !== undefined) {
@@ -89,7 +101,7 @@ function interrupts(m, key) {
     m.run(100000);
   }
   const samples = [];
-  while (samples.length < 240) {
+  while (samples.length < INTERRUPTS) {
     m.runUntil(() => cpu.irq && !cpu.i, LIMIT);
     const { sp, cycles } = cpu;
     m.step();
