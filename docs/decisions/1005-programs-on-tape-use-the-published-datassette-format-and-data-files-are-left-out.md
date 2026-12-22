@@ -66,8 +66,11 @@ Device 1 loads, verifies and saves programs in the published Datassette format, 
    say how a name on tape matches, so this is the project's reading.
    A header is the first block the search reads and the block after each program it skips whole: after a `$01` or
    `$03` header that does not match, it reads both copies of the next block, whose length is the header's end address
-   minus its start address, and drops them, so a program's bytes are never read as a header. A header whose two copies
-   both fail ends the search with bits 4 and 5 of the status. A `$02` or `$04` block, which only data files write, ends
+   minus its start address, and drops them, so a program's bytes are never read as a header. A block starts only at
+   a first copy's countdown, `$89`: a `$09` countdown begins a second copy, which the search reads only right after a
+   first copy that failed, so it passes over the second copy that an earlier `LOAD` left unread. A header whose two
+   copies both fail ends the search with bits 4 and 5 of the status. A `$02` or `$04` block, which only data files
+   write, ends
    the search the way an end-of-tape header (`$05`) does, as the project's reading, with error 4, FILE NOT FOUND, and
    bit 7 of the status. The PRG's appendix K gives that error for the end of the tape and the wiki gives error 5,
    DEVICE NOT PRESENT, so the project follows the PRG. `FOUND` prints once, for the program that matches. They read the
@@ -79,7 +82,9 @@ Device 1 loads, verifies and saves programs in the published Datassette format, 
    differs from memory sets bit 4. Bits 2 and 3, a short and a long block, are never set, because the sources do not
    define them. `LOAD` follows the PRG's rule for the KERNAL
    call: secondary address 0 loads to the address in `.X` and `.Y` and ignores the header's, and 1 loads to the
-   header's. The wiki says a type `$03` loads to its recorded address even without 1; that is not followed.
+   header's. The wiki says a type `$03` loads to its recorded address even without 1, and the PRG's account of
+   `SAVE`'s secondary address 1 reads the same way, but the PRG's rule for the KERNAL call above gives a secondary
+   address of 0 the start of BASIC; the project follows that rule.
 4. **Timing.** A transfer runs with interrupts off and the screen blanked, as the PRG describes on pages 59 and 89. The
    jiffy clock stops for the transfer and `TI$` is wrong after it (PRG, page 89).
    - Reading counts a pulse as the time between two falling edges of the read line, which is FLAG1 of CIA 1: the code
