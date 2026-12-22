@@ -70,9 +70,14 @@ The rows cite these decision records by their numbers, some with an item:
 
 ## The 87 Addresses Programs Use
 
-The 86 addresses a permitted source shows a program using, and `$FD15`, `RESTOR`'s own address. Nine are placed:
-`$A002`, `$E544`, `$E566`, `$E716`, `$EA31`, `$EA7E`, `$EA81`, `$FCE2` and `$FD15`. #94 places 31, #95 12, #96 13 and
-#97 22.
+The 86 addresses a permitted source shows a program using, and `$FD15`, `RESTOR`'s own address. 40 are placed: the 31
+of #94, `$B850` to `$BF11`, and `$A002`, `$E544`, `$E566`, `$E716`, `$EA31`, `$EA7E`, `$EA81`, `$FCE2` and `$FD15`. #95
+places 12, #96 13 and #97 22.
+
+The pages behind #94's rows were read as images on 2026-12-22: N pages 32 and 34, S pages 254, 255, 258, 261 and 262,
+and T page 64. The calls of `$BC49` rest on the scanned text of A and Y, and those of `$B853` and `$BC39` on X2's
+source. N sets `$6F` with an `ORA` of `$66` and `$6E`, which is right unless both numbers are negative: the routines
+need the signs' exclusive OR there.
 
 | Address | Name | How a program calls it | Source | Story | State |
 | --- | --- | --- | --- | --- | --- |
@@ -167,8 +172,9 @@ The 86 addresses a permitted source shows a program using, and `$FD15`, `RESTOR`
 ## The 21 Further Addresses
 
 The same sources use 21 more addresses, which item 3 of ADR-1010 takes. The record counts 15 of them, `$A09E` among
-them, for one story, #118, and #118 places 14: the built `RESLST` already stands at `$A09E`, so no story has to
-place it. The 14 come after #97, and #119 places the other six, whose region ADR-1015 fixes.
+them, for one story, #118, and #118 places 12: the built `RESLST` already stands at `$A09E`, so no story has to
+place it, and `$BC44` and `$BC9B` lie among the routines of #94 and stand at their addresses with them. The 12 come
+after #97, and #119 places the other six, whose region ADR-1015 fixes.
 
 | Address | Name | How a program calls it | Source | Story | State |
 | --- | --- | --- | --- | --- | --- |
