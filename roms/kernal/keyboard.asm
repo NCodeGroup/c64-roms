@@ -154,7 +154,6 @@ scan_new
 scan_count
         sta $028b
         txa
-scan_enter
         ldx $c6                 ; step 6
         cpx $0289
         bcs scan_done           ; the buffer is full
