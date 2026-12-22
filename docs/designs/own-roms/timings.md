@@ -76,6 +76,12 @@ Every row starts from a machine whose `READY.` has just shown after a reset, wit
 
 ### BASIC's Speed
 
+This section's measured figures were taken on 2026-12-22 on the test machine, and change with the ROMs' code.
+`node tools/timings.mjs` gives the times of the programs as they are listed, and the percentages over a figure, the 0.27
+seconds and the 35 cycles are worked out from those times. The tool doesn't print the other two kinds: the 649 jiffies
+are the delay loop's time, taken the same way, with its spaces removed, and the shares of the benchmark's time are from
+a profile, which counted the cycles spent in each part while the program ran.
+
 `tools/basic-benchmarks.mjs` holds the programs as they are published, but for the comments, which have this project's
 words after a `REM`, and the three corrections to *Personal Computer World*'s listings below. The spaces and the line
 numbers stay, because BASIC reads each space whenever it passes one and, in these programs, whose line numbers are all
