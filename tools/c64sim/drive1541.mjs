@@ -28,11 +28,12 @@ function bitRateOf(track) {
 }
 
 export class Drive1541 {
-  constructor({ rom, device = 8, bus = new SerialBus(), disk = null }) {
+  constructor({ rom, device = 8, bus = new SerialBus(), disk = null, writeProtected = false }) {
     this.rom = rom;
     this.device = device;
     this.bus = bus;
     this.disk = disk;
+    this.writeProtected = writeProtected;
     this.ram = new Uint8Array(0x800);
     this.halfTrack = 34;
     this.position = 0;
@@ -104,7 +105,7 @@ export class Drive1541 {
   }
 
   readPortB2() {
-    return 0x6f | (this.disk ? 0x10 : 0) | (this.sync ? 0 : 0x80);
+    return 0x6f | (this.disk && !this.writeProtected ? 0x10 : 0) | (this.sync ? 0 : 0x80);
   }
 
   writePortB2(value) {

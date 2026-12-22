@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { SerialBus } from './c64sim/c64.mjs';
 import { Drive1541 } from './c64sim/drive1541.mjs';
-import { decodeGcr, diskFromD64 } from './c64sim/gcr.mjs';
+import { blankDisk, decodeGcr, diskFromD64 } from './c64sim/gcr.mjs';
 import { Machine } from './c64sim/machine.mjs';
 import { assemble, callDrive } from './c64sim/rig.mjs';
 import { sampleDisk } from './c64sim/sample-disk.mjs';
@@ -291,4 +291,23 @@ test('the drive answers ATN without an instruction of its own', () => {
   m.reset();
   assert.equal(m.drive.cycles, 0);
   assert.equal(m.drive.cpu.pc, 0xc000);
+});
+
+test("bit 4 of VIA 2's port B reads 0 for a protected disk and for no disk", () => {
+  const d = drive({ disk: diskFromD64(SAMPLE), writeProtected: true });
+  assert.equal(d.read(0x1c00) & 0x10, 0);
+  d.writeProtected = false;
+  assert.equal(d.read(0x1c00) & 0x10, 0x10);
+  d.disk = null;
+  assert.equal(d.read(0x1c00) & 0x10, 0);
+  assert.equal(drive().writeProtected, false);
+});
+
+test('an unformatted disk gives no sync and reads $00', () => {
+  const m = machine(readHeader('$44'));
+  m.drive.disk = blankDisk();
+  assert.throws(() => callDrive(m, 0xc000, {}, 400000), /the drive did not return after 400000 cycles/);
+  assert.ok(m.drive.position > 14000);
+  assert.equal(m.drive.read(0x1c00) & 0x90, 0x90);
+  assert.equal(m.drive.read(0x1c01), 0x00);
 });
