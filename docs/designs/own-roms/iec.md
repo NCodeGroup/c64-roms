@@ -59,11 +59,13 @@ Between bytes the talker pulls CLK and the listener pulls DATA.
    It waits at least 70 µs, releases CLK, holds everything for at least 80 µs, then pulls CLK and releases DATA.
    The listener reads DATA when it sees CLK go high.
 6. **Accepted.** After the eighth bit the talker holds CLK and has released DATA. The listener pulls DATA within
-   1000 µs. A talker that doesn't see DATA low in that time records a write time-out. Once ATN is low, a talker with
-   ATNA clear, as the drive has while it sends, has DATA pulled by its own hardware and can't tell the listener's
-   answer from it: a controller that pulls ATN before the talker has seen DATA low leaves the byte unaccepted for the
-   talker, which sends it again when it is asked to talk. The drive's ROM here sees an accept that ATN follows 20 cycles
-   or more later, as [dos1541.md](dos1541.md#sending-a-byte) says, and the KERNAL pulls ATN 75 cycles or more after one.
+   1000 µs. That time is the listener's, so a talker waits longer before it gives up on the byte: the C64 then records
+   a write time-out, and the drive's ROM here stops sending after a wait of 1406 cycles, as
+   [dos1541.md](dos1541.md#sending-a-byte) says. Once ATN is low, a talker with ATNA clear, as the drive has while it
+   sends, has DATA pulled by its own hardware and can't tell the listener's answer from it: a controller that pulls ATN
+   before the talker has seen DATA low leaves the byte unaccepted for the talker, which sends it again when it is asked
+   to talk. The drive's ROM here sees an accept that ATN follows 20 cycles or more later, as dos1541.md says there too,
+   and the KERNAL pulls ATN 75 cycles or more after one.
 7. The talker waits at least 100 µs before the next byte.
 
 The times are minimums both ROMs meet with room: the C64's CPU stops for 40 µs at a time while the screen is on, so
