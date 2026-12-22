@@ -289,3 +289,32 @@ defined and where it is called, with `n` for `lib/nucleus.asm`, `st` for `lib/st
 
 | Address | Symbol | Defined at | Called at |
 | --- | --- | --- | --- |
+| `$B1BF` | `FACINX` | n:35 | n:1064, n:1076 |
+| `$B391` | `GIVAYF` | n:34 | n:1031, n:1043 |
+| `$B7B5` | `STRVAL` | n:49 | sr:515 |
+| `$B853` | `FSUBT` | n:39 | n:1097 |
+| `$B86A` | `FADDT` | n:38 | n:1087 |
+| `$BA28` | `FMULT` | n:36 | n:1221 |
+| `$BA8C` | `CONUPK` | n:29 | n:424 |
+| `$BB0F` | `FDIV` | n:37 | n:1233 |
+| `$BBA2` | `MOVFM` | n:28 | n:409 |
+| `$BBD4` | `MOVMF` | n:30 | n:437 |
+| `$BC39` | `SGN` | n:48 | n:1922 |
+| `$BC58` | `FABS` | n:41 | n:1868 |
+| `$BC5B` | `FCOMP` | n:31 | n:830 |
+| `$BDDD` | `FOUT` | n:32 | n:1943, st:166 |
+| `$BF71` | `SQR` | n:47 | n:1913 |
+| `$E097` | `FRAND` | n:40 | n:1842 |
+| `$E264` | `FCOS` | n:43 | n:1886 |
+| `$E26B` | `FSIN` | n:42 | n:1877 |
+| `$E2B4` | `FTAN` | n:45 | n:1895 |
+| `$E30E` | `FATN` | n:44 | n:1904 |
+| `$E716` | `KERNAL_PRINTCHR` | st:3 | st:24, st:53, st:62 and five more sites |
+
+XC=BASIC 2 also defines `$AABC`, `$BC3C` and `$BC9B` and no call to them is found. XC=BASIC 3, for the C64, uses four
+addresses:
+
+- `jmp ($A002)`, the warm start vector, at `lib/sys/sys.asm:173`.
+- `$E566`, `KERNAL_HOME`, defined at `lib/io/_screen.asm:3` and jumped to at lines 658 and 683.
+- `$EA81`, `irqexit`, defined at `lib/irq/_c64.asm:37` and jumped to at lines 159, 172, 185 and 197.
+- `$EA7E`, jumped to at `lib/irq/_c64.asm:205`.
