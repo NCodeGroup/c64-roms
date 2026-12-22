@@ -16,7 +16,7 @@ touches anything else.
 | `tools/c64sim/cia6526.mjs` | `Cia6526` | The C64's two CIAs: ports, timers A and B, the interrupt register |
 | `tools/c64sim/gcr.mjs` | `encodeGcr`, `decodeGcr`, `tryDecodeGcr`, `diskFromD64`, `blankDisk`, `sectorsOfRing`, `d64FromDisk`, `NO_BYTE`, `bitRateOf`, `byteTime` | The 1541's group code, a disk's tracks as the head reads and writes them, their bit rates and byte times, and the sectors and the image they decode to |
 | `tools/c64sim/drive1541.mjs` | `Drive1541` | The drive: its CPU, RAM, ROM, VIAs, motor, head and disk |
-| `tools/c64sim/c64.mjs` | `C64` | The computer: its CPU, memory map, VIC-II and SID registers, CIAs, keyboard and bus |
+| `tools/c64sim/c64.mjs` | `C64` | The computer: its CPU, memory map, VIC-II and SID registers, CIAs, keyboard and bus, and the cassette port and the user port, which the deck and the peer plug into |
 | `tools/c64sim/tape-format.mjs` | `encodeProgram`, `decodePrograms` and ten more | [The tape format](#the-tape-format): a tape's pulses, written and read back |
 | `tools/c64sim/tape-deck.mjs` | `TapeDeck` | [The tape deck](#the-tape-deck) on the cassette port |
 | `tools/c64sim/rs232-peer.mjs` | `Rs232Peer` | [The RS-232 peer](#the-rs-232-peer) on the user port |
@@ -395,7 +395,7 @@ The rig is checked by tests of its own, on code and small ROMs the tests write, 
 - `tools/c64sim-tape-format.test.mjs` decodes what the encoder writes, a damaged copy, a tape that runs fast or slow and
   the other descriptions' layouts; `tools/c64sim-tape-deck.test.mjs` runs the deck alone and under two programs that
   time a tape's pulses and write some; `tools/c64sim-rs232-peer.test.mjs` runs the peer alone and against CIA 2's
-  registers, the last two on PAL and NTSC;
+  registers; in both files, the tests that use a C64 run on PAL and NTSC;
 - `tools/c64sim-floats.test.mjs` checks the bytes of BASIC's numbers, and calls the built BASIC's arithmetic with them;
 - `tools/c64sim-drive.test.mjs` also writes: a program on the drive's CPU writes a sector that decodes to the same
   bytes, a protected disk stays as it was, and a write longer than the track goes on over its start;
