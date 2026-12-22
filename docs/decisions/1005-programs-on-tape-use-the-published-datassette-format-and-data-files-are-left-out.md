@@ -67,9 +67,11 @@ Device 1 loads, verifies and saves programs in the published Datassette format, 
    They skip every other type, data headers and data blocks included, and an end-of-tape header
    (`$05`) ends the search with error 5 and bit 7 of the status. They read the first copy of the payload and check its
    checksum. When the checksum fails, they read the second copy whole and check that. Neither copy is merged with the
-   other. When both fail, bit 4 of the status is set (the PRG's unrecoverable read error), and for `VERIFY` any
-   mismatch sets it. A checksum error sets bit 5. Bits 2 and 3, a short and a long block, are never set,
-   because the sources do not define them. `LOAD` follows the PRG's rule for the KERNAL
+   other. When both fail, bit 4 of the status is set (the PRG's unrecoverable read error), and bit 5 too when a
+   checksum is what failed. A copy that fails while the other passes sets neither, since BASIC's `LOAD` reports an
+   error for any status bit but 6 (`roms/kernal/basic_io.asm`). For `VERIFY` any mismatch sets bit 4. Bits 2 and 3, a
+   short and a long block, are never set, because the sources do not define them. `LOAD` follows the PRG's rule for
+   the KERNAL
    call: secondary address 0 loads to the address in `.X` and `.Y` and ignores the header's, and 1 loads to the
    header's. The wiki says a type `$03` loads to its recorded address even without 1; that is not followed.
 4. **Timing.** A transfer runs with interrupts off and the screen blanked, as the PRG describes on pages 59 and 89. The
