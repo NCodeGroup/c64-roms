@@ -566,7 +566,8 @@ test('ATN low during an open: the drive serves ATN when the open ends, and the f
 // after the release of DATA at which a CLK pull is still seen, on this machine, where an instruction sees the port as
 // it stood when the instruction began. A 1541's cycle is 1 µs, and HOLD_ASKED is the 80 µs at least that note 5 of
 // the table "Serial Bus Timing" on page 365 of the Commodore 64 Programmer's Reference Guide asks an external device
-// that listens to hold DATA.
+// that listens to hold DATA. The test of the last byte checks EOI_HOLD against it, so a change that lowers the ROM's
+// count and EOI_HOLD together below 80 still fails.
 const FIRST_LOOK = 2;
 const EOI_LOOKS = 296;
 const EOI_ANSWER = 15;
@@ -589,9 +590,8 @@ test('the last byte: 9 looks for CLK low in 296 cycles, then DATA pulled 15 cycl
   assert.equal(c.until(() => c.at('bus_rx_look')), FIRST_LOOK, 'cycles from the release of DATA to the first look');
   assert.equal(c.until(() => c.at('bus_rx_eoi')), EOI_LOOKS, 'cycles of the 9 looks');
   assert.equal(c.until(() => c.bus.driveData), EOI_ANSWER, 'cycles from giving up to the pull of DATA');
-  const held = c.until(() => !c.bus.driveData);
-  assert.equal(held, EOI_HOLD, 'cycles the drive holds DATA');
-  assert.ok(held >= HOLD_ASKED, 'the hold is at least the 80 µs asked of an external device that listens');
+  assert.equal(c.until(() => !c.bus.driveData), EOI_HOLD, 'cycles the drive holds DATA');
+  assert.ok(EOI_HOLD >= HOLD_ASKED, 'the hold is at least the 80 µs asked of an external device that listens');
 });
 
 test('a talker that pulls CLK up to 276 cycles after the drive releases DATA sends a byte that is not the last', () => {
