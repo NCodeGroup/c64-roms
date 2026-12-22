@@ -163,8 +163,9 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
   `artifacts/roms/`, while CI, which installs 64tass and sets `CI` to `true`, runs every test.
 - **Timings.** `node tools/timings.mjs` measures the ROMs on the test machine and prints each timing beside its published
   figure and the verdict. [timings.md](own-roms/timings.md) gives each figure's source, and `tools/timings.test.mjs`
-  holds the clock and the cursor's blink to theirs, and BASIC's speed to the two published times of whole programs that
-  name their source.
+  holds the clock and the cursor's blink to theirs, `LOAD` to the limits of
+  [ADR-1008](../decisions/1008-the-roms-keep-their-fast-start-and-their-own-load-speed.md), and BASIC's speed to the two
+  published times of whole programs that name their source.
 - **A real emulator.** Nothing in this repository runs one, so `./build/test.ps1` needs no browser. A person tries
   the built ROMs in vc64web before a change to them lands, as [README.md](../../README.md) says, and a project
   that ships the ROMs plays its own programs on them in its own tests.
