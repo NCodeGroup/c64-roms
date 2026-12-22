@@ -7,12 +7,12 @@
 ; the C64 goes on: iec_wait_ready, iec_send_ready and iec_send_acked. Every other wait is a counted loop, so the
 ; screen's stolen cycles only lengthen it. Every routine keeps X and Y.
 
-; A the device: LISTEN. The command byte goes out under ATN, which stays low for SECOND. It clears status bits 0, 1
-; and 7: bit 6, the end of the last read, and bit 4, a VERIFY's difference, stay for LOAD's close.
+; A the device: LISTEN. The command byte goes out under ATN, which stays low for SECOND. It clears status bits 0 and
+; 7: bit 6, the end of the last read, bit 1, its read time-out, and bit 4, a VERIFY's difference, stay for LOAD's close.
 listen
         ora #$20
         pha
-        lda #$7c
+        lda #$7e
         bne iec_command
 ; A the device: TALK. It clears the whole status: a new read begins, and CHRIN reads the bus only while it is 0.
 talk
