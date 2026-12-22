@@ -12,9 +12,9 @@ touches anything else.
 | File | Exports | Holds |
 | --- | --- | --- |
 | `tools/c64sim/cpu6502.mjs` | `Cpu6502` | The NMOS 6502: every documented opcode, decimal mode, IRQ, NMI and the SO pin |
-| `tools/c64sim/via6522.mjs` | `Via6522` | The drive's two VIAs: ports, timer 1, the interrupt flags, CA1 and CA2 |
+| `tools/c64sim/via6522.mjs` | `Via6522` | The drive's two VIAs: ports, timer 1, the interrupt flags, CA1, and CA2 and CB2 as the PCR holds them |
 | `tools/c64sim/cia6526.mjs` | `Cia6526` | The C64's two CIAs: ports, timers A and B, the interrupt register |
-| `tools/c64sim/gcr.mjs` | `encodeGcr`, `decodeGcr`, `diskFromD64` | The 1541's group code and a disk's tracks as the head reads them |
+| `tools/c64sim/gcr.mjs` | `encodeGcr`, `decodeGcr`, `diskFromD64`, `blankDisk`, `sectorsOfRing`, `d64FromDisk`, `NO_BYTE` | The 1541's group code, a disk's tracks as the head reads and writes them, and the sectors and the image they decode to |
 | `tools/c64sim/drive1541.mjs` | `Drive1541` | The drive: its CPU, RAM, ROM, VIAs, motor, head and disk |
 | `tools/c64sim/c64.mjs` | `C64` | The computer: its CPU, memory map, VIC-II and SID registers, CIAs, keyboard and bus |
 | `tools/c64sim/machine.mjs` | `Machine`, `loadRoms` | A C64 with or without a drive, stepped together, with the helpers the tests use |
@@ -100,12 +100,14 @@ pulls a line.
 
 ## Drive
 
-`new Drive1541({ rom, device = 8, bus, disk })`: `rom` is 16384 bytes, `bus` the serial bus the drive is on (the
-C64's `bus`; a `SerialBus` of its own when left out) and `disk` what `diskFromD64` returns, or `null` for no disk.
+`new Drive1541({ rom, device = 8, bus, disk, writeProtected = false })`: `rom` is 16384 bytes, `bus` the serial bus the
+drive is on (the C64's `bus`; a `SerialBus` of its own when left out), `disk` what `diskFromD64` or `blankDisk` returns,
+or `null` for no disk, and `writeProtected` whether the disk's write-protect tab is covered.
 
-- Members: `cpu`, `ram` (2048 bytes), `via1`, `via2`, `bus`, `disk`, `read(address)` and `write(address, value)`
-  (memory as the drive's CPU sees it), `halfTrack`, `motor` and `led` (booleans), `position`, `cycles`, `step()`,
-  `watchBus()` and `reset()`.
+- Members: `cpu`, `ram` (2048 bytes), `via1`, `via2`, `bus`, `disk`, `writeProtected`, `read(address)` and
+  `write(address, value)` (memory as the drive's CPU sees it), `halfTrack`, `motor` and `led` (booleans), `position`,
+  `cycles`, `step()`, `watchBus()` and `reset()`. A test puts another disk in by setting `disk`, and covers or uncovers
+  its tab by setting `writeProtected`.
 - `step()` runs one instruction of the drive's CPU, or takes a pending interrupt, adds the cycles it took to
   `cycles`, counts them on both VIAs' timers, turns the disk by them and returns them. `reset()` resets both VIAs
   and the CPU, sets `cycles` to 0, turns the motor and the LED off and releases the bus; the RAM, `halfTrack` and
@@ -113,11 +115,13 @@ C64's `bus`; a `SerialBus` of its own when left out) and `disk` what `diskFromD6
 - Memory: RAM at `$0000`-`$07FF`; VIA 1 at `$1800`-`$180F`; VIA 2 at `$1C00`-`$1C0F`; the ROM at `$C000`-`$FFFF`,
   and again at `$8000`-`$BFFF`. Any other address reads `$FF`: the RAM and the VIAs have no mirrors. A write
   anywhere but the RAM and the VIAs does nothing.
-- `Via6522` models registers 0 to 3 (ports and directions), 4 to 7 (timer 1: counter and latch, one-shot or
-  free-running by ACR bit 6), 11 (ACR, whose bit 0 the drive reads for VIA 2's port A), 12 (PCR), 13 (the flags:
-  bit 6 timer 1, bit 1 CA1, bit 7 any enabled flag; writing a 1 clears a flag, and so does reading the timer's low
-  counter for bit 6 and reading or writing port A for bit 1) and 14 (the enable mask, set and cleared through
-  bit 7). Either VIA's enabled flag drives the drive CPU's `irq`.
+- `Via6522` models registers 0 to 3 (ports and directions), 4 to 7 (timer 1: counter and latch, one-shot or free-running
+  by ACR bit 6), 11 (ACR, whose bit 0 the drive reads for VIA 2's port A), 12 (PCR), 13 (the flags: bit 6 timer 1, bit 1
+  CA1, bit 7 any enabled flag; writing a 1 clears a flag, and so does reading the timer's low counter for bit 6 and
+  reading or writing port A for bit 1) and 14 (the enable mask, set and cleared through bit 7). Either VIA's enabled
+  flag drives the drive CPU's `irq`. `ca2` and `cb2` give the level the PCR holds each line at, by its bits 3 to 1 and 7
+  to 5: `true` for `111`, high, `false` for `110`, low, and `null` for the six other modes, in which the test machine
+  drives the line neither way.
 - A port's pins: a bit whose direction bit is 1 is an output, and drives and reads the bit written; a bit whose
   direction bit is 0 is an input and drives nothing. So "written 1" below means an output bit written 1, and
   each of the drive's outputs is a bit of `orb & ddrb`: after `reset()`, with every bit an input, the drive pulls
@@ -134,11 +138,12 @@ C64's `bus`; a `SerialBus` of its own when left out) and `disk` what `diskFromD6
   the CPU's `irq`. The drive calls it when VIA 1's port B or its direction is written and before and after each
   instruction in `step()`, and the machine calls it after each C64 instruction: the answer to ATN needs no instruction
   of the drive's.
-- VIA 2 port B: bits 0 and 1 are the stepper's phase, bit 2 the motor, bit 3 the LED, bit 4 reads 1 (not write
-  protected) when a disk is in, bits 5 and 6 the bit rate, bit 7 reads 0 while a sync mark is under the head. Port A
-  reads the last byte read from the disk while VIA 2's ACR bit 0, the port's latch, is set (`$1C0B`). With the bit
-  clear it reads `$00`: a real port then follows the bits passing the head, so a ROM that reads it without the
-  latch reads no byte, and the test machine makes that plain.
+- VIA 2 port B: bits 0 and 1 are the stepper's phase, bit 2 the motor, bit 3 the LED, bit 4 reads 1 when a disk is in
+  and its write-protect tab isn't covered, and 0 for a protected disk and for no disk, bits 5 and 6 the bit rate, bit 7
+  reads 0 while a sync mark is under the head. Port A reads the last byte read from the disk while VIA 2's ACR bit 0,
+  the port's latch, is set (`$1C0B`). With the bit clear it reads `$00`: a real port then follows the bits passing the
+  head, so a ROM that reads it without the latch reads no byte, and the test machine makes that plain. The bits port A
+  drives, `ora & ddra`, are the byte the head writes next.
 - The head: `halfTrack` runs from 0 (track 1) to 83 and starts at 34 (track 18). Writing a phase one more than the
   last, modulo 4, moves it up one; one less moves it down one; it stops at both ends. The last phase is the one
   port B drove before the write, 0 when the drive is made and after `reset()`. A write that leaves the phase as it
@@ -164,6 +169,45 @@ C64's `bus`; a `SerialBus` of its own when left out) and `disk` what `diskFromD6
   has bits 1 to 3 set (`(pcr & $0E) == $0E`). The first `$FF` of a run is not part of the sync run: it is ready
   as it arrives, as the one `$FF` a data block can hold is, and every later `$FF` of the run is not. The byte
   that ends the run is ready.
+- The head writes while VIA 2 holds CB2 low, bits 7 to 5 of its PCR being `110`, and reads otherwise: `$CE` in `$1C0C`
+  writes and `$EE` reads, both with byte-ready on. The R6522's data sheet, one of
+  [the design's references](../own-roms.md#references), gives `110` as low output and `111` as high output in its
+  peripheral control register, and Ruud Baltissen's "1541: Transferring data", another, says: "By negating output CB2 of
+  6522#2, the writing process is started." After `reset()` the head reads.
+- The disk passes the head in cells of one byte's time, the cells a read takes its bytes from. As a cell ends, the drive
+  takes the byte port A drives and writes it in the cell that begins, so a byte stored in `$1C01` after one byte-ready
+  is on the disk at the second byte-ready after it. Baltissen's page gives both: a shift register loads port A's byte
+  when a counter "has counted 8 pulses", and "the first active "Byte ready" signal means the data is clocked into the
+  165 and only the second signal means the data is actually written to the disk". This is the byte time
+  [ADR-1018](../../decisions/1018-the-drive-encodes-a-sector-before-it-writes-it-and-reads-every-write-back.md) leaves
+  to the test machine, and the write that record gives is right for it.
+- While the head writes, a byte is ready as each cell ends, also where a read has none ready, with the wrong bit rate,
+  between tracks and with no disk: the drive calls `setOverflow()` if the PCR holds CA2 high, as for a byte read. No
+  sync is seen, which Baltissen's page says "only can occur during read sessions", and port A's inputs read `$00`.
+- A cell holds a byte only when the head wrote all of it at the track's bit rate. `NO_BYTE`, `$00`, is what a cell holds
+  otherwise: one in which the head was switched to writing or back, one written at another bit rate, and every cell of
+  an unformatted track. `$00` holds no code of the table below, so a block that lies over such a cell doesn't decode.
+  All of an instruction's cycles count as written or as read, by how the head stands when the instruction ends.
+- No document read says what a cell reads as when the head wrote part of it or wrote it at another bit rate, or what an
+  unformatted track reads as, so `NO_BYTE` there is the test machine's own choice, and a ROM must not count on it.
+  Michael Steil's "Visualizing Commodore 1541 Disk Contents – Part 2: Errors", one of
+  [the design's references](../own-roms.md#references), has the first 4 to 5 bits of a write "unstable when read".
+- Nothing is written on a write-protected disk, where Baltissen's page has no current flow through the head's coils, nor
+  with no disk, between tracks, past track 35 or with the motor off. A program that writes runs as on a disk that takes
+  the write, a byte being ready as each cell ends.
+- A write longer than the track goes on over its start
+  ([ADR-1019](../../decisions/1019-a-format-writes-each-track-in-one-pass-and-reads-it-back.md)): for a write too, the
+  cell at position `p` is byte `p` modulo the ring's length.
+- `blankDisk()` gives an unformatted disk: 35 rings of `NO_BYTE`, each as long as a turn of 200,000 cycles, 7692 bytes
+  on tracks 1 to 17, 7142 on 18 to 24, 6666 on 25 to 30 and 6250 on 31 to 35 (ADR-1019). A ring `diskFromD64` gives is
+  shorter, 363 bytes a sector.
+- `sectorsOfRing(ring)` gives the sectors a ring holds, in the order their headers pass from the ring's first byte, each
+  as `{ track, sector, id1, id2, data, error }`: `data` is the sector's 256 bytes and `error` is `null`, or `data` is
+  `null` and `error` is `'header checksum'`, `'no data block'` or `'data checksum'`. A block begins at the first byte
+  that isn't `$FF` after two or more that are, as the drive sees a sync mark, and may run over the ring's end onto its
+  start; a header's data block is the block after it.
+- `d64FromDisk(disk)` gives the 174,848 bytes of the `.d64` image a disk's 35 rings decode to. It throws when one of the
+  683 sectors is missing, is on its track twice or doesn't decode, and names the first four of them.
 - `encodeGcr` turns each 4 bytes into 5: each nybble, high first, becomes five bits by this table, and the 40 bits
   are packed high bit first.
 
@@ -261,7 +305,10 @@ The rig is checked by tests of its own, on code and small ROMs the tests write, 
 - `tools/c64sim-c64.test.mjs`, `tools/c64sim-drive.test.mjs` and `tools/c64sim-machine.test.mjs` run the memory
   map, the chips, the bus between the two machines and the helpers;
 - `tools/c64sim-floats.test.mjs` checks the bytes of BASIC's numbers, and calls the built BASIC's arithmetic with them;
-- `tools/c64sim-gcr.test.mjs` round-trips every sector of the sample disk through `diskFromD64` and `decodeGcr`.
+- `tools/c64sim-drive.test.mjs` also writes: a program on the drive's CPU writes a sector that decodes to the same
+  bytes, a protected disk stays as it was, and a write longer than the track goes on over its start;
+- `tools/c64sim-gcr.test.mjs` round-trips every sector of the sample disk through `diskFromD64` and `decodeGcr`, and the
+  disk through `sectorsOfRing` and `d64FromDisk`.
 
 The last word is a real emulator: a person tries the built ROMs in vc64web, as
 [the design's verification](../own-roms.md#verification) says, and a project that ships the ROMs plays its own

@@ -320,4 +320,10 @@ before it too.
   revision 1.9, <https://ist.uwaterloo.ca/~schepers/formats/G64.TXT>. "Commodore 1541 drive memory map",
   <https://sta.c64.org/cbm1541mem.html>: `$0069`, `$006A`, `$1C00`, `$1C01`, `$1C03` and `$1C0C`. The 1541 User's
   Guide named above: NEW, page 15; the blocks of a blank diskette, page 28; Appendix B's errors, pages 52 to 56.
+- The published documents the test machine's annex cites for the drive's writing, with the drive memory map and the
+  R6522 data sheet named above. Ruud Baltissen, "1541: Transferring data", Ruud's Commodore Site,
+  <http://baltissen.org/newhtm/1541a.htm>: CB2 of the second VIA starts the writing, the shift register takes port A's
+  byte each time eight bits are counted, byte-ready comes from that count, sync occurs only while reading, and a
+  write-protected disk lets no current through the head. Michael Steil, "Visualizing Commodore 1541 Disk Contents – Part
+  2: Errors", pagetable.com, <https://www.pagetable.com/?p=1356>: the bits where a write begins are unstable when read.
 - C64 Tank Wars: <https://github.com/NCodeGroup/c64-tank-wars>.
