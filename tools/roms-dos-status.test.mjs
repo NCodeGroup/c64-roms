@@ -7,9 +7,11 @@
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { booted, direct, program } from './c64sim/rig.mjs';
+import { booted, direct, label, program } from './c64sim/rig.mjs';
 import { sampleDisk } from './c64sim/sample-disk.mjs';
 import { romTest as test } from './test-needs.mjs';
+
+const STOP_KEY = 63;
 
 const disk = sampleDisk();
 
@@ -135,6 +137,43 @@ for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
       pulled = 0;
       c64.call(address, { a: device });
       assert.ok(pulled - pulledData >= 60, `${routine} pulls ATN ${pulled - pulledData} cycles after ACPTR pulls DATA`);
+    }
+  });
+
+  test(`${name}: RESTORE with the STOP key down pulls ATN 100 cycles or more after ACPTR accepts a byte`, () => {
+    const status = '73,NCODE DOS V1 1541,00,00';
+    const warm = label('basic_warm');
+    // What CLRCHN sends for the output device in $9A and the input device in $99.
+    for (const [sends, output, input] of [['UNTLK', 3, 8], ['UNLSN', 8, 0], ['nothing', 3, 0]]) {
+      const c64 = make();
+      const { bus, cpu, keys, ram } = c64.c64;
+      // jsr $FFA5; jmp $C003
+      ram.set([0x20, 0xa5, 0xff, 0x4c, 0x03, 0xc0], 0xc000);
+      keys.add(STOP_KEY);
+      let taken = '';
+      // One byte of the status for each number of instructions between the accept and the NMI.
+      for (let after = 0; after < status.length; after += 1) {
+        c64.call(0xffb4, { a: 8 });
+        c64.call(0xff96, { a: 0x6f });
+        ram[0x9a] = output;
+        ram[0x99] = input;
+        cpu.pc = 0xc000;
+        c64.runUntil(() => !bus.c64Data, 10000);
+        c64.runUntil(() => bus.c64Data, 10000);
+        const accepted = c64.c64.cycles;
+        taken += String.fromCharCode(ram[0xa4]);
+        for (let i = 0; i < after; i += 1) c64.step();
+        c64.restoreKey();
+        let gap = null;
+        c64.runUntil(() => {
+          if (gap === null && bus.c64Atn) gap = c64.c64.cycles - accepted;
+          return cpu.pc === warm;
+        }, 200000);
+        const at = `CLRCHN sends ${sends}, RESTORE ${after} instructions after the accept`;
+        if (sends === 'nothing') assert.equal(gap, null, `${at}: ATN stays high`);
+        else assert.ok(gap >= 100, `${at}: ATN ${gap} cycles after the accept`);
+      }
+      assert.equal(taken, status, `CLRCHN sends ${sends}: the drive sends each byte once`);
     }
   });
 
