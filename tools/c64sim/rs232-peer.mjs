@@ -10,7 +10,9 @@ const PARITIES = ['none', 'odd', 'even', 'mark', 'space'];
 export class Rs232Peer {
   constructor({ bitCycles, dataBits = 8, parity = 'none', stopBits = 1 }) {
     if (!(bitCycles > 0)) throw new RangeError('bitCycles must be a positive number of cycles');
+    if (![5, 6, 7, 8].includes(dataBits)) throw new RangeError('dataBits must be 5, 6, 7 or 8');
     if (!PARITIES.includes(parity)) throw new RangeError(`parity must be one of ${PARITIES.join(', ')}`);
+    if (![1, 2].includes(stopBits)) throw new RangeError('stopBits must be 1 or 2');
     this.bitCycles = bitCycles;
     this.dataBits = dataBits;
     this.parity = parity;

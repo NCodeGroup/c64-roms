@@ -293,7 +293,7 @@ port's three-line RS-232 interface, and `c64.peer = peer` plugs it in, as a deck
   takes a start bit from FLAG's falling edge. `c64.sout` and `peer.sin` are true while their line is high.
 - `bitCycles` is a bit cell in cycles, whole or not: the `2 * (value + 100)` of ADR-1006's table, 852 on NTSC and 822 on
   PAL at 1200 baud. `dataBits` is 5 to 8, `parity` is `'none'`, `'odd'`, `'even'`, `'mark'` or `'space'`, and `stopBits`
-  is 1 or 2 (the guide's pages 350 and 351).
+  is 1 or 2 (the guide's pages 350 and 351). The constructor throws a `RangeError` for any other value.
 - `frame(byte)` gives a frame's cells, 0 for low: a start bit, the data bits from bit 0 up, the parity bit unless
   `parity` is `'none'`, and the stop bits.
 - `send(bytes)` queues a frame for each byte and `sendCells(cells)` cells as they are, for a fault or a break; `sending`
