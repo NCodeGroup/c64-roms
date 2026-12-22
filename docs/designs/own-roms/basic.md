@@ -29,12 +29,24 @@ Commodore ROM listing or disassembly into these files ([provenance](../own-roms.
 | page zero, page one | | `basic/basic.asm` | The variables, as `.virtual` blocks |
 | `$A000` | `$A003` | `basic/basic.asm` | `.word $E394, $E37B`: the cold and warm start, which emulators also know the ROM by |
 | `$A004` | `$A00B` | `basic/basic.asm` | `.text "NCODEBAS"`, the ROM's name ([ADR-1003](../../decisions/1003-the-roms-print-ncode-groups-name.md)) |
-| `$A00C` | `$BFFF` | `basic/basic.asm` | From `STMDSP`, the statement table, to the routine before `SQR` |
+| `$A00C` | `$B84F` | `basic/basic.asm` | From `STMDSP`, the statement table, to `FADDH`, then `$AA` up to the anchor |
+| `$B850` | `$BDDC` | `basic/basic.asm` | From `FSUB`, an anchor, to `LINPRT` |
+| `$BDDD` | `$BF51` | `basic/basic.asm` | From `FOUT`, an anchor, to the end of its powers of ten, at `TIMEND` |
+| `$BF52` | `$BF59` | `basic/basic.asm` | `LINOUT`, which `LINPRT` calls |
+| `$BF5A` | `$BFFF` | | Free |
 | `$E006` | `$E37A` | `basic/tail.asm` | From `SQR` to the end of `ATN`'s constants |
 
 `roms/c64.asm` fails the build when `basic.asm` passes `$C000` or `tail.asm` passes `$E37B`, and fills what is left
 of the BASIC ROM with `$AA`. Microsoft's `INIT`, the last routine of its source, is not in either file:
 [start-up](#start-up) replaces it.
+
+The arithmetic, its constants and the number's input and output stand at the addresses programs call, which
+[addresses.md](addresses.md#the-87-addresses-programs-use) lists. BASIC keeps Microsoft's order, and from `FSUB` to
+`LINPRT` and from `FOUT` to `TIMEND` also the published lengths, so two anchors place them all: `#anchor $b850, $aa`
+fails the build when the code before it runs past the address, and fills the gap up to it with `$AA`. `LINPRT` has 16
+bytes up to `FOUT`, 4 fewer than its code takes, so its call of `FOUT` and the text's address are in `LINOUT`, behind
+`TIMEND` ([ADR-1011](../../decisions/1011-a-routine-starts-at-its-published-address-and-basics-six-long-stretches-are-shortened.md)
+shortens the stretches that are too long).
 
 Bytes `$BF52/$BF53` of the BASIC ROM and `$E4B9/$E4BA` of the KERNAL ROM must not both be `$4F $52`: vc64web reads
 that as another maker's ROM. `tools/roms-build.mjs` fails on it.
@@ -115,6 +127,9 @@ carry on return: set, with A not 0, is `ERROR` with X = A; set with A 0 is the s
 - **A typed line** is not followed by a second new line: the screen has already moved down.
 - **`INLIN`** stops with `ERRLS` when a line passes `BUFLEN` characters.
 - **`PEEK`** reads any address: it has no check like the one that keeps the PET's BASIC from reading its ROM.
+- **`WAIT 6502,n`** is an ordinary `WAIT`. Microsoft's source hides a message there, for the PET alone: neither its
+  routine nor its ten bytes is in the ROMs, which leaves `FADD` and `ATN` their published distances
+  ([ADR-1012](../../decisions/1012-the-roms-drop-microsofts-hidden-message.md) drops the message).
 - **`RND(0)`** takes its seed from `CQHTIM`: the CIA's timer and clock.
 - **`TI`, `TI$`, `ST`** read the KERNAL's clock and status, through `CQTIMR` and `CQSTAT`.
 - **`CLR`, `NEW` and `RUN`** close every file with `CLALL` (`$FFE7`), as Microsoft's code does through `CQCALL`.

@@ -1,7 +1,8 @@
 ; Ported from m6502.asm, Microsoft BASIC for 6502 Microprocessor, Version 1.1 (MIT License,
 ; Copyright (c) Microsoft Corporation), by tools/basic-port.mjs: Commodore configuration (REALIO=3).
-; C64: this file holds that port's lines from the page of SQR to the end of ATN's constants, unchanged; roms/c64.asm
-; places them at $E006, after roms/kernal/head.asm.
+; C64: this file holds that port's lines from the page of SQR to the end of ATN's constants, unchanged but for the ten
+; bytes of Microsoft's hidden message after SINCON's coefficients, which are left out; roms/c64.asm places them at
+; $E006, after roms/kernal/head.asm.
 
 ; PAGE
 ; SUBTTL	EXPONENTIATION AND SQUARE ROOT FUNCTION.
@@ -380,16 +381,8 @@ SINCON  .byte 5 ;DEGREE-1.
         .byte 15
         .byte 218
         .byte 162
-        .byte 161 ; 7.2362932E7
-        .byte 84
-        .byte 70
-        .byte 143
-        .byte 19
-        .byte 143 ; 73276.2515
-        .byte 82
-        .byte 67
-        .byte 137
-        .byte 205
+; C64: the ten bytes of Microsoft's hidden message, which stood here, are not in the ROMs (ADR-1012), so ATN stands 31
+; bytes after SINCON, as published.
 ; PAGE
 ; SUBTTL	ARCTANGENT FUNCTION.
 	;USE IDENTITIES TO GET ARG BETWEEN 0 AND 1 AND THEN USE AN

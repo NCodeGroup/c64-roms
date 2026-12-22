@@ -199,6 +199,14 @@ for (const ntsc of [false, true]) {
     m.runUntil(() => screenRows(m).includes('GO'), 3000000);
   });
 
+  test(`${name}: WAIT 6502,1 is an ordinary WAIT and writes nothing at $8000`, () => {
+    const m = booted({ ntsc });
+    const { ram } = m.c64;
+    ram.fill(0x77, 0x8000, 0x800b);
+    assert.deepEqual(direct(m, 'POKE 6502,1:WAIT 6502,1:PRINT "GO"'), ['GO']);
+    assert.deepEqual([...ram.subarray(0x8000, 0x800b)], Array(11).fill(0x77));
+  });
+
   test(`${name}: STOP then CONT carries on`, () => {
     const m = booted({ ntsc });
     assert.deepEqual(program(m, ['10 PRINT "A":STOP:PRINT "B"']), ['A', 'BREAK IN 10']);

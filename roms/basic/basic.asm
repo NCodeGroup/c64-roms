@@ -4477,7 +4477,8 @@ FNWAIT  jsr GETNUM
         stx ANDMSK
         #LDXI 0
         jsr CHRGOT
-        beq ZSTORD
+; C64: WAIT with two operands goes to STORDO, as Microsoft's source has it for every machine but the PET.
+        beq STORDO
         jsr COMBYT ;GET MASK2.
 STORDO  stx EORMSK
         #LDYI 0
@@ -4541,6 +4542,9 @@ ZERRTS  rts ;GOT A NONZERO.
 ; SUBTTL	FLOATING POINT ADDITION AND SUBTRACTION.
 FADDH   #LDWDI FHALF ;ENTRY TO ADD 1/2.
         jmp FADD ;UNPACK AND GO ADD IT.
+; C64: FSUB and, by Microsoft's own order and lengths, each routine up to LINPRT stand at their published addresses
+; (docs/designs/own-roms/addresses.md).
+        #anchor $b850, $aa
 FSUB    jsr CONUPK ;UNPACK ARGUMENT INTO ARG.
 FSUBT   lda FACSGN
         #EORI 255 ;COMPLEMENT IT.
@@ -4549,37 +4553,8 @@ FSUBT   lda FACSGN
         sta ARISGN
         lda FACEXP ;SET CODES ON FACEXP.
         jmp FADDT ;[Y]=ARGEXP..
-; XLIST
-; .XCREF
-
-
-ZSTORD  lda POKER
-        #CMPI 102
-        bne STORDO
-        lda POKER+1
-        #SBCI 25
-        bne STORDO
-        sta POKER
-        tay
-        #LDAI 128
-        sta POKER+1
-MRCHKR  #LDXI 10
-
-
-MRCHR   lda SINCON+30,x
-        #ANDI 63
-        #STADY POKER
-        iny
-        bne PKINC
-        inc POKER+1
-PKINC   dex
-        bne MRCHR
-        dec ANDMSK
-        bne MRCHKR
-        rts
-; PURGE ZSTORD
-; .CREF
-; LIST
+; C64: ZSTORD, the PET's routine that wrote a hidden message for WAIT 6502, is not here (ADR-1012, the ROMs drop
+; Microsoft's hidden message), so FADD stands 20 bytes after FSUBT, as published.
 FADD5   jsr SHIFTR ;DO A LONG SHIFT.
         bcc FADD4 ;CONTINUE WITH ADDITION.
 FADD    jsr CONUPK
@@ -5431,11 +5406,12 @@ LINPRT  #STWX FACHO
         #LDXI 144 ;EXPONENT OF 16.
         sec ;NUMBER IS POSITIVE.
         jsr FLOATC
-        jsr FOUT
-; C64: a line number prints with no space before it: skip the space FOUT puts before a positive number.
-        #LDWDI FBUFFR+1
+; C64: LINOUT, behind TIMEND, calls FOUT and points A and Y at the text, so FOUT stands at its published address.
+        jsr LINOUT
 STROU2  jmp STROUT ;PRINT AND RETURN.
 
+; C64: an anchor holds FOUT at its published address, $BDDD.
+        #anchor $bddd, $aa
 FOUT    #LDYI 1
 FOUTC   #LDAI 32 ;PRINT SPACE IF POSITIVE.
         bit FACSGN
@@ -5668,6 +5644,13 @@ FDCEND
         .byte 0
         .byte 60
 TIMEND
+
+; C64: LINPRT's call of FOUT, here because the published distance from LINPRT to FOUT has no room for it (ADR-1011, a
+; routine starts at its published address). A line number prints with no space before it: skip the space FOUT puts
+; before a positive number.
+LINOUT  jsr FOUT
+        #LDWDI FBUFFR+1
+        rts
 
 ; C64: Microsoft's source goes on from here. The page of SQR to the end of ATN's constants is roms/basic/tail.asm,
 ; and its system initialization code (INIT, its messages, LASTWR and the space after it) is in no file:
