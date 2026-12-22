@@ -19,6 +19,9 @@ text stands for. The report prints one of these:
 
 ## Figures
 
+The measured values were taken on 2026-12-22. They change with the ROMs' code, the interrupt's lengths most of all:
+`node tools/timings.mjs` prints the current ones.
+
 Each row holds on both machines, unless it names one. Where the measured values of a row aren't all the same, it gives
 the most frequent one, then the lowest and the highest.
 
@@ -68,7 +71,8 @@ is 3,600 to the nearest one.
 
 A timing is an entry of `TIMINGS` in `tools/timings.mjs`: its name, its figure for each machine that has one, made with
 `counted` or `timed`, and a function that measures it. It gets a row in [the table](#figures) with its source and a line
-under [What Is Measured](#what-is-measured).
+under [What Is Measured](#what-is-measured). The date above the table is that of every measured value in it, so measure
+them all again and change it too.
 
 ## Sources
 
