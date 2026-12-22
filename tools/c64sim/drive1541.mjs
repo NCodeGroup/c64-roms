@@ -172,8 +172,9 @@ export class Drive1541 {
       }
       this.shift = this.via2.ora & this.via2.ddra;
       this.position += 1;
-      this.cellWritten = writing;
-      this.cellRead = !writing;
+      // A cell that none of these cycles reach counts as neither written nor read until the next instruction.
+      this.cellWritten = writing && this.byteCount > 0;
+      this.cellRead = !writing && this.byteCount > 0;
     }
   }
 

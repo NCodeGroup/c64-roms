@@ -517,14 +517,27 @@ test('byte-ready paces a write, and a cell the head cannot write whole holds no 
   assert.equal(d.cpu.v, false);
   d.turn(1);
   assert.equal(d.cpu.v, true);
-  // $5A, stored in the second cell, is written in the third, and the head is switched back in the fourth.
+  // $5A, stored in the second cell, is written in the third, and the head is switched back 10 cycles into the fourth.
   d.write(0x1c01, 0x5a);
   d.turn(56);
   assert.equal(d.read(0x1c00) & 0x80, 0x80);
   assert.equal(d.read(0x1c01), 0x5a);
+  d.turn(10);
+  d.write(0x1c0c, 0xee);
+  d.turn(18);
+  assert.deepEqual([...d.disk[17]], [NO_BYTE, 0xa5, 0x5a, NO_BYTE, 0x55, 0x55, 0x55, 0x55]);
+
+  // A head switched where one cell ends and the next begins has written none of the next, or all of it.
+  d = twoCells(0xce);
   d.write(0x1c0c, 0xee);
   d.turn(28);
-  assert.deepEqual([...d.disk[17]], [NO_BYTE, 0xa5, 0x5a, NO_BYTE, 0x55, 0x55, 0x55, 0x55]);
+  assert.deepEqual([...d.disk[17]], [NO_BYTE, 0xa5, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55]);
+  d = made();
+  d.write(0x1c0c, 0xee);
+  d.turn(28);
+  d.write(0x1c0c, 0xce);
+  d.turn(28);
+  assert.deepEqual([...d.disk[17]], [0x55, 0xa5, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55]);
 
   // With CA2 not held high the head writes all the same, and no byte is ready.
   d = twoCells(0xc0);
