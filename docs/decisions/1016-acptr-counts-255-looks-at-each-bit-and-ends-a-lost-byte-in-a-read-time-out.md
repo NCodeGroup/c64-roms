@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-22
 - **Deciders:** The maintainers
-- **Amends:** 1004
+- **Amends:** 1004, 1015
 
 ## Context
 
@@ -31,6 +31,9 @@
   [ADR-1004](1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md), which gives the
   fragment 814 bytes: 790 leased to the tape and RS-232 and 24 spare. The listing of commit `04a2b25` has 813 free
   bytes there, `$F38F`-`$F6BB`, one fewer than ADR-1004 counts, so 23 of them are spare.
+- [ADR-1015](1015-the-kernals-regions-hold-the-published-addresses-and-add-up-to-8192-bytes.md) gives `serial.asm`
+  503 bytes, `$EFB3`-`$F1A9`, all of them used, and puts `LOAD`, `SAVE` and the filename printer at their published
+  addresses, which cuts those 813 free bytes into four pieces of 604, 102, 25 and 82.
 
 ## Decision
 
@@ -51,6 +54,12 @@ uses them up ends the byte with a read time-out.
 5. **Fragment A's spare is 5 bytes.** The count and the reads in line add 18 bytes to `roms/kernal/serial.asm`.
    Fragment A is 795 bytes with them, `$F3A1`-`$F6BB`: the 790 that ADR-1004 leases, and 5 spare of those 23, where
    its item 3 says 24. Its leases, its other fragments and its order of capabilities to drop stay.
+6. **ADR-1015's regions take the 18 bytes from fragment A's first piece.** `serial.asm` takes 521 bytes,
+   `$EFB3`-`$F1BB`, 18 more than its row, and `loadsave.asm` with fragment A takes `$F1BC`-`$F6BB`, 1,280 bytes, 485
+   used and 795 free. The first piece is 586 bytes, `$F25B`-`$F4A4`, beside the pieces of 102, 25 and 82.
+   `rs_channel` and `tape_file` go in the first, `tape_motor` in the 102-byte one, and the 150 bytes of growth take
+   the rest, which leaves 5. The totals of ADR-1015's table are 5,473 used and 2,719 free. Its other rows, its pins
+   and its anchors stay.
 
 ## Options considered
 
@@ -90,8 +99,9 @@ uses them up ends the byte with a read time-out.
   ([kernal.md](../designs/own-roms/kernal.md#channels)): a `LOAD` returns as after a whole file, with the 13 as its
   last byte, and a `VERIFY` compares that 13, so it reports a difference unless memory holds 13 there. That holds for
   the time-out after an EOI answer as well, and a story of its own decides what `LOAD` reports.
-- The tape and RS-232 have 5 spare bytes in fragment A where ADR-1004 counts 24, so a lease that outgrows its bytes
-  reaches ADR-1004's list of capabilities to drop sooner.
+- The tape and RS-232 have 5 spare bytes in fragment A where ADR-1004 counts 24 and ADR-1015 leaves 23, so a pin of
+  ADR-1015 that costs more than 5 bytes moves a lease to fragment B, whose spare is 400 bytes, and a lease that
+  outgrows its bytes reaches ADR-1004's list of capabilities to drop sooner.
 - `ACPTR` leaves through one exit after the time-out as after a byte, which is where the `rs_release` of ADR-1006's
   hold-off goes.
 - The count is the ROMs' own figure. A story that finds a published maximum for a bit amends this record.
