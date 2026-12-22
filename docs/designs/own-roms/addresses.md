@@ -144,3 +144,59 @@ the other six, whose region ADR-1015 fixes.
 
 | Address | Name | How a program calls it | Source | Story | State |
 | --- | --- | --- | --- | --- | --- |
+| `$A09E` | `RESLST` | not called: a program builds a pointer to it (64word, L pp. 59-61) | L ch5; B p231; used: L (64word); single source | #118 | to place |
+| `$A533` | `LINKPRG` | `JSR $A533`, then reads the link pointer in $22/$23 | L ch5; B p231; used: G; single source | #118 | to place |
+| `$A579` | `CRUNCH` | `JSR $A579` ("crunch line") | L ch5; B p231; used: W; single source | #118 | to place |
+| `$A65E` | `CLEAR` | `JMP $A65E` | L ch5; B p231; used: G; single source | #118 | to place |
+| `$A7E7` | `GONE`+3 (A) | `JMP GONE+3`: the old dispatcher after `CHRGOT` | A; used: A; single source; A uses $A7E7, not $A7E4 (L, `IGONE` default) | #118 | to place |
+| `$AB7E` | `GET` entry (W) | `JMP $AB7E` ("perform BASIC GET") | not in either map ($AB7B is `GET`); used: W; single source | #118 | to place |
+| `$AD9E` | `FRMEVL` | `JSR $AD9E` ("get text in quotes"); T says to use it; any expression, type in $0D | L ch5; B p232; used: W, T | #118 | to place |
+| `$AE8D` | `EVAL`+7 (A) | `JMP EVAL+7`: the old evaluator | A; used: A; single source; A uses $AE8D, not $AE86 (L, `IEVAL` default) | #118 | to place |
+| `$AEFA` | `CHKOPN` | `JSR $AEFA` ("scan '('") | L ch5; used: Y; single source; G and T use $AEFD (comma), a different address | #118 | to place |
+| `$B3A2` | unsigned byte in Y to FAC1 | T lists it as a routine to use; Y holds the byte | T p.62-63; used: T; single source (T's prose list) | #118 | to place |
+| `$B6A3` | `FRESTR` | `JSR $B6A3`; registers not said by the sources | L ch5; B p233; used: W; single source | #118 | to place |
+| `$B7A1` | FAC1 to byte in X | T lists it as a routine to use; byte (0 to 255) comes back in X | T p.62-63; used: T; single source (T prints `$b7al`, OCR for $B7A1) | #118 | to place |
+| `$BC44` | integer in $62/$63 to FAC1 | T lists it as a routine to use; the integer is in $62/$63 | T p.62-63; used: T; single source; A and Y use $BC49, a different address | #118 | to place |
+| `$BC9B` | `QINT` | T lists it as a routine to use; FAC1 to a 4-byte signed integer in $62-$65 | L ch5; B p234; used: T; single source; X2 defines it, no call found | #118 | to place |
+| `$E0F9` | BASIC's error-checked Kernal calls | `JMP $E0F9` ("send error"), twice, error code in A; inside the $E0F9-$E263 area | L ch7; B p235; used: W; single source | #119 | to place |
+| `$E1C1` | inside `OPEN` | `JMP $E1C1` ("OPEN"): enters 3 bytes inside `OPEN` ($E1BE); in no map | not in either map; used: W; single source | #119 | to place |
+| `$E1CC` | inside `CLOSE` | `JSR $E1CC` ("close file"): enters 5 bytes inside `CLOSE` ($E1C7); in no map | not in either map; used: W; single source | #119 | to place |
+| `$E2EA` | `FR4` | read as data: the constant 0.25 (N lists it; its scan garbles the digits) | L ch7; used: N; single source | #118 | to place |
+| `$EAE0` | decode key, store in buffer | `JMP $EAE0`: 64word ends with it (its DATA 76,224,234) | L ch7; used: L (64word, pp. 59-61); single source | #119 | to place |
+| `$EBC2` | shifted table | not called: 64word builds the pointer in $F5/$F6 to it (65 bytes) | L ch7; B p236; used: L (64word); single source | #119 | to place |
+| `$F5C1` | print filename | `JMP $F5C1` ("print filename") | L ch7; B p237; used: W; single source | #119 | to place |
+
+## Addresses That Follow From the Records
+
+The records take these addresses without a program shown using them, because a vector's default, a seam or a table
+stands there.
+
+| Address | Name | What the records say | Source | Story | State |
+| --- | --- | --- | --- | --- | --- |
+| `$B1B2` | `INTIDX` | Stands 13 bytes before `AYINT` at `$B1BF`, as in the published ROM; the 8-byte routine of `$0003` ends just before it | ADR-1014 item 3; ADR-1011 | #97 | to place |
+| `$B248` | `FCERR` | The published address of `FCERR`: `$0311` and `$0312` hold it after the `$4C` at `$0310` | ADR-1014 item 5; B p196 | #97 | to place |
+| `$BFFD` | `jmp STOLD` | BASIC's ROM ends with `SQR` at `$BF71`, and `jmp STOLD` at `$BFFD` to `$BFFF` | ADR-1013 item 1; L names the jump | #95 | to place |
+| `$E000` | `STOLD` | The KERNAL's ROM begins with `STOLD`, `head.asm` is deleted and `kernal.rom` begins `$85 $56 $20` | ADR-1013 item 2 | #95 | to place |
+| `$E38B` | `IERROR` default | A stub with 9 bytes of room that leads to `IERROR`, `$0300`'s default | ADR-1011; ADR-1014 item 5; L p69 | #96 | to place |
+| `$EB48` | `KEYLOG` default | Reads `$028D`, picks a decode table and stores its address in `$F5/$F6`; the scan decodes through `jmp ($028F)` | ADR-1014 item 2; L pp59 and 220 | #119 | to place |
+| `$EB81` | first decode table | 65 bytes; the second table is at `$EBC2` | ADR-1015 item 5 | #119 | to place |
+| `$F13E` | `GETIN` | The default of `$032A`; a routine, or a stub that leads to it, stands here | ADR-1014 item 1; ADR-1015 | #93 | to place |
+| `$F157` | `CHRIN` | The default of `$0324`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | to place |
+| `$F1CA` | `CHROUT` | The default of `$0326`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | to place |
+| `$F20E` | `CHKIN` | The default of `$031E`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | to place |
+| `$F250` | `CHKOUT` | The default of `$0320`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | to place |
+| `$F291` | `CLOSE` | The default of `$031C`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | to place |
+| `$F32F` | `CLALL` | The default of `$032C`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | to place |
+| `$F333` | `CLRCHN` | The default of `$0322`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | to place |
+| `$F34A` | `OPEN` | The default of `$031A`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | to place |
+| `$F4A5` | `LOAD` | The default of `$0330`, Butterfield's address; a routine behind the jump table's entry | ADR-1014 item 1; B p196 | #93 | to place |
+| `$F5ED` | `SAVE` | The default of `$0332`, Butterfield's address; a routine behind the jump table's entry | ADR-1014 item 1; B p196 | #93 | to place |
+
+## Vectors
+
+Every vector holds the default in its row, and `RESTOR` or BASIC's start-up writes it; item 6 of
+ADR-1014 says no vector is left without one. `placed` here means the vector holds the published address today. The hardware
+vectors at `$FFFA` are in [Held by kernal.md](#held-by-kernalmd).
+
+| Vector | Name | Default | Source | Story | State |
+| --- | --- | --- | --- | --- | --- |
