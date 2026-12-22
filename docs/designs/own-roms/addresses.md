@@ -91,8 +91,8 @@ The 86 addresses a permitted source shows a program using, and `$FD15`, `RESTOR`
 | `$AF08` | `SNERR` | `JMP $AF08` raises SYNTAX ERROR (Y, W) | L ch5; B p232; used: Y, W | #97 | to place |
 | `$B08B` | `PTRGET` | `JSR $B08B` finds or creates a variable (Y) | L ch5; B p233; used: Y | #97 | to place |
 | `$B1A5` | `N32768` | Data: constant -32768 (B: value 32768), read by a program; N lists `$B1A5: 32768` | L ch5; B p233; used: N | #97 | to place |
-| `$B1AA` | FAC1 to signed 16-bit (`ADRAY1` target) | `JSR $B1AA`: out A = high, Y = low, also `$64`/`$65` | L ch5; used: N, L says programs may use it | #97 | to place |
-| `$B1BF` | `AYINT` | `JSR $B1BF`: `$64` = high, `$65` = low; ILLEGAL QUANTITY outside -32768..32767 | L ch5; used: Y, X2 | #97 | to place |
+| `$B1AA` | FAC1 to signed 16-bit (`ADRAY1` target) | `JSR $B1AA`: out A = high, Y = low, also `$64`/`$65` | L ch5; T p.64; used: N, T, L says programs may use it | #97 | to place |
+| `$B1BF` | `AYINT` | `JSR $B1BF`: `$64` = high, `$65` = low; ILLEGAL QUANTITY outside -32768..32767 | L ch5; T p.64; used: Y, T, X2 | #97 | to place |
 | `$B391` | `GIVAYF` | `JSR` or `JMP $B391`: A = high, Y = low, signed 16-bit into FAC1 | L ch5; B p233; used: Y, W, T, L says programs may use it, X2 | #97 | to place |
 | `$B79B` | `GETBYTC` | out X; does `jsr CHRGET` first (ADR-1011); call form not said | L ch5; B p233; used: L says programs may use it; ADR-1011: the `jsr CHRGET` before `GETBYT` stands here | #97 | to place |
 | `$B79E` | expression 0-255 into X | `JSR` after `JSR $AEFD` (T); out X, 0-255; TXTPTR at next comma | G p.25-26; T p.63-65; used: T, G; in no map; ADR-1011: `GETBYT`'s own address | #97 | to place |
@@ -129,7 +129,7 @@ The 86 addresses a permitted source shows a program using, and `$FD15`, `RESTOR`
 | `$BDB8` | constant 999999999 | read as data; inside L's `$BDB3` entry | L ch5 (no own entry, in its `$BDB3` entry); used: N; single source; N gives 999999999, L 999,999,999.5 | #94 | to place |
 | `$BDBD` | constant 1000000000 | read as data; inside L's `$BDB3` entry | L ch5 (no own entry, in its `$BDB3` entry); used: N; single source | #94 | to place |
 | `$BDCD` | `LINPRT` | JSR (M, W, S); A = high, X = low | L ch5; B p234; used: W, S, M | #94 | to place |
-| `$BDDD` | `FOUT` | JSR (S, X2); out pointer A,Y; buffer `$0100` | L ch5; B p234; used: S, X2 | #94 | to place |
+| `$BDDD` | `FOUT` | JSR (S, X2); out pointer A,Y; buffer `$0100` | L ch5; B p234; T p.65; used: S, T, X2 | #94 | to place |
 | `$BF11` | `FHALF` | read as data: constant .5 (N: 0.5) | L ch5; used: N | #94 | to place |
 | `$BF71` | `SQR` | JSR (X2); SQR of FAC1; S lists it among the function entries | L ch5; B p234; used: S, X2 | #95 | to place |
 | `$BF7B` | `FPWRT` | JSR (S), after `$BA8C`; FAC2 ^ FAC1 | L ch5; B p234; used: S | #95 | to place |
