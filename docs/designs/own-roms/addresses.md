@@ -200,3 +200,44 @@ vectors at `$FFFA` are in [Held by kernal.md](#held-by-kernalmd).
 
 | Vector | Name | Default | Source | Story | State |
 | --- | --- | --- | --- | --- | --- |
+| `$0003` | `ADRAY1` | `$B1AA`, an 8-byte routine that calls `AYINT` and returns the high byte in A and the low in Y | L pp8 and 105 | #97 | to place |
+| `$0005` | `ADRAY2` | `$B391` (`GIVAYF`) | L p8 | #97 | to place |
+| `$028F` | `KEYLOG` | `$EB48`; #93 writes the vector and #119 places the routine | L pp59 and 220 | #93 | to place |
+| `$0300` | `IERROR` | `$E38B`, a stub that leads to `IERROR` | L p69 | #96 | to place |
+| `$0302` | `IMAIN` | `$A483` | L pp68 to 70 | #96 | to place |
+| `$0304` | `ICRNCH` | `$A57C` | L pp68 to 70 | #96 | to place |
+| `$0306` | `IQPLOP` | `$A71A` | L pp68 to 70 | #96 | to place |
+| `$0308` | `IGONE` | `$A7E4` | L pp68 to 70 | #96 | to place |
+| `$030A` | `IEVAL` | `$AE86` | L p70 | #97 | to place |
+| `$0310` | `USR` jump, `$0310` to `$0312` | `$4C` at `$0310`, then `FCERR` at `$B248` in `$0311` and `$0312` | B p196 | #97 | to place |
+| `$0314` | `CINV` (IRQ) | `$EA31` | L pp73 to 76; B p196 | #93 | placed |
+| `$0316` | `CBINV` (BRK) | `$FE66` | L pp73 to 76; B p196 | #93 | placed |
+| `$0318` | `NMINV` (NMI) | `$FE47` | L pp73 to 76; B p196 | #93 | placed |
+| `$031A` | `IOPEN` | `$F34A` | L pp73 to 76; B p196 | #93 | to place |
+| `$031C` | `ICLOSE` | `$F291` | L pp73 to 76; B p196 | #93 | to place |
+| `$031E` | `ICHKIN` | `$F20E` | L pp73 to 76; B p196 | #93 | to place |
+| `$0320` | `ICKOUT` | `$F250` | L pp73 to 76; B p196 | #93 | to place |
+| `$0322` | `ICLRCH` | `$F333` | L pp73 to 76; B p196 | #93 | to place |
+| `$0324` | `IBASIN` | `$F157` | L pp73 to 76; B p196 | #93 | to place |
+| `$0326` | `IBSOUT` | `$F1CA` | L pp73 to 76; B p196 | #93 | to place |
+| `$0328` | `ISTOP` | `$F6ED` | L pp73 to 76; B p196 | #93 | placed |
+| `$032A` | `IGETIN` | `$F13E` | L pp73 to 76; B p196 | #93 | to place |
+| `$032C` | `ICLALL` | `$F32F` | L pp73 to 76; B p196 | #93 | to place |
+| `$032E` | `USRCMD` | `$FE66` | L pp73 to 76; B p196 | #93 | placed |
+| `$0330` | `ILOAD` | `$F4A5`; Leemon prints `$F49E`, which ADR-1014 item 1 rejects | B p196; M83 p2 | #93 | to place |
+| `$0332` | `ISAVE` | `$F5ED`; Leemon prints `$F5DD`, which ADR-1014 item 1 rejects | B p196; M83 p2 | #93 | to place |
+
+## Held by kernal.md
+
+[kernal.md](kernal.md#layout) holds the addresses that its anchors fix, and each stays whichever group an address
+belongs to: `$E37B`, `$E394`, `$E544`, `$EA31`, `$EA81`, `$EA87`, `$F6BC`, `$F6ED`, `$FCE2`, `$FE43`, `$FE47`,
+`$FE66`, `$FEBC`, `$FF48`, `$FF5B` and `$FF80`. [The jump table](kernal.md#the-jump-table) keeps its entries from
+`$FF81` to `$FFF5`, and the hardware vectors at `$FFFA`, `$FFFC` and `$FFFE` hold `$FE43`, `$FCE2` and `$FF48`.
+[basic.md](basic.md#layout) holds BASIC's cold and warm start vectors at `$A000` to `$A003`.
+
+## Addresses No Group Holds
+
+These addresses appear in the sources or the records and no story places them. Each has its reason.
+
+| Address | Name | Why nothing places it | Source | Story | State |
+| --- | --- | --- | --- | --- | --- |
