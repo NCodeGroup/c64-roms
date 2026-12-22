@@ -1,0 +1,104 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: MIT
+
+// Tests the test machine's tape format (tools/c64sim/tape-format.mjs): what the encoder writes, and that the decoder
+// reads it back, a damaged copy and the layouts other descriptions give.
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  BLOCK_LEADER, GAP, LEADER, LONG, MEDIUM, SHORT, decodePrograms, decodeTape, encodeBlock, encodeProgram, pulseType,
+  tapeHeader,
+} from './c64sim/tape-format.mjs';
+
+const types = (pulses) => pulses.map(pulseType).join('');
+const shorts = (count) => new Array(count).fill(SHORT);
+const PROGRAM = Uint8Array.from({ length: 300 }, (_, index) => (index * 7 + 3) & 0xff);
+
+test("the pulses are twice ADR-1005's half-periods and are told apart at 442 and 605 cycles", () => {
+  assert.deepEqual([SHORT, MEDIUM, LONG], [2 * 180, 2 * 262, 2 * 344]);
+  assert.equal([441, 442, 605, 606].map(pulseType).join(''), 'SMML');
+  assert.deepEqual([LEADER, BLOCK_LEADER, GAP], [27136, 6656, 60]);
+});
+
+test('a byte is a marker, eight bits from bit 0 up and an odd parity bit', () => {
+  const block = encodeBlock([0x22, 0x07], { leader: 0, gap: 0 });
+  // $89, the countdown's first byte, has three ones, so its parity bit is 0.
+  assert.equal(types(block.slice(0, 20)), 'LM' + 'MS' + 'SM' + 'SM' + 'MS' + 'SM' + 'SM' + 'SM' + 'MS' + 'SM');
+  // $22 has two ones and a parity bit of 1; $07 has three and a parity bit of 0.
+  assert.equal(types(block.slice(180 + 18, 200)), 'MS');
+  assert.equal(types(block.slice(200 + 18, 220)), 'SM');
+});
+
+test('a block is a leader and two copies, each a countdown, the payload, its checksum, a long pulse and a gap', () => {
+  const block = encodeBlock([1, 2, 4], { leader: 5, gap: 4 });
+  const copy = (9 + 3 + 1) * 20;
+  assert.equal(block.length, 5 + 2 * (copy + 1 + 4));
+  assert.equal(types(block.slice(0, 5)), 'SSSSS');
+  assert.equal(types(block.slice(5 + copy, 5 + copy + 5)), 'LSSSS');
+  assert.equal(types(block.slice(-5)), 'LSSSS');
+  assert.deepEqual(decodeTape(block), [
+    { leader: 5, second: false, payload: Uint8Array.of(1, 2, 4), checksum: true, parity: 0, ended: true },
+    { leader: 4, second: true, payload: Uint8Array.of(1, 2, 4), checksum: true, parity: 0, ended: true },
+  ]);
+  assert.equal(decodeTape(encodeBlock([], { leader: 3, gap: 0 }))[1].ended, false);
+});
+
+test('a header is 192 bytes: the type, two addresses, sixteen characters of name and spaces', () => {
+  const header = tapeHeader({ type: 3, start: 0xc000, end: 0xc123, name: 'A NAME OF TWENTY CHARS' });
+  assert.equal(header.length, 192);
+  assert.deepEqual([...header.subarray(0, 5)], [3, 0x00, 0xc0, 0x23, 0xc1]);
+  assert.equal(String.fromCharCode(...header.subarray(5, 21)), 'A NAME OF TWENTY');
+  assert.ok(header.subarray(21).every((byte) => byte === 0x20));
+  assert.equal(tapeHeader({ name: 'AB' })[7], 0x20);
+});
+
+test('what the encoder writes decodes to the same program', () => {
+  const tape = encodeProgram({ name: 'HELLO', start: 0x0801, bytes: PROGRAM });
+  assert.deepEqual(decodeTape(tape).map((copy) => [copy.leader, copy.second, copy.payload.length]),
+    [[LEADER, false, 192], [GAP, true, 192], [BLOCK_LEADER + GAP, false, 300], [GAP, true, 300]]);
+  assert.deepEqual(decodePrograms(tape),
+    [{ type: 1, start: 0x0801, end: 0x0801 + 300, name: 'HELLO', bytes: PROGRAM }]);
+  const two = tape.concat(encodeProgram({ name: 'CODE', start: 0xc000, bytes: [0x60], type: 3, leader: 100 }));
+  assert.deepEqual(decodePrograms(two).map((program) => [program.type, program.name, program.bytes.length]),
+    [[1, 'HELLO', 300], [3, 'CODE', 1]]);
+});
+
+test('a damaged copy is told by its parity and checksum, and the other copy gives the program', () => {
+  const options = { name: 'X', start: 0x1000, bytes: PROGRAM, leader: 50, blockLeader: 20, gap: 8 };
+  const sound = encodeProgram(options);
+  const data = sound.length - 2 * ((9 + 300 + 1) * 20 + 1 + 8);
+  // Bit 0 of the first payload byte of the data block's first copy, turned over.
+  const flipped = [...sound];
+  const bit = data + 9 * 20 + 2;
+  [flipped[bit], flipped[bit + 1]] = [flipped[bit + 1], flipped[bit]];
+  assert.deepEqual(decodeTape(flipped).map((copy) => [copy.checksum, copy.parity]),
+    [[true, 0], [true, 0], [false, 1], [true, 0]]);
+  assert.deepEqual(decodePrograms(flipped)[0].bytes, PROGRAM);
+  // The same bit of the second copy too: no copy of the data block is sound.
+  const second = bit + (9 + 300 + 1) * 20 + 1 + 8;
+  [flipped[second], flipped[second + 1]] = [flipped[second + 1], flipped[second]];
+  assert.equal(decodePrograms(flipped)[0].bytes, null);
+  // A pulse that is no bit ends the copy there.
+  const cut = [...sound];
+  cut[bit] = LONG;
+  assert.deepEqual(decodeTape(cut).map((copy) => [copy.second, copy.checksum]),
+    [[false, true], [true, true], [true, true]]);
+  assert.deepEqual(decodePrograms(cut)[0].bytes, PROGRAM);
+});
+
+test("the decoder reads ADR-1005's layout, other gaps, a silence and other pulse lengths", () => {
+  // ADR-1005: a long and a short pulse after each copy, the second copy straight after the first, then the gap.
+  const saved = encodeBlock(PROGRAM, { leader: 100, gap: 1 }).concat([LONG], shorts(60));
+  assert.deepEqual(decodeTape(saved).map((copy) => [copy.leader, copy.second, copy.checksum, copy.ended]),
+    [[100, false, true, true], [1, true, true, true]]);
+  // Simon's guide gives a gap of $50 short pulses, and SID Preservation 0.4 seconds of silence after a header.
+  const header = encodeBlock(tapeHeader({ start: 0x0801, end: 0x0801 + 300, name: 'GAPS' }), { leader: 100, gap: 80 });
+  const tape = header.concat([400000], encodeBlock(PROGRAM, { leader: 100, gap: 80 }));
+  assert.deepEqual(decodePrograms(tape), [{ type: 1, start: 0x0801, end: 0x0801 + 300, name: 'GAPS', bytes: PROGRAM }]);
+  // A tape that runs a tenth fast or slow, and SID Preservation's .tap pulses: $30, $42 and $56, eight cycles each.
+  const tap = { S: 0x30 * 8, M: 0x42 * 8, L: 0x56 * 8 };
+  for (const change of [(pulse) => pulse * 0.9, (pulse) => pulse * 1.1, (pulse) => tap[pulseType(pulse)]]) {
+    assert.deepEqual(decodePrograms(tape.map(change))[0].bytes, PROGRAM);
+  }
+});
