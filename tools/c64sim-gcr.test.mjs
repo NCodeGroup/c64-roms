@@ -68,7 +68,15 @@ test('a blank disk is 35 tracks that hold no byte, as long as a turn of 200,000 
     assert.ok(ring.every((byte) => byte === NO_BYTE));
     assert.deepEqual(sectorsOfRing(ring), []);
   }
-  assert.ok(disk[0] !== blankDisk()[0]);
+});
+
+test('a blank disk shares no ring with another, so what the drive writes on one stays off the rest', () => {
+  const written = blankDisk();
+  const before = blankDisk();
+  for (const ring of written) ring.fill(0x55);
+  for (const disk of [before, blankDisk()]) {
+    assert.ok(disk.every((ring) => ring.every((byte) => byte === NO_BYTE)));
+  }
 });
 
 test('sectorsOfRing finds each sector wherever the ring starts, and says what is wrong with one', () => {
