@@ -3,6 +3,7 @@
 ; Reset and initialisation: docs/designs/own-roms/kernal.md, sections "Reset" and "Vectors".
 
 #anchor $fce2
+reset_entry
         jmp reset
 
 ; Disables interrupts, looks for a cartridge's signature at $8004, and otherwise starts BASIC.
