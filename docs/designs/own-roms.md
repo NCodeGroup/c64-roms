@@ -210,12 +210,26 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
   `./build/test.ps1`, fast and without a browser.
 - **D6.** Each release attaches the four ROMs, their notices and `SHA256SUMS`, and a project that ships them pins
   each file by its SHA-256. Options: commit the built ROMs, which could differ from their sources.
-- **D7.** The first drive ROM reads only. C64 Tank Wars loads and never saves; writing comes in phase 4.
+- **D7.** The drive's ROM reads only: C64 Tank Wars loads and never saves. Writing is phase 4, and four records
+  decide how. A sector's data block is encoded whole, written behind its header and read back. A format writes each
+  track in one pass, with gaps of 9 bytes, and reads it back. A file's next sector is 10 further on its track and the
+  directory's 3. ATN waits while the head writes, and work on the disk goes on at the step it left. Options: encode
+  while writing; read back only a format's writes, or none; measure each track to size its gaps; drop a write as a
+  read is dropped.
 - **D8.** The sources live in `roms/`, the built ROMs in `artifacts/roms/`, and a release's files in
   `artifacts/release/`.
 
 The decisions are recorded in
-[ADR-1001](../decisions/1001-the-roms-are-built-from-this-repository-and-released-as-checksummed-files.md).
+[ADR-1001](../decisions/1001-the-roms-are-built-from-this-repository-and-released-as-checksummed-files.md). D7's
+writing is recorded in
+[ADR-1018](../decisions/1018-the-drive-encodes-a-sector-before-it-writes-it-and-reads-every-write-back.md), a
+sector's write,
+[ADR-1019](../decisions/1019-a-format-writes-each-track-in-one-pass-and-reads-it-back.md), a
+format,
+[ADR-1020](../decisions/1020-a-files-next-sector-is-10-further-on-its-track-and-the-directorys-3.md), the next
+sector, and
+[ADR-1021](../decisions/1021-atn-waits-while-the-head-writes-and-work-goes-on-at-the-step-it-left.md),
+ATN during a write.
 
 ## Open Questions
 
@@ -297,4 +311,10 @@ before it too.
   interrupt flag register and the interrupt enable register. The page "VIA 6522" of the C-64 Workshop,
   <https://ist.uwaterloo.ca/~schepers/MJK/via.html>, which marks itself as not verified: the IRQ output's connection in
   the 1541.
+- The published documents the records of D7 cite for the disk's layout, the drive's registers and its errors. Peter
+  Schepers (editor), "D64 (Electronic form of a physical 1541 disk)", revision 1.11,
+  <https://ist.uwaterloo.ca/~schepers/formats/D64.TXT>, and "G64 (raw GCR binary representation of a 1541 diskette)",
+  revision 1.9, <https://ist.uwaterloo.ca/~schepers/formats/G64.TXT>. "Commodore 1541 drive memory map",
+  <https://sta.c64.org/cbm1541mem.html>: `$0069`, `$006A`, `$1C00`, `$1C01`, `$1C03` and `$1C0C`. The 1541 User's
+  Guide named above: NEW, page 15; the blocks of a blank diskette, page 28; Appendix B's errors, pages 52 to 56.
 - C64 Tank Wars: <https://github.com/NCodeGroup/c64-tank-wars>.
