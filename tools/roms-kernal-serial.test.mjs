@@ -461,7 +461,7 @@ test('the last byte: 10 looks for CLK low in 329 cycles, then DATA pulled 26 cyc
   assert.equal(c64.ram[STATUS], 0x42);
 });
 
-test('a talker that pulls CLK up to 321 cycles after ACPTR releases DATA sends a byte that is not the last', () => {
+test('CLK pulled up to 321 cycles after ACPTR releases DATA: the byte is not the last; from 322 on: the last', () => {
   // The talker pulls CLK and, 600 cycles after the release, when an EOI answer is over, sends $49: for each bit it
   // sets DATA, releases CLK 70 cycles later and pulls it again after 80 more.
   for (let cycles = 0; cycles <= SEES_CLK + 24; cycles += 1) {

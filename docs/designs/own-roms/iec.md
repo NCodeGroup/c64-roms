@@ -178,8 +178,8 @@ an instruction sees the port as it stood when the instruction began, the last CL
 cycles after the release, about 314 µs on an NTSC machine, and one a cycle later makes the byte the last; a 6502 reads
 the port in the fourth cycle of an instruction, so on a C64 that figure is a few cycles higher. The test "the last byte:
 10 looks for CLK low in 329 cycles, then DATA pulled 26 cycles later and held 102" in
-`tools/roms-kernal-serial.test.mjs` holds the 14, the 329, the 26, the 102 and the 22 cycles, and "a talker that pulls
-CLK up to 321 cycles after ACPTR releases DATA sends a byte that is not the last" there holds the 321.
+`tools/roms-kernal-serial.test.mjs` holds the 14, the 329, the 26, the 102 and the 22 cycles, and "CLK pulled up to 321
+cycles after ACPTR releases DATA: the byte is not the last; from 322 on: the last" there holds the 321.
 
 ## Status
 
