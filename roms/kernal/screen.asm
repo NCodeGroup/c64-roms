@@ -638,7 +638,7 @@ screen_init
         sta $99
         sta $d015
         sta $d01a
-        lda #4
+        lda #6
         sta $028b
         lda #16
         sta $028c

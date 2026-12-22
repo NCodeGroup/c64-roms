@@ -194,7 +194,7 @@ test('screen_init sets the keyboard settings, the VIC-II and the colours', () =>
   ram.fill(0, 0x0286, 0x0292);
   ram[0xcc] = 0;
   m.call(label('screen_init'));
-  assert.deepEqual([ram[0x0286], ram[0x0289], ram[0x028a], ram[0x028b], ram[0x028c], ram[0x0291]], [14, 10, 0, 4, 16, 0]);
+  assert.deepEqual([ram[0x0286], ram[0x0289], ram[0x028a], ram[0x028b], ram[0x028c], ram[0x0291]], [14, 10, 0, 6, 16, 0]);
   assert.deepEqual([ram[0xcc], ram[0xcd], ram[0x9a], ram[0x99]], [1, 20, 3, 0]);
   assert.deepEqual([c64.vic[0x11], c64.vic[0x16], c64.vic[0x18]], [0x1b, 0xc8, 0x15]);
   assert.deepEqual([c64.vic[0x15], c64.vic[0x1a], c64.vic[0x20], c64.vic[0x21]], [0, 0, 14, 6]);
