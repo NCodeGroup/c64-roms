@@ -18,7 +18,7 @@ touches anything else.
 | `tools/c64sim/drive1541.mjs` | `Drive1541` | The drive: its CPU, RAM, ROM, VIAs, motor, head and disk |
 | `tools/c64sim/c64.mjs` | `C64` | The computer: its CPU, memory map, VIC-II and SID registers, CIAs, keyboard and bus |
 | `tools/c64sim/machine.mjs` | `Machine`, `loadRoms` | A C64 with or without a drive, stepped together, with the helpers the tests use |
-| `tools/c64sim/floats.mjs` | `writeFloat`, `readFloat`, `writeFac1`, `readFac1` and four more | [BASIC's numbers](#basics-numbers), in memory and in the accumulators |
+| `tools/c64sim/floats.mjs` | `writeFloat`, `readFloat`, `writeFac1`, `readFac1` and five more | [BASIC's numbers](#basics-numbers), in memory and in the accumulators |
 
 Every class takes plain `Uint8Array` ROM images and never reads a file; `loadRoms` is the one function that does.
 
@@ -253,7 +253,7 @@ assert.equal(readFac1(machine), 3.75);
 
 ## What Checks the Rig Itself
 
-The rig is checked by tests of its own, on code and small ROMs the tests write:
+The rig is checked by tests of its own, on code and small ROMs the tests write, and on the built BASIC:
 
 - `tools/c64sim-cpu.test.mjs` runs the 6502 on small programs given as bytes, and on the 3,775 tests of
   `vendor/65x02/6502.jsonl`, the first 25 of SingleStepTests' tests for each documented opcode: each test is one
