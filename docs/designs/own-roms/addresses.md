@@ -79,3 +79,34 @@ The 86 addresses a permitted source shows a program using, and `$FD15`, `RESTOR`
 | `$B1AA` | FAC1 to signed 16-bit (`ADRAY1` target) | `JSR $B1AA`: out A = high, Y = low, also `$64`/`$65` | L ch5; used: N, L says programs may use it | #97 | to place |
 | `$B1BF` | `AYINT` | `JSR $B1BF`: `$64` = high, `$65` = low; ILLEGAL QUANTITY outside -32768..32767 | L ch5; used: Y, X2 | #97 | to place |
 | `$B391` | `GIVAYF` | `JSR` or `JMP $B391`: A = high, Y = low, signed 16-bit into FAC1 | L ch5; B p233; used: Y, W, L says programs may use it, X2 | #97 | to place |
+| `$B79B` | `GETBYTC` | out X; does `jsr CHRGET` first (ADR-1011); call form not said | L ch5; B p233; used: L says programs may use it; ADR-1011: the `jsr CHRGET` before `GETBYT` stands here | #97 | to place |
+| `$B79E` | expression 0-255 into X | `JSR` after `JSR $AEFD` (T); out X, 0-255; TXTPTR at next comma | G p.25-26; T p.62-63; used: T, G; in no map; ADR-1011: `GETBYT`'s own address | #97 | to place |
+| `$B7B5` | `STRVAL` (X2) | `JSR` (S); string pointer low `$22`, high `$23`, A = length; result in FAC1 | S; X2 lib/nucleus.asm:49; used: S, X2; in no map | #97 | to place |
+| `$B7EB` | `GETNUM` | reads 16-bit value, comma, byte; out `$14`/`$15` and X; call form not said | L ch5; B p233; used: A, G | #97 | to place |
+| `$B7F7` | `GETADR` | `JSR GETADR` (A); FAC1 in; out `$14`/`$15`, A = high, Y = low; error if not 0..65535 | L ch5; B p234; used: W, A, G | #97 | to place |
+| `$B80D` | `PEEK` | entry of `PEEK` in S's function list; call form not said | L ch5; B p234; used: S | #97 | to place |
+| `$B850` | `FSUB` | `JSR` (Y); A, Y point to the memory number (S: same pattern as `FADD`) | L ch5; B p234; used: Y, S | #94 | to place |
+| `$B853` | `FSUBT` | `jsr FSUBT` (X2); FAC2 - FAC1; registers not said | L ch5; B p234; used: X2 | #94 | to place |
+| `$B867` | `FADD` | `JSR` (Y, S); A = low, Y = high of the memory number; adds it to FAC1 | L ch5; used: Y, S | #94 | to place |
+| `$B86A` | `FADDT` | `JMP` (N) with `$6F` set from `$66` and `$6E`, A = `$61`; FAC1 + FAC2 into FAC1 | L ch5; B p234; used: N, X2 | #94 | to place |
+| `$B9BC` | `FONE` | data: a program reads the constant 1 (N lists `$B9BC: 1`); read form not said | L ch5; used: N | #94 | to place |
+| `$B9D6` | constant SQR(0.5) | data: a program reads the constant (N's list); read form not said | L ch5 (no own entry, in its `$B9C1` table); used: N; single source | #94 | to place |
+| `$B9DB` | constant SQR(2) | data: a program reads the constant (N's list); read form not said | L ch5 (no own entry, in its `$B9C1` table); used: N; single source | #94 | to place |
+| `$B9E0` | constant -0.5 | data: a program reads the constant (N's list); read form not said | L ch5 (no own entry, in its `$B9C1` table); used: N; single source | #94 | to place |
+| `$B9EA` | `LOG` | operand in FAC1; S lists it as the `LOG` entry; call form not said | L ch5; B p234; used: S | #94 | to place |
+| `$BA28` | `FMULT` | `JSR` (Y, W, S, N); A, Y point to the memory number (S); multiplies FAC1 by it | L ch5; used: Y, W, S, N, X2 | #94 | to place |
+| `$BA2B` | multiply FAC1 by FAC2 | `JMP $BA2B` (N) with `$6F` set from `$66` and `$6E`, A = `$61` | L ch5; B p234; used: N | #94 | to place |
+| `$BA8C` | `CONUPK` | `JSR` (S); A, Y = pointer to the memory number, loaded into FAC2 | L ch5; B p234; used: S, X2 | #94 | to place |
+| `$BAFE` | `DIV10` | `JSR $BAFE` (N); divides FAC1 by 10; registers not said | L ch5; B p234; used: N | #94 | to place |
+| `$BB0F` | `FDIV` | `JSR` (S, W); A, Y point to the memory number (S); memory / FAC1 | L ch5; used: S, X2 | #94 | to place |
+| `$BB12` | `FDIVT` | `JMP $BB12` (N) with `$6F` set from `$66` and `$6E`, A = `$61`; FAC2 / FAC1; checks division by 0 | L ch5; B p234; used: N | #94 | to place |
+| `$BBA2` | `MOVFM` | `JSR` (Y, S, N); A = low, Y = high of the memory number; loads it into FAC1 | L ch5; B p234; used: Y, S, N, X2 | #94 | to place |
+| `$BBD4` | FAC1 to memory | `JSR` or `JMP` (S, N); X = low, Y = high of the target; stores FAC1 there | S p.252-258; Y; used: Y, W, S, N, X2; maps print `$BBC7` | #94 | to place |
+| `$BC0C` | `MOVAF` | `JSR` (N); rounds FAC1 into FAC2; registers not said | L ch5; B p234; used: N | #94 | to place |
+| `$BC39` | `SGN` | operand in FAC1; X2 calls it, S lists it as the `SGN` entry; call form not said | L ch5; B p234; used: S, X2 | #94 | to place |
+| `$BC3C` | A to FAC1 | `JSR $BC3C` (N); A in, FAC1 out; signed or unsigned not said by N or T | T p.62-63; N; used: N, X2(defined, unused) | #94 | to place |
+| `$BC49` | `FLOATC` (A) | `JSR FLOATC` (A), `JMP` (Y): X = `$90`, carry set, `$62` high, `$63` low; Y zeroes `$0D`, `$0E` first | A; used: A; Y also jumps to it | #94 | to place |
+| `$BC58` | `ABS` | operand in FAC1; X2 calls it, S lists it as the `ABS` entry; call form not said | L ch5; B p234; used: S, X2 | #94 | to place |
+| `$BC5B` | `FCOMP` | `JSR $BC5B` (S); A, Y point to the memory number; out A = 0, 1 or `$FF` | L ch5; B p234; used: S, X2 | #94 | to place |
+| `$BCCC` | `INT` | operand in FAC1; S lists it as the `INT` entry; call form not said | L ch5; B p234; used: S | #94 | to place |
+| `$BCF3` | `FIN` | `JSR $BCF3` (N); ASCII text to FAC1; text pointer not said by the sources | L ch5; B p234; used: N | #94 | to place |
