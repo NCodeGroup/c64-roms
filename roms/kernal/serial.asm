@@ -365,3 +365,6 @@ iec_data_rel
         and #$df
         sta $dd00
         rts
+
+; The end of the serial bus's code, where the test that no branch crosses a page stops: it stays the file's last line.
+serial_end

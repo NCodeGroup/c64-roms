@@ -502,10 +502,10 @@ function instructionLength(opcode) {
 }
 
 // A branch taken to another page costs a cycle more, and iec.md's figures count none (ADR-1022). The serial bus's
-// code runs from listen to the end of iec_data_rel, 9 bytes, and holds no data.
+// code runs from listen up to serial_end, and holds no data.
 test('no branch of the serial bus crosses a page', () => {
   const { c64 } = kernalReady();
-  const end = label('iec_data_rel') + 9;
+  const end = label('serial_end');
   const crossing = [];
   let branches = 0;
   let at = label('listen');
