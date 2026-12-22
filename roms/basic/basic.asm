@@ -4542,6 +4542,9 @@ ZERRTS  rts ;GOT A NONZERO.
 ; SUBTTL	FLOATING POINT ADDITION AND SUBTRACTION.
 FADDH   #LDWDI FHALF ;ENTRY TO ADD 1/2.
         jmp FADD ;UNPACK AND GO ADD IT.
+; C64: FSUB and, by Microsoft's own order and lengths, each routine up to LINPRT stand at their published addresses
+; (docs/designs/own-roms/addresses.md).
+        #anchor $b850, $aa
 FSUB    jsr CONUPK ;UNPACK ARGUMENT INTO ARG.
 FSUBT   lda FACSGN
         #EORI 255 ;COMPLEMENT IT.
@@ -5403,11 +5406,11 @@ LINPRT  #STWX FACHO
         #LDXI 144 ;EXPONENT OF 16.
         sec ;NUMBER IS POSITIVE.
         jsr FLOATC
-        jsr FOUT
-; C64: a line number prints with no space before it: skip the space FOUT puts before a positive number.
-        #LDWDI FBUFFR+1
+; C64: LINOUT, behind TIMEND, calls FOUT and points A and Y at the text, so FOUT stands at its published address.
+        jsr LINOUT
 STROU2  jmp STROUT ;PRINT AND RETURN.
 
+        #anchor $bddd, $aa
 FOUT    #LDYI 1
 FOUTC   #LDAI 32 ;PRINT SPACE IF POSITIVE.
         bit FACSGN
@@ -5640,6 +5643,13 @@ FDCEND
         .byte 0
         .byte 60
 TIMEND
+
+; C64: LINPRT's call of FOUT, here because the published distance from LINPRT to FOUT has no room for it (ADR-1011, a
+; routine starts at its published address). A line number prints with no space before it: skip the space FOUT puts
+; before a positive number.
+LINOUT  jsr FOUT
+        #LDWDI FBUFFR+1
+        rts
 
 ; C64: Microsoft's source goes on from here. The page of SQR to the end of ATN's constants is roms/basic/tail.asm,
 ; and its system initialization code (INIT, its messages, LASTWR and the space after it) is in no file:

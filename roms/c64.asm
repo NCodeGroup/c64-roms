@@ -4,9 +4,10 @@
 
         .cpu "6502"
 
-anchor  .macro
-        .cerror * > \1, "the code before ", \1, " runs past it"
-        .fill \1 - *, $ff
+; Fills up to an address, with $FF or with the byte given: BASIC's ROM is filled with $AA.
+anchor  .macro address, fill=$ff
+        .cerror * > \address, "the code before ", \address, " runs past it"
+        .fill \address - *, \fill
         .endm
 
         .include "basic/basic.asm"
