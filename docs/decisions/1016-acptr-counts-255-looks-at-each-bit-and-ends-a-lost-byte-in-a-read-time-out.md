@@ -1,4 +1,4 @@
-# 1013. ACPTR counts 255 looks at each bit and ends a lost byte in a read time-out
+# 1016. ACPTR counts 255 looks at each bit and ends a lost byte in a read time-out
 
 - **Status:** Accepted
 - **Date:** 2026-12-22
