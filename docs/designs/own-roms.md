@@ -212,8 +212,12 @@ The decisions are recorded in
 
 ## Open Questions
 
-- **Q1.** How tape and RS-232 fit the KERNAL's 8192 bytes beside phase 1's code. Decided with
-  [phase 4](#rollout-and-phases), Devices.
+- **Q1.** How tape and RS-232 fit the KERNAL's 8192 bytes beside phase 1's code. Decided in
+  [ADR-1004](../decisions/1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md),
+  with the tape in [ADR-1005](../decisions/1005-programs-on-tape-use-the-published-datassette-format-and-data-files-are-left-out.md)
+  and RS-232 in [ADR-1006](../decisions/1006-rs-232-runs-from-cia-2s-nmi-with-eight-standard-rates-and-a-three-line-handshake.md),
+  for the stories of the epic of [phase 4](#rollout-and-phases), Devices,
+  [#13](https://github.com/NCodeGroup/c64-roms/issues/13).
 - **Q2.** What the comparison of phase 6 records about a Commodore ROM's behaviour, so that results can be shared
   without sharing anything of the ROM. Decided with [phase 6](#rollout-and-phases), Comparison.
 - **Q3.** Which of BASIC's routines XC=BASIC's runtime calls. Decided with
@@ -222,7 +226,13 @@ The decisions are recorded in
 ## Rollout and Phases
 
 Phase 1 is built: the test machine, the four ROMs, the build tool and the release's files. Each phase below is a
-release; its epic is filed when the phase before it lands.
+release; its epic is filed when the phase before it lands, except phase 4's,
+[#13](https://github.com/NCodeGroup/c64-roms/issues/13), which is filed beside the work of phases 2 and 3,
+[#11](https://github.com/NCodeGroup/c64-roms/issues/11) and
+[#12](https://github.com/NCodeGroup/c64-roms/issues/12), because their code and phase 4's share the KERNAL's free
+bytes ([ADR-1004](../decisions/1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md)).
+Phase 5's epic, [#14](https://github.com/NCodeGroup/c64-roms/issues/14), is filed beside the work of the phases
+before it too.
 
 1. **A disk's programs load and run.** The four ROMs, the test machine, and the tests of the KERNAL, of BASIC V2's
    statements, functions, errors and number formats, and of the disk, on PAL and NTSC.
@@ -231,8 +241,10 @@ release; its epic is filed when the phase before it lands.
    published descriptions.
 3. **Published addresses.** BASIC's and the KERNAL's documented entry points, such as the arithmetic routines
    machine-code programs call, sit at their published addresses, and every vector's default is the published one.
-4. **Devices.** The drive writes: `SAVE`, files opened for writing, scratch, rename, format and validate. Tape and
-   RS-232 in the KERNAL.
+4. **Devices.** The drive writes: `SAVE`, files opened for writing, scratch, rename, format and validate. Programs on
+   tape and RS-232 in the KERNAL, within the free bytes that
+   [ADR-1004](../decisions/1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md)
+   shares out; its epic is [#13](https://github.com/NCodeGroup/c64-roms/issues/13).
 5. **Timings.** The clock, the cursor's blink, a held key's repeat and BASIC's speed match their published figures on
    PAL and NTSC, by the rule of
    [ADR-1007](../decisions/1007-counted-timings-match-exactly-and-timed-ones-within-a-tenth.md):
