@@ -182,8 +182,10 @@ image or absent.
   (the 64 registers as last written), `c64.sid`, `c64.keys`, `c64.rasterLine`, and `drive.cpu`, `drive.ram`,
   `drive.halfTrack`, `drive.motor`, `drive.led`, `drive.disk` and the rest of the [drive](#drive)'s members.
 - The C64 and the drive count the same cycles: `step()` runs one C64 instruction, calls the drive's `watchBus()`
-  and then steps the drive while its `cycles` are below the C64's. `run(cycles)` and `runUntil` go by `step()`,
-  and so does every helper below. Bus lines are read as they stand at each step.
+  and then steps the drive while its `cycles` are below the C64's. So the drive runs at the C64's clock, 1.5% slower
+  than a 1541's 1 MHz on PAL and 2.3% faster on NTSC, as
+  [ADR-1009](../../decisions/1009-the-test-machine-runs-the-drive-at-the-c64s-clock.md) records. `run(cycles)`
+  and `runUntil` go by `step()`, and so does every helper below. Bus lines are read as they stand at each step.
 - `reset()` resets both machines. `runUntil(test, limit)` runs until `test(machine)` is true, checked after each C64
   instruction, and throws `Error("no ... after <limit> cycles")`, with the screen's text, when `limit` C64 cycles
   pass first.
