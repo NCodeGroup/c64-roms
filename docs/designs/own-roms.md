@@ -136,7 +136,9 @@ What may be used, and how:
    table or data of theirs is copied.
 4. **As facts:** published documentation of the interface: manuals, books and datasheets on the memory map, the
    jump table, the vectors, the character codes, the bus, the disk and the chips, and the words the machine prints.
-   Programs and people depend on those words and on which rows they land, so the ROMs print the same ones.
+   Programs and people depend on those words and on which rows they land, so the ROMs print the same ones. The
+   statements of a short benchmark program whose time is published count here too: `tools/basic-benchmarks.mjs` runs
+   them to compare the times, with its source named and no text of the article.
 5. **As test data:** SingleStepTests' 65x02 tests (MIT), whose first 25 tests for each documented opcode of the 6502
    are vendored in `vendor/65x02/` with their licence, for `tools/c64sim-cpu.test.mjs` to run on the test machine's
    CPU. Nothing in the ROMs comes from them.
@@ -161,7 +163,8 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
   `artifacts/roms/`, while CI, which installs 64tass and sets `CI` to `true`, runs every test.
 - **Timings.** `node tools/timings.mjs` measures the ROMs on the test machine and prints each timing beside its published
   figure and the verdict. [timings.md](own-roms/timings.md) gives each figure's source, and `tools/timings.test.mjs`
-  holds the clock and the cursor's blink to theirs.
+  holds the clock and the cursor's blink to theirs, and BASIC's speed to the two published times of whole programs that
+  name their source.
 - **A real emulator.** Nothing in this repository runs one, so `./build/test.ps1` needs no browser. A person tries
   the built ROMs in vc64web before a change to them lands, as [README.md](../../README.md) says, and a project
   that ships the ROMs plays its own programs on them in its own tests.
