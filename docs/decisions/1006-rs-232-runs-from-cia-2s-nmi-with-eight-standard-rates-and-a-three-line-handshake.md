@@ -85,14 +85,25 @@ with a three-line handshake and full duplex.
      NMI. When bit 7 of `$DD0D` is 0, it was not CIA 2: `rs_nmi` restores the registers it saved and jumps to
      `nmi_default` at `$FE47`, so RESTORE and RUN/STOP with RESTORE keep working while the channel is open.
    - CLOSE puts `$FE47` back in `$0318`, masks CIA 2's interrupts, sets RTS and Sout high and zeroes `ENABL`.
+   - The receiver is off until the first `CHKIN` on device 2, which `GET#` and `INPUT#` run first: it sets bit 4 of
+     `ENABL` and unmasks FLAG1. The PRG's example turns the receiver on with a `GET#` after the `OPEN`, and a character
+     that arrives before is lost.
+   - RUN/STOP with RESTORE runs `IOINIT`, which writes 0 to `ENABL` and masks CIA 2, and `RESTOR` puts `$FE47` back in
+     `$0318`. It leaves `$F8`, `$FA`, the buffers and the top of memory as they are, so a file left open buffers what
+     `CHROUT` gives it and sends none of it until the next OPEN installs `rs_nmi` again.
 4. **Buffers.** OPEN lowers the top of memory by 512 bytes, points `RIBUF` (`$F7`/`$F8`) and `ROBUF` (`$F9`/`$FA`) at
-   the two pages and makes no check for room. It does that only while `$F8` is 0. CLOSE zeroes `$F8` and `$FA`, discards
-   the contents and raises the top of memory again. A second OPEN keeps the two pages, empties them and loses what was
-   buffered, which is the project's reading of the reset the PRG gives the buffer pointers. So an OPEN after BASIC's
-   `CLR` or `RUN`, which drop the file table and leave the pages in place, takes no more memory. `CHKIN`, `CHKOUT`,
-   `CHRIN`, `GETIN` and `CHROUT` on device 2 use the buffers: `CHRIN` and `GETIN` return a null and set bit 3 when the
-   buffer is empty; `CHROUT` waits for room as the PRG says, with the interrupts on, so that RUN/STOP with RESTORE ends
-   the wait. When the logical file number is above 127 a line feed follows each carriage return.
+   the two pages and makes no check for room. It does that only while `$F8` is 0. A second OPEN keeps the two pages,
+   empties them and loses what was buffered, which is the project's reading of the reset the PRG gives the buffer
+   pointers. So an OPEN after BASIC's `CLR` or `RUN`, which drop the file table and leave the pages in place, takes no
+   more memory. CLOSE zeroes `$F8` and `$FA`, discards the contents and raises the top of memory again only while `$F8`
+   is not 0, so closing a second file of device 2 raises nothing. While `$F8` is 0 the channel has no buffers:
+   `CHROUT` discards its byte, and `CHRIN` and `GETIN` return a null and set bit 3.
+   `CHKIN`, `CHKOUT`, `CHRIN`, `GETIN` and `CHROUT` on device 2 use the buffers. `GETIN` returns a null and sets bit 3
+   when the buffer is empty, and a read that finds a character clears bit 3. `CHRIN` waits for a non-null character,
+   with the interrupts on, as the PRG says of `INPUT#`, so that `INPUT#` fills BASIC's line and RUN/STOP with RESTORE
+   ends the wait; `GETIN` on device 2 reaches the buffer itself and does not go through `CHRIN`. `CHROUT` waits for
+   room as the PRG says, with the interrupts on, so that RUN/STOP with RESTORE ends the wait. When the logical file
+   number is above 127 a line feed follows each carriage return.
    For the automatic `CLR` the PRG describes, BASIC's `OPEN` in `basic_io.asm` acts after an open on device 2. When
    `MEMTOP` (`$FF99`) is below `MEMSIZ`, it takes `MEMTOP` into `MEMSIZ`. Then, in either case, it clears what BASIC's
    `CLR` clears and closes no file. BASIC's `CLOSE` reads `MEMTOP` before and after the KERNAL's `CLOSE`, and when it
@@ -104,12 +115,19 @@ with a three-line handshake and full duplex.
    estimate).
 5. **Status.** `RSSTAT` has the bits the Context lists. A receiver that sees a zero stop bit sets bit 1, framing, and
    when the data are all zero it sets bit 7, break: that is the project's reading, as the PRG does not describe the
-   break. `READST` reads and clears `RSSTAT` only when the RS-232 channel was the last I/O used.
+   break. `READST` reads and clears `RSSTAT` only when the RS-232 channel was the last I/O used. That
+   is a byte that `CHKIN`, `CHKOUT`, `GETIN`, `CHRIN` and `CHROUT` on device 2 set and that any serial bus or tape call
+   clears; the story picks a free byte for it and records it in `kernal.md`, and `CLRCHN` leaves it alone, so `ST`
+   after `PRINT#2` reads `RSSTAT`. BASIC's `ST` reads `$90` itself (`roms/basic/basic.asm`), so the project's BASIC
+   calls `READST` for it: a change that carries a `; C64:` comment and takes a few bytes of BASIC's ROM, which
+   ADR-1004's budgets do not cover, and the story checks that the ROM still fits.
 6. **Hold-off.** `rs_hold` writes `$7F` to `$DD0D`, which masks every CIA 2 interrupt, and `rs_release` reads `$DD0D`,
    which drops what the hold-off let build up, and writes `$80` ORed with `ENABL` back. Each routine that reads or
    writes `$DD00` calls `rs_hold` first and `rs_release` last: `LISTEN`, `TALK`, `SECOND`, `TKSA`, `CIOUT`, `ACPTR`,
    `UNLSN` and `UNTLK`. A tape transfer calls them around the whole transfer. A character in flight when a hold-off
    begins is lost, and the PRG says that data cannot be received then.
+   Both do nothing while `ENABL` is 0, so a program's own CIA 2 interrupts are left alone when no channel is
+   receiving or sending; that check takes about 8 bytes of `$FE73`'s spare.
 7. **Left alone.** `LOAD`, `SAVE` and `VERIFY` on device 2 stay error 5, since the PRG gives no number for them.
 8. **Where the code lives.** `roms/kernal/rs232.asm` holds `rs_channel`, `rs_io`, `rs_nmi` and `rs_tables`, with
    the sizes in [ADR-1004](1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md): 280, 170, 300
@@ -131,6 +149,7 @@ with a three-line handshake and full duplex.
 ## Consequences
 
 - RS-232 receives nothing during a tape transfer or a serial bus call, and a character in flight is lost.
+- A character that arrives before the first `GET#` or `INPUT#` is lost.
 - A user rate above what the handler sustains loses or garbles received bits, and no status bit is certain to say so:
   RSSTAT bit 2 reports a full receive buffer.
 - RESTORE and RUN/STOP with RESTORE keep working with a channel open, because `rs_nmi` passes an NMI that leaves bit
