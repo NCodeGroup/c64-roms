@@ -193,8 +193,9 @@ or `null` for no disk, and `writeProtected` whether the disk's write-protect tab
   Michael Steil's "Visualizing Commodore 1541 Disk Contents – Part 2: Errors", one of
   [the design's references](../own-roms.md#references), has the first 4 to 5 bits of a write "unstable when read".
 - Nothing is written on a write-protected disk, where Baltissen's page has no current flow through the head's coils, nor
-  with no disk, between tracks, past track 35 or with the motor off. A program that writes runs as on a disk that takes
-  the write, a byte being ready as each cell ends.
+  with no disk, between tracks or past track 35, and a program that writes there runs as on a disk that takes the write,
+  a byte being ready as each cell ends. With the motor off the disk stands still: nothing is written and no byte is
+  ready.
 - A write longer than the track goes on over its start
   ([ADR-1019](../../decisions/1019-a-format-writes-each-track-in-one-pass-and-reads-it-back.md)): for a write too, the
   cell at position `p` is byte `p` modulo the ring's length.
