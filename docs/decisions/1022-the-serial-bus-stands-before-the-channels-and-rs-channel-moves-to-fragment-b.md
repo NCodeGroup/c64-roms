@@ -9,7 +9,9 @@
 
 - [ADR-1015](1015-the-kernals-regions-hold-the-published-addresses-and-add-up-to-8192-bytes.md) puts `channel.asm`,
   `serial.asm` and `loadsave.asm`, in that order, in `$EDDA` to `$F6BB`, 2,274 bytes, and its item 4 pins the defaults
-  of 11 vectors there. Two of them, `$F13E` and `$F157`, lie inside the bytes its table gives `serial.asm`.
+  of 11 vectors there, which are the published defaults of
+  [ADR-1014](1014-every-vector-takes-its-published-default-and-028f-gets-a-vector-that-leads-to-eb48.md). Two of them,
+  `$F13E` and `$F157`, lie inside the bytes its table gives `serial.asm`.
 - The three files take 1,479 bytes: 473, 521 and 485. 795 are free, which
   [ADR-1016](1016-acptr-counts-255-looks-at-each-bit-and-ends-a-lost-byte-in-a-read-time-out.md) counts before the pins
   and calls fragment A.
