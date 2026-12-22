@@ -42,6 +42,21 @@ differs from those records is wrong.
 
 The archive.org addresses of the books and magazines are in the references of ADR-1010.
 
+The rows cite these decision records by their numbers, with the item where one has several:
+
+- [ADR-1010](../../decisions/1010-the-roms-honour-the-published-addresses-that-programs-use-and-every-vectors-default.md):
+  The ROMs honour the published addresses that programs use and every vector's default.
+- [ADR-1011](../../decisions/1011-a-routine-starts-at-its-published-address-and-basics-six-long-stretches-are-shortened.md):
+  A routine starts at its published address and BASIC's six long stretches are shortened.
+- [ADR-1012](../../decisions/1012-the-roms-drop-microsofts-hidden-message.md):
+  The ROMs drop Microsoft's hidden message.
+- [ADR-1013](../../decisions/1013-basics-rom-ends-with-sqr-at-bf71-and-the-kernals-begins-with-stold.md):
+  BASIC's ROM ends with `SQR` at `$BF71` and a jump to `STOLD`, and the KERNAL's ROM begins with `STOLD`.
+- [ADR-1014](../../decisions/1014-every-vector-takes-its-published-default-and-028f-gets-a-vector-that-leads-to-eb48.md):
+  Every vector takes its published default, Butterfield's where the maps differ, and `$028F` gets a vector.
+- [ADR-1015](../../decisions/1015-the-kernals-regions-hold-the-published-addresses-and-add-up-to-8192-bytes.md):
+  The KERNAL's regions hold the published addresses and add up to 8192 bytes.
+
 ## The 87 Addresses Programs Use
 
 The 86 addresses a permitted source shows a program using, and `$FD15`, `RESTOR`'s own address. Five hold now:
