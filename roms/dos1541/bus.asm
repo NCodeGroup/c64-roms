@@ -47,7 +47,7 @@ bus_rx_read
         eor under_atn
         rts
 
-; A times 5 cycles plus 12; A is not 0.
+; A times 5 cycles plus 13, from the jsr to the next instruction; A is not 0.
 bus_delay
         sec
 bus_delay_loop
@@ -56,8 +56,8 @@ bus_delay_loop
         rts
 
 ; Receives a byte: carry clear and the byte in A, or carry set when it gave up. Under ATN it gives up when ATN goes
-; high, otherwise when it goes low: every wait for CLK gives up when ATN changes, except the count of 250 us in
-; bus_rx_look, which runs out.
+; high, otherwise when it goes low: every wait for CLK gives up when ATN changes, except the 9 looks of bus_rx_look,
+; which run out.
 bus_receive
 bus_rx_wait
         jsr bus_rx_read
@@ -68,12 +68,18 @@ bus_rx_wait
         and #$fd
         sta $1800
         ldy #9
+; Looks for CLK low 9 times, 33 cycles apart, in a loop that reads the port until two reads agree: 296 cycles from
+; the first look to bus_rx_eoi. Then, with ATN high, the byte is the last: DATA is pulled 15 cycles later, 313
+; cycles after it was released, and held 75 cycles. The bus gives the listener's EOI response time 200 us at least
+; and 250 us typically, with no maximum: the 296 cycles are this ROM's own figure, and dos1541.md gives its reasons.
+; Under ATN no byte is the last, and the looks run out into the wait for CLK low.
 bus_rx_look
         jsr bus_read
         and #$04
         bne bus_rx_bits
         dey
         bne bus_rx_look
+bus_rx_eoi
         lda under_atn
         bne bus_rx_clk_low
         lda $1800
