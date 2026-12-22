@@ -138,22 +138,22 @@ scan_repeaters_loop
         bpl scan_repeaters_loop
         jmp scan_done
 scan_may_repeat
-        lda $028c               ; 16 scans, then 4 between repeats
+        lda $028c               ; the first repeat: 16 scans here, then 6 at scan_rate
         beq scan_rate
         dec $028c
-        bne scan_done
+        jmp scan_done           ; the scan that brings it to 0 doesn't count $028b too
 scan_rate
         dec $028b
         bne scan_done
-        lda #4
+        lda #4                  ; 4 between repeats
+        bne scan_count          ; always taken: A is 4
+scan_new
+        lda #16                 ; a new key goes in at once and repeats first after 16 + 6 scans
+        sta $028c
+        lda #6
+scan_count
         sta $028b
         txa
-        jmp scan_enter
-scan_new
-        lda #16                 ; a new key goes in at once
-        sta $028c
-        txa
-scan_enter
         ldx $c6                 ; step 6
         cpx $0289
         bcs scan_done           ; the buffer is full

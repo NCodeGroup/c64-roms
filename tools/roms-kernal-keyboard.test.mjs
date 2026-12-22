@@ -40,7 +40,7 @@ function setup() {
     ram[0xc6] = 0;
     ram[0xc5] = 64;
     ram[0x028a] = 0;
-    ram[0x028b] = 4;
+    ram[0x028b] = 6;
     ram[0x028c] = 16;
     ram[0x028d] = 0;
     ram[0x028e] = 0;
@@ -55,8 +55,21 @@ function setup() {
     scan();
     return buffer();
   };
+  // Holds one key for that many scans and returns the numbers of the scans, from 0, that put a character in the
+  // buffer.
+  const hold = (key, scans) => {
+    c64.keys.clear();
+    c64.keys.add(key);
+    const entered = [];
+    for (let i = 0; i < scans; i++) {
+      const before = ram[0xc6];
+      scan();
+      if (ram[0xc6] > before) entered.push(i);
+    }
+    return entered;
+  };
   reset();
-  return { m, c64, ram, reset, scan, buffer, press };
+  return { m, c64, ram, reset, scan, buffer, press, hold };
 }
 
 test('with no key down $CB is 64 and the buffer stays empty', () => {
@@ -182,20 +195,28 @@ test('a held A enters once in 40 scans', () => {
   assert.deepEqual(buffer(), [0x41]);
 });
 
-test('a held SPACE enters at once, again after 16 scans and the rest of the countdown, then every 4', () => {
-  const { c64, ram, scan, buffer, reset } = setup();
-  reset();
-  c64.keys.add(SPACE);
-  const entered = [];
-  for (let i = 0; i < 40; i++) {
-    const before = ram[0xc6];
-    scan();
-    if (ram[0xc6] > before) entered.push(i);
+// $028C counts 16 scans, then $028B counts 6: 22 jiffies, as Mapping the Commodore 64 & 64C gives them (locations
+// 651 and 652, page 58).
+const REPEATS = [0, 22, 26, 30, 34, 38];
+
+test('a held SPACE enters at once, again after 22 scans, then every 4', () => {
+  const { buffer, hold } = setup();
+  const entered = hold(SPACE, 40);
+  assert.deepEqual(entered, REPEATS, `SPACE enters at scans ${entered}`);
+  assert.deepEqual(buffer(), Array(6).fill(0x20));
+});
+
+test('a key pressed after another was let go in the middle of a repeat also waits 22 scans', () => {
+  const { c64, ram, scan, reset, hold } = setup();
+  for (const scansBetween of [0, 1]) {
+    reset();
+    hold(CRSR_DOWN, 24);
+    assert.ok(ram[0x028b] < 4, 'the first key is let go while $028B counts');
+    c64.keys.clear();
+    for (let i = 0; i < scansBetween; i++) scan();
+    const entered = hold(SPACE, 40);
+    assert.deepEqual(entered, REPEATS, `SPACE after another key enters at scans ${entered}`);
   }
-  // The scan that brings $028C to 0 goes on into $028B's countdown from 4, so the first repeat is the 19th scan
-  // after the first, then each 4th.
-  assert.deepEqual(entered, [0, 19, 23, 27, 31, 35, 39]);
-  assert.deepEqual(buffer(), Array(7).fill(0x20));
 });
 
 test('$028A = $80 repeats a held A and $40 stops SPACE repeating', () => {
@@ -204,7 +225,7 @@ test('$028A = $80 repeats a held A and $40 stops SPACE repeating', () => {
   ram[0x028a] = 0x80;
   c64.keys.add(A);
   for (let i = 0; i < 40; i++) scan();
-  assert.deepEqual(buffer(), Array(7).fill(0x41));
+  assert.deepEqual(buffer(), Array(6).fill(0x41));
   reset();
   ram[0x028a] = 0x40;
   c64.keys.clear();
@@ -218,7 +239,7 @@ test('the cursor keys and DEL repeat with $028A = 0, a letter does not', () => {
   for (const [key, code] of [[CRSR_DOWN, 0x11], [CRSR_RIGHT, 0x1d], [DEL, 0x14]]) {
     reset();
     c64.keys.add(key);
-    for (let i = 0; i < 20; i++) scan();
+    for (let i = 0; i < 24; i++) scan();
     assert.deepEqual(buffer(), [code, code], `key ${key}`);
   }
 });

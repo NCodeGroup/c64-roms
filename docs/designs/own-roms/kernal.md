@@ -100,7 +100,7 @@ locations. It uses none of the locations that map leaves to programs: `$02`, `$F
 | `$0288` | | The screen's page: `$04` |
 | `$0289` | | The keyboard buffer's size: 10 |
 | `$028A` | | Key repeat: 0 repeats space, the cursor keys and INST/DEL; `$80` every key; `$40` none |
-| `$028B`, `$028C` | | The repeat's countdowns: 4 scans between repeats, 16 before the first |
+| `$028B`, `$028C` | | The repeat's countdowns: 6 scans, then 4 between repeats, once 16 have passed |
 | `$028D`, `$028E` | | SHIFT (1), C= (2) and CTRL (4) in this scan, and in the last |
 | `$0291` | | Bit 7 set stops SHIFT with C= from switching the character set |
 | `$02A6` | | 1 on a PAL machine, 0 on NTSC |
@@ -125,7 +125,7 @@ cycles: an emulator starts typing after 2,700,000.
   copy `$0314`-`$0333` to the address in X (low) and Y; with carry clear, copy from there.
 - **`CINT`** `$FF81`: `screen_init`, then find the machine: wait until `$D011` bit 7 is set, then watch `$D012`
   while that bit stays set: a line number of `$20` or more (line 288) is PAL; set `$02A6`. Then `set_timer`.
-- **`screen_init`**: `$0286` = 14, `$0289` = 10, `$028A` = 0, `$028B` = 4, `$028C` = 16, `$0291` = 0, `$CC` = 1,
+- **`screen_init`**: `$0286` = 14, `$0289` = 10, `$028A` = 0, `$028B` = 6, `$028C` = 16, `$0291` = 0, `$CC` = 1,
   `$CD` = 20, `$9A` = 3, `$99` = 0. The VIC-II: `$D011` = `$1B`, `$D016` = `$C8`, `$D018` = `$15`, `$D015` = 0,
   `$D01A` = 0, `$D019` = `$0F`, `$D020` = 14, `$D021` = 6, `$D027`-`$D02E` = 1, 2, 3, 4, 5, 6, 7, 12. Then clear
   the screen.
@@ -178,11 +178,13 @@ Eight columns on CIA 1 port A, eight rows on port B. A key's number is `column *
 3. When `$028D` is 3 and `$028E` was not, and bit 7 of `$0291` is clear, flip bit 1 of `$D018`. Set `$028E`.
 4. Pick the table: [control](#key-tables) when bit 2 is set, else C= when bit 1 is, else shifted when bit 0 is,
    else plain. The character is the table's byte for `$CB`; `$FF` means none.
-5. A key that is the same as `$C5` repeats only if `$028A` lets it: count `$028C` down while it isn't 0; on the
-   scan it reaches 0, and on every scan after, count `$028B` down, and put the character in the buffer each time
-   `$028B` reaches 0, setting it back to 4. With the start values a held key repeats first on the 19th scan after
-   it went down, then on every 4th. A key that differs from `$C5` goes into the buffer at once and sets `$028C`
-   to 16. A key whose character is `$FF` skips this step and the next.
+5. A key that is the same as `$C5` repeats only if `$028A` lets it: count `$028C` down while it isn't 0. On every
+   scan after the one that brings it to 0, count `$028B` down, and put the character in the buffer each time
+   `$028B` reaches 0, setting it to 4. A key that differs from `$C5` goes into the buffer at once and sets `$028C`
+   to 16 and `$028B` to 6, so a held key repeats first on the 22nd scan after the one it entered on, then on every
+   4th, as [*Mapping the Commodore 64 & 64C*](https://archive.org/stream/Compute_s_Mapping_the_64_and_64C/Compute_s_Mapping_the_64_and_64C_djvu.txt)
+   says (Sheldon Leemon, COMPUTE!, locations 651 and 652, page 58). A key whose character is `$FF` skips this step
+   and the next.
 6. Into the buffer: when `$C6` is less than `$0289`, store the character at `$0277 + $C6` and add 1 to `$C6`.
 7. `$C5` = `$CB`, and `$DC00` = `$7F`: the STOP key's column stays selected, which `read_stop_row` and the
    joysticks rely on.
