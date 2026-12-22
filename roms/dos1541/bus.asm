@@ -175,11 +175,16 @@ bus_tx_one
         sta $1800
         dex
         bne bus_tx_bit
-        ldy #40
+        ldy #67
+; Waits for DATA low with ATN high, 1407 cycles at most, in a loop of 21 cycles that reads the port until two reads
+; agree. ATN low ends the wait at once: with ATN low the hardware pulls DATA whether or not the listener has, so DATA
+; alone says nothing then. An accept that ATN follows within 20 cycles can go unseen.
 bus_tx_taken
-        jsr bus_read
+        lda $1800
+        cmp $1800
+        bne bus_tx_taken
+        and #$81
         bmi bus_tx_fail
-        and #$01
         bne bus_tx_done
         dey
         bne bus_tx_taken
