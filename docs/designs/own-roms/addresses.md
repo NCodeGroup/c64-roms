@@ -70,8 +70,9 @@ The rows cite these decision records by their numbers, some with an item:
 
 ## The 87 Addresses Programs Use
 
-The 86 addresses a permitted source shows a program using, and `$FD15`, `RESTOR`'s own address. Five hold now:
-`$A002`, `$E544`, `$EA31`, `$EA81` and `$FCE2`. #93 places 4, #94 31, #95 12, #96 13 and #97 22.
+The 86 addresses a permitted source shows a program using, and `$FD15`, `RESTOR`'s own address. Nine are placed:
+`$A002`, `$E544`, `$E566`, `$E716`, `$EA31`, `$EA7E`, `$EA81`, `$FCE2` and `$FD15`. #94 places 31, #95 12, #96 13 and
+#97 22.
 
 | Address | Name | How a program calls it | Source | Story | State |
 | --- | --- | --- | --- | --- | --- |
@@ -258,8 +259,9 @@ vectors at `$FFFA` are in [Held by kernal.md](#held-by-kernalmd).
 
 [kernal.md](kernal.md#layout) holds the addresses that its anchors fix, and each stays whichever group an address
 belongs to: `$E37B`, `$E394`, `$E544`, `$EA31`, `$EA81`, `$EA87`, `$F6BC`, `$F6ED`, `$FCE2`, `$FE43`, `$FE47`,
-`$FE66`, `$FEBC`, `$FF48`, `$FF5B` and `$FF80`. [The jump table](kernal.md#the-jump-table) keeps its entries from
-`$FF81` to `$FFF5`, and the hardware vectors at `$FFFA`, `$FFFC` and `$FFFE` hold `$FE43`, `$FCE2` and `$FF48`.
+`$FE66`, `$FEBC`, `$FF48`, `$FF5B` and `$FF80`. Its other anchors have their rows above, but for `$EF24`, which serves
+the serial bus's timing and which no program relies on. [The jump table](kernal.md#the-jump-table) keeps its entries
+from `$FF81` to `$FFF5`, and the hardware vectors at `$FFFA`, `$FFFC` and `$FFFE` hold `$FE43`, `$FCE2` and `$FF48`.
 [basic.md](basic.md#layout) holds BASIC's cold and warm start vectors at `$A000` to `$A003`.
 
 ## Addresses No Group Holds

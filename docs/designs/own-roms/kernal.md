@@ -13,9 +13,10 @@ Numbers with `$` are hexadecimal. "Status" is `$90`.
 `basic.rom` (`$A000`-`$BFFF`) and `kernal.rom` (`$E000`-`$FFFF`) out of it. KERNAL labels are lower case with
 underscores; the ported BASIC's are upper case; 64tass is run case-sensitive, so they never meet.
 
-`roms/c64.asm` includes the files below in this order. An anchor is an address programs or an emulator rely on:
-`#anchor $e544` fails the build when the code before it runs past the address, and fills the gap up to it with
-`$FF`. Each file places its own anchors, so `roms/c64.asm` holds only the macro and the includes.
+`roms/c64.asm` includes the files below in this order. An anchor is an address programs or an emulator rely on, and
+one, `$EF24`, is there for the serial bus's timing: `#anchor $e544` fails the build when the code before it runs past
+the address, and fills the gap up to it with `$FF`. Each file places its own anchors, so `roms/c64.asm` holds only the
+macro and the includes. A row ends where the next anchor stands, so its range includes the free bytes before it.
 
 | From | To | File | Holds |
 | --- | --- | --- | --- |
@@ -24,20 +25,36 @@ underscores; the ported BASIC's are upper case; 64tass is run case-sensitive, so
 | `$E37B` | `$E37D` | `kernal/basic_init.asm` | `jmp basic_warm` |
 | `$E37E` | `$E393` | | Free |
 | `$E394` | `$E543` | `kernal/basic_init.asm` | `jmp basic_cold`, then BASIC's start-up, [basic.md](basic.md#start-up) |
-| `$E544` | `$EA30` | `kernal/screen.asm` | `jmp clear_screen`, then the screen: output, scrolling, the cursor |
-| `$EA31` | `$EA80` | `kernal/irq.asm` | The interrupt handler's body |
+| `$E544` | `$E565` | `kernal/screen.asm` | `jmp clear_screen` |
+| `$E566` | `$E715` | `kernal/screen.asm` | `control_home`, then the cursor's pointers, opening a row, clearing, `PLOT`, `SCREEN` and `screen_init` |
+| `$E716` | `$EA30` | `kernal/screen.asm` | `print_screen`, then the control bytes, the cursor's moves and scrolling |
+| `$EA31` | `$EA7D` | `kernal/irq.asm` | The interrupt handler's body |
+| `$EA7E` | `$EA80` | `kernal/irq.asm` | `irq_release`: `lda $DC0D`, and on into `$EA81` |
 | `$EA81` | `$EA86` | `kernal/irq.asm` | `pla`, `tay`, `pla`, `tax`, `pla`, `rti` |
-| `$EA87` | `$F6BB` | `kernal/keyboard.asm`, `kernal/editor.asm`, `kernal/channel.asm`, `kernal/serial.asm`, `kernal/loadsave.asm` | `jmp scan_keyboard`, then the keyboard, line input, the channels, the serial bus, `LOAD` and `SAVE` |
+| `$EA87` | `$EF23` | `kernal/keyboard.asm`, `kernal/editor.asm` | `jmp scan_keyboard`, then the keyboard and line input |
+| `$EF24` | `$F13D` | `kernal/serial.asm` | The serial bus |
+| `$F13E` | `$F156` | `kernal/channel.asm` | `getin` |
+| `$F157` | `$F1C9` | `kernal/channel.asm` | `chrin`, then `clrchn` |
+| `$F1CA` | `$F20D` | `kernal/channel.asm` | `chrout` |
+| `$F20E` | `$F24F` | `kernal/channel.asm` | `chkin` |
+| `$F250` | `$F290` | `kernal/channel.asm` | `chkout` |
+| `$F291` | `$F32E` | `kernal/channel.asm` | `close`, then the search for an open file and the errors' ending |
+| `$F32F` | `$F332` | `kernal/channel.asm` | `clall`, and on into `$F333` |
+| `$F333` | `$F349` | `kernal/channel.asm` | `jmp clrchn` |
+| `$F34A` | `$F4A4` | `kernal/channel.asm`, `kernal/loadsave.asm` | `open`, then `load_entry`, `save_entry` and what `LOAD` and `SAVE` share |
+| `$F4A5` | `$F5EC` | `kernal/loadsave.asm` | `load` |
+| `$F5ED` | `$F6BB` | `kernal/loadsave.asm` | `save`, then the messages |
 | `$F6BC` | `$F6EC` | `kernal/time.asm` | `read_stop_row`, then the clock |
 | `$F6ED` | `$FCE1` | `kernal/time.asm`, `kernal/basic_io.asm`, `kernal/pool.asm` | `jmp stop_default`, then BASIC's I/O statements ([basic.md](basic.md#io-statements)), the small routines (`setlfs`, `setnam`, `readst`, `setmsg`, `settmo`, `memtop`, `membot`, `iobase`) and whatever a fuller region hands on |
-| `$FCE2` | `$FE42` | `kernal/init.asm` | `jmp reset`, then reset, `RESTOR`, `VECTOR`, `RAMTAS`, `IOINIT`, `set_timer` and `CINT` |
+| `$FCE2` | `$FD14` | `kernal/init.asm` | `jmp reset`, then reset |
+| `$FD15` | `$FE42` | `kernal/init.asm` | `RESTOR`, then `IOINIT`, `set_timer`, `RAMTAS`, `VECTOR` and the vectors' defaults |
 | `$FE43` | `$FE46` | `kernal/nmi.asm` | `sei`, `jmp ($0318)` |
 | `$FE47` | `$FE65` | `kernal/nmi.asm` | `jmp nmi_default` |
 | `$FE66` | `$FEBB` | `kernal/nmi.asm` | `warm_start` |
 | `$FEBC` | `$FEC1` | `kernal/nmi.asm` | `pla`, `tay`, `pla`, `tax`, `pla`, `rti` |
 | `$FEC2` | `$FF47` | `kernal/nmi.asm` | `nmi_default`'s body |
 | `$FF48` | `$FF5A` | `kernal/table.asm` | `irq_entry` |
-| `$FF5B` | `$FF7F` | `kernal/table.asm` | `jmp cint` |
+| `$FF5B` | `$FF7F` | `kernal/table.asm` | `cint` |
 | `$FF80` | `$FF80` | `kernal/table.asm` | The version byte, `$03` |
 | `$FF81` | `$FFF5` | `kernal/table.asm` | [The jump table](#the-jump-table) |
 | `$FFF6` | `$FFF9` | `kernal/table.asm` | `$FF` four times |
@@ -45,7 +62,14 @@ underscores; the ported BASIC's are upper case; 64tass is run case-sensitive, so
 
 When a region overflows, 64tass names it. The fix is always the same: move whole routines from the end of the
 region's last file into `kernal/pool.asm`, until the region fits. When `kernal/pool.asm`'s region overflows, the
-step stops and escalates.
+step stops and escalates. From `$F13E` to `$F6BB` the regions are short, and a routine with no published address moves
+to another of them that has room before it moves to the pool.
+
+`listen` stands at `$EF24` because a branch taken across a page costs a cycle more, and the figures of
+[iec.md](iec.md#the-c64-listening) count none: no branch of `kernal/serial.asm` crosses a page while its first byte is
+at `$EF24` to `$EF2D`. A change of that file's length moves the range, and
+[ADR-1022](../../decisions/1022-the-serial-bus-stands-before-the-channels-and-rs-channel-moves-to-fragment-b.md),
+which puts the serial bus there, also says which pieces of `$EDDA` to `$F6BB` are kept for the tape and RS-232.
 
 ## Memory Locations
 
@@ -102,6 +126,7 @@ locations. It uses none of the locations that map leaves to programs: `$02`, `$F
 | `$028A` | | Key repeat: 0 repeats space, the cursor keys and INST/DEL; `$80` every key; `$40` none |
 | `$028B`, `$028C` | | The repeat's countdowns: 6 scans, then 4 between repeats, once 16 have passed |
 | `$028D`, `$028E` | | SHIFT (1), C= (2) and CTRL (4) in this scan, and in the last |
+| `$028F/$0290` | | The keyboard's decode vector, `$EB48`; the scan doesn't read it, and [#119](https://github.com/NCodeGroup/c64-roms/issues/119) has it do so |
 | `$0291` | | Bit 7 set stops SHIFT with C= from switching the character set |
 | `$02A6` | | 1 on a PAL machine, 0 on NTSC |
 | `$0314`-`$0333` | | [The vectors](#vectors) |
@@ -121,10 +146,11 @@ cycles: an emulator starts typing after 2,700,000.
   byte doesn't keep `$55` and then `$AA`, restoring each byte tried: its address is the top of memory, `$A000` on a
   C64. Set `$0281/$0282` to `$0800`, `$0288` to `$04` and `$B2/$B3` to `$033C`. It leaves `$02A6` alone: save it
   before the clear and put it back.
-- **`RESTOR`** `$FF8A`: copy the 32 default [vectors](#vectors) to `$0314`. **`VECTOR`** `$FF8D`: with carry set,
-  copy `$0314`-`$0333` to the address in X (low) and Y; with carry clear, copy from there.
-- **`CINT`** `$FF81`: `screen_init`, then find the machine: wait until `$D011` bit 7 is set, then watch `$D012`
-  while that bit stays set: a line number of `$20` or more (line 288) is PAL; set `$02A6`. Then `set_timer`.
+- **`RESTOR`** `$FF8A`, at `$FD15`: copy the 32 bytes of the default [vectors](#vectors) to `$0314` and set
+  `$028F/$0290` to `$EB48`. **`VECTOR`** `$FF8D`: with carry set, copy `$0314`-`$0333` to the address in X (low) and
+  Y; with carry clear, copy from there.
+- **`CINT`** `$FF81`, at `$FF5B`: `screen_init`, then find the machine: wait until `$D011` bit 7 is set, then watch
+  `$D012` while that bit stays set: a line number of `$20` or more (line 288) is PAL; set `$02A6`. Then `set_timer`.
 - **`screen_init`**: `$0286` = 14, `$0289` = 10, `$028A` = 0, `$028B` = 6, `$028C` = 16, `$0291` = 0, `$CC` = 1,
   `$CD` = 20, `$9A` = 3, `$99` = 0. The VIC-II: `$D011` = `$1B`, `$D016` = `$C8`, `$D018` = `$15`, `$D015` = 0,
   `$D01A` = 0, `$D019` = `$0F`, `$D020` = 14, `$D021` = 6, `$D027`-`$D02E` = 1, 2, 3, 4, 5, 6, 7, 12. Then clear
@@ -134,8 +160,10 @@ cycles: an emulator starts typing after 2,700,000.
 
 - **`irq_entry`** `$FF48`: push A, X and Y, in that order. Read the pushed status at `$0104,x` after `tsx`: with
   its bit 4 set, jump through `($0316)`; otherwise through `($0314)`.
-- **The handler** `$EA31`: `udtim`; the cursor (below); `scan_keyboard`; read `$DC0D` to release the interrupt;
-  jump to `$EA81`. It calls nothing below `$E000`: programs switch BASIC's ROM out.
+- **The handler** `$EA31`: `udtim`; the cursor (below); `scan_keyboard`; jump to `$EA7E`. It calls nothing below
+  `$E000`: programs switch BASIC's ROM out.
+- **`$EA7E`** reads `$DC0D` to release the interrupt and goes on into `$EA81`: a program that hooks `$0314` and
+  handles the interrupt itself ends by jumping here.
 - **The cursor**: when `$CC` is 0, count `$CD` down; at 0 set it to 20 and flip the character at the cursor
   between itself and itself with bit 7 flipped, keeping the original in `$CE` and the phase in `$CF`, and its
   colour between `$0287` and `$0286`.
@@ -149,9 +177,12 @@ cycles: an emulator starts typing after 2,700,000.
 
 ### Vectors
 
-`RESTOR` writes these to `$0314`-`$0333`: IRQ `$EA31`, BRK `$FE66`, NMI `$FE47`, then `open`, `close`, `chkin`,
-`chkout`, `clrchn`, `chrin`, `chrout`, STOP `$F6ED`, `getin`, `clall`, the unused vector `$FE66`, `load` and
-`save`: the addresses of the routines of those names, wherever they are assembled.
+`RESTOR` writes these to `$0314`-`$0333`: IRQ `$EA31`, BRK `$FE66`, NMI `$FE47`, `open` `$F34A`, `close` `$F291`,
+`chkin` `$F20E`, `chkout` `$F250`, `clrchn_entry` `$F333`, `chrin` `$F157`, `chrout` `$F1CA`, STOP `$F6ED`, `getin`
+`$F13E`, `clall` `$F32F`, the unused vector `$FE66`, `load` `$F4A5` and `save` `$F5ED`. They are the published
+defaults, and [addresses.md](addresses.md#vectors) gives the source of each. A program that hooks a vector goes on to
+the default with a `jmp` to it, or calls it. `$F333` holds `jmp clrchn`, because the routine is longer than the 23 bytes
+up to `$F34A`.
 
 ## The Keyboard
 
@@ -211,8 +242,8 @@ key 58 `$FF` (CTRL) and key 61 `$FF` (C=).
 ## The Screen
 
 40 columns by 25 rows at `$0400`, colours at `$D800`. A logical line is one row or two: `$D9 + row` has bit 7 set
-on the row that begins one. `print_screen` prints the byte in A at the cursor, keeps A, X and Y, and returns with
-carry clear.
+on the row that begins one. `print_screen`, at `$E716`, prints the byte in A at the cursor, keeps A, X and Y, and
+returns with carry clear. `control_home`, at `$E566`, homes the cursor.
 
 **Printable bytes** become screen codes: `$20`-`$3F` unchanged; `$40`-`$5F` minus `$40`; `$60`-`$7F` minus `$20`;
 `$A0`-`$BF` minus `$40`; `$C0`-`$FE` minus `$80`; `$FF` is `$5E`. With `$C7` not 0, bit 7 is set. The code goes to
