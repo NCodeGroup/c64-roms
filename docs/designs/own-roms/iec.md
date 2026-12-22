@@ -57,7 +57,8 @@ Between bytes the talker pulls CLK and the listener pulls DATA.
    Guide asks an external device that listens for at least 80 µs. The talker sees DATA go low and high again, waits
    40 µs and pulls CLK. The talker looks at DATA often enough to see an answer of 60 µs, and records a write
    time-out when none comes within 2500 µs. The drive's ROM here counts 296 cycles and holds DATA 75, as
-   [dos1541.md](dos1541.md#receiving-a-byte) says.
+   [dos1541.md](dos1541.md#receiving-a-byte) says. The KERNAL here counts 329 cycles and holds DATA 102, as
+   [the C64 listening](#the-c64-listening) says.
 5. **Eight bits, lowest first.** For each bit the talker, holding CLK, sets DATA: released for a 1, pulled for a 0.
    It waits at least 70 µs, releases CLK, holds everything for at least 80 µs, then pulls CLK and releases DATA.
    The listener reads DATA when it sees CLK go high.
@@ -119,16 +120,19 @@ After TALK and its secondary address, with ATN still low and the last byte accep
 
 A drive with nothing to send on that channel, such as after a file that wasn't found, does step 2, holds CLK for
 100 µs, then releases CLK and DATA and goes idle. The C64, waiting in step 2 of [a byte](#a-byte) and then in step
-4, sees no CLK after its EOI answer for another 250 µs and records a read time-out: status bit 1.
+4, sees no CLK in the 10 looks after its EOI answer, as [the C64 listening](#the-c64-listening) says, and records
+a read time-out: status bit 1.
 
 ## The C64 Listening
 
 `ACPTR`, the KERNAL's "read a byte", is the listener's half of [a byte](#a-byte):
 
 1. Wait for CLK high (step 1), without limit.
-2. Release DATA. Count up to 250 µs for CLK to go low. If it does, go to 4.
-3. EOI: pull DATA for 60 µs, release it, set status bit 6, and count another 250 µs for CLK low. If it doesn't
-   come, set status bit 1, the read time-out, pull DATA and return 13 (`$0D`).
+2. Release DATA. Look for CLK low 10 times, 33 cycles apart, the first of them 14 cycles after the release, which
+   is 329 cycles from the first look to giving up. If it comes, go to 4.
+3. EOI: pull DATA 26 cycles later for 102 cycles, release it, set status bit 6, and look for CLK low 10 times
+   again, the first of them 22 cycles after the release. If it doesn't come, set status bit 1, the read time-out,
+   pull DATA 26 cycles later and return 13 (`$0D`).
 4. Read eight bits: for each, wait for CLK high, read DATA, wait for CLK low. A bit has 255 looks at the port for its
    two waits together. When a bit uses them up, the byte is lost: set status bits 1 and 6, leave DATA released and
    return 13.
@@ -156,6 +160,26 @@ gives its reasons. The test "RESTORE with the STOP key up while ACPTR reads a by
 time-out" in `tools/roms-dos-status.test.mjs` holds that `ACPTR` returns at each of the 480 places it takes the NMI
 at, with the byte or with the time-out, and "ACPTR gives a bit 255 looks at the port, then returns 13 with status
 bits 1 and 6 and DATA released" in `tools/roms-kernal-serial.test.mjs` holds the count.
+
+The wait of step 2 is the listener's EOI response time. The same table gives it, as Tye, 200 µs at least and 250 µs
+typically, with no maximum, and gives the response to a byte that is not the last, Tne, 200 µs at most, as
+[dos1541.md](dos1541.md#receiving-a-byte) says of the drive's own wait. So the 200 µs are the bus's: a talker that sends
+a byte that is not the last pulls CLK within them, and a listener that waited less would take that byte for the last.
+The KERNAL's figures are counts of the CPU's cycles, which the screen's stops only lengthen. Its 10 looks make 329
+cycles, about 334 µs on a PAL machine and 322 µs on an NTSC one, longer than the typical 250 µs: a talker that is a
+little slow with its CLK pull still sends a byte that is not the last. `ACPTR` pulls DATA 369 cycles after it released
+it, about 375 µs on a PAL machine and 361 µs on an NTSC one, and a talker of the last byte waits longer than that for
+the answer: a C64 2500 µs, as step 4 of [a byte](#a-byte) says, and the drive's ROM here until ATN goes low, as
+[dos1541.md](dos1541.md#sending-a-byte) says. `ACPTR` holds DATA 102 cycles, about 104 µs on a PAL machine and 100 µs on
+an NTSC one: the table gives that hold, as Tei, 60 µs at least, and its note 5 asks 80 µs at least of an external device
+that listens. After the answer the talker waits 40 µs and pulls CLK, and the 10 looks of step 3 give it 329 cycles
+again: with none, `ACPTR` pulls DATA for the read time-out 377 cycles after it released it. On the test machine, where
+an instruction sees the port as it stood when the instruction began, the last CLK pull the looks of step 2 see comes 321
+cycles after the release, about 314 µs on an NTSC machine, and one a cycle later makes the byte the last; a 6502 reads
+the port in the fourth cycle of an instruction, so on a C64 that figure is a few cycles higher. The test "the last byte:
+10 looks for CLK low in 329 cycles, then DATA pulled 26 cycles later and held 102" in
+`tools/roms-kernal-serial.test.mjs` holds the 14, the 329, the 26, the 102 and the 22 cycles, and "a talker that pulls
+CLK up to 321 cycles after ACPTR releases DATA sends a byte that is not the last" there holds the 321.
 
 ## Status
 
