@@ -155,6 +155,11 @@ iec_wait_ready
         nop
         sei
         jmp iec_wait_ready
+; Looks for CLK low 10 times, 33 cycles apart, the first look 14 cycles after DATA is released: 329 cycles from it
+; to iec_clk_low_none. Then the byte is the last: DATA is pulled 26 cycles later, 369 cycles after it was released,
+; and held 102 cycles, and 10 more looks follow, the first of them 22 cycles after the release. The bus gives the
+; listener's EOI response time 200 us at least and 250 us typically, with no maximum: the 329 cycles are this
+; ROM's own figure, and iec.md gives its reasons.
 iec_ready
         jsr iec_data_rel
         ldy #10
@@ -291,13 +296,15 @@ iec_send_end
         cli
         rts
 
-; Y iterations at most: carry clear when CLK went low.
+; Y looks at most, 33 cycles apart, which is Y times 33 less 1 cycles from the first look to iec_clk_low_none:
+; carry clear when CLK went low.
 iec_clk_low_wait
         jsr iec_bus_read
         and #$40
         beq iec_clk_low_seen
         dey
         bne iec_clk_low_wait
+iec_clk_low_none
         sec
         rts
 iec_clk_low_seen
