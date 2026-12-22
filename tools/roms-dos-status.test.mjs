@@ -177,6 +177,43 @@ for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
     }
   });
 
+  test(`${name}: RESTORE with the STOP key up while ACPTR reads a byte: the byte comes or a read time-out`, () => {
+    const c64 = make();
+    const { bus, cpu, ram } = c64.c64;
+    // jsr $FFA5; jmp $C003
+    ram.set([0x20, 0xa5, 0xff, 0x4c, 0x03, 0xc0], 0xc000);
+    // What the drive sends: the status after its reset, then, each time that has been read, the status 0.
+    const sends = `73,NCODE DOS V1 1541,00,00\r${'00, OK,00,00\r'.repeat(40)}`;
+    let taken = '';
+    let lost = 0;
+    // One byte, in a talk of its own, for each number of instructions between "ready for data" and the NMI.
+    for (let after = 0; after < 480; after += 1) {
+      c64.call(0xffb4, { a: 8 });
+      c64.call(0xff96, { a: 0x6f });
+      cpu.pc = 0xc000;
+      c64.runUntil(() => !bus.c64Data, 10000);
+      for (let i = 0; i < after; i += 1) c64.step();
+      c64.restoreKey();
+      const pressed = c64.c64.cycles;
+      c64.step();
+      while (cpu.pc !== 0xc003 && c64.c64.cycles - pressed < 12000) c64.step();
+      const at = `RESTORE ${after} instructions after ACPTR is ready for data`;
+      assert.ok(cpu.pc === 0xc003, `${at}: ACPTR does not return within 12000 cycles`);
+      const lines = [bus.c64Atn, bus.c64Clk, bus.c64Data, bus.driveClk, bus.driveData];
+      if (ram[0x90] & 0x02) {
+        lost += 1;
+        assert.deepEqual([cpu.a, ram[0x90]], [13, 0x42], `${at}: A and the status after the time-out`);
+        assert.deepEqual(lines, [false, false, false, false, false], `${at}: the bus after the time-out`);
+      } else {
+        taken += String.fromCharCode(cpu.a);
+        assert.equal(ram[0x90] & 0xbf, 0, `${at}: the status after the byte`);
+      }
+      c64.call(0xffab);
+    }
+    assert.ok(lost > 0 && taken.length > 0, `${lost} bytes ended in a read time-out and ${taken.length} came`);
+    assert.equal(taken, sends.slice(0, taken.length), 'the drive sends each byte once, and again one that was lost');
+  });
+
   test(`${name}: the LED blinks while the status is an error and goes off when it is read`, () => {
     const c64 = make();
     assert.deepEqual(program(c64, ['10 OPEN 15,8,15,"Q":CLOSE 15']), []);
