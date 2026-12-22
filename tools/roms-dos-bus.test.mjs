@@ -343,7 +343,8 @@ test('ATN low after the turnaround of a file, or after a byte of it: the drive s
       c.attention();
       c.talk(2);
       for (let index = 0; index < taken; index += 1) assert.equal(c.receive(), FILE[index], `byte ${index}`);
-      // The 40 cycles let the drive see the accept: ATN within 17 cycles of it makes the drive send the byte again.
+      // The 40 cycles let the drive see the accept: ATN less than 20 cycles after it can make the drive send the byte
+      // again, as the test of SEEN says.
       c.run(40);
       interrupted(c, cycles, () => c.run(PREPARES));
       served(c.until(() => c.atna()), `after ${taken} bytes of the file`, cycles);
@@ -352,6 +353,82 @@ test('ATN low after the turnaround of a file, or after a byte of it: the drive s
       c.talk(2);
       assert.equal(c.receive(), FILE[taken], `byte ${taken}, ATN ${cycles} cycles after ${taken} bytes`);
     }
+  }
+});
+
+// The cycles from the controller's pull of DATA to accept a byte the drive sends to its pull of ATN, from which on the
+// byte counts as taken: the drive looks at the port every 21 cycles, so it has seen the accept by then.
+const SEEN = 20;
+
+// A drive that talks on `channel` as `start` leaves it. The controller takes the first byte, pulls DATA to accept it
+// `phase` cycles after the drive's last CLK pull of the byte, and `gap` cycles later pulls ATN with CLK, releasing
+// DATA with them when `release` is true. After 1000 cycles it asks the drive to talk again: the byte it took, and the
+// byte the drive then sends.
+function afterAccept(start, channel, phase, gap, release) {
+  const c = start();
+  c.ready();
+  const taken = c.take();
+  c.run(phase);
+  c.bus.c64Data = true;
+  c.run(gap);
+  c.bus.c64Clk = true;
+  c.bus.c64Atn = true;
+  if (release) c.bus.c64Data = false;
+  c.run(LIMIT);
+  c.attention();
+  c.talk(channel);
+  c.ready();
+  return { taken, sent: c.take() };
+}
+
+// A drive that talks on channel 15, and one that talks on channel 2 with the file TWO open.
+const talksStatus = () => {
+  const c = controller();
+  c.attention();
+  c.talk(15);
+  return c;
+};
+const talksFile = () => {
+  const c = controller(DISK);
+  c.open('TWO');
+  c.attention();
+  c.talk(2);
+  return c;
+};
+
+test('ATN low 20 cycles or more after the controller accepts a byte the drive sends: the byte counts as taken', () => {
+  for (let phase = 0; phase <= 48; phase += 1) {
+    for (let gap = SEEN; gap <= 60; gap += 1) {
+      for (const release of [false, true]) {
+        const { taken, sent } = afterAccept(talksStatus, 15, phase, gap, release);
+        const at = `ATN ${gap} cycles after the accept, ${phase} cycles after the CLK pull`;
+        assert.notEqual(sent, taken, `status: ${at}, DATA ${release ? 'released' : 'held'}: the byte goes out again`);
+      }
+    }
+  }
+  for (const phase of [0, 17, 20, 34]) {
+    for (const gap of [SEEN, 31, 60]) {
+      const { taken, sent } = afterAccept(talksFile, 2, phase, gap, true);
+      const at = `ATN ${gap} cycles after the accept, ${phase} cycles after the CLK pull`;
+      assert.equal(taken, FILE[0], `file: the first byte, ${at}`);
+      assert.equal(sent, FILE[1], `file: ${at}: the byte goes out again`);
+    }
+  }
+});
+
+test('ATN low after the last bit of a byte nobody takes: the drive sends the byte again', () => {
+  for (let phase = 0; phase <= 60; phase += 1) {
+    const c = talksStatus();
+    c.ready();
+    const taken = c.take();
+    c.run(phase);
+    c.bus.c64Clk = true;
+    c.bus.c64Atn = true;
+    c.run(LIMIT);
+    c.attention();
+    c.talk(15);
+    c.ready();
+    assert.equal(c.take(), taken, `ATN ${phase} cycles after the last bit, no accept: the byte is lost`);
   }
 });
 

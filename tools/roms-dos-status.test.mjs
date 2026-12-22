@@ -109,6 +109,35 @@ for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
     assert.deepEqual(rows, ['00, OK,00,00', ' 64']);
   });
 
+  test(`${name}: UNTLK, UNLSN, TALK and LISTEN pull ATN 60 cycles or more after ACPTR accepts a byte`, () => {
+    const routines = [['UNTLK', 0xffab, 0], ['UNLSN', 0xffae, 0], ['TALK', 0xffb4, 8], ['LISTEN', 0xffb1, 8]];
+    for (const [routine, address, device] of routines) {
+      const c64 = make();
+      const cpu = c64.c64;
+      const { bus } = cpu;
+      c64.call(0xffb4, { a: 8 });
+      c64.call(0xff96, { a: 0x6f });
+      let accepted = 0;
+      let pulled = 0;
+      let data = bus.c64Data;
+      let atn = bus.c64Atn;
+      const step = cpu.step.bind(cpu);
+      cpu.step = () => {
+        const added = step();
+        if (bus.c64Data && !data) accepted = cpu.cycles;
+        if (bus.c64Atn && !atn) pulled = cpu.cycles;
+        data = bus.c64Data;
+        atn = bus.c64Atn;
+        return added;
+      };
+      assert.equal(c64.call(0xffa5).a, 0x37, `${routine}: ACPTR takes the first byte of the status`);
+      const pulledData = accepted;
+      pulled = 0;
+      c64.call(address, { a: device });
+      assert.ok(pulled - pulledData >= 60, `${routine} pulls ATN ${pulled - pulledData} cycles after ACPTR pulls DATA`);
+    }
+  });
+
   test(`${name}: the LED blinks while the status is an error and goes off when it is read`, () => {
     const c64 = make();
     assert.deepEqual(program(c64, ['10 OPEN 15,8,15,"Q":CLOSE 15']), []);
