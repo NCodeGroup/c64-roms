@@ -1,6 +1,6 @@
 # 1016. ACPTR counts 255 looks at each bit and ends a lost byte in a read time-out
 
-- **Status:** Accepted
+- **Status:** Accepted (amended by 1017)
 - **Date:** 2026-12-22
 - **Deciders:** The maintainers
 - **Amends:** 1004, 1015
