@@ -159,6 +159,9 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
   runs only when `needsTass()` or `needsRoms()` returns `false`, so `node --test tools/*.test.mjs` passes where
   `findTass()` finds no 64tass, skipping each such test with the reason unless the ROMs a `romTest` reads are in
   `artifacts/roms/`, while CI, which installs 64tass and sets `CI` to `true`, runs every test.
+- **Timings.** `node tools/timings.mjs` measures the ROMs on the test machine and prints each timing beside its published
+  figure and the verdict. [timings.md](own-roms/timings.md) gives each figure's source, and `tools/timings.test.mjs`
+  holds the clock and the cursor's blink to theirs.
 - **A real emulator.** Nothing in this repository runs one, so `./build/test.ps1` needs no browser. A person tries
   the built ROMs in vc64web before a change to them lands, as [README.md](../../README.md) says, and a project
   that ships the ROMs plays its own programs on them in its own tests.
@@ -250,7 +253,8 @@ before it too.
    [ADR-1007](../decisions/1007-counted-timings-match-exactly-and-timed-ones-within-a-tenth.md):
    a counted figure exactly and a timed one within 10%. The ROMs keep their fast start and their own `LOAD` speed, held
    within 25% of the published times, and the interrupt's length is reported without a target
-   ([ADR-1008](../decisions/1008-the-roms-keep-their-fast-start-and-their-own-load-speed.md)). The epic is
+   ([ADR-1008](../decisions/1008-the-roms-keep-their-fast-start-and-their-own-load-speed.md)).
+   [timings.md](own-roms/timings.md) lists each figure, what the ROMs measure and the verdict. The epic is
    [#14](https://github.com/NCodeGroup/c64-roms/issues/14), filed beside the work of the phases before it.
 6. **Comparison.** A tool that a person who owns Commodore's ROMs runs on their own machine, which plays the same
    programs on both sets and reports each difference. No Commodore ROM enters the repository for it.
@@ -263,7 +267,8 @@ before it too.
 - The MEGA65 project's Open ROMs: <https://github.com/MEGA65/open-roms>, LGPL-3.0.
 - vc64web: <https://github.com/vc64web/virtualc64web>, GPL-3.0.
 - The annexes: [basic.md](own-roms/basic.md), [kernal.md](own-roms/kernal.md), [iec.md](own-roms/iec.md),
-  [dos1541.md](own-roms/dos1541.md), [chargen.md](own-roms/chargen.md), [simulator.md](own-roms/simulator.md).
+  [dos1541.md](own-roms/dos1541.md), [chargen.md](own-roms/chargen.md), [simulator.md](own-roms/simulator.md),
+  [timings.md](own-roms/timings.md).
 - The [1541 disk format](http://unusedino.de/ec64/technical/formats/d64.html) and the
   [64tass manual](https://tass64.sourceforge.net/).
 - The published manuals plans cite for what the KERNAL, the serial bus and the 1541's DOS do, by title, year and

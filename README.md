@@ -74,6 +74,7 @@ Run from the repository root in PowerShell 7.6 or later:
 |---|---|
 | Build | `./build/build.ps1` |
 | Test | `./build/test.ps1` |
+| Print the ROMs' timings beside the published ones | `node tools/timings.mjs` |
 
 The build writes the ROMs to `artifacts/roms/` and a release's files to `artifacts/release/`. The tests run the
 built ROMs on a test machine in Node.js, `tools/c64sim/`, so build first.
