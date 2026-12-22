@@ -4,7 +4,8 @@
 // The 1541's group code and a disk's tracks as the head reads them (docs/designs/own-roms/simulator.md, section
 // "Drive"): `encodeGcr` and `decodeGcr` turn 4 bytes into 5 and back, and `diskFromD64` gives each of a .d64's 35
 // tracks as a ring of group-coded bytes with its sync runs, header blocks and data blocks. `blankDisk` gives an
-// unformatted disk, `sectorsOfRing` the sectors a ring holds, and `d64FromDisk` a disk's .d64.
+// unformatted disk, `sectorsOfRing` the sectors a ring holds, and `d64FromDisk` a disk's .d64. `bitRateOf` and
+// `byteTime` give a track's bit rate and the time a byte takes on it.
 
 import { IMAGE_SIZE, sectorsOnTrack } from '../d64-write.mjs';
 
@@ -21,9 +22,27 @@ const GAP_AFTER_HEADER = 9;
 const GAP_AFTER_DATA = 9;
 const HEADER_LENGTH = 10;
 const BLOCK_LENGTH = 325;
+// The first byte of a header block and of a data block.
+const HEADER_MARK = 0x08;
+const DATA_MARK = 0x07;
+// The cycles a turn of the disk takes (ADR-1019).
+const TURN = 200000;
 
 /** What a cell of a ring holds that holds no byte: on an unformatted track, and where the head wrote part of a cell. */
 export const NO_BYTE = 0x00;
+
+/** The bit rate of a track (1 to 35, and 36 or more past the last one), which the ROM must select to read it. */
+export function bitRateOf(track) {
+  if (track <= 17) return 3;
+  if (track <= 24) return 2;
+  if (track <= 30) return 1;
+  return 0;
+}
+
+/** The cycles one byte takes to pass the head on a track: 26, 28, 30 and 32 at the bit rates 3, 2, 1 and 0. */
+export function byteTime(track) {
+  return 32 - 2 * bitRateOf(track);
+}
 
 /** Turns each 4 bytes into 5: every nybble, high first, becomes five bits, packed high bit first. */
 export function encodeGcr(bytes) {
@@ -88,9 +107,9 @@ export function diskFromD64(bytes) {
     for (let sector = 0; sector < sectorsOnTrack(track); sector += 1) {
       const at = (first + sector) * SECTOR_SIZE;
       const data = bytes.subarray(at, at + SECTOR_SIZE);
-      const header = Uint8Array.of(0x08, sector ^ track ^ id2 ^ id1, sector, track, id2, id1, 0x0f, 0x0f);
+      const header = Uint8Array.of(HEADER_MARK, sector ^ track ^ id2 ^ id1, sector, track, id2, id1, 0x0f, 0x0f);
       const block = new Uint8Array(4 + SECTOR_SIZE);
-      block[0] = 0x07;
+      block[0] = DATA_MARK;
       block.set(data, 1);
       block[257] = data.reduce((sum, byte) => sum ^ byte, 0);
       parts.push(
@@ -108,12 +127,9 @@ export function diskFromD64(bytes) {
   });
 }
 
-// The bytes of a track of a disk that turns once in 200,000 cycles, at 26, 28, 30 and 32 cycles a byte (ADR-1019).
+// The whole bytes that pass the head in a turn of a track.
 function trackLength(track) {
-  if (track <= 17) return 7692;
-  if (track <= 24) return 7142;
-  if (track <= 30) return 6666;
-  return 6250;
+  return Math.floor(TURN / byteTime(track));
 }
 
 /** An unformatted disk: 35 rings that hold no byte, index 0 for track 1. */
@@ -147,12 +163,12 @@ export function sectorsOfRing(ring) {
   const sectors = [];
   starts.forEach((start, index) => {
     const header = decoded(take(start, HEADER_LENGTH));
-    if (!header || header[0] !== 0x08) return;
+    if (!header || header[0] !== HEADER_MARK) return;
     const [, checksum, sector, track, id2, id1] = header;
     const found = { track, sector, id1, id2, data: null, error: null };
     const block = decoded(take(starts[(index + 1) % starts.length], BLOCK_LENGTH));
     if (checksum !== (sector ^ track ^ id2 ^ id1)) found.error = 'header checksum';
-    else if (!block || block[0] !== 0x07) found.error = 'no data block';
+    else if (!block || block[0] !== DATA_MARK) found.error = 'no data block';
     else if (block[257] !== block.subarray(1, 257).reduce((sum, byte) => sum ^ byte, 0)) found.error = 'data checksum';
     else found.data = block.slice(1, 257);
     sectors.push(found);

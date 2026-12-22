@@ -7,7 +7,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sectorsOnTrack } from './d64-write.mjs';
-import { blankDisk, d64FromDisk, decodeGcr, diskFromD64, encodeGcr, NO_BYTE, sectorsOfRing } from './c64sim/gcr.mjs';
+import {
+  bitRateOf, blankDisk, byteTime, d64FromDisk, decodeGcr, diskFromD64, encodeGcr, NO_BYTE, sectorsOfRing,
+} from './c64sim/gcr.mjs';
 import { sampleDisk } from './c64sim/sample-disk.mjs';
 import { Via6522 } from './c64sim/via6522.mjs';
 
@@ -56,6 +58,12 @@ test('every sector of the sample disk is in its track\'s ring as a header block 
   }
   assert.equal(disk[0].length / 363, 21);
   assert.equal(disk[34].length / 363, 17);
+});
+
+test('a track has the bit rate and the byte time of its zone, past track 35 those of the last', () => {
+  const tracks = [1, 17, 18, 24, 25, 30, 31, 35, 36, 42];
+  assert.deepEqual(tracks.map(bitRateOf), [3, 3, 2, 2, 1, 1, 0, 0, 0, 0]);
+  assert.deepEqual(tracks.map(byteTime), [26, 26, 28, 28, 30, 30, 32, 32, 32, 32]);
 });
 
 test('a blank disk is 35 tracks that hold no byte, as long as a turn of 200,000 cycles', () => {

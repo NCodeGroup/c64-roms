@@ -14,7 +14,7 @@ touches anything else.
 | `tools/c64sim/cpu6502.mjs` | `Cpu6502` | The NMOS 6502: every documented opcode, decimal mode, IRQ, NMI and the SO pin |
 | `tools/c64sim/via6522.mjs` | `Via6522` | The drive's two VIAs: ports, timer 1, the interrupt flags, CA1, and CA2 and CB2 as the PCR holds them |
 | `tools/c64sim/cia6526.mjs` | `Cia6526` | The C64's two CIAs: ports, timers A and B, the interrupt register |
-| `tools/c64sim/gcr.mjs` | `encodeGcr`, `decodeGcr`, `diskFromD64`, `blankDisk`, `sectorsOfRing`, `d64FromDisk`, `NO_BYTE` | The 1541's group code, a disk's tracks as the head reads and writes them, and the sectors and the image they decode to |
+| `tools/c64sim/gcr.mjs` | `encodeGcr`, `decodeGcr`, `diskFromD64`, `blankDisk`, `sectorsOfRing`, `d64FromDisk`, `NO_BYTE`, `bitRateOf`, `byteTime` | The 1541's group code, a disk's tracks as the head reads and writes them, their bit rates and byte times, and the sectors and the image they decode to |
 | `tools/c64sim/drive1541.mjs` | `Drive1541` | The drive: its CPU, RAM, ROM, VIAs, motor, head and disk |
 | `tools/c64sim/c64.mjs` | `C64` | The computer: its CPU, memory map, VIC-II and SID registers, CIAs, keyboard and bus |
 | `tools/c64sim/machine.mjs` | `Machine`, `loadRoms` | A C64 with or without a drive, stepped together, with the helpers the tests use |
