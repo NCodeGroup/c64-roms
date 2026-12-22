@@ -151,8 +151,8 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
 
 ### Verification
 
-- **The test machine.** [`tools/c64sim/`](own-roms/simulator.md) is a C64 and a 1541 in Node.js, with tests of its
-  own on code and small ROMs the tests write.
+- **The test machine.** [`tools/c64sim/`](own-roms/simulator.md) is a C64, a 1541, a tape deck and an RS-232 peer in
+  Node.js, with tests of its own on code and small ROMs the tests write.
 - **ROM tests.** `tools/roms-*.test.mjs` run the ROMs on it: the KERNAL's routines by call, BASIC by typing programs and
   reading the screen, and the drive by loading from a sample disk the tests build, on a PAL and an NTSC machine, and the
   drive's side of the serial bus on the drive alone, with the test as the controller that pulls the lines.
