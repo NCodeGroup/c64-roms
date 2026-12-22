@@ -5,10 +5,11 @@
 // registers, timers A and B counting system cycles, the interrupt register and the time-of-day registers as plain
 // storage. The machine around it says what is wired to the pins: `externalA()` and `externalB()` return a byte whose
 // 0 bits are pins something outside pulls low, and `onPorts()` is called after a port or a direction register is
-// written.
+// written. It calls `flag()` for each falling edge on the FLAG pin.
 
 const FLAG_TIMER_A = 0x01;
 const FLAG_TIMER_B = 0x02;
+const FLAG_PIN = 0x10;
 
 export class Cia6526 {
   constructor({ externalA = () => 0xff, externalB = () => 0xff, onPorts = () => {} } = {}) {
@@ -37,6 +38,11 @@ export class Cia6526 {
   /** True while an enabled source has flagged: the interrupt line. */
   get irq() {
     return (this.flags & this.mask & 0x1f) !== 0;
+  }
+
+  /** A falling edge on the FLAG pin: flags bit 4, whether the mask enables it or not. */
+  flag() {
+    this.flags |= FLAG_PIN;
   }
 
   // A port's pins: an output drives its bit, an input reads 1, and either reads 0 where something outside pulls.
