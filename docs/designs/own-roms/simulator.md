@@ -212,6 +212,22 @@ image or absent.
   `tools/fixtures/`, tokenized by `tools/basic-tokenize.mjs` and written by `tools/d64-write.mjs` as `MENU`,
   `SAMPLE` and `SAMPLE BASIC` on a disk named `SAMPLE DISK`.
 
+### Timing a Long Program
+
+To time a program that runs for seconds of the C64's time or longer, such as a published benchmark, start it and wait
+with `runUntil` on a test that only reads a byte or two of `c64.ram`. `runListing(machine, listing)` in
+`tools/basic-benchmarks.mjs` does so for a BASIC listing: it loads the listing, types `RUN`, waits until `$CC` is not 0
+and then until it is 0 again, as it is while the editor waits for a key at `READY.`, and returns the `cycles` that took
+and the `rows` the program printed.
+
+`runUntil` calls its test after every C64 instruction, so a test that builds the screen's text each time makes the run
+slow. `waitForText` builds it every time. `direct` and `program`, in `tools/c64sim/rig.mjs`, build it every time while
+the cursor is in column 0 of the third row or lower, where a program that has printed a whole line leaves it. In one
+run on 2026-12-22, benchmark 2 of *Personal Computer World*, which prints a line before its loop, took 44 seconds
+through `direct` and 0.2 through `runListing`, for the same 9.6 seconds of the C64's time. `direct` also throws after
+20,000,000 cycles and `program` after 50,000,000, about 20 and 50 seconds of the C64's time, unless the call passes a
+higher limit.
+
 ## What Checks the Rig Itself
 
 The rig is checked by tests of its own, on code and small ROMs the tests write:
