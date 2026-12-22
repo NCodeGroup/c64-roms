@@ -282,11 +282,13 @@ These addresses appear in the sources or the records and no story places them. E
   would pin a routine in place.
 - **261 locations ADR-1010 counts as a map's alone.** The count holds 15 of the 21 further addresses, which programs
   use and which have their rows above, as do a few others for another reason. `$A7E7`, `$AE8D`, `$B3A2`, `$B7A1`,
-  `$BC44` and `$AABC` are counted among the 261 though neither map lists them. No record takes the rest. Leemon says
-  that direct jumps into the ROM may fail with later KERNALs, which is why Commodore provides the jump table, and
-  Butterfield's appendix says to stay with it.
-- **44 tables and texts that only a map lists.** The same reason. The count holds `$A09E`, `$E2EA` and `$EBC2`, three of
-  the 21 further addresses, which have their rows above.
+  `$BC44` and `$AABC` are counted among the 261 though neither map lists them. ADR-1010 gives the rest no place of
+  their own; `$F6BC` and `$FEBC` among them stay, as anchors that kernal.md holds. Leemon says that direct jumps into
+  the ROM may fail with later KERNALs, which is why Commodore provides the jump table, and Butterfield's appendix
+  says to stay with it.
+- **44 tables and texts ADR-1010 counts as a map's alone.** The count holds `$A09E`, `$E2EA` and `$EBC2`, three of
+  the 21 further addresses, which have their rows above. ADR-1010 gives the rest no place of their own; `$FF80` among
+  them stays, as an anchor that kernal.md holds.
 - **Two addresses for one routine.** `$B79B` and `$B79E` are both among the 87: the first is where the `jsr CHRGET`
   before `GETBYT` stands and the second is `GETBYT` (ADR-1011). For `$AEFD` and `$AEFF`, and `$BBD4` and `$BBC7`, the
   programs use the first of each, which is among the 87, and the maps' address has a row above.
