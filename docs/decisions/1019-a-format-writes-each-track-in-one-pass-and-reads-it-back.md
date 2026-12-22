@@ -94,8 +94,8 @@ and the command's form, are for [issue #132](https://github.com/NCodeGroup/c64-r
 - The lengths 5, 9 and 9 are counted figures in the sense of
   [ADR-1007](1007-counted-timings-match-exactly-and-timed-ones-within-a-tenth.md), and the cycles are the drive's own,
   which the test machine runs at the C64's clock (ADR-1009).
-- The test machine's writing ([issue #81](https://github.com/NCodeGroup/c64-roms/issues/81)) takes a write that is
-  longer than the track and goes on over its start. A disk it builds from an image has tracks of 7623, 6897, 6534 and
+- The test machine's writing ([issue #81](https://github.com/NCodeGroup/c64-roms/issues/81)) is to take a write that
+  is longer than the track and go on over its start. A disk it builds from an image has tracks of 7623, 6897, 6534 and
   6171 bytes, the shortest a format here fits.
 
 ## References
