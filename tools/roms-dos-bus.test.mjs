@@ -198,9 +198,12 @@ function controller(disk = null) {
     drive.watchBus();
   };
 
+  // Whether the drive's next instruction is the one at `name`, a label of the DOS.
+  const at = (name) => drive.cpu.pc === dosLabel(name);
+
   return {
     bus, after, run, until, attention, begin, bits, listen, talk, ready, take, receive, status, atna, setStatus, open,
-    pulse,
+    pulse, at,
   };
 }
 
@@ -429,6 +432,49 @@ test('ATN low after the last bit of a byte nobody takes: the drive sends the byt
     c.talk(15);
     c.ready();
     assert.equal(c.take(), taken, `ATN ${phase} cycles after the last bit, no accept: the byte is lost`);
+  }
+});
+
+// The cycles iec.md's step 6 gives a listener to accept a byte, from the talker's CLK pull after the last bit on; the
+// cycles from that pull to the drive's first look at the port for the accept; and the cycles its 67 looks take, 21
+// cycles apart, from the first to giving up, as "Sending a byte" in dos1541.md says. A 1541's cycle is 1 µs.
+const ACCEPTS = 1000;
+const LOOKS = 6;
+const WAITS = 1406;
+
+// A drive that talks, as `start` leaves it: the channel, the name a message gives it, the first two bytes it sends,
+// and the first two characters of its status while neither is taken.
+const TALKS = [
+  { start: talksStatus, channel: 15, name: 'status', bytes: [0x37, 0x33], status: '73' },
+  { start: talksFile, channel: 2, name: 'file', bytes: [FILE[0], FILE[1]], status: '00' },
+];
+
+test('a byte nobody takes: the drive waits 1406 cycles for the accept, lets go of the bus and sends it again', () => {
+  for (const { start, channel, name, bytes, status } of TALKS) {
+    const c = start();
+    c.ready();
+    assert.equal(c.take(), bytes[0], `${name}: the first byte`);
+    assert.equal(c.until(() => c.at('bus_tx_taken')), LOOKS, `${name}: cycles from the CLK pull to the first look`);
+    assert.equal(c.until(() => c.at('bus_tx_fail'), 2 * LIMIT), WAITS, `${name}: cycles of the wait for the accept`);
+    assert.notEqual(c.until(() => c.at('main'), LEAVES), null, `${name}: the drive is back in its main loop`);
+    assert.equal(c.bus.driveClk || c.bus.driveData || c.atna(), false, `${name}: the drive lets go of the bus`);
+    c.attention();
+    c.talk(channel);
+    c.ready();
+    assert.equal(c.take(), bytes[0], `${name}: the byte nobody took is lost`);
+    c.attention();
+    assert.equal(c.status(), status, `${name}: the status after the byte nobody took`);
+  }
+});
+
+test('the controller accepts a byte 1000 cycles after its last bit: the byte counts as taken', () => {
+  for (const { start, name, bytes } of TALKS) {
+    const c = start();
+    c.ready();
+    const taken = c.take();
+    c.run(ACCEPTS);
+    c.bus.c64Data = true;
+    assert.deepEqual([taken, c.receive()], bytes, `${name}: accepted ${ACCEPTS} cycles after the last bit`);
   }
 });
 
