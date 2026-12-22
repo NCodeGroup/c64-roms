@@ -24,16 +24,18 @@
     pointers. CLOSE discards the buffered data, stops sending and receiving, and sets RTS and the sent data high.
   - GET# returns a null when the buffer is empty. The receive buffer holds 255 characters, and further characters are
     lost. The send buffer holds 255, and CHROUT waits until there is room or RUN/STOP with RESTORE warm-starts.
-  - The status RSSTAT, `$0297`, has bit 0 for a parity error, 1 framing, 2 receiver overrun, 3 receiver buffer empty,
-    4 CTS missing, 6 DSR missing and 7 break. A read of `ST` or READST clears it, and only when the RS-232 channel was
-    the last I/O used.
+  - The status RSSTAT, `$0297`, has bit 0 for a parity error, 1 framing, 2 receiver buffer overrun, 3 receiver buffer
+    empty, 4 CTS missing, 6 DSR missing and 7 break. A read of `ST` or READST clears it, and only when the RS-232
+    channel was the last I/O used.
   - The KERNAL's RS-232 code runs from CIA 2's NMIs, and "during cassette or serial bus activities, data can NOT be
     received from RS-232 devices": the KERNAL holds the NMIs off there (page 349).
   - A line feed follows each carriage return when the logical file number is above 127.
   - A CIA's interrupt sets its flag in the data register whether its mask enables it or not, and only an enabled one
     sets bit 7 of that register (appendix M, page 433).
 - BASIC's `OPEN` runs no `CLR` here, BASIC's `CLR` closes every open file (`CLEARC` in `roms/basic/basic.asm`), and
-  BASIC reads the top of memory only at its cold start (`roms/kernal/basic_init.asm`).
+  BASIC reads the top of memory only at its cold start (`roms/kernal/basic_init.asm`). `CLR` closes them with
+  `CLALL`, which drops the file table without calling `CLOSE` (`roms/kernal/channel.asm`). `POKE 55` and `56` move
+  BASIC's top of memory, `MEMSIZ`, and leave the KERNAL's `MEMTOP` alone.
 - The PRG leaves open which timer does which job, where a bit is sampled, what half duplex does, the order in which
   the X-line handshake tests its lines, and which error `LOAD` and `SAVE` give for device 2. It names the same pin
   FLAG1 on page 333 and FLAG2 on pages 355 and 360.
@@ -84,17 +86,21 @@ with a three-line handshake and full duplex.
      `nmi_default` at `$FE47`, so RESTORE and RUN/STOP with RESTORE keep working while the channel is open.
    - CLOSE puts `$FE47` back in `$0318`, masks CIA 2's interrupts, sets RTS and Sout high and zeroes `ENABL`.
 4. **Buffers.** OPEN lowers the top of memory by 512 bytes, points `RIBUF` (`$F7`/`$F8`) and `ROBUF` (`$F9`/`$FA`) at
-   the two pages and makes no check for room. CLOSE zeroes `$F8` and `$FA`, discards the contents and raises the top
-   of memory again. A second OPEN resets the pointers
-   and loses what was buffered. `CHKIN`, `CHKOUT`, `CHRIN`, `GETIN` and `CHROUT` on device 2 use the buffers: `CHRIN`
-   and `GETIN` return a null and set bit 3 when the buffer is empty; `CHROUT` waits for room as the PRG says, with
-   the interrupts on, so that RUN/STOP with RESTORE ends the wait. When the logical file number is above 127 a line feed
-   follows each carriage return.
-   For the automatic `CLR` the PRG describes, BASIC's `OPEN` in `basic_io.asm` acts after an open on device 2: it takes
-   the lowered top of memory from `MEMTOP` (`$FF99`) into `MEMSIZ`, then empties the variables, arrays and strings and
-   closes no file, which BASIC's own `CLR` would. After a `CLOSE` of device 2 it takes `MEMSIZ` from `MEMTOP` again.
+   the two pages and makes no check for room. It does that only while `$F8` is 0. CLOSE zeroes `$F8` and `$FA`, discards
+   the contents and raises the top of memory again. A second OPEN keeps the two pages, empties them and loses what was
+   buffered, which is the project's reading of the reset the PRG gives the buffer pointers. So an OPEN after BASIC's
+   `CLR` or `RUN`, which drop the file table and leave the pages in place, takes no more memory. `CHKIN`, `CHKOUT`,
+   `CHRIN`, `GETIN` and `CHROUT` on device 2 use the buffers: `CHRIN` and `GETIN` return a null and set bit 3 when the
+   buffer is empty; `CHROUT` waits for room as the PRG says, with the interrupts on, so that RUN/STOP with RESTORE ends
+   the wait. When the logical file number is above 127 a line feed follows each carriage return.
+   For the automatic `CLR` the PRG describes, BASIC's `OPEN` in `basic_io.asm` acts after an open on device 2. When
+   `MEMTOP` (`$FF99`) is below `MEMSIZ`, it takes `MEMTOP` into `MEMSIZ`. Then, in either case, it clears what BASIC's
+   `CLR` clears and closes no file. BASIC's `CLOSE` reads `MEMTOP` before and after the KERNAL's `CLOSE`, and when it
+   rose while `MEMSIZ` held the value before, it takes the value after into `MEMSIZ`. A top of memory that a program
+   lowered by more than 512 bytes with `POKE 55` and `56` therefore stays. The two pages come from `MEMTOP` either way,
+   so a program that reserves memory that way leaves the 512 bytes under `MEMTOP` free, or loses what it keeps there.
    This comes out of fragment B's spare bytes in
-   [ADR-1004](1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md), about 30 of them (an
+   [ADR-1004](1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md), about 60 of them (an
    estimate).
 5. **Status.** `RSSTAT` has the bits the Context lists. A receiver that sees a zero stop bit sets bit 1, framing, and
    when the data are all zero it sets bit 7, break: that is the project's reading, as the PRG does not describe the
@@ -125,7 +131,8 @@ with a three-line handshake and full duplex.
 ## Consequences
 
 - RS-232 receives nothing during a tape transfer or a serial bus call, and a character in flight is lost.
-- A user rate above what the handler sustains overruns the receiver, and RSSTAT bit 2 says so.
+- A user rate above what the handler sustains loses or garbles received bits, and no status bit is certain to say so:
+  RSSTAT bit 2 reports a full receive buffer.
 - RESTORE and RUN/STOP with RESTORE keep working with a channel open, because `rs_nmi` passes an NMI that leaves bit
   7 of `$DD0D` clear to `nmi_default`.
 - The tests need #82's peer on the user port, timers that count cycles and FLAG1 on CIA 2, and RESTORE wired apart
