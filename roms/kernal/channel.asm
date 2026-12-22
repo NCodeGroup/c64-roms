@@ -1,6 +1,200 @@
 ; Copyright © NCode Group
 ; SPDX-License-Identifier: MIT
-; The channels: docs/designs/own-roms/kernal.md, section "Channels".
+; The channels: docs/designs/own-roms/kernal.md, section "Channels". Each routine a vector leads to stands at its
+; published default, clrchn behind a jmp there, and the other routines fill the room between them.
+
+; The keyboard buffer's first character for device 0, otherwise as chrin.
+#anchor $f13e
+getin
+        lda $99
+        bne getin_other
+        jsr key_get
+        clc
+        rts
+getin_other
+        jmp chrin
+
+; One character from the input device; X and Y are kept.
+#anchor $f157
+chrin
+        txa
+        pha
+        tya
+        pha
+        lda $99
+        beq chrin_keyboard
+        cmp #3
+        beq chrin_screen
+        lda $90
+        beq chrin_bus
+        lda #$0d
+        bne chrin_done
+chrin_bus
+        jsr acptr
+        jmp chrin_done
+chrin_keyboard
+        jsr line_input
+        jmp chrin_done
+chrin_screen
+        jsr screen_input
+chrin_done
+        sta $ac
+        pla
+        tay
+        pla
+        tax
+        lda $ac
+        clc
+        rts
+
+; Back to the keyboard and the screen, after telling the serial bus's devices to stop.
+clrchn
+        lda $9a
+        cmp #4
+        bcc clrchn_input
+        jsr unlsn
+clrchn_input
+        lda $99
+        cmp #4
+        bcc clrchn_end
+        jsr untlk
+clrchn_end
+        lda #3
+        sta $9a
+        lda #0
+        sta $99
+        clc
+        rts
+
+; The character in A to the output device; A, X and Y are kept.
+#anchor $f1ca
+chrout
+        pha
+        lda $9a
+        cmp #3
+        bne chrout_bus
+        pla
+        jmp print_screen
+chrout_bus
+        txa
+        pha
+        tya
+        pha
+        tsx
+        lda $0103,x
+        jsr ciout
+        pla
+        tay
+        pla
+        tax
+        pla
+        clc
+        rts
+
+; X the logical number: the keyboard and the screen become the input device, a serial device is told to talk.
+#anchor $f20e
+chkin
+        txa
+        jsr find_file
+        bcs chk_not_open
+        lda $0263,x
+        beq chkin_local
+        cmp #3
+        beq chkin_local
+        pha
+        lda $026d,x
+        pha
+        lda $0263,x
+        jsr talk
+        pla
+        jsr tksa
+        lda $90
+        bmi chk_absent_pop
+        pla
+        sta $99
+        clc
+        rts
+chkin_local
+        sta $99
+        clc
+        rts
+
+; What chkin and chkout end in when no device answers, and for a number that isn't open.
+chk_absent_pop
+        pla
+        lda #5
+        jmp io_error
+chk_not_open
+        lda #3
+        jmp io_error
+
+; X the logical number: the screen becomes the output device, a serial device is told to listen, the keyboard is an
+; error.
+#anchor $f250
+chkout
+        txa
+        jsr find_file
+        bcs chk_not_open
+        lda $0263,x
+        beq chkout_keyboard
+        cmp #3
+        beq chkout_screen
+        pha
+        lda $026d,x
+        pha
+        lda $0263,x
+        jsr listen
+        pla
+        jsr second
+        lda $90
+        bmi chk_absent_pop
+        pla
+        sta $9a
+        clc
+        rts
+chkout_screen
+        sta $9a
+        clc
+        rts
+chkout_keyboard
+        lda #7
+        jmp io_error
+
+; A the logical number: a number that isn't open is no error. The last file moves into the closed one's place.
+#anchor $f291
+close
+        jsr find_file
+        bcs close_missing
+        lda $0263,x
+        cmp #4
+        bcc close_remove
+        txa
+        pha
+        lda $0263,x
+        jsr listen
+        pla
+        pha
+        tax
+        lda $026d,x
+        and #$0f
+        ora #$e0
+        jsr second
+        jsr unlsn
+        pla
+        tax
+close_remove
+        ldy $98
+        dey
+        lda $0259,y
+        sta $0259,x
+        lda $0263,y
+        sta $0263,x
+        lda $026d,y
+        sta $026d,x
+        dec $98
+close_missing
+        clc
+        rts
 
 ; Looks for the logical number in A among the open files: carry clear and X the file's place, or carry set.
 find_file
@@ -47,7 +241,19 @@ io_error_words
         .text "I/O ERROR #"
 io_error_words_end
 
+; Closes every file, telling no device, then goes on into clrchn_entry.
+#anchor $f32f
+clall
+        lda #0
+        sta $98
+
+; The published default of ($0322): 23 bytes lie from here to open, and clrchn takes 28.
+#anchor $f333
+clrchn_entry
+        jmp clrchn
+
 ; The logical file, device and secondary address in $B8, $BA and $B9, with the file name in $B7 and $BB/$BC.
+#anchor $f34a
 open
         lda #0
         sta $90
@@ -114,193 +320,3 @@ open_too_many
 open_absent
         lda #5
         jmp io_error
-
-; A the logical number: a number that isn't open is no error. The last file moves into the closed one's place.
-close
-        jsr find_file
-        bcs close_missing
-        lda $0263,x
-        cmp #4
-        bcc close_remove
-        txa
-        pha
-        lda $0263,x
-        jsr listen
-        pla
-        pha
-        tax
-        lda $026d,x
-        and #$0f
-        ora #$e0
-        jsr second
-        jsr unlsn
-        pla
-        tax
-close_remove
-        ldy $98
-        dey
-        lda $0259,y
-        sta $0259,x
-        lda $0263,y
-        sta $0263,x
-        lda $026d,y
-        sta $026d,x
-        dec $98
-close_missing
-        clc
-        rts
-
-; X the logical number: the keyboard and the screen become the input device, a serial device is told to talk.
-chkin
-        txa
-        jsr find_file
-        bcs chk_not_open
-        lda $0263,x
-        beq chkin_local
-        cmp #3
-        beq chkin_local
-        pha
-        lda $026d,x
-        pha
-        lda $0263,x
-        jsr talk
-        pla
-        jsr tksa
-        lda $90
-        bmi chk_absent_pop
-        pla
-        sta $99
-        clc
-        rts
-chkin_local
-        sta $99
-        clc
-        rts
-
-; X the logical number: the screen becomes the output device, a serial device is told to listen, the keyboard is an
-; error.
-chkout
-        txa
-        jsr find_file
-        bcs chk_not_open
-        lda $0263,x
-        beq chkout_keyboard
-        cmp #3
-        beq chkout_screen
-        pha
-        lda $026d,x
-        pha
-        lda $0263,x
-        jsr listen
-        pla
-        jsr second
-        lda $90
-        bmi chk_absent_pop
-        pla
-        sta $9a
-        clc
-        rts
-chkout_screen
-        sta $9a
-        clc
-        rts
-chkout_keyboard
-        lda #7
-        jmp io_error
-chk_absent_pop
-        pla
-        lda #5
-        jmp io_error
-chk_not_open
-        lda #3
-        jmp io_error
-
-; Back to the keyboard and the screen, after telling the serial bus's devices to stop.
-clrchn
-        lda $9a
-        cmp #4
-        bcc clrchn_input
-        jsr unlsn
-clrchn_input
-        lda $99
-        cmp #4
-        bcc clrchn_end
-        jsr untlk
-clrchn_end
-        lda #3
-        sta $9a
-        lda #0
-        sta $99
-        clc
-        rts
-
-; One character from the input device; X and Y are kept.
-chrin
-        txa
-        pha
-        tya
-        pha
-        lda $99
-        beq chrin_keyboard
-        cmp #3
-        beq chrin_screen
-        lda $90
-        beq chrin_bus
-        lda #$0d
-        bne chrin_done
-chrin_bus
-        jsr acptr
-        jmp chrin_done
-chrin_keyboard
-        jsr line_input
-        jmp chrin_done
-chrin_screen
-        jsr screen_input
-chrin_done
-        sta $ac
-        pla
-        tay
-        pla
-        tax
-        lda $ac
-        clc
-        rts
-
-; The keyboard buffer's first character for device 0, otherwise as chrin.
-getin
-        lda $99
-        bne getin_other
-        jsr key_get
-        clc
-        rts
-getin_other
-        jmp chrin
-
-; The character in A to the output device; A, X and Y are kept.
-chrout
-        pha
-        lda $9a
-        cmp #3
-        bne chrout_bus
-        pla
-        jmp print_screen
-chrout_bus
-        txa
-        pha
-        tya
-        pha
-        tsx
-        lda $0103,x
-        jsr ciout
-        pla
-        tay
-        pla
-        tax
-        pla
-        clc
-        rts
-
-clall
-        lda #0
-        sta $98
-        jmp clrchn

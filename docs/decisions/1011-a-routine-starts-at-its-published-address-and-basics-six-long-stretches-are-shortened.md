@@ -1,6 +1,6 @@
 # 1011. A routine starts at its published address and BASIC's six long stretches are shortened
 
-- **Status:** Accepted
+- **Status:** Accepted (amended by 1022)
 - **Date:** 2026-12-22
 - **Deciders:** The maintainers
 

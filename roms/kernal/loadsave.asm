@@ -109,6 +109,7 @@ ls_load_end
         jmp ls_close
 
 ; The load: vector $0330, with $93 and $C3/$C4 set by load_entry.
+#anchor $f4a5
 load
         jsr ls_check
         bcc ls_load_ok
@@ -204,6 +205,7 @@ ls_load_missing
         jmp io_error
 
 ; The save: vector $0332, with the start address in $C1/$C2 and the end in $AE/$AF set by save_entry.
+#anchor $f5ed
 save
         jsr ls_check
         bcc ls_save_ok

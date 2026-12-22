@@ -1,7 +1,7 @@
 ; Copyright © NCode Group
 ; SPDX-License-Identifier: MIT
-; The interrupt entry, the jump table and the vectors: docs/designs/own-roms/kernal.md, sections "Interrupts" and
-; "The Jump Table".
+; The interrupt entry, CINT, the jump table and the vectors: docs/designs/own-roms/kernal.md, sections "Interrupts",
+; "Reset" and "The Jump Table".
 
 #anchor $ff48
 irq_entry
@@ -18,8 +18,26 @@ irq_entry
 irq_hard
         jmp ($0314)
 
+; Sets up the screen, finds out whether the machine is PAL or NTSC from the raster lines, and sets the timer.
 #anchor $ff5b
-        jmp cint
+cint
+        jsr screen_init
+cint_wait
+        lda $d011
+        bpl cint_wait
+cint_watch
+        lda $d012
+        cmp #$20
+        bcs cint_pal
+        lda $d011
+        bmi cint_watch
+        lda #0
+        beq cint_set
+cint_pal
+        lda #1
+cint_set
+        sta $02a6
+        jmp set_timer
 
 #anchor $ff80
         .byte $03

@@ -6,7 +6,263 @@
 clear_entry
         jmp clear_screen
 
+; The cursor to row 0, column 0; it goes on into cursor_pointers.
+#anchor $e566
+control_home
+        lda #0
+        sta $d3
+        sta $d6
+
+; Points $D1/$D2 and $F3/$F4 at the first row of the cursor's logical line and sets $D5, for the row in $D6.
+cursor_pointers
+        ldx $d6
+        beq cursor_first
+        lda $d9,x
+        bmi cursor_first
+        dex
+cursor_first
+        lda #39
+        sta $d5
+        cpx #24
+        bcs cursor_rows
+        lda $da,x
+        bmi cursor_rows
+        lda #79
+        sta $d5
+cursor_rows
+        lda #0
+        sta $d1
+        lda #4
+        sta $d2
+        txa
+        beq cursor_pointers_set
+cursor_pointers_add
+        lda $d1
+        clc
+        adc #40
+        sta $d1
+        bcc cursor_pointers_next
+        inc $d2
+cursor_pointers_next
+        dex
+        bne cursor_pointers_add
+cursor_pointers_set
+        lda $d1
+        sta $f3
+        lda $d2
+        clc
+        adc #$d4
+        sta $f4
+        rts
+
+; Makes the one-row logical line the cursor is on two rows: the rows below move down one, or the screen scrolls on the
+; bottom row, and the blank row joins the line. $D6 ends on the line's first row.
+extend_line
+        lda $d6
+        cmp #24
+        bcc extend_open
+        jsr scroll_up
+        jmp extend_join
+extend_open
+        ldx $d6
+        inx
+        jsr open_row
+extend_join
+        ldx $d6
+        lda #0
+        sta $da,x
+        rts
+
+; Opens a blank row at row X, 1 to 24: rows X to 23 move down one with their colours and $D9 bytes, the last row
+; falling off. $AC-$AF are its pointers.
+open_row
+        stx $ac
+        ldy #23
+open_bits
+        cpy $ac
+        bcc open_bits_end
+        lda $d9,y
+        sta $da,y
+        dey
+        bpl open_bits
+open_bits_end
+        lda #24
+        sec
+        sbc $ac
+        tax
+        lda #$98
+        sta $ac
+        lda #$07
+        sta $ad
+        lda #$c0
+        sta $ae
+        lda #$07
+        sta $af
+        cpx #0
+        beq open_blank
+open_loop
+        jsr open_copy
+        lda $ad
+        clc
+        adc #$d4
+        sta $ad
+        lda $af
+        clc
+        adc #$d4
+        sta $af
+        jsr open_copy
+        lda $ad
+        sec
+        sbc #$d4
+        sta $ad
+        lda $af
+        sec
+        sbc #$d4
+        sta $af
+        lda $ac
+        sec
+        sbc #40
+        sta $ac
+        bcs open_src
+        dec $ad
+open_src
+        lda $ae
+        sec
+        sbc #40
+        sta $ae
+        bcs open_dst
+        dec $af
+open_dst
+        dex
+        bne open_loop
+open_blank
+        ldy #39
+        lda #$20
+open_blank_text
+        sta ($ae),y
+        dey
+        bpl open_blank_text
+        lda $af
+        clc
+        adc #$d4
+        sta $af
+        ldy #39
+        lda $0286
+open_blank_colour
+        sta ($ae),y
+        dey
+        bpl open_blank_colour
+        rts
+
+; Copies one row of 40 bytes from ($AC) to ($AE).
+open_copy
+        ldy #39
+open_copy_byte
+        lda ($ac),y
+        sta ($ae),y
+        dey
+        bpl open_copy_byte
+        rts
+
+; Fills the screen with spaces and colour RAM with $0286, sets bit 7 of every $D9 byte and homes the cursor.
+clear_screen
+        ldx #0
+clear_fill
+        lda #$20
+        sta $0400,x
+        sta $04f0,x
+        sta $05e0,x
+        sta $06d0,x
+        lda $0286
+        sta $d800,x
+        sta $d8f0,x
+        sta $d9e0,x
+        sta $dad0,x
+        inx
+        cpx #240
+        bne clear_fill
+        ldx #39
+clear_last
+        lda #$20
+        sta $07c0,x
+        lda $0286
+        sta $dbc0,x
+        dex
+        bpl clear_last
+        ldx #24
+        lda #$80
+clear_bits
+        sta $d9,x
+        dex
+        bpl clear_bits
+        lda #0
+        sta $d3
+        sta $d6
+        jmp cursor_pointers
+
+; With carry set X = row and Y = column; with carry clear they set the cursor.
+plot
+        bcc plot_set
+        ldx $d6
+        ldy $d3
+        rts
+plot_set
+        stx $d6
+        sty $d3
+        jmp cursor_pointers
+
+screen
+        ldx #40
+        ldy #25
+        rts
+
+; The screen's and the keyboard's settings, the VIC-II's registers and the sprites' colours, then clears the screen.
+screen_init
+        lda #14
+        sta $0286
+        lda #10
+        sta $0289
+        lda #0
+        sta $028a
+        sta $0291
+        sta $99
+        sta $d015
+        sta $d01a
+        lda #6
+        sta $028b
+        lda #16
+        sta $028c
+        lda #1
+        sta $cc
+        lda #20
+        sta $cd
+        lda #3
+        sta $9a
+        lda #$1b
+        sta $d011
+        lda #$c8
+        sta $d016
+        lda #$15
+        sta $d018
+        lda #$0f
+        sta $d019
+        lda #14
+        sta $d020
+        lda #6
+        sta $d021
+        ldx #7
+screen_sprites
+        lda sprite_colours,x
+        sta $d027,x
+        dex
+        bpl screen_sprites
+        jmp clear_screen
+
+sprite_colours
+        .byte 1, 2, 3, 4, 5, 6, 7, 12
+
 ; Prints the byte in A at the cursor and keeps A, X and Y. $D7 holds the byte meanwhile.
+#anchor $e716
 print_screen
         sta $d7
         pha
@@ -203,12 +459,6 @@ control_return
 control_return_row
         jmp next_row
 
-control_home
-        lda #0
-        sta $d3
-        sta $d6
-        jmp cursor_pointers
-
 ; Down one screen row, keeping the column on the screen: within a two-row line $D3 changes by 40.
 control_down
         lda $d3
@@ -367,157 +617,7 @@ move_down
         jsr scroll_up
 move_down_row
         inc $d6
-
-; Points $D1/$D2 and $F3/$F4 at the first row of the cursor's logical line and sets $D5, for the row in $D6.
-cursor_pointers
-        ldx $d6
-        beq cursor_first
-        lda $d9,x
-        bmi cursor_first
-        dex
-cursor_first
-        lda #39
-        sta $d5
-        cpx #24
-        bcs cursor_rows
-        lda $da,x
-        bmi cursor_rows
-        lda #79
-        sta $d5
-cursor_rows
-        lda #0
-        sta $d1
-        lda #4
-        sta $d2
-        txa
-        beq cursor_pointers_set
-cursor_pointers_add
-        lda $d1
-        clc
-        adc #40
-        sta $d1
-        bcc cursor_pointers_next
-        inc $d2
-cursor_pointers_next
-        dex
-        bne cursor_pointers_add
-cursor_pointers_set
-        lda $d1
-        sta $f3
-        lda $d2
-        clc
-        adc #$d4
-        sta $f4
-        rts
-
-; Makes the one-row logical line the cursor is on two rows: the rows below move down one, or the screen scrolls on the
-; bottom row, and the blank row joins the line. $D6 ends on the line's first row.
-extend_line
-        lda $d6
-        cmp #24
-        bcc extend_open
-        jsr scroll_up
-        jmp extend_join
-extend_open
-        ldx $d6
-        inx
-        jsr open_row
-extend_join
-        ldx $d6
-        lda #0
-        sta $da,x
-        rts
-
-; Opens a blank row at row X, 1 to 24: rows X to 23 move down one with their colours and $D9 bytes, the last row
-; falling off. $AC-$AF are its pointers.
-open_row
-        stx $ac
-        ldy #23
-open_bits
-        cpy $ac
-        bcc open_bits_end
-        lda $d9,y
-        sta $da,y
-        dey
-        bpl open_bits
-open_bits_end
-        lda #24
-        sec
-        sbc $ac
-        tax
-        lda #$98
-        sta $ac
-        lda #$07
-        sta $ad
-        lda #$c0
-        sta $ae
-        lda #$07
-        sta $af
-        cpx #0
-        beq open_blank
-open_loop
-        jsr open_copy
-        lda $ad
-        clc
-        adc #$d4
-        sta $ad
-        lda $af
-        clc
-        adc #$d4
-        sta $af
-        jsr open_copy
-        lda $ad
-        sec
-        sbc #$d4
-        sta $ad
-        lda $af
-        sec
-        sbc #$d4
-        sta $af
-        lda $ac
-        sec
-        sbc #40
-        sta $ac
-        bcs open_src
-        dec $ad
-open_src
-        lda $ae
-        sec
-        sbc #40
-        sta $ae
-        bcs open_dst
-        dec $af
-open_dst
-        dex
-        bne open_loop
-open_blank
-        ldy #39
-        lda #$20
-open_blank_text
-        sta ($ae),y
-        dey
-        bpl open_blank_text
-        lda $af
-        clc
-        adc #$d4
-        sta $af
-        ldy #39
-        lda $0286
-open_blank_colour
-        sta ($ae),y
-        dey
-        bpl open_blank_colour
-        rts
-
-; Copies one row of 40 bytes from ($AC) to ($AE).
-open_copy
-        ldy #39
-open_copy_byte
-        lda ($ac),y
-        sta ($ae),y
-        dey
-        bpl open_copy_byte
-        rts
+        jmp cursor_pointers
 
 ; Copies 240 bytes from a higher address to a lower one, going up.
 copy_up .macro
@@ -574,100 +674,3 @@ scroll_up
         jsr scroll_once
 scroll_up_end
         rts
-
-; Fills the screen with spaces and colour RAM with $0286, sets bit 7 of every $D9 byte and homes the cursor.
-clear_screen
-        ldx #0
-clear_fill
-        lda #$20
-        sta $0400,x
-        sta $04f0,x
-        sta $05e0,x
-        sta $06d0,x
-        lda $0286
-        sta $d800,x
-        sta $d8f0,x
-        sta $d9e0,x
-        sta $dad0,x
-        inx
-        cpx #240
-        bne clear_fill
-        ldx #39
-clear_last
-        lda #$20
-        sta $07c0,x
-        lda $0286
-        sta $dbc0,x
-        dex
-        bpl clear_last
-        ldx #24
-        lda #$80
-clear_bits
-        sta $d9,x
-        dex
-        bpl clear_bits
-        lda #0
-        sta $d3
-        sta $d6
-        jmp cursor_pointers
-
-; With carry set X = row and Y = column; with carry clear they set the cursor.
-plot
-        bcc plot_set
-        ldx $d6
-        ldy $d3
-        rts
-plot_set
-        stx $d6
-        sty $d3
-        jmp cursor_pointers
-
-screen
-        ldx #40
-        ldy #25
-        rts
-
-; The screen's and the keyboard's settings, the VIC-II's registers and the sprites' colours, then clears the screen.
-screen_init
-        lda #14
-        sta $0286
-        lda #10
-        sta $0289
-        lda #0
-        sta $028a
-        sta $0291
-        sta $99
-        sta $d015
-        sta $d01a
-        lda #6
-        sta $028b
-        lda #16
-        sta $028c
-        lda #1
-        sta $cc
-        lda #20
-        sta $cd
-        lda #3
-        sta $9a
-        lda #$1b
-        sta $d011
-        lda #$c8
-        sta $d016
-        lda #$15
-        sta $d018
-        lda #$0f
-        sta $d019
-        lda #14
-        sta $d020
-        lda #6
-        sta $d021
-        ldx #7
-screen_sprites
-        lda sprite_colours,x
-        sta $d027,x
-        dex
-        bpl screen_sprites
-        jmp clear_screen
-
-sprite_colours
-        .byte 1, 2, 3, 4, 5, 6, 7, 12

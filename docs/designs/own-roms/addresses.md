@@ -70,8 +70,9 @@ The rows cite these decision records by their numbers, some with an item:
 
 ## The 87 Addresses Programs Use
 
-The 86 addresses a permitted source shows a program using, and `$FD15`, `RESTOR`'s own address. Five hold now:
-`$A002`, `$E544`, `$EA31`, `$EA81` and `$FCE2`. #93 places 4, #94 31, #95 12, #96 13 and #97 22.
+The 86 addresses a permitted source shows a program using, and `$FD15`, `RESTOR`'s own address. Nine are placed:
+`$A002`, `$E544`, `$E566`, `$E716`, `$EA31`, `$EA7E`, `$EA81`, `$FCE2` and `$FD15`. #94 places 31, #95 12, #96 13 and
+#97 22.
 
 | Address | Name | How a program calls it | Source | Story | State |
 | --- | --- | --- | --- | --- | --- |
@@ -155,13 +156,13 @@ The 86 addresses a permitted source shows a program using, and `$FD15`, `RESTOR`
 | `$E2E5` | `TWOPI` | read as data: 2*pi (N: 6.28318531) | L ch7; used: N | #95 | to place |
 | `$E30E` | `ATN` | JSR (X2); ATN of FAC1; S lists it as a function entry | L ch7; B p235; used: S, X2 | #95 | to place |
 | `$E544` | build line table, clear screen | JSR (S) | L ch7; B p235; used: S | holds now | placed |
-| `$E566` | home cursor | JMP (X3 jumps to its `KERNAL_HOME`); sets `$D3` and `$D6` to 0 | L ch7; B p235; used: X3 | #93 | to place |
-| `$E716` | screen part of CHROUT | JSR (X2, 8 sites); A = character | L ch7; B p236; used: X2 | #93 | to place |
+| `$E566` | home cursor | JMP (X3 jumps to its `KERNAL_HOME`); sets `$D3` and `$D6` to 0 | L ch7; B p235; used: X3 | #93 | placed |
+| `$E716` | screen part of CHROUT | JSR (X2, 8 sites); A = character | L ch7; B p236; used: X2 | #93 | placed |
 | `$EA31` | IRQ handler, `CINV` default | JMP (W); enter with A, X, Y stacked | L ch7; B p236; used: W, M | holds now | placed |
-| `$EA7E` | acknowledge and leave IRQ | JMP (X3) at the end of its IRQ handler, A, X, Y stacked | X3 lib/irq/_c64.asm; used: X3; in no map; single source | #93 | to place |
+| `$EA7E` | acknowledge and leave IRQ | JMP (X3) at the end of its IRQ handler, A, X, Y stacked | X3 lib/irq/_c64.asm; used: X3; in no map; single source | #93 | placed |
 | `$EA81` | register restore and RTI | JMP (X3 names it `irqexit`) | X3 lib/irq/_c64.asm; used: X3; in no map; single source | holds now | placed |
 | `$FCE2` | power-on reset | SYS 64738 (PRG) | L ch7; B p238; used: PRG | holds now | placed |
-| `$FD15` | `RESTOR` | RESTOR, reached by the jump `$FF8A` | L ch7; B p238; M gives it only in a hex-to-decimal example; taken without a program shown using it (ADR-1010) | #93 | to place |
+| `$FD15` | `RESTOR` | RESTOR, reached by the jump `$FF8A` | L ch7; B p238; M gives it only in a hex-to-decimal example; taken without a program shown using it (ADR-1010) | #93 | placed |
 
 ## The 21 Further Addresses
 
@@ -207,17 +208,17 @@ program is shown using them.
 | `$E38B` | `IERROR` default | A stub with 9 bytes of room that leads to `IERROR`, `$0300`'s default | ADR-1011; ADR-1014 item 5; L p69 | #96 | to place |
 | `$EB48` | `KEYLOG` default | Reads `$028D`, picks a decode table and stores its address in `$F5/$F6`; the scan decodes through `jmp ($028F)` | ADR-1014 item 2; L pp59 and 220; used: L (64word) | #119 | to place |
 | `$EB81` | first decode table | 65 bytes; the second table is at `$EBC2` | ADR-1015 item 5 | #119 | to place |
-| `$F13E` | `GETIN` | The default of `$032A`; a routine, or a stub that leads to it, stands here | ADR-1014 item 1; ADR-1015 | #93 | to place |
-| `$F157` | `CHRIN` | The default of `$0324`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | to place |
-| `$F1CA` | `CHROUT` | The default of `$0326`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | to place |
-| `$F20E` | `CHKIN` | The default of `$031E`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | to place |
-| `$F250` | `CHKOUT` | The default of `$0320`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | to place |
-| `$F291` | `CLOSE` | The default of `$031C`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | to place |
-| `$F32F` | `CLALL` | The default of `$032C`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | to place |
-| `$F333` | `CLRCHN` | The default of `$0322`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | to place |
-| `$F34A` | `OPEN` | The default of `$031A`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | to place |
-| `$F4A5` | `LOAD` | The default of `$0330`, Butterfield's address; a routine behind the jump table's entry | ADR-1014 item 1; B p196 | #93 | to place |
-| `$F5ED` | `SAVE` | The default of `$0332`, Butterfield's address; a routine behind the jump table's entry | ADR-1014 item 1; B p196 | #93 | to place |
+| `$F13E` | `GETIN` | The default of `$032A`; a routine, or a stub that leads to it, stands here | ADR-1014 item 1; ADR-1015 | #93 | placed |
+| `$F157` | `CHRIN` | The default of `$0324`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | placed |
+| `$F1CA` | `CHROUT` | The default of `$0326`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | placed |
+| `$F20E` | `CHKIN` | The default of `$031E`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | placed |
+| `$F250` | `CHKOUT` | The default of `$0320`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | placed |
+| `$F291` | `CLOSE` | The default of `$031C`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | placed |
+| `$F32F` | `CLALL` | The default of `$032C`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | placed |
+| `$F333` | `CLRCHN` | The default of `$0322`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | placed |
+| `$F34A` | `OPEN` | The default of `$031A`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | placed |
+| `$F4A5` | `LOAD` | The default of `$0330`, Butterfield's address; a routine behind the jump table's entry | ADR-1014 item 1; B p196 | #93 | placed |
+| `$F5ED` | `SAVE` | The default of `$0332`, Butterfield's address; a routine behind the jump table's entry | ADR-1014 item 1; B p196 | #93 | placed |
 
 ## Vectors
 
@@ -229,7 +230,7 @@ vectors at `$FFFA` are in [Held by kernal.md](#held-by-kernalmd).
 | --- | --- | --- | --- | --- | --- |
 | `$0003` | `ADRAY1` | `$B1AA`, an 8-byte routine that calls `AYINT` and returns the high byte in A and the low in Y | L pp8 and 105 | #97 | to place |
 | `$0005` | `ADRAY2` | `$B391` (`GIVAYF`) | L p8 | #97 | to place |
-| `$028F` | `KEYLOG` | `$EB48`; #93 writes the vector and #119 places the routine | L pp59 and 220 | #93 | to place |
+| `$028F` | `KEYLOG` | `$EB48`; #93 writes the vector and #119 places the routine | L pp59 and 220 | #93 | placed |
 | `$0300` | `IERROR` | `$E38B`, a stub that leads to `IERROR` | L p69 | #96 | to place |
 | `$0302` | `IMAIN` | `$A483` | L pp68 to 70 | #96 | to place |
 | `$0304` | `ICRNCH` | `$A57C` | L pp68 to 70 | #96 | to place |
@@ -240,26 +241,27 @@ vectors at `$FFFA` are in [Held by kernal.md](#held-by-kernalmd).
 | `$0314` | `CINV` (IRQ) | `$EA31` | L pp73 to 76; B p196 | #93 | placed |
 | `$0316` | `CBINV` (BRK) | `$FE66` | L pp73 to 76; B p196 | #93 | placed |
 | `$0318` | `NMINV` (NMI) | `$FE47` | L pp73 to 76; B p196 | #93 | placed |
-| `$031A` | `IOPEN` | `$F34A` | L pp73 to 76; B p196 | #93 | to place |
-| `$031C` | `ICLOSE` | `$F291` | L pp73 to 76; B p196 | #93 | to place |
-| `$031E` | `ICHKIN` | `$F20E` | L pp73 to 76; B p196 | #93 | to place |
-| `$0320` | `ICKOUT` | `$F250` | L pp73 to 76; B p196 | #93 | to place |
-| `$0322` | `ICLRCH` | `$F333` | L pp73 to 76; B p196 | #93 | to place |
-| `$0324` | `IBASIN` | `$F157` | L pp73 to 76; B p196 | #93 | to place |
-| `$0326` | `IBSOUT` | `$F1CA` | L pp73 to 76; B p196 | #93 | to place |
+| `$031A` | `IOPEN` | `$F34A` | L pp73 to 76; B p196 | #93 | placed |
+| `$031C` | `ICLOSE` | `$F291` | L pp73 to 76; B p196 | #93 | placed |
+| `$031E` | `ICHKIN` | `$F20E` | L pp73 to 76; B p196 | #93 | placed |
+| `$0320` | `ICKOUT` | `$F250` | L pp73 to 76; B p196 | #93 | placed |
+| `$0322` | `ICLRCH` | `$F333` | L pp73 to 76; B p196 | #93 | placed |
+| `$0324` | `IBASIN` | `$F157` | L pp73 to 76; B p196 | #93 | placed |
+| `$0326` | `IBSOUT` | `$F1CA` | L pp73 to 76; B p196 | #93 | placed |
 | `$0328` | `ISTOP` | `$F6ED` | L pp73 to 76; B p196 | #93 | placed |
-| `$032A` | `IGETIN` | `$F13E` | L pp73 to 76; B p196 | #93 | to place |
-| `$032C` | `ICLALL` | `$F32F` | L pp73 to 76; B p196 | #93 | to place |
+| `$032A` | `IGETIN` | `$F13E` | L pp73 to 76; B p196 | #93 | placed |
+| `$032C` | `ICLALL` | `$F32F` | L pp73 to 76; B p196 | #93 | placed |
 | `$032E` | `USRCMD` | `$FE66` | L pp73 to 76; B p196 | #93 | placed |
-| `$0330` | `ILOAD` | `$F4A5`; Leemon prints `$F49E`, which ADR-1014 item 1 rejects | B p196; M83 p2 | #93 | to place |
-| `$0332` | `ISAVE` | `$F5ED`; Leemon prints `$F5DD`, which ADR-1014 item 1 rejects | B p196; M83 p2 | #93 | to place |
+| `$0330` | `ILOAD` | `$F4A5`; Leemon prints `$F49E`, which ADR-1014 item 1 rejects | B p196; M83 p2 | #93 | placed |
+| `$0332` | `ISAVE` | `$F5ED`; Leemon prints `$F5DD`, which ADR-1014 item 1 rejects | B p196; M83 p2 | #93 | placed |
 
 ## Held by kernal.md
 
 [kernal.md](kernal.md#layout) holds the addresses that its anchors fix, and each stays whichever group an address
 belongs to: `$E37B`, `$E394`, `$E544`, `$EA31`, `$EA81`, `$EA87`, `$F6BC`, `$F6ED`, `$FCE2`, `$FE43`, `$FE47`,
-`$FE66`, `$FEBC`, `$FF48`, `$FF5B` and `$FF80`. [The jump table](kernal.md#the-jump-table) keeps its entries from
-`$FF81` to `$FFF5`, and the hardware vectors at `$FFFA`, `$FFFC` and `$FFFE` hold `$FE43`, `$FCE2` and `$FF48`.
+`$FE66`, `$FEBC`, `$FF48`, `$FF5B` and `$FF80`. Its other anchors have their rows above, but for `$EF24`, which serves
+the serial bus's timing and which no program relies on. [The jump table](kernal.md#the-jump-table) keeps its entries
+from `$FF81` to `$FFF5`, and the hardware vectors at `$FFFA`, `$FFFC` and `$FFFE` hold `$FE43`, `$FCE2` and `$FF48`.
 [basic.md](basic.md#layout) holds BASIC's cold and warm start vectors at `$A000` to `$A003`.
 
 ## Addresses No Group Holds

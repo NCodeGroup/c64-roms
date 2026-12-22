@@ -12,14 +12,34 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import { TASS, tassCachePath } from './roms-build.mjs';
 import {
   aptCommands, aptOffers, buildFromSource, download, installBinary, main, readyTass, systemTar,
 } from './tass-install.mjs';
 
-// The work folders of buildFromSource and of these tests that are in the temporary folder now.
+// A temporary folder of this run's own, where tmpdir() leads from here on, in tools/tass-install.mjs too: another
+// run on the same machine has its work folders elsewhere. tmpdir() reads TMPDIR, or TEMP and TMP on Windows.
+const shared = tmpdir();
+const temp = mkdtempSync(join(shared, 'c64-roms-tass-'));
+for (const name of ['TMPDIR', 'TEMP', 'TMP']) {
+  process.env[name] = temp;
+}
+after(() => rmSync(temp, { recursive: true, force: true }));
+
+// The work folders of buildFromSource, of installBinary and of these tests that are in the temporary folder now.
 const leftovers = () => readdirSync(tmpdir()).filter((name) => name.startsWith('tass-install-'));
+
+test('leftovers leaves out the work folders of another run', () => {
+  const before = leftovers();
+  const other = mkdtempSync(join(shared, 'tass-install-'));
+  try {
+    assert.equal(tmpdir(), temp);
+    assert.deepEqual(leftovers(), before);
+  } finally {
+    rmSync(other, { recursive: true, force: true });
+  }
+});
 
 const madison = (version) =>
   ` 64tass | ${version} | http://archive.ubuntu.com/ubuntu resolute/universe amd64 Packages\n`;

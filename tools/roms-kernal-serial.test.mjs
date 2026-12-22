@@ -491,3 +491,35 @@ test('CLK pulled up to 321 cycles after ACPTR releases DATA: the byte is not the
     assert.equal(bus.c64Data, true, `${at}: ACPTR accepts the byte`);
   }
 });
+
+// The length of the 6502 instruction that starts with `opcode`, for the documented opcodes.
+function instructionLength(opcode) {
+  if (opcode === 0x20) return 3;
+  if ([0x00, 0x40, 0x60].includes(opcode)) return 1;
+  const column = opcode & 0x1f;
+  if ([0x08, 0x0a, 0x18, 0x1a].includes(column)) return 1;
+  return [0x0c, 0x0d, 0x0e, 0x19, 0x1c, 0x1d, 0x1e].includes(column) ? 3 : 2;
+}
+
+// A branch taken to another page costs a cycle more, and iec.md's figures count none (ADR-1022). The serial bus's
+// code runs from listen up to serial_end, and holds no data.
+test('no branch of the serial bus crosses a page', () => {
+  const { c64 } = kernalReady();
+  const end = label('serial_end');
+  const crossing = [];
+  let branches = 0;
+  let at = label('listen');
+  while (at < end) {
+    const opcode = c64.read(at);
+    if ((opcode & 0x1f) === 0x10) {
+      branches += 1;
+      const next = at + 2;
+      const target = next + ((c64.read(at + 1) << 24) >> 24);
+      if (next >> 8 !== target >> 8) crossing.push(`$${at.toString(16)}`);
+    }
+    at += instructionLength(opcode);
+  }
+  assert.equal(at, end);
+  assert.ok(branches > 0);
+  assert.deepEqual(crossing, []);
+});
