@@ -29,7 +29,8 @@
     channel was the last I/O used.
   - The KERNAL's RS-232 code runs from CIA 2's NMIs, and "during cassette or serial bus activities, data can NOT be
     received from RS-232 devices": the KERNAL holds the NMIs off there (page 349).
-  - A line feed follows each carriage return when the logical file number is above 127.
+  - A line feed follows each carriage return when the logical file number is above 127. BASIC's `CRDO` already sends
+    it on such a channel (`roms/basic/basic.asm`).
   - A CIA's interrupt sets its flag in the data register whether its mask enables it or not, and only an enabled one
     sets bit 7 of that register (appendix M, page 433).
 - BASIC's `OPEN` runs no `CLR` here, BASIC's `CLR` closes every open file (`CLEARC` in `roms/basic/basic.asm`), and
@@ -102,8 +103,9 @@ with a three-line handshake and full duplex.
    when the buffer is empty, and a read that finds a character clears bit 3. `CHRIN` waits for a non-null character,
    with the interrupts on, as the PRG says of `INPUT#`, so that `INPUT#` fills BASIC's line and RUN/STOP with RESTORE
    ends the wait; `GETIN` on device 2 reaches the buffer itself and does not go through `CHRIN`. `CHROUT` waits for
-   room as the PRG says, with the interrupts on, so that RUN/STOP with RESTORE ends the wait. When the logical file
-   number is above 127 a line feed follows each carriage return.
+   room as the PRG says, with the interrupts on, so that RUN/STOP with RESTORE ends the wait. `CHROUT` adds no line
+   feed on a logical file number above 127: BASIC's `CRDO` sends the 10 after each 13 there, so `PRINT#` gets it, and a
+   machine-code `CHROUT` of 13 does not, which is the project's reading of the PRG's account.
    For the automatic `CLR` the PRG describes, BASIC's `OPEN` in `basic_io.asm` acts after an open on device 2. When
    `MEMTOP` (`$FF99`) is below `MEMSIZ`, it takes `MEMTOP` into `MEMSIZ`. Then, in either case, it clears what BASIC's
    `CLR` clears and closes no file. BASIC's `CLOSE` reads `MEMTOP` before and after the KERNAL's `CLOSE`, and when it
