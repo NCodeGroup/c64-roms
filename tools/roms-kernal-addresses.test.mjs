@@ -161,3 +161,25 @@ for (const [name, ntsc] of MACHINES) {
     assert.deepEqual(channels(m), [0, 0, 3]);
   });
 }
+
+for (const [name, ntsc] of MACHINES) {
+  for (const [what, address, entry, message] of [
+    ['LOAD', 0xf4a5, 0xffd5, 'SEARCHING FOR X'],
+    ['SAVE', 0xf5ed, 0xffd8, 'SAVING X'],
+  ]) {
+    test(`${name}: $${address.toString(16).toUpperCase()} is the ${what} the jump table's entry leads to`, () => {
+      const m = kernalReady({ ntsc });
+      const { cpu, ram } = m.c64;
+      ram[0x9d] = 0x80;
+      ram[0xc100] = 0x58;
+      m.call(0xffbd, { a: 1, x: 0x00, y: 0xc1 });
+      m.call(0xffba, { a: 1, x: 8, y: 0 });
+      // No device answers on the bus: error 5, after the message.
+      const { a, carry } = m.call(address);
+      assert.deepEqual([a, carry], [5, true]);
+      assert.equal(screenRows(m)[1], message);
+      cpu.pc = entry;
+      m.runUntil(() => cpu.pc === address, 100);
+    });
+  }
+}

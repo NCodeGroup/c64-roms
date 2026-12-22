@@ -216,8 +216,8 @@ program is shown using them.
 | `$F32F` | `CLALL` | The default of `$032C`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | placed |
 | `$F333` | `CLRCHN` | The default of `$0322`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | placed |
 | `$F34A` | `OPEN` | The default of `$031A`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | placed |
-| `$F4A5` | `LOAD` | The default of `$0330`, Butterfield's address; a routine behind the jump table's entry | ADR-1014 item 1; B p196 | #93 | to place |
-| `$F5ED` | `SAVE` | The default of `$0332`, Butterfield's address; a routine behind the jump table's entry | ADR-1014 item 1; B p196 | #93 | to place |
+| `$F4A5` | `LOAD` | The default of `$0330`, Butterfield's address; a routine behind the jump table's entry | ADR-1014 item 1; B p196 | #93 | placed |
+| `$F5ED` | `SAVE` | The default of `$0332`, Butterfield's address; a routine behind the jump table's entry | ADR-1014 item 1; B p196 | #93 | placed |
 
 ## Vectors
 
@@ -251,8 +251,8 @@ vectors at `$FFFA` are in [Held by kernal.md](#held-by-kernalmd).
 | `$032A` | `IGETIN` | `$F13E` | L pp73 to 76; B p196 | #93 | placed |
 | `$032C` | `ICLALL` | `$F32F` | L pp73 to 76; B p196 | #93 | placed |
 | `$032E` | `USRCMD` | `$FE66` | L pp73 to 76; B p196 | #93 | placed |
-| `$0330` | `ILOAD` | `$F4A5`; Leemon prints `$F49E`, which ADR-1014 item 1 rejects | B p196; M83 p2 | #93 | to place |
-| `$0332` | `ISAVE` | `$F5ED`; Leemon prints `$F5DD`, which ADR-1014 item 1 rejects | B p196; M83 p2 | #93 | to place |
+| `$0330` | `ILOAD` | `$F4A5`; Leemon prints `$F49E`, which ADR-1014 item 1 rejects | B p196; M83 p2 | #93 | placed |
+| `$0332` | `ISAVE` | `$F5ED`; Leemon prints `$F5DD`, which ADR-1014 item 1 rejects | B p196; M83 p2 | #93 | placed |
 
 ## Held by kernal.md
 

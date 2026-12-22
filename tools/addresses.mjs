@@ -134,8 +134,8 @@ export const ADDRESSES = [
   { address: 0xf32f, name: 'CLALL', label: 'clall', story: '#93', placed: true },
   { address: 0xf333, name: 'CLRCHN', label: 'clrchn_entry', story: '#93', placed: true },
   { address: 0xf34a, name: 'OPEN', label: 'open', story: '#93', placed: true },
-  { address: 0xf4a5, name: 'LOAD', label: 'load', story: '#93', placed: false },
-  { address: 0xf5ed, name: 'SAVE', label: 'save', story: '#93', placed: false },
+  { address: 0xf4a5, name: 'LOAD', label: 'load', story: '#93', placed: true },
+  { address: 0xf5ed, name: 'SAVE', label: 'save', story: '#93', placed: true },
 ];
 
 // The vectors and the default each holds. Where the default is an address of ADDRESSES, the label is that row's, and
@@ -165,8 +165,8 @@ export const VECTORS = [
   { address: 0x032a, name: 'IGETIN', default: 0xf13e, label: null, story: '#93', placed: true },
   { address: 0x032c, name: 'ICLALL', default: 0xf32f, label: null, story: '#93', placed: true },
   { address: 0x032e, name: 'USRCMD', default: 0xfe66, label: 'warm_start', story: '#93', placed: true },
-  { address: 0x0330, name: 'ILOAD', default: 0xf4a5, label: null, story: '#93', placed: false },
-  { address: 0x0332, name: 'ISAVE', default: 0xf5ed, label: null, story: '#93', placed: false },
+  { address: 0x0330, name: 'ILOAD', default: 0xf4a5, label: null, story: '#93', placed: true },
+  { address: 0x0332, name: 'ISAVE', default: 0xf5ed, label: null, story: '#93', placed: true },
 ];
 
 const ADDRESS = /^`\$([0-9A-F]{4})`/;
