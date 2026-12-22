@@ -2,12 +2,18 @@
 // SPDX-License-Identifier: MIT
 
 // Tests the report of the ROMs' timings (docs/designs/own-roms/timings.md): how a timing is judged, that every row is
-// there for both machines, and that the clock and the cursor's blink have their published figures.
+// there for both machines, that the clock and the cursor's blink have their published figures, and that LOAD keeps
+// the limits of ADR-1008.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { romTest } from './test-needs.mjs';
-import { counted, judge, measureAll, summary, table, timed, TIMINGS } from './timings.mjs';
+import { counted, judge, measureAll, report, summary, table, timed, TIMINGS } from './timings.mjs';
+
+let measured;
+
+// Every row, measured once for all the tests: the loads of 122 blocks take most of the time.
+const all = () => (measured ??= measureAll());
 
 test('a counted figure is matched by the same number only', () => {
   assert.equal(judge([20, 20], counted(20)), 'matches');
@@ -35,8 +41,15 @@ test('samples that differ are shown as the most frequent, the lowest and the hig
   assert.equal(summary([0.0728], (value) => value.toFixed(2)), '0.07');
 });
 
+test("the report states the error of the drive's clock once, under the table", () => {
+  const rows = [{ name: 'A', machine: 'PAL', published: '1', measured: '1', verdict: 'matches' }];
+  const text = report(rows);
+  assert.ok(text.startsWith(`${table(rows)}\n\nLOAD's times are up to 1.5% too long on PAL and up to 2.3% too short`));
+  assert.equal(text.split('ADR-1009').length, 2);
+});
+
 romTest('the report has a row for each timing on each machine', () => {
-  const rows = measureAll();
+  const rows = all();
   const lines = table(rows).split('\n');
   assert.equal(lines.length, 1 + 2 * TIMINGS.length);
   assert.match(lines[0], /^Timing +Machine +Published +Measured +Verdict$/);
@@ -49,6 +62,10 @@ romTest('the report has a row for each timing on each machine', () => {
     'Held key, jiffies between later repeats',
     'Interrupt with no key down, cycles',
     'Interrupt with SPACE held, cycles',
+    'LOAD of 8 blocks, seconds',
+    'LOAD of 31 blocks, seconds',
+    'LOAD of 122 blocks, seconds',
+    'LOAD of 8 blocks, jiffies TI loses',
   ]) {
     const machines = rows.filter((row) => row.name === name).map((row) => row.machine);
     assert.deepEqual(machines, ['PAL', 'NTSC'], name);
@@ -64,10 +81,27 @@ const HELD = [
 
 for (const [name, figures] of HELD) {
   romTest(`${name}: the ROMs have the published figure on both machines`, () => {
-    const rows = measureAll(TIMINGS.filter((timing) => timing.name === name));
+    const rows = all().filter((row) => row.name === name);
     assert.deepEqual(rows.map((row) => row.machine), ['PAL', 'NTSC']);
-    for (const { machine, published, measured, verdict } of rows) {
-      assert.deepEqual([published, measured, verdict], [figures[machine], figures[machine], 'matches'], machine);
+    for (const { machine, published, measured: value, verdict } of rows) {
+      assert.deepEqual([published, value, verdict], [figures[machine], figures[machine], 'matches'], machine);
+    }
+  });
+}
+
+// COMPUTE!'s seconds for each number of blocks, and the limits ADR-1008 sets, 25% below and above them.
+const LOADS = [
+  [8, '7', 5.25, 8.75],
+  [31, '21', 15.75, 26.25],
+  [122, '75', 56.25, 93.75],
+];
+
+for (const [blocks, figure, low, high] of LOADS) {
+  romTest(`LOAD of ${blocks} blocks takes ${low} to ${high} seconds on both machines`, () => {
+    const rows = all().filter((row) => row.name === `LOAD of ${blocks} blocks, seconds`);
+    assert.deepEqual(rows.map((row) => [row.machine, row.published]), [['PAL', figure], ['NTSC', figure]]);
+    for (const { machine, measured: time } of rows) {
+      assert.ok(Number(time) >= low && Number(time) <= high, `${time} seconds on ${machine}`);
     }
   });
 }
