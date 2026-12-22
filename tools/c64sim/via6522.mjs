@@ -11,6 +11,13 @@
 const FLAG_CA1 = 0x02;
 const FLAG_TIMER_1 = 0x40;
 
+// A control line as its three PCR bits drive it: true when they hold it high (`111`), false when they hold it low
+// (`110`), and null in the six other modes, in which this VIA drives nothing.
+function held(mode) {
+  if (mode === 7) return true;
+  return mode === 6 ? false : null;
+}
+
 export class Via6522 {
   constructor({ readA = () => 0xff, readB = () => 0xff, writeA = () => {}, writeB = () => {} } = {}) {
     this.readA = readA;
@@ -42,6 +49,16 @@ export class Via6522 {
   /** Flags CA1: the line's active edge. */
   ca1() {
     this.ifr |= FLAG_CA1;
+  }
+
+  /** CA2 as PCR bits 3 to 1 hold it: true high, false low, null when they hold it neither way. */
+  get ca2() {
+    return held((this.pcr >> 1) & 7);
+  }
+
+  /** CB2 as PCR bits 7 to 5 hold it: true high, false low, null when they hold it neither way. */
+  get cb2() {
+    return held((this.pcr >> 5) & 7);
   }
 
   // A port's pins: an output bit reads what was written, an input bit reads the outside.

@@ -6,33 +6,19 @@
 
 import { SerialBus } from './c64.mjs';
 import { Cpu6502 } from './cpu6502.mjs';
+import { bitRateOf, byteTime, NO_BYTE } from './gcr.mjs';
 import { Via6522 } from './via6522.mjs';
 
 const MAX_HALF_TRACK = 83;
 const LAST_READABLE_HALF_TRACK = 68;
 
-// The cycles one byte takes to pass the head on a track (1 to 35, and 36 or more past the last one).
-function byteTime(track) {
-  if (track <= 17) return 26;
-  if (track <= 24) return 28;
-  if (track <= 30) return 30;
-  return 32;
-}
-
-// The bit rate the ROM must select for a track.
-function bitRateOf(track) {
-  if (track <= 17) return 3;
-  if (track <= 24) return 2;
-  if (track <= 30) return 1;
-  return 0;
-}
-
 export class Drive1541 {
-  constructor({ rom, device = 8, bus = new SerialBus(), disk = null }) {
+  constructor({ rom, device = 8, bus = new SerialBus(), disk = null, writeProtected = false }) {
     this.rom = rom;
     this.device = device;
     this.bus = bus;
     this.disk = disk;
+    this.writeProtected = writeProtected;
     this.ram = new Uint8Array(0x800);
     this.halfTrack = 34;
     this.position = 0;
@@ -68,6 +54,9 @@ export class Drive1541 {
     this.lastByte = 0;
     this.runLength = 0;
     this.sync = false;
+    this.shift = 0;
+    this.cellWritten = false;
+    this.cellRead = false;
     this.lastAtn = this.bus.atnLow;
     this.watchBus();
   }
@@ -104,7 +93,7 @@ export class Drive1541 {
   }
 
   readPortB2() {
-    return 0x6f | (this.disk ? 0x10 : 0) | (this.sync ? 0 : 0x80);
+    return 0x6f | (this.disk && !this.writeProtected ? 0x10 : 0) | (this.sync ? 0 : 0x80);
   }
 
   writePortB2(value) {
@@ -128,28 +117,48 @@ export class Drive1541 {
     this.cpu.irq = this.via1.irq || this.via2.irq;
   }
 
-  // Turns the disk by `cycles` cycles, passing a byte each time a byte's time is up.
+  // Turns the disk by `cycles` cycles, passing a cell each time a byte's time is up. The head writes while VIA 2 holds
+  // CB2 low: `cellWritten` and `cellRead` say whether it wrote and whether it read in the cell that is passing, and
+  // `shift` is the byte it writes there, which it took from port A when the cell began.
   turn(cycles) {
     if (!this.motor) return;
+    const writing = this.via2.cb2 === false;
+    if (writing) this.cellWritten = true;
+    else this.cellRead = true;
     this.byteCount += cycles;
     for (;;) {
       const track = (this.halfTrack >> 1) + 1;
       const time = byteTime(track);
       if (this.byteCount < time) break;
       this.byteCount -= time;
-      const ring = this.disk && (this.halfTrack & 1) === 0 && this.halfTrack <= LAST_READABLE_HALF_TRACK &&
-        this.bitRate === bitRateOf(track) ? this.disk[this.halfTrack >> 1] : null;
-      if (ring) {
+      const ring = this.disk && (this.halfTrack & 1) === 0 && this.halfTrack <= LAST_READABLE_HALF_TRACK
+        ? this.disk[this.halfTrack >> 1] : null;
+      const rated = this.bitRate === bitRateOf(track);
+      const ready = this.via2.ca2 === true;
+      if (this.cellWritten) {
+        // A cell holds the byte only when the head wrote all of it, at the track's bit rate.
+        if (ring && !this.writeProtected) {
+          ring[this.position % ring.length] = rated && !this.cellRead ? this.shift : NO_BYTE;
+        }
+        this.lastByte = 0;
+        this.runLength = 0;
+        this.sync = false;
+        if (ready) this.cpu.setOverflow();
+      } else if (ring && rated) {
         this.lastByte = ring[this.position % ring.length];
         this.runLength = this.lastByte === 0xff ? this.runLength + 1 : 0;
         this.sync = this.runLength >= 2;
-        if (!this.sync && (this.via2.pcr & 0x0e) === 0x0e) this.cpu.setOverflow();
+        if (!this.sync && ready) this.cpu.setOverflow();
       } else {
         this.lastByte = 0;
         this.runLength = 0;
         this.sync = false;
       }
+      this.shift = this.via2.ora & this.via2.ddra;
       this.position += 1;
+      // A cell that none of these cycles reach counts as neither written nor read until the next instruction.
+      this.cellWritten = writing && this.byteCount > 0;
+      this.cellRead = !writing && this.byteCount > 0;
     }
   }
 
