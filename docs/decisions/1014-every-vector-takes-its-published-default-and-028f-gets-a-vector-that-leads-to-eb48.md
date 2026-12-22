@@ -30,9 +30,10 @@
   `$A723`, `$A7EC` and `$AE79`, which are Microsoft's routines at the port's addresses.
 - `$0310` to `$0312` is the `USR` jump: `$4C` and `FCERR`. Butterfield (p. 196) gives `$B248`, `ILLEGAL QUANTITY`;
   Leemon names the error and no address. The build has `FCERR` at `$B218`.
-- `$0003` and `$0005` are `ADRAY1` and `ADRAY2`, which `USR` and the arithmetic reach with `jmp ($0003)` and
-  `jmp ($0005)`. Leemon gives `$B1AA` and `$B391` (pp. 3, 72 and 105), and says what they do: `$0003` turns FAC1 into a
-  signed 16-bit integer, with the high byte in A and the low in Y, and `$0005` does the opposite. The port's `AYINT`
+- `$0003` and `$0005` are `ADRAY1` and `ADRAY2`. BASIC itself calls neither: a program, such as a `USR` routine,
+  reaches them with `jmp ($0003)` and `jmp ($0005)`. Leemon gives `$B1AA` and `$B391` (pp. 8, 72 and 105), and says
+  what they do: `$0003` turns FAC1 into a signed 16-bit integer, with the high byte in A and the low in Y, and
+  `$0005` does the opposite. The port's `AYINT`
   leaves its result in `FACMO` (`$64`, high) and `FACLO` (`$65`, low) and loads neither A nor Y, so a program that
   does `jsr` through `$0003` and uses A and Y gets nothing. `GIVAYF` takes A as the high byte and Y as the low, as
   Leemon says, and the build has it at `$B362`.
@@ -42,7 +43,8 @@
   "Keyboard table setup pointer" and gives no address. The ROMs have no such vector: the scan chooses its table by
   branching on `$028D` and indexes with `scan_control,y` and its three siblings, and `$F5` and `$F6` are free.
   Leemon's type-in program "64word" (pp. 59 to 61) points `$028F` at its own routine, builds `$F5/$F6` = `$EBC2` and
-  ends with `jmp $EB48` and `jmp $EAE0`. [ADR-1010](1010-the-roms-honour-the-published-addresses-that-programs-use-and-every-vectors-default.md) took `$EAE0`
+  ends with `jmp $EB48` and `jmp $EAE0`.
+  [ADR-1010](1010-the-roms-honour-the-published-addresses-that-programs-use-and-every-vectors-default.md) took `$EAE0`
   and `$EBC2` because of it, and the program does not work without the vector.
 
 ## Decision
@@ -52,8 +54,8 @@ KERNAL vectors and, after #93, `$028F` too.
 
 | Vector | Name | Default | Source | Story |
 | --- | --- | --- | --- | --- |
-| `$0003` | `ADRAY1` | `$B1AA` | Leemon pp. 3 and 105 | #97 |
-| `$0005` | `ADRAY2` | `$B391` (`GIVAYF`) | Leemon p. 3 | #97 |
+| `$0003` | `ADRAY1` | `$B1AA` | Leemon pp. 8 and 105 | #97 |
+| `$0005` | `ADRAY2` | `$B391` (`GIVAYF`) | Leemon p. 8 | #97 |
 | `$0300` | `IERROR` | `$E38B` | Leemon p. 69 | #96 |
 | `$0302`, `$0304`, `$0306`, `$0308` | `IMAIN`, `ICRNCH`, `IQPLOP`, `IGONE` | `$A483`, `$A57C`, `$A71A`, `$A7E4` | Leemon pp. 68 to 70 | #96 |
 | `$030A` | `IEVAL` | `$AE86` | Leemon p. 70 | #97 |
@@ -79,15 +81,15 @@ KERNAL vectors and, after #93, `$028F` too.
    tables, reshaping `roms/kernal/keyboard.asm`; the region stays 560 bytes, as
    [ADR-1015](1015-the-kernals-regions-hold-the-published-addresses-and-add-up-to-8192-bytes.md) says. `$F5` and
    `$F6` are the KERNAL's, as the memory map has them, and no other routine takes them.
-3. **`$0003` holds `$B1AA`, and `$B1AA` is a new 8-byte routine.** It is `jsr AYINT`, `lda FACMO`, `ldy FACLO`, `rts`, and it
-   stands before `INTIDX`: ADR-1011 puts `AYINT` at `$B1BF`, 13 bytes after `INTIDX` here and in the published ROM, so
-   `INTIDX` stands at `$B1B2` and the routine ends just before it. #97 places it and the constant `N32768`.
+3. **`$0003` holds `$B1AA`, and `$B1AA` is a new 8-byte routine.** It is `jsr AYINT`, `lda FACMO`, `ldy FACLO`, `rts`,
+   and it stands before `INTIDX`: ADR-1011 puts `AYINT` at `$B1BF`, 13 bytes after `INTIDX` here and in the published
+   ROM, so `INTIDX` stands at `$B1B2` and the routine ends just before it. #97 places it and the constant `N32768`.
 4. **`$0005` holds `GIVAYF`.** It is `$B391` once #97 has placed it, and it needs no new routine.
 5. **The BASIC vectors hold Microsoft's routines at the published addresses.** `$0300` holds `$E38B`, a stub with 9
    bytes of room that leads to `IERROR`, as ADR-1011 says; the p. 68 example is not a default. `$0310` is `$4C` and
    `$0311/$0312` hold `FCERR`'s published `$B248`.
-6. **No vector is left without a default.** `$028F`, `$0003` and `$0005` were the three that the ROMs lacked or held
-   a wrong value in, and the table gives each a row. A test for each row reads the vector after reset and after
+6. **No vector is left without a default.** `$028F`, which the ROMs lack, and `$0003`, whose `AYINT` does not return
+   A and Y, each have a row, as every other vector does. A test for each row reads the vector after reset and after
    `RESTOR` and compares it with the row; #92 writes them from `addresses.md`.
 
 ## Options considered
@@ -116,7 +118,7 @@ KERNAL vectors and, after #93, `$028F` too.
 
 ## References
 
-- Sheldon Leemon, *Mapping the Commodore 64* (COMPUTE! Books, 1984), pp. 3, 59 to 61, 68 to 76, 105, 220, 231 and
+- Sheldon Leemon, *Mapping the Commodore 64* (COMPUTE! Books, 1984), pp. 8, 59 to 61, 68 to 76, 105, 220, 231 and
   245, and Jim Butterfield, *Machine Language for the Commodore* (Revised and Expanded Edition, Brady, 1986),
   Appendix C, pp. 195 and 196, read on 2026-12-22 at the addresses
   [ADR-1010](1010-the-roms-honour-the-published-addresses-that-programs-use-and-every-vectors-default.md) gives.
