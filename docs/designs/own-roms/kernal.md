@@ -348,6 +348,11 @@ Four of them report a device that isn't there with status bit 7: `LISTEN` and `T
 `SECOND` when no device stays as the listener once ATN is released, and `TKSA` when none takes the talker's role.
 `CIOUT` never sets it: a byte no listener accepts ends in a write time-out, status bit 0.
 
+`ACPTR` reports a byte that doesn't come with status bits 1 and 6 and returns 13: when the talker sends nothing after
+the EOI answer, and when a bit doesn't come within its 255 looks at the port, as [iec.md](iec.md#the-c64-listening)
+says. `chrin` then returns 13 without reading the bus, until a `TALK`. `LOAD` takes the 13 as the file's last byte:
+its loop ends on bit 6 and the `LISTEN` of its close clears bit 1, so it returns as after a whole file.
+
 ## LOAD and SAVE
 
 - **`LOAD`** `$FFD5`, A 0 to load or 1 to verify, X and Y the address to load to when the secondary address is 0:
