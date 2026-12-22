@@ -161,7 +161,7 @@ The 86 addresses a permitted source shows a program using, and `$FD15`, `RESTOR`
 | `$EA7E` | acknowledge and leave IRQ | JMP (X3) at the end of its IRQ handler, A, X, Y stacked | X3 lib/irq/_c64.asm; used: X3; in no map; single source | #93 | placed |
 | `$EA81` | register restore and RTI | JMP (X3 names it `irqexit`) | X3 lib/irq/_c64.asm; used: X3; in no map; single source | holds now | placed |
 | `$FCE2` | power-on reset | SYS 64738 (PRG) | L ch7; B p238; used: PRG | holds now | placed |
-| `$FD15` | `RESTOR` | RESTOR, reached by the jump `$FF8A` | L ch7; B p238; M gives it only in a hex-to-decimal example; taken without a program shown using it (ADR-1010) | #93 | to place |
+| `$FD15` | `RESTOR` | RESTOR, reached by the jump `$FF8A` | L ch7; B p238; M gives it only in a hex-to-decimal example; taken without a program shown using it (ADR-1010) | #93 | placed |
 
 ## The 21 Further Addresses
 
@@ -229,7 +229,7 @@ vectors at `$FFFA` are in [Held by kernal.md](#held-by-kernalmd).
 | --- | --- | --- | --- | --- | --- |
 | `$0003` | `ADRAY1` | `$B1AA`, an 8-byte routine that calls `AYINT` and returns the high byte in A and the low in Y | L pp8 and 105 | #97 | to place |
 | `$0005` | `ADRAY2` | `$B391` (`GIVAYF`) | L p8 | #97 | to place |
-| `$028F` | `KEYLOG` | `$EB48`; #93 writes the vector and #119 places the routine | L pp59 and 220 | #93 | to place |
+| `$028F` | `KEYLOG` | `$EB48`; #93 writes the vector and #119 places the routine | L pp59 and 220 | #93 | placed |
 | `$0300` | `IERROR` | `$E38B`, a stub that leads to `IERROR` | L p69 | #96 | to place |
 | `$0302` | `IMAIN` | `$A483` | L pp68 to 70 | #96 | to place |
 | `$0304` | `ICRNCH` | `$A57C` | L pp68 to 70 | #96 | to place |

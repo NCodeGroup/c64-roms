@@ -96,7 +96,7 @@ export const ADDRESSES = [
   { address: 0xea7e, name: 'acknowledge and leave IRQ', label: 'irq_release', story: '#93', placed: true },
   { address: 0xea81, name: 'register restore and RTI', label: 'irq_exit', story: 'holds now', placed: true },
   { address: 0xfce2, name: 'power-on reset', label: 'reset_entry', story: 'holds now', placed: true },
-  { address: 0xfd15, name: 'RESTOR', label: 'restor', story: '#93', placed: false },
+  { address: 0xfd15, name: 'RESTOR', label: 'restor', story: '#93', placed: true },
   { address: 0xa09e, name: 'RESLST', label: 'RESLST', story: 'holds now', placed: true },
   { address: 0xa533, name: 'LINKPRG', label: 'LNKPRG', story: '#118', placed: false },
   { address: 0xa579, name: 'CRUNCH', label: 'CRUNCH', story: '#118', placed: false },
@@ -143,7 +143,7 @@ export const ADDRESSES = [
 export const VECTORS = [
   { address: 0x0003, name: 'ADRAY1', default: 0xb1aa, label: null, story: '#97', placed: false },
   { address: 0x0005, name: 'ADRAY2', default: 0xb391, label: null, story: '#97', placed: false },
-  { address: 0x028f, name: 'KEYLOG', default: 0xeb48, label: null, story: '#93', placed: false },
+  { address: 0x028f, name: 'KEYLOG', default: 0xeb48, label: null, story: '#93', placed: true },
   { address: 0x0300, name: 'IERROR', default: 0xe38b, label: null, story: '#96', placed: false },
   { address: 0x0302, name: 'IMAIN', default: 0xa483, label: null, story: '#96', placed: false },
   { address: 0x0304, name: 'ICRNCH', default: 0xa57c, label: null, story: '#96', placed: false },

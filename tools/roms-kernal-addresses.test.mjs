@@ -63,3 +63,32 @@ for (const [name, ntsc] of MACHINES) {
     assert.equal(cpu.i, false);
   });
 }
+
+for (const [name, ntsc] of MACHINES) {
+  test(`${name}: $FD15 writes the default of each vector from $0314 to $0333 and of $028F`, () => {
+    const m = kernalReady({ ntsc });
+    const { ram } = m.c64;
+    const vectors = () => [word(ram, 0x028f), ...ram.subarray(0x0314, 0x0334)];
+    const defaults = vectors();
+    assert.deepEqual([defaults[0], word(ram, 0x0314)], [0xeb48, 0xea31]);
+    // $77 everywhere from the byte before each vector to the byte after it.
+    ram.fill(0x77, 0x028e, 0x0292);
+    ram.fill(0x77, 0x0313, 0x0335);
+    m.c64.cpu.i = true;
+    m.call(0xfd15);
+    assert.deepEqual(vectors(), defaults);
+    assert.deepEqual([0x028e, 0x0291, 0x0313, 0x0334].map((at) => ram[at]), [0x77, 0x77, 0x77, 0x77]);
+  });
+
+  test(`${name}: $FF5B clears the screen, finds the machine and sets its timer`, () => {
+    const m = kernalReady({ ntsc });
+    const { c64 } = m;
+    c64.ram[0x02a6] = 0xff;
+    c64.ram[0x0400] = 0x01;
+    c64.cia1.latchA = 0x1234;
+    m.call(0xff5b);
+    assert.equal(c64.ram[0x02a6], ntsc ? 0 : 1);
+    assert.equal(c64.ram[0x0400], 0x20);
+    assert.equal(c64.cia1.latchA, ntsc ? 0x4295 : 0x4025);
+  });
+}

@@ -31,6 +31,25 @@ reset_start
 cart_signature
         .byte $c3, $c2, $cd, $38, $30
 
+; Copies the 32 bytes of the default vectors to $0314 and sets the keyboard's decode vector.
+#anchor $fd15
+restor
+        ldy #31
+restor_copy
+        lda vector_defaults,y
+        sta $0314,y
+        dey
+        bpl restor_copy
+        lda #<keylog_default
+        sta $028f
+        lda #>keylog_default
+        sta $0290
+        rts
+
+; The published default of $028F (ADR-1014, item 2). #119 places the routine there and has the keyboard scan jump
+; through the vector.
+keylog_default = $eb48
+
 ; Both CIAs, the CPU port and the sound chip's volume, then the timer.
 ioinit
         lda #$7f
@@ -138,16 +157,6 @@ ramtas_end
         sta $b3
         rts
 
-; Copies the 32 default vectors to $0314.
-restor
-        ldy #31
-restor_copy
-        lda vector_defaults,y
-        sta $0314,y
-        dey
-        bpl restor_copy
-        rts
-
 ; With carry set copies $0314-$0333 to the address in X (low) and Y (high); with carry clear copies from there.
 vector
         stx $c3
@@ -174,23 +183,3 @@ vector_defaults
         .word getin, clall
         .word $fe66
         .word load, save
-
-; Sets up the screen, finds out whether the machine is PAL or NTSC from the raster lines, and sets the timer.
-cint
-        jsr screen_init
-cint_wait
-        lda $d011
-        bpl cint_wait
-cint_watch
-        lda $d012
-        cmp #$20
-        bcs cint_pal
-        lda $d011
-        bmi cint_watch
-        lda #0
-        beq cint_set
-cint_pal
-        lda #1
-cint_set
-        sta $02a6
-        jmp set_timer
