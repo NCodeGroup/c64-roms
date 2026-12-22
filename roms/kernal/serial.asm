@@ -312,7 +312,7 @@ iec_bus_read
         ora #0
         rts
 
-; A times 5 cycles plus 12; A is not 0.
+; A times 5 cycles plus 13, from the jsr to the next instruction; A is not 0.
 iec_delay
         sec
 iec_delay_loop

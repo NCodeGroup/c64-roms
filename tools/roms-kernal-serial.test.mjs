@@ -5,7 +5,7 @@
 // on the test machine, against a device written here that follows iec.md.
 
 import assert from 'node:assert/strict';
-import { kernalReady } from './c64sim/rig.mjs';
+import { kernalReady, label } from './c64sim/rig.mjs';
 import { romTest as test } from './test-needs.mjs';
 
 const SECOND = 0xff93;
@@ -27,6 +27,7 @@ const STATUS = 0x90;
 const FILES = 0x98;
 const OUTPUT = 0x9a;
 const NAME = 0xc100;
+const CALLER = 0xc000;
 
 // A machine after start-up with interrupts running and, when `present`, a device 8 on its bus: after every C64
 // instruction it reads the bus's lines and sets the drive's. It pulls DATA while ATN is low; for each byte it
@@ -391,3 +392,20 @@ for (const [what, command, call] of [
     assert.deepEqual([bus.c64Atn, bus.c64Clk, bus.c64Data], [false, false, false]);
   });
 }
+
+// The count the comment above iec_delay in roms/kernal/serial.asm gives, in the CPU's own cycles, without those the
+// VIC-II takes, and with interrupts off: from a jsr at CALLER to the instruction after it.
+test('iec_delay takes 5 cycles for each unit of A plus 13, from the jsr to the next instruction', () => {
+  const m = kernalReady();
+  const { cpu, ram } = m.c64;
+  const delay = label('iec_delay');
+  ram.set([0x20, delay & 0xff, delay >> 8], CALLER);
+  cpu.i = true;
+  for (let a = 1; a <= 255; a += 1) {
+    cpu.pc = CALLER;
+    cpu.a = a;
+    const start = cpu.cycles;
+    m.runUntil(() => cpu.pc === CALLER + 3, 5000);
+    assert.equal(cpu.cycles - start, 5 * a + 13, `A = ${a}`);
+  }
+});
