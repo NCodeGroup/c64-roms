@@ -89,8 +89,8 @@ The order of a change's writes that keeps the disk usable there, and the place o
   [ADR-1007](1007-counted-timings-match-exactly-and-timed-ones-within-a-tenth.md) has nothing to hold these counts
   against. They are the drive's cycles, which the test machine runs at the C64's clock
   ([ADR-1009](1009-the-test-machine-runs-the-drive-at-the-c64s-clock.md)).
-- dos1541.md and iec.md describe the stretches and the pending work with the code that makes them, and the tests
-  pull ATN inside a stretch, between two sectors of a change and during a format.
+- dos1541.md and iec.md are to describe the stretches and the pending work with the code that makes them, and the
+  tests are to pull ATN inside a stretch, between two sectors of a change and during a format.
 
 ## References
 

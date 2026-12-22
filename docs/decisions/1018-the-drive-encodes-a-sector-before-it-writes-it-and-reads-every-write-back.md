@@ -114,10 +114,10 @@ leaves the bytes encoded, and decoding gives them back. Where each of these lies
 - With no disk, or with a disk that has no sync marks, a write ends in error 74 as a read does, whatever bit 4 of
   `$1C00` reads then: the bit is looked at once a header has matched. A protected disk therefore turns and is searched
   before it gives error 26.
-- Errors 25 and 29 join [the status's messages](../designs/own-roms/dos1541.md#the-command-channel), as `WRITE ERROR`
-  and `DISK ID MISMATCH`, with the code that gives them. A write gives no 24 and no 28. A read compares the id with
-  nothing, so only a write gives 29, and reading track 18, sector 0, as the `I` command does, takes the id of the disk
-  that is in.
+- Errors 25 and 29 are to join [the status's messages](../designs/own-roms/dos1541.md#the-command-channel), as
+  `WRITE ERROR` and `DISK ID MISMATCH`, with the code that gives them. A write gives no 24 and no 28. A read compares
+  the id with nothing, so only a write gives 29, and reading track 18, sector 0, as the `I` command does, takes the id
+  of the disk that is in.
 - A header matches only when all its 10 bytes do, the id and the two `$0F` included. A disk whose headers hold other
   bytes there reads, and a write to it ends in error 29 or 25.
 - The sync mark and the header gap are the published counts, 5 and 9 bytes, taken exactly, as
