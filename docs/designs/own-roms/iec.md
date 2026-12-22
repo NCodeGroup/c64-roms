@@ -131,8 +131,8 @@ a read time-out: status bit 1.
 2. Release DATA. Look for CLK low 10 times, 33 cycles apart, the first of them 14 cycles after the release, which
    is 329 cycles from the first look to giving up. If it comes, go to 4.
 3. EOI: pull DATA 26 cycles later for 102 cycles, release it, set status bit 6, and look for CLK low 10 times
-   again, the first of them 22 cycles after the release. If it doesn't come, set status bit 1, the read time-out,
-   pull DATA 26 cycles later and return 13 (`$0D`).
+   again, the first of them 22 cycles after the release. If it doesn't come, pull DATA 26 cycles after giving up,
+   then set status bit 1, the read time-out, and return 13 (`$0D`).
 4. Read eight bits: for each, wait for CLK high, read DATA, wait for CLK low. A bit has 255 looks at the port for its
    two waits together. When a bit uses them up, the byte is lost: set status bits 1 and 6, leave DATA released and
    return 13.
