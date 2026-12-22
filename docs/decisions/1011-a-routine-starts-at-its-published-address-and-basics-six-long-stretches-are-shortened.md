@@ -137,4 +137,7 @@ A routine starts at its published address, and BASIC's six long stretches are sh
   Commodore 64* (COMPUTE! Books, 1984), chapters 5 and 7,
   <https://archive.org/details/Compute_s_Mapping_the_Commodore_64>, and Jim Butterfield, *Machine Language for the
   Commodore* (Revised and Expanded Edition, Brady, 1986), Appendix C,
-  <https://archive.org/details/Machine_Language_for_the_Commodore_Revised_and_Expanded_Edition>.
+  <https://archive.org/details/Machine_Language_for_the_Commodore_Revised_and_Expanded_Edition>. `GETBYT`'s `$B79E` is
+  the one address that comes from elsewhere: it is in neither map, and both give `$B79B`, where the `jsr CHRGET` before
+  `GETBYT` stands. Mark Greenshields' *40 Best Machine Code Routines for the 64* and Neil Boyle's "Improving the SYS
+  Command", both cited in ADR-1010, call `$B79E`.
