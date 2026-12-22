@@ -39,10 +39,9 @@
 
 A routine starts at its published address, and BASIC's six long stretches are shortened, not moved.
 
-1. **A routine's code starts at its published address.** BASIC keeps Microsoft's order and is padded up to each
-   address: with `$AA`, the BASIC ROM's own fill, where the code before the gap doesn't run into it, and with `nop`
-   (`$EA`) where it does (`READY` into `MAIN`, one byte; `POS` into `SNGFLT`, two). The build fails when the code
-   before an address passes it, as `anchor` in `roms/c64.asm` does.
+1. **A routine's code starts at its published address.** BASIC keeps Microsoft's order and is padded up to each address:
+   with `$AA`, the BASIC ROM's own fill, where the code before the gap doesn't run into it, and with `nop` (`$EA`) where
+   it does. The build fails when the code before an address passes it, as `anchor` in `roms/c64.asm` does.
 2. **A `jmp` at a published address is allowed only where both of these hold:** every use shown for the address
    enters at its first byte, as a `jsr`, a `jmp` or a vector's default, and the routine doesn't fit before the next
    published address or its region. The KERNAL's tight places are such addresses: `CLRCHN` at `$F333`, with 23 bytes
@@ -51,19 +50,21 @@ A routine starts at its published address, and BASIC's six long stretches are sh
    inside a routine, such as `ERROR` plus 16, `GONE` plus 3 or `EVAL` plus 7, or for a constant, which a program
    reads and doesn't call. Which routine goes to the pool and where each region ends is for the records of #107.
 3. **A branch that the padding puts out of reach becomes the opposite branch over a `jmp`,** with a `; C64:` comment
-   that says why. `bcs ISVAR` is one: padding puts 23 bytes in its way, and its 3 extra bytes come from the 3 bytes
-   of padding between `IEVAL` plus 7 and `PIVAL`. The story that places the neighbours counts them.
+   that says why. The stories that place the neighbours find each such branch. Measured on the build of 2026-12-22, `bcs
+   ISVAR` reaches 122 of the 127 bytes a branch can span, so padding of more than 5 bytes between it and `ISVAR` puts it
+   out of reach.
 4. **Each of the six stretches is shortened as follows.** Every change to Microsoft's code carries a `; C64:` comment
    and is described in `basic.md` by the story that makes it. Each was built and tested in a copy of the repository on
    2026-12-22: with all six, every one of the six distances above holds, `ERROR` to `READY` leaving one byte of
    padding, and the project's tests pass. The story that makes a change measures it again.
-   - **`ERROR` to `READY`, 7, shortened, #96.** The eleven bytes at the start of `IERROR` that clear the channels,
-     `txa`, `pha`, `jsr $FFCC`, `pla`, `tax`, `lda #0` and `sta CHANNL`, become `jsr ERRCLR`, 3 bytes. `ERRCLR` is
-     `pha`, `jsr $FFCC`, `pla`, `tax`, `lda #0`, `sta CHANNL`, `rts`, 11 bytes, behind `TIMEND` at `$BF52`, where the
-     published ROM leaves the bytes to `$BF70` unused. The stretch is 60 bytes, and the padding takes its 61st. Two more
-     bytes lie on the stack while `CLRCHN` runs. Moving `IERROR` out, 47 bytes, doesn't work: `$A447` and `$A462` lie
-     inside it, and the published addresses must hold code that a program enters there. The story arranges and
-     tests the code at `$A447` and `$A462`, and stops and asks the maintainers when the stretch can't hold them.
+   - **`ERROR` to `READY`, 7, shortened, #96.** The eleven bytes in `IERROR` after its `txa` and `bmi READY` that clear
+     the channels, `txa`, `pha`, `jsr $FFCC`, `pla`, `tax`, `lda #0` and `sta CHANNL`, become `jsr ERRCLR`, 3 bytes. The
+     first `txa` leaves the error number in the accumulator, so `ERRCLR` needs none. `ERRCLR` is `pha`, `jsr $FFCC`,
+     `pla`, `tax`, `lda #0`, `sta CHANNL`, `rts`, 11 bytes, behind `TIMEND` at `$BF52`, where the published ROM leaves
+     `$BF52` to `$BF70`, 31 bytes counting both ends, unused. The stretch is 60 bytes, and the padding takes its 61st.
+     Two more bytes lie on the stack while `CLRCHN` runs. Moving `IERROR` out, 47 bytes, doesn't work: `$A447` and
+     `$A462` lie inside it, and the published addresses must hold code that a program enters there. The story arranges
+     and tests the code at `$A447` and `$A462`, and stops and asks the maintainers when the stretch can't hold them.
    - **`IMAIN` to `ICRNCH`, 4, shortened, #96.** `INCHR` and `INCRTS`, `jsr CQINCH` and `rts`, 4 bytes, are deleted
      and `INLINC` calls `CQINCH` itself. `INCHR` has no other caller. Two fewer bytes lie on the stack. The stretch is
      249 bytes, so `CRUNCH` can stand at `$A579`.
@@ -72,8 +73,8 @@ A routine starts at its published address, and BASIC's six long stretches are sh
      routine, `TURNON`, starts with `txa`. The stretch is 282 bytes.
    - **`AYINT` to `GIVAYF`, 1, shortened, #97.** `lda #0`, `tay` and `sta CURTOL+1` become `ldy #0` and
      `sty CURTOL+1`; the accumulator is dead after them. The stretch is 466 bytes.
-   - **`GETBYT` to `GETNUM`, 1, shortened, #97.** `lda #0` becomes `tya`, since the instruction before it has
-     set the Y register to 0. The stretch is 77 bytes and `VAL` still sets the flags as before.
+   - **`GETBYT` to `GETNUM`, 1, shortened, #97.** `lda #0` becomes `tya`, since `ldy #0` earlier in `VAL` set the Y
+     register to 0 and nothing in between writes it. The stretch is 77 bytes and `VAL` still sets the flags as before.
    - **`LINPRT` to `FOUT`, 4, shortened, #94.** `jsr FOUT` and the two loads of the address `FBUFFR+1` become
      `jsr LINOUT`, 3 bytes. `LINOUT` is `jsr FOUT`, the two loads, `rts`, 8 bytes, behind `ERRCLR`. The stretch is
      16 bytes.
@@ -87,8 +88,8 @@ A routine starts at its published address, and BASIC's six long stretches are sh
 
 ## Options considered
 
-- **A `jmp` at every address:** 3 bytes at each of 126 addresses, a hop that adds 3 cycles to every call, and no
-  way to reach a constant or a point inside a routine. Where padding is free, the code simply starts there.
+- **A `jmp` at every address:** 3 bytes at every address, a hop that adds 3 cycles to every call, and no way to reach a
+  constant or a point inside a routine. Where padding is free, the code simply starts there.
 - **Move code out of the long stretches instead of shortening it:** a move out of a routine needs a `jmp` or a `jsr` to
   its other place, and each block that is large enough has a branch that crosses its edge or holds a published address.
   Moving the 47 bytes of `IERROR` strips `$A447` and `$A462` of their code. The shortenings keep Microsoft's order and
@@ -106,13 +107,15 @@ A routine starts at its published address, and BASIC's six long stretches are sh
 - #94, #95, #96 and #97 place their routines with this record and
   [ADR-1010](1010-the-roms-honour-the-published-addresses-that-programs-use-and-every-vectors-default.md): padding
   and the six changes in BASIC, and in the KERNAL the stubs and the pool, which #107's regions bound.
-- The six changes are invisible to a program except in the stack's depth: two bytes more while `CLRCHN` runs in
-  `ERROR`, two fewer while `CQINCH` runs in `INLIN`.
+- The six changes are invisible to a program except in the stack's depth: two bytes more while `CLRCHN` runs in `ERROR`
+  and while `FOUT` runs in `LINPRT`, two fewer while `CQINCH` runs in `INLIN`.
 - `ERRCLR` and `LINOUT` have no published address and no program calls them.
-- `ERROR` to `READY` has one spare byte, so `$A447` and `$A462` may not fit. #96 then stops and asks, and the record
-  that answers amends this one.
-- The two helpers use 19 of the 31 bytes the published ROM leaves unused at `$BF52`. Where #107 puts the seam, the
-  helpers go in BASIC's other free bytes, behind `TIMEND`.
+- `ERROR` to `READY` has one spare byte. With the change, `$A447` falls on the `asl a` that starts the message-table
+  lookup, 16 bytes after `ERROR`: the `jmp ($0300)`, `txa`, `bmi`, `jsr ERRCLR`, `jsr CRDO`, `jsr OUTQST` and `txa` take
+  them. #96 reads the page of the article that enters there, arranges `IERROR` so that `$A447` and `$A462` hold what
+  that program expects, and stops and asks when the stretch can't hold them. The record that answers amends this one.
+- The two helpers use 19 of the 31 bytes, `$BF52` to `$BF70` counting both ends, that the published ROM leaves unused.
+  Where #107 puts the seam, the helpers go in BASIC's other free bytes, behind `TIMEND`.
 - The tests of #92 hold each placed label to its address, so a change that moves one by a byte fails.
 
 ## References
@@ -130,6 +133,8 @@ A routine starts at its published address, and BASIC's six long stretches are sh
 - [docs/designs/own-roms.md](../designs/own-roms.md), [basic.md](../designs/own-roms/basic.md#layout) and
   [kernal.md](../designs/own-roms/kernal.md#layout), which describe the layout, and `roms/c64.asm`, which holds
   `anchor`.
-- The published distances come from the maps cited in ADR-1010: Sheldon Leemon, *Mapping the Commodore 64* (COMPUTE!
-  Books, 1984), chapters 5 and 7, and Jim Butterfield, *Machine Language for the Commodore* (Revised and Expanded
-  Edition, Brady, 1986), Appendix C.
+- The published distances come from the maps cited in ADR-1010, read on 2026-12-22: Sheldon Leemon, *Mapping the
+  Commodore 64* (COMPUTE! Books, 1984), chapters 5 and 7,
+  <https://archive.org/details/Compute_s_Mapping_the_Commodore_64>, and Jim Butterfield, *Machine Language for the
+  Commodore* (Revised and Expanded Edition, Brady, 1986), Appendix C,
+  <https://archive.org/details/Machine_Language_for_the_Commodore_Revised_and_Expanded_Edition>.
