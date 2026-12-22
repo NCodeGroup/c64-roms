@@ -15,7 +15,7 @@
   KERNAL's free bytes to the tape and RS-232 in whole routines, which "whichever lands second" checks against what
   the first left.
 - The KERNAL's ROM has 8,192 bytes, from `$E000`. The build of 2026-12-22 at `04a2b25` uses 5,611 and leaves 2,581 in
-  13 gaps. ADR-1004 counted 2,582: a later change to the keyboard took one byte from fragment A. `kernal.md`'s Layout
+  13 gaps. ADR-1004's count is 2,582, one byte more, in fragment A. `kernal.md`'s Layout
   holds the files in order: `head.asm`, `tail.asm`, `basic_init.asm`, `screen.asm`, `irq.asm`, `keyboard.asm`,
   `editor.asm`, `channel.asm`, `serial.asm`, `loadsave.asm`, `time.asm`, `basic_io.asm`, `pool.asm`, `init.asm`,
   `nmi.asm` and `table.asm`, with their anchors.
@@ -23,7 +23,7 @@
   `tail.asm` into BASIC's ROM and deletes `head.asm`, six bytes, and #94 frees 10 bytes that `ATN` needs
   ([ADR-1012](1012-the-roms-drop-microsofts-hidden-message.md)). The KERNAL then uses 5,455 bytes: 5,611 less 156.
   The part of `tail.asm` that stays is 527 bytes: the 238 from `STOLD` to the byte before `COS`, and `COS` to
-  `ATNCON`, 289 now and 279 after #94.
+  `ATNCON`, 289 before #94 and 279 with its 10 bytes freed.
 - Butterfield's Appendix C (pp. 234 and 235) has BASIC's I/O statements in `$E0F9` to `$E263`, 363 bytes: the
   error-checked KERNAL calls at `$E0F9`, `SYS` `$E12A`, `SAVE` `$E156`, `VERIFY` `$E165`, `LOAD` `$E168`, `OPEN`
   `$E1BE`, `CLOSE` `$E1C7`, the `LOAD` and `SAVE` parameters `$E1D4` and the `OPEN` and `CLOSE` parameters `$E219`.
@@ -119,7 +119,7 @@
 - **Move `LOAD` and `SAVE` as stubs.** A stub is 3 bytes and leaves the bodies in `loadsave.asm`; it is allowed
   where the routine doesn't fit, and `load` and `save` fit before the next address, so ADR-1011 asks for the routines.
   Rejected, but item 4 allows the stub where #93's measurement says it doesn't fit.
-- **Leave the six addresses to a later epic.** ADR-1010 takes them now, and the keyboard's vector needs `$EB48`.
+- **Leave the six addresses to a later epic.** ADR-1010 takes them, and the keyboard's vector needs `$EB48`.
   Rejected.
 
 ## Consequences

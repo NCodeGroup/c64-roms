@@ -21,8 +21,9 @@
 - [ADR-1011](1011-a-routine-starts-at-its-published-address-and-basics-six-long-stretches-are-shortened.md) keeps
   BASIC in Microsoft's order, pads it up to each published address and leaves where the seam falls to this record. It
   puts its two helpers, `ERRCLR` (11 bytes) and `LINOUT` (8), in BASIC's free bytes before the seam.
-- The build has no seam today. `roms/c64.asm` assembles `$A000` to `$FFFF` as one program: BASIC's code ends at
-  `$BF4E` and is padded with `$AA` to `$C000`, the KERNAL begins at `$E000` with `roms/kernal/head.asm`, six bytes
+- The build of 2026-12-22 at `04a2b25` has no seam. `roms/c64.asm` assembles `$A000` to `$FFFF` as one program:
+  BASIC's code ends at `$BF4E` and is padded with `$AA` to `$C000`, the KERNAL begins at `$E000` with
+  `roms/kernal/head.asm`, six bytes
   (`lda #$93`, `jsr $FFD2`, `rts`) that nothing calls and that exist to make `kernal.rom` begin with `$A9 $93 $20`, a
   signature [ADR-1001](1001-the-roms-are-built-from-this-repository-and-released-as-checksummed-files.md) item 5
   names, and `roms/basic/tail.asm` follows it with 667 bytes, from `SQR` at `$E006` to `ATNCON`'s end at `$E2A0`.
