@@ -3,6 +3,7 @@
 ; The screen: docs/designs/own-roms/kernal.md, section "The Screen".
 
 #anchor $e544
+clear_entry
         jmp clear_screen
 
 ; Prints the byte in A at the cursor and keeps A, X and Y. $D7 holds the byte meanwhile.
