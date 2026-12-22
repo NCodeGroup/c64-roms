@@ -559,3 +559,51 @@ test('ATN low during an open: the drive serves ATN when the open ends, and the f
     assert.equal(c.receive(), FILE[0], `byte 0, ATN ${cycles} cycles after the open's LISTEN`);
   }
 });
+
+// The drive's wait for CLK low before it takes a byte for the last one, as "Receiving a byte" in dos1541.md says: the
+// cycles from its release of DATA to the first of its 9 looks at the port, the cycles from that look to giving up
+// (bus_rx_eoi), the cycles from giving up to its pull of DATA, and the cycles it holds DATA; then the last cycle
+// after the release of DATA at which a CLK pull is still seen, on this machine, where an instruction sees the port as
+// it stood when the instruction began. A 1541's cycle is 1 µs.
+const FIRST_LOOK = 2;
+const EOI_LOOKS = 296;
+const EOI_ANSWER = 15;
+const EOI_HOLD = 75;
+const SEES_CLK = 276;
+
+// A drive that listens and has released DATA for a byte whose talker has released CLK, and now waits for the CLK pull
+// that says the byte is not the last.
+function readyForData() {
+  const c = controller();
+  c.listen();
+  c.bus.c64Clk = false;
+  assert.notEqual(c.until(() => !c.bus.dataLow), null, 'the drive is ready for data');
+  return c;
+}
+
+test('the last byte: 9 looks for CLK low in 296 cycles, then DATA pulled 15 cycles later and held 75', () => {
+  const c = readyForData();
+  assert.equal(c.until(() => c.at('bus_rx_look')), FIRST_LOOK, 'cycles from the release of DATA to the first look');
+  assert.equal(c.until(() => c.at('bus_rx_eoi')), EOI_LOOKS, 'cycles of the 9 looks');
+  assert.equal(c.until(() => c.bus.driveData), EOI_ANSWER, 'cycles from giving up to the pull of DATA');
+  assert.equal(c.until(() => !c.bus.driveData), EOI_HOLD, 'cycles the drive holds DATA');
+});
+
+test('a talker that pulls CLK up to 276 cycles after the drive releases DATA sends a byte that is not the last', () => {
+  for (let cycles = 0; cycles <= SEES_CLK + 24; cycles += 1) {
+    const c = readyForData();
+    c.after(cycles, () => {
+      c.bus.c64Clk = true;
+    });
+    const at = `CLK pulled ${cycles} cycles after the release of DATA`;
+    const answered = c.until(() => c.bus.driveData, FIRST_LOOK + EOI_LOOKS + EOI_ANSWER + 40);
+    if (cycles > SEES_CLK) {
+      assert.equal(answered, FIRST_LOOK + EOI_LOOKS + EOI_ANSWER, `${at}: the drive answers the last byte`);
+      assert.equal(c.until(() => !c.bus.driveData), EOI_HOLD, `${at}: the drive holds DATA`);
+    } else {
+      assert.equal(answered, null, `${at}: the drive doesn't answer, the byte is not the last`);
+    }
+    c.bits(0x49);
+    assert.notEqual(c.until(() => c.bus.driveData), null, `${at}: the drive accepts the byte`);
+  }
+});
