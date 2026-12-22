@@ -27,7 +27,8 @@ Commodore 64 BASIC V2 as programs and people know it, reached in phases, each st
 - **G4.** Everything C64 Tank Wars, the game the ROMs were written for, uses works:
   [what C64 Tank Wars uses](#what-c64-tank-wars-uses).
 - **G5.** The ROMs match Commodore 64 BASIC V2 in everything observable: behaviour, timings, entry points programs
-  call, its known faults and undocumented features. Each [phase](#rollout-and-phases) says how far this has come.
+  call, its known faults and undocumented features. Each [phase](#rollout-and-phases) says how far this has come, and
+  phase 5 which timings the ROMs keep as their own.
 - **G6.** `./build/build.ps1` builds every ROM from source with 64tass and Node.js, and `./build/test.ps1` tests
   them without a browser.
 - **G7.** Emulators that recognise ROMs by their first bytes accept all four.
@@ -232,8 +233,13 @@ release; its epic is filed when the phase before it lands.
    machine-code programs call, sit at their published addresses, and every vector's default is the published one.
 4. **Devices.** The drive writes: `SAVE`, files opened for writing, scratch, rename, format and validate. Tape and
    RS-232 in the KERNAL.
-5. **Timings.** The interrupt's length, the serial bus's and the drive's speeds, the cursor's blink and the clock
-   match a C64's, on PAL and NTSC.
+5. **Timings.** The clock, the cursor's blink, a held key's repeat and BASIC's speed match their published figures on
+   PAL and NTSC, by the rule of
+   [ADR-1007](../decisions/1007-counted-timings-match-exactly-and-timed-ones-within-a-tenth.md):
+   a counted figure exactly and a timed one within 10%. The ROMs keep their fast start and their own `LOAD` speed, held
+   within 25% of the published times, and the interrupt's length is reported without a target
+   ([ADR-1008](../decisions/1008-the-roms-keep-their-fast-start-and-their-own-load-speed.md)). The epic is
+   [#14](https://github.com/NCodeGroup/c64-roms/issues/14), filed beside the work of the phases before it.
 6. **Comparison.** A tool that a person who owns Commodore's ROMs runs on their own machine, which plays the same
    programs on both sets and reports each difference. No Commodore ROM enters the repository for it.
 
