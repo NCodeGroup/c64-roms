@@ -6,27 +6,11 @@
 
 import { SerialBus } from './c64.mjs';
 import { Cpu6502 } from './cpu6502.mjs';
-import { NO_BYTE } from './gcr.mjs';
+import { bitRateOf, byteTime, NO_BYTE } from './gcr.mjs';
 import { Via6522 } from './via6522.mjs';
 
 const MAX_HALF_TRACK = 83;
 const LAST_READABLE_HALF_TRACK = 68;
-
-// The cycles one byte takes to pass the head on a track (1 to 35, and 36 or more past the last one).
-function byteTime(track) {
-  if (track <= 17) return 26;
-  if (track <= 24) return 28;
-  if (track <= 30) return 30;
-  return 32;
-}
-
-// The bit rate the ROM must select for a track.
-function bitRateOf(track) {
-  if (track <= 17) return 3;
-  if (track <= 24) return 2;
-  if (track <= 30) return 1;
-  return 0;
-}
 
 export class Drive1541 {
   constructor({ rom, device = 8, bus = new SerialBus(), disk = null, writeProtected = false }) {
