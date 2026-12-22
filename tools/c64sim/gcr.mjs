@@ -3,9 +3,10 @@
 
 // The 1541's group code and a disk's tracks as the head reads them (docs/designs/own-roms/simulator.md, section
 // "Drive"): `encodeGcr` and `decodeGcr` turn 4 bytes into 5 and back, and `diskFromD64` gives each of a .d64's 35
-// tracks as a ring of group-coded bytes with its sync runs, header blocks and data blocks.
+// tracks as a ring of group-coded bytes with its sync runs, header blocks and data blocks. `blankDisk` gives an
+// unformatted disk, `sectorsOfRing` the sectors a ring holds, and `d64FromDisk` a disk's .d64.
 
-import { sectorsOnTrack } from '../d64-write.mjs';
+import { IMAGE_SIZE, sectorsOnTrack } from '../d64-write.mjs';
 
 const CODES = [
   0b01010, 0b01011, 0b10010, 0b10011, 0b01110, 0b01111, 0b10110, 0b10111,
@@ -18,6 +19,11 @@ const DIRECTORY_TRACK = 18;
 const SYNC_LENGTH = 5;
 const GAP_AFTER_HEADER = 9;
 const GAP_AFTER_DATA = 9;
+const HEADER_LENGTH = 10;
+const BLOCK_LENGTH = 325;
+
+/** What a cell of a ring holds that holds no byte: on an unformatted track, and where the head wrote part of a cell. */
+export const NO_BYTE = 0x00;
 
 /** Turns each 4 bytes into 5: every nybble, high first, becomes five bits, packed high bit first. */
 export function encodeGcr(bytes) {
@@ -100,4 +106,77 @@ export function diskFromD64(bytes) {
     }
     return ring;
   });
+}
+
+// The bytes of a track of a disk that turns once in 200,000 cycles, at 26, 28, 30 and 32 cycles a byte (ADR-1019).
+function trackLength(track) {
+  if (track <= 17) return 7692;
+  if (track <= 24) return 7142;
+  if (track <= 30) return 6666;
+  return 6250;
+}
+
+/** An unformatted disk: 35 rings that hold no byte, index 0 for track 1. */
+export function blankDisk() {
+  return Array.from({ length: TRACKS }, (_, index) => new Uint8Array(trackLength(index + 1)).fill(NO_BYTE));
+}
+
+// `bytes` decoded, or null when they hold a code the table lacks.
+function decoded(bytes) {
+  try {
+    return decodeGcr(bytes);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The sectors a ring holds, in the order their headers pass the head from the ring's first byte: each is
+ * `{ track, sector, id1, id2, data, error }`, with `data` the sector's 256 bytes and `error` null, or `data` null and
+ * `error` 'header checksum', 'no data block' or 'data checksum'. A block begins at the first byte that isn't `$FF`
+ * after two or more that are, as the drive sees a sync mark, and may run over the ring's end onto its start.
+ */
+export function sectorsOfRing(ring) {
+  const { length } = ring;
+  const at = (index) => ring[((index % length) + length) % length];
+  const take = (start, count) => Uint8Array.from({ length: count }, (_, offset) => at(start + offset));
+  const starts = [];
+  for (let index = 0; index < length; index += 1) {
+    if (at(index) !== 0xff && at(index - 1) === 0xff && at(index - 2) === 0xff) starts.push(index);
+  }
+  const sectors = [];
+  starts.forEach((start, index) => {
+    const header = decoded(take(start, HEADER_LENGTH));
+    if (!header || header[0] !== 0x08) return;
+    const [, checksum, sector, track, id2, id1] = header;
+    const found = { track, sector, id1, id2, data: null, error: null };
+    const block = decoded(take(starts[(index + 1) % starts.length], BLOCK_LENGTH));
+    if (checksum !== (sector ^ track ^ id2 ^ id1)) found.error = 'header checksum';
+    else if (!block || block[0] !== 0x07) found.error = 'no data block';
+    else if (block[257] !== block.subarray(1, 257).reduce((sum, byte) => sum ^ byte, 0)) found.error = 'data checksum';
+    else found.data = block.slice(1, 257);
+    sectors.push(found);
+  });
+  return sectors;
+}
+
+/** A disk's 35 rings as the bytes of a .d64; throws, naming the first of them, when a sector doesn't decode. */
+export function d64FromDisk(disk) {
+  const image = new Uint8Array(IMAGE_SIZE);
+  const bad = [];
+  let at = 0;
+  for (let track = 1; track <= TRACKS; track += 1) {
+    const found = sectorsOfRing(disk[track - 1]).filter((entry) => entry.track === track);
+    for (let sector = 0; sector < sectorsOnTrack(track); sector += 1) {
+      const entries = found.filter((entry) => entry.sector === sector);
+      const why = entries.length === 1 ? entries[0].error : `found ${entries.length} times`;
+      if (why === null) image.set(entries[0].data, at);
+      else bad.push(`${track}/${sector} (${why})`);
+      at += SECTOR_SIZE;
+    }
+  }
+  if (bad.length > 0) {
+    throw new Error(`${bad.length} of ${IMAGE_SIZE / SECTOR_SIZE} sectors don't decode: ${bad.slice(0, 4).join(', ')}`);
+  }
+  return image;
 }

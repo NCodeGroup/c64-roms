@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sectorsOnTrack } from './d64-write.mjs';
-import { decodeGcr, diskFromD64, encodeGcr } from './c64sim/gcr.mjs';
+import { blankDisk, d64FromDisk, decodeGcr, diskFromD64, encodeGcr, NO_BYTE, sectorsOfRing } from './c64sim/gcr.mjs';
 import { sampleDisk } from './c64sim/sample-disk.mjs';
 import { Via6522 } from './c64sim/via6522.mjs';
 
@@ -56,6 +56,64 @@ test('every sector of the sample disk is in its track\'s ring as a header block 
   }
   assert.equal(disk[0].length / 363, 21);
   assert.equal(disk[34].length / 363, 17);
+});
+
+test('a blank disk is 35 tracks that hold no byte, as long as a turn of 200,000 cycles', () => {
+  const disk = blankDisk();
+  assert.equal(disk.length, 35);
+  assert.deepEqual([1, 17, 18, 24, 25, 30, 31, 35].map((track) => disk[track - 1].length),
+    [7692, 7692, 7142, 7142, 6666, 6666, 6250, 6250]);
+  assert.equal(NO_BYTE, 0x00);
+  for (const ring of disk) {
+    assert.ok(ring.every((byte) => byte === NO_BYTE));
+    assert.deepEqual(sectorsOfRing(ring), []);
+  }
+  assert.ok(disk[0] !== blankDisk()[0]);
+});
+
+test('sectorsOfRing finds each sector wherever the ring starts, and says what is wrong with one', () => {
+  const bytes = image();
+  const ring = diskFromD64(bytes)[17];
+  const id1 = bytes[0x165a2];
+  const id2 = bytes[0x165a3];
+  const data = (sector) => bytes.subarray(0x16500 + sector * 256, 0x16600 + sector * 256);
+  const good = (sector) => ({ track: 18, sector, id1, id2, data: data(sector), error: null });
+  const order = (first) => Array.from({ length: 19 }, (_, index) => (first + index) % 19);
+  assert.deepEqual(sectorsOfRing(ring), order(0).map(good));
+  // The ring turned so that it starts inside sector 2's data block, inside its header and inside its sync mark.
+  for (const [start, first] of [[2 * 363 + 100, 3], [2 * 363 + 8, 3], [2 * 363 + 3, 2]]) {
+    const turned = Uint8Array.of(...ring.subarray(start), ...ring.subarray(0, start));
+    assert.deepEqual(sectorsOfRing(turned), order(first).map(good), `from byte ${start}`);
+  }
+  const bad = (change) => {
+    const copy = ring.slice();
+    change(copy);
+    return sectorsOfRing(copy).map(({ sector, error }) => [sector, error]).filter(([, error]) => error !== null);
+  };
+  // Sector 1's header: its sector byte changes and its checksum stays.
+  assert.deepEqual(bad((copy) => copy.set(encodeGcr([8, 1 ^ 18 ^ id2 ^ id1, 2, 18, id2, id1, 15, 15]), 363 + 5)),
+    [[2, 'header checksum']]);
+  // Sector 1's data block: one data byte changes; its sync mark goes; it holds a cell with no byte.
+  const block = 363 + 5 + 10 + 9 + 5;
+  assert.deepEqual(bad((copy) => {
+    const decoded = decodeGcr(copy.subarray(block, block + 325));
+    decoded[10] ^= 0x01;
+    copy.set(encodeGcr(decoded), block);
+  }), [[1, 'data checksum']]);
+  assert.deepEqual(bad((copy) => copy.fill(0x55, block - 5, block)), [[1, 'no data block']]);
+  assert.deepEqual(bad((copy) => { copy[block + 200] = NO_BYTE; }), [[1, 'no data block']]);
+  assert.deepEqual(sectorsOfRing(new Uint8Array(40).fill(0xff)), []);
+});
+
+test('d64FromDisk gives back the image a disk was made from, and names the sectors that do not decode', () => {
+  const bytes = image();
+  const disk = diskFromD64(bytes);
+  assert.deepEqual(d64FromDisk(disk), bytes);
+  disk[17][363 + 5 + 10 + 9 + 5 + 200] = NO_BYTE;
+  disk[34].copyWithin(0, 363, 2 * 363);
+  assert.throws(() => d64FromDisk(disk),
+    { message: "3 of 683 sectors don't decode: 18/1 (no data block), 35/0 (found 0 times), 35/1 (found 2 times)" });
+  assert.throws(() => d64FromDisk(blankDisk()), /^Error: 683 of 683 sectors don't decode: 1\/0 \(found 0 times\), /);
 });
 
 test('timer 1 in one-shot mode flags once and in free-running mode again and again', () => {
