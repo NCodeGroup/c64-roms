@@ -6,21 +6,22 @@
 
 ## Context
 
-- Microsoft's BASIC source, which `vendor/ms-basic/m6502.asm` holds byte for byte, has a hidden message. `WAIT a,m`
-  with no third operand jumps to `ZSTORD` when the address `a` is 6502. `ZSTORD` writes ten bytes to memory from
-  `$8000`, `m` times over, each byte masked with 63. The ten bytes follow `SINCON`'s six coefficients, and masked
-  and read from the last to the first they are the screen codes of `MICROSOFT!`. On a PET the memory from `$8000` is
-  the screen; on a C64 it is RAM.
+- Microsoft's BASIC source, which `vendor/ms-basic/m6502.asm` holds byte for byte, has a hidden message. `WAIT a,m` with
+  no third operand jumps to `ZSTORD`, which goes back to the ordinary wait unless the address `a` is 6502. Then `ZSTORD`
+  writes ten bytes to memory from `$8000`, `m` times over, each byte masked with 63. The ten bytes follow `SINCON`'s six
+  coefficients, and masked and read from the last to the first they are the screen codes of `MICROSOFT!`. On a PET the
+  memory from `$8000` is the screen; on a C64 it is RAM.
 - The source builds `ZSTORD` only for the PET configuration, `REALIO=3`: for any other, `ZSTORDO=STORDO` sends the
   branch to the ordinary `WAIT` code (`vendor/ms-basic/m6502.asm`, lines 4832 to 4939). The ten bytes sit in the
   `ADDPRC` table of the source's constants, outside that condition. The port to `roms/basic/` forces `REALIO=3`
   and flattens the conditions, so both are assembled.
-- `ZSTORD` is 41 bytes, between `FSUBT` and `FADD`. The published distance from `FSUBT` (`$B853`) to `FADD` (`$B867`)
-  is 20, which is exactly the code without `ZSTORD`. The ten bytes sit between `SINCON` and `ATN`, whose published
-  addresses `$E2EF` and `$E30E` are 31 apart, the six 5-byte coefficients and the 1-byte count, with no byte to
-  spare. So a C64's BASIC V2 holds neither the routine nor the bytes. The two maps, the 1987 edition of
-  Leemon's and the *Commodore 64 Programmer's Reference Guide* don't describe the message, by a case-insensitive
-  search of their text for "WAIT 6502", "Microsoft", "hidden", "secret message" and "Easter".
+- `ZSTORD` is 41 bytes, between `FSUBT` and `FADD`. The published distance from `FSUBT` (`$B853`) to `FADD` (`$B867`) is
+  20, which is exactly the code without `ZSTORD`. The ten bytes sit between `SINCON` and `ATN`, whose published
+  addresses `$E2EF` and `$E30E` are 31 apart, the six 5-byte coefficients and the 1-byte count, with no byte to spare.
+  So a C64's BASIC V2 holds neither the routine nor the bytes. Leemon's *Mapping the Commodore 64* in its 1984 and 1987
+  editions, Butterfield's *Machine Language for the Commodore* and the *Commodore 64 Programmer's Reference Guide* don't
+  describe the message, by a case-insensitive search of their text for "WAIT 6502", "Microsoft", "hidden", "secret
+  message" and "Easter".
 - The built ROMs have the routine and the bytes, and the distances are 61 and 41 against the published 20 and 31.
   Neither can stay where it is: `ZSTORD` is 41 bytes over between `FSUBT` and `FADD`, and the ten bytes put `ATN`
   10 bytes late.
@@ -64,8 +65,8 @@ project's tests pass.
 - `WAIT 6502,x` is an ordinary `WAIT`, as on a C64.
 - `roms/basic/` differs from Microsoft's source in two more places, each marked `; C64:`. Microsoft's copyright
   notice and licence stay in `roms/NOTICE.md`, whose terms don't require the message.
-- #94 and #95 place the arithmetic and `ATN` without the 41 and 10 bytes, and the 41 bytes freed in BASIC and the
-  10 in the KERNAL are room for the padding and the helpers of
+- #94 and #95 place the arithmetic and `ATN` without the 41 and 10 bytes, and the 41 bytes freed in BASIC are room for
+  the padding and the helpers of
   [ADR-1011](1011-a-routine-starts-at-its-published-address-and-basics-six-long-stretches-are-shortened.md).
 - A program that reads the bytes after `SINCON` finds `ATN`'s code there, as it does on a C64.
 
@@ -85,6 +86,11 @@ project's tests pass.
 - [docs/designs/own-roms.md](../designs/own-roms.md), [basic.md](../designs/own-roms/basic.md#source) and
   [roms/NOTICE.md](../../roms/NOTICE.md).
 - Microsoft's 6502 BASIC repository, `microsoft/BASIC-M6502` on GitHub, which `vendor/ms-basic/README.md` pins.
-- The published addresses: Sheldon Leemon, *Mapping the Commodore 64* (COMPUTE! Books, 1984), chapter 5, `$B82D` to
-  `$B867`, and chapter 7, `$E2E0` to `$E33E`, <https://archive.org/details/Compute_s_Mapping_the_Commodore_64>; the
-  *Commodore 64 Programmer's Reference Guide* (Commodore, 1982), <https://archive.org/details/c64-programmer-ref>.
+- The published addresses, read on 2026-12-22: Sheldon Leemon, *Mapping the Commodore 64* (COMPUTE! Books, 1984),
+  chapter 5, `$B82D` to `$B867`, and chapter 7, `$E2E0` to `$E33E`,
+  <https://archive.org/details/Compute_s_Mapping_the_Commodore_64>; Jim Butterfield, *Machine Language for the
+  Commodore* (Revised and Expanded Edition, Brady, 1986), Appendix C,
+  <https://archive.org/details/Machine_Language_for_the_Commodore_Revised_and_Expanded_Edition>. Searched for the
+  message: *Mapping the Commodore 64 and 64C* (COMPUTE!, 1987),
+  <https://archive.org/details/Compute_s_Mapping_the_64_and_64C>, and the *Commodore 64 Programmer's Reference Guide*
+  (Commodore, 1982), <https://archive.org/details/c64-programmer-ref>.
