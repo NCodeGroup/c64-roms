@@ -482,7 +482,9 @@ read_bad_headers
         bne read_fail
 read_no_sector
         lda #20
+; The interrupts go off first: a filling that ATN drops has set the whole status or none of it.
 read_fail
+        sei
         jsr set_error
         lda job_track
         sta status_track

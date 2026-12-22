@@ -131,3 +131,11 @@ test('a read left while the disk comes up to speed: the next read waits the 300 
   assert.equal(next.carry, false);
   assert.ok(next.cycles < 300000, `${next.cycles} cycles without it`);
 });
+
+test('a read that fails turns the interrupts off before it sets the status, so ATN cannot leave half of it', () => {
+  const c64 = driveReady({ disk: image });
+  const { cpu, ram } = c64.drive;
+  cpu.i = false;
+  leave(c64, 18, 19, () => ram[dosLabel('status')] === 20);
+  assert.equal(cpu.i, true);
+});
