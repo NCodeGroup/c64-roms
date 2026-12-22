@@ -52,9 +52,11 @@ Between bytes the talker pulls CLK and the listener pulls DATA.
    it releases DATA: a talker away in an interrupt then makes the byte look like the last one, or misses the
    listener's answer in step 4.
 3. **Not the last byte:** the talker pulls CLK within 200 µs of seeing DATA high. Both ROMs here wait about 60 µs.
-4. **The last byte (EOI):** the talker leaves CLK high. When the listener has seen CLK high for 250 µs, it pulls
-   DATA for at least 60 µs and releases it; the talker sees that, waits 40 µs and pulls CLK. The talker looks at
-   DATA often enough to see an answer of 60 µs, and records a write time-out when none comes within 2500 µs.
+4. **The last byte (EOI):** the talker leaves CLK high. When the listener has seen CLK high for 250 µs, which is
+   typical and never less than 200 µs, it pulls DATA for at least 60 µs and releases it; the talker sees that,
+   waits 40 µs and pulls CLK. The talker looks at DATA often enough to see an answer of 60 µs, and records a write
+   time-out when none comes within 2500 µs. The drive's ROM here counts 296 cycles, as
+   [dos1541.md](dos1541.md#receiving-a-byte) says.
 5. **Eight bits, lowest first.** For each bit the talker, holding CLK, sets DATA: released for a 1, pulled for a 0.
    It waits at least 70 µs, releases CLK, holds everything for at least 80 µs, then pulls CLK and releases DATA.
    The listener reads DATA when it sees CLK go high.
