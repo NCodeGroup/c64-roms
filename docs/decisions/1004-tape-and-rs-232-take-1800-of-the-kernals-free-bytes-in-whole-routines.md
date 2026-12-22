@@ -80,8 +80,8 @@ its 814 bytes, fragment B 890 of its 987, `$FEE8` 70 of 96 and `$FE73` 50 of 73.
    [ADR-1006](1006-rs-232-runs-from-cia-2s-nmi-with-eight-standard-rates-and-a-three-line-handshake.md) takes for
    BASIC's `OPEN` and `CLOSE` and for the hold-off's check. Beyond that it drops capabilities in this order, each of
    them named in its device's record, and only one that frees bytes in the fragment that overflows: RS-232's user baud
-   rate, RS-232's mark and space parity, the end-of-tape block of `SAVE`, the line feed after a carriage return on
-   RS-232. When that is not enough, the story stops and asks, as `kernal.md` says of the pool.
+   rate, RS-232's mark and space parity and the end-of-tape block of `SAVE`. When that is not enough, the story stops
+   and asks, as `kernal.md` says of the pool.
 4. **What is left out.** Data files on tape, the X-line handshake, half duplex, rates above 1200 baud as standard
    rates, the tape's speed correction and its merge of the two copies. The records of the devices give the reasons.
 
