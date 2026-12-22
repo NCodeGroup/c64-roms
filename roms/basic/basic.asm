@@ -5410,6 +5410,7 @@ LINPRT  #STWX FACHO
         jsr LINOUT
 STROU2  jmp STROUT ;PRINT AND RETURN.
 
+; C64: an anchor holds FOUT at its published address, $BDDD.
         #anchor $bddd, $aa
 FOUT    #LDYI 1
 FOUTC   #LDAI 32 ;PRINT SPACE IF POSITIVE.
