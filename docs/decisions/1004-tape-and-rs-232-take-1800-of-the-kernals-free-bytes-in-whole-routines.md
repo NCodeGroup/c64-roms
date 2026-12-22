@@ -108,4 +108,7 @@ its 814 bytes, fragment B 890 of its 987, `$FEE8` 70 of 96 and `$FE73` 50 of 73.
 
 - [Issue #78](https://github.com/NCodeGroup/c64-roms/issues/78) and the open question Q1 of
   [own-roms.md](../designs/own-roms.md#open-questions).
-- The tape and RS-232 records, 1005 and 1006, written with this one.
+- [ADR-1005](1005-programs-on-tape-use-the-published-datassette-format-and-data-files-are-left-out.md):
+  programs on tape use the published Datassette format, and data files are left out.
+- [ADR-1006](1006-rs-232-runs-from-cia-2s-nmi-with-eight-standard-rates-and-a-three-line-handshake.md):
+  RS-232 runs from CIA 2's NMI with eight standard rates and a three-line handshake.

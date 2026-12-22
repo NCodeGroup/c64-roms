@@ -115,7 +115,7 @@ Device 1 loads, verifies and saves programs in the published Datassette format, 
   and timer B, and the story that writes the tape's tests records each edge's time as a cycle count.
 - Programs that use data files on tape get error 5 and have to use the disk or RS-232.
 - The jiffy clock is wrong after a tape transfer, and RS-232 receives nothing during one, as
-  ADR-1006, the RS-232 record, says.
+  [ADR-1006](1006-rs-232-runs-from-cia-2s-nmi-with-eight-standard-rates-and-a-three-line-handshake.md), the RS-232 record, says.
 - The leader lengths, the end address and the thresholds are the project's choices where the sources are silent. A
   tape from a real machine is the check, and a story that finds one wrong fixes the code and this record together.
 
