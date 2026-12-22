@@ -79,6 +79,9 @@ and T page 64. The calls of `$BC49` rest on the scanned text of A and Y, and tho
 source. N sets `$6F` with an `ORA` of `$66` and `$6E`, which is right unless both numbers are negative: the routines
 need the signs' exclusive OR there.
 
+The row of `$BC44` says where the integer is. `FLOATS`, Microsoft's routine at that address
+(`roms/basic/basic.asm`), also takes the number's exponent in X, so a program sets X to `$90` for the 16-bit integer.
+
 | Address | Name | How a program calls it | Source | Story | State |
 | --- | --- | --- | --- | --- | --- |
 | `$A002` | warm start vector | `jmp ($A002)` through the word at the address (X3 `lib/sys/sys.asm:173`) | L ch5; used: X3 | holds now | placed |
