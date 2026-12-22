@@ -44,7 +44,7 @@ with the code of the interrupt: the report gives today's.
 Every row starts from a machine whose `READY.` has just shown after a reset, with no drive.
 
 - **Reset to `READY.`:** the time from the reset until the screen shows `READY.`, in cycles over the machine's clock:
-  985,248 Hz on PAL and 1,022,730 Hz on NTSC.
+  985,248 Hz on PAL and 1,022,730 Hz on NTSC. The published "approximately 2 seconds" is read as 1.5 to 2.5 seconds.
 - **The latch:** the value the KERNAL wrote to `$DC04` and `$DC05`.
 - **The clock's rate:** the time in which `$A0`-`$A2` counts 300 jiffies, worked out for a minute and rounded to a whole
   jiffy. A minute shows an error that a second hides: a latch 2 cycles too long is still 60 jiffies a second, and is
@@ -61,7 +61,7 @@ Every row starts from a machine whose `READY.` has just shown after a reset, wit
 *Mapping the Commodore 64 & 64C* gives the latch as 17,045, `$4295`, on a machine of 1,022,730 Hz, for an interrupt
 "approximately" every 1/60 second. A PAL machine's clock is 985,248 Hz, which the book rounds to 985,250: a sixtieth of
 either is 16,420.8 cycles, so the nearest latch is 16,421, `$4025`. The test machine's timer takes one cycle more than
-its latch from one interrupt to the next, so its clock counts 3,599.8 jiffies a minute on PAL and 3,599.9 on NTSC, which
+its latch from one interrupt to the next, so its clock counts 3,599.7 jiffies a minute on PAL and 3,599.9 on NTSC, which
 is 3,600 to the nearest one.
 
 ## Adding a Timing
