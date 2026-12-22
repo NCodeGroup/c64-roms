@@ -27,7 +27,8 @@ Commodore 64 BASIC V2 as programs and people know it, reached in phases, each st
 - **G4.** Everything C64 Tank Wars, the game the ROMs were written for, uses works:
   [what C64 Tank Wars uses](#what-c64-tank-wars-uses).
 - **G5.** The ROMs match Commodore 64 BASIC V2 in everything observable: behaviour, timings, entry points programs
-  call, its known faults and undocumented features. Each [phase](#rollout-and-phases) says how far this has come.
+  call, its known faults and undocumented features. Each [phase](#rollout-and-phases) says how far this has come, and
+  phase 5 which timings the ROMs keep as their own.
 - **G6.** `./build/build.ps1` builds every ROM from source with 64tass and Node.js, and `./build/test.ps1` tests
   them without a browser.
 - **G7.** Emulators that recognise ROMs by their first bytes accept all four.
@@ -230,6 +231,8 @@ release; its epic is filed when the phase before it lands, except phase 4's,
 [#11](https://github.com/NCodeGroup/c64-roms/issues/11) and
 [#12](https://github.com/NCodeGroup/c64-roms/issues/12), because their code and phase 4's share the KERNAL's free
 bytes ([ADR-1004](../decisions/1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md)).
+Phase 5's epic, [#14](https://github.com/NCodeGroup/c64-roms/issues/14), is filed beside the work of the phases
+before it too.
 
 1. **A disk's programs load and run.** The four ROMs, the test machine, and the tests of the KERNAL, of BASIC V2's
    statements, functions, errors and number formats, and of the disk, on PAL and NTSC.
@@ -242,8 +245,13 @@ bytes ([ADR-1004](../decisions/1004-tape-and-rs-232-take-1800-of-the-kernals-fre
    tape and RS-232 in the KERNAL, within the free bytes that
    [ADR-1004](../decisions/1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md)
    shares out; its epic is [#13](https://github.com/NCodeGroup/c64-roms/issues/13).
-5. **Timings.** The interrupt's length, the serial bus's and the drive's speeds, the cursor's blink and the clock
-   match a C64's, on PAL and NTSC.
+5. **Timings.** The clock, the cursor's blink, a held key's repeat and BASIC's speed match their published figures on
+   PAL and NTSC, by the rule of
+   [ADR-1007](../decisions/1007-counted-timings-match-exactly-and-timed-ones-within-a-tenth.md):
+   a counted figure exactly and a timed one within 10%. The ROMs keep their fast start and their own `LOAD` speed, held
+   within 25% of the published times, and the interrupt's length is reported without a target
+   ([ADR-1008](../decisions/1008-the-roms-keep-their-fast-start-and-their-own-load-speed.md)). The epic is
+   [#14](https://github.com/NCodeGroup/c64-roms/issues/14), filed beside the work of the phases before it.
 6. **Comparison.** A tool that a person who owns Commodore's ROMs runs on their own machine, which plays the same
    programs on both sets and reports each difference. No Commodore ROM enters the repository for it.
 
