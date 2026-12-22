@@ -341,8 +341,8 @@ byte in A, and `ACPTR` returns its byte in A. `CIOUT` holds each byte back in `$
 can send the last with EOI. Of these routines only `TALK` and `LISTEN` clear the status's bits, once a byte `CIOUT` held
 has gone out. `TALK` sets the status to 0: a new read begins, and `chrin` reads the bus only while the status is 0, so a
 file left open reads again after its last byte, as a program that reads the drive's command channel after each command
-does. `LISTEN` clears bits 0, 1 and 7 and keeps bit 6 and `VERIFY`'s bit 4, which `LOAD` leaves after its close. `open`,
-`LOAD` and `SAVE` set the status to 0 first.
+does. `LISTEN` clears bits 0 and 7 and keeps bit 6, a read time-out's bit 1 and `VERIFY`'s bit 4, which `LOAD` leaves
+after its close. `open`, `LOAD` and `SAVE` set the status to 0 first.
 
 Four of them report a device that isn't there with status bit 7: `LISTEN` and `TALK` when no device answers ATN,
 `SECOND` when no device stays as the listener once ATN is released, and `TKSA` when none takes the talker's role.
@@ -351,9 +351,13 @@ Four of them report a device that isn't there with status bit 7: `LISTEN` and `T
 `ACPTR` reports a byte that doesn't come with status bits 1 and 6 and returns 13: when the talker sends nothing after
 the EOI answer, and when a bit doesn't come within its 255 looks at the port, as [iec.md](iec.md#the-c64-listening)
 says. `chrin` then returns 13 without reading the bus, until a `TALK`. `LOAD` reports such a time-out in one of a
-file's two address bytes as error 4. In a later byte it takes the 13 as the file's last: its loop ends on bit 6 and the
-`LISTEN` of its close clears bit 1, so a load returns as after a whole file, and a verify has set status bit 4 unless
-memory holds 13 there.
+file's two address bytes as error 4. In a later byte it takes the 13 as the file's last and its loop ends on bit 6: it
+returns with carry clear, and bit 1, which the `LISTEN` of its close keeps, says that the file was cut short
+([ADR-1017](../../decisions/1017-listen-keeps-a-read-time-out-so-load-and-verify-report-it.md) has `LISTEN` keep it).
+BASIC then prints `?LOAD ERROR`, or `?VERIFY ERROR` after a verify, whatever memory holds there. The tests "a LOAD that
+a read time-out cuts short ends in ?LOAD ERROR" and "a VERIFY that a read time-out cuts short ends in ?VERIFY ERROR
+where memory holds 13" in `tools/roms-dos-files.test.mjs` hold both, with a drive that stops before a byte and with
+one that stops inside it.
 
 ## LOAD and SAVE
 
@@ -365,7 +369,8 @@ memory holds 13 there.
   below. The two bytes are the address, unless the secondary address is 0: then `$C3/$C4` is. Print `LOADING`, or
   `VERIFYING`. Then for each byte until status bit 6: `STOP`, which ends the load with error 0; `ACPTR`; store it,
   or compare it and set status bit 4 on a difference; move `$AE/$AF` on. `UNTLK`; close with `LISTEN`, `SECOND`
-  `$E0`, `UNLSN`. Return with carry clear and X and Y = `$AE/$AF`.
+  `$E0`, `UNLSN`. Return with carry clear and X and Y = `$AE/$AF`. Status bit 1 is set when a read time-out ended the
+  file, as [Channels](#channels) says.
 - **`SAVE`** `$FFD8`, A the zero-page address of the start pointer, X and Y the address after the last byte:
   store them and jump through `($0332)` to `save`. Devices and the empty name as for `LOAD`. Print `SAVING` and the
   name. `LISTEN`, `SECOND` `$F1`, the name, `UNLSN`; status bit 7 after that `LISTEN` or `SECOND` is error 5, with
