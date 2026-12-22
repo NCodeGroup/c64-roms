@@ -93,7 +93,7 @@ export const ADDRESSES = [
   { address: 0xe566, name: 'home cursor', label: 'control_home', story: '#93', placed: true },
   { address: 0xe716, name: 'screen part of CHROUT', label: 'print_screen', story: '#93', placed: true },
   { address: 0xea31, name: 'IRQ handler, CINV default', label: 'irq_handler', story: 'holds now', placed: true },
-  { address: 0xea7e, name: 'acknowledge and leave IRQ', label: null, story: '#93', placed: false },
+  { address: 0xea7e, name: 'acknowledge and leave IRQ', label: 'irq_release', story: '#93', placed: true },
   { address: 0xea81, name: 'register restore and RTI', label: 'irq_exit', story: 'holds now', placed: true },
   { address: 0xfce2, name: 'power-on reset', label: 'reset_entry', story: 'holds now', placed: true },
   { address: 0xfd15, name: 'RESTOR', label: 'restor', story: '#93', placed: false },

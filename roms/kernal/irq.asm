@@ -37,8 +37,13 @@ irq_cursor_back
         sta $cf
 irq_keys
         jsr scan_keyboard
+        jmp irq_release
+
+; A program that handles the interrupt itself ends here, with A, X and Y on the stack: reading CIA 1's register
+; releases the interrupt.
+#anchor $ea7e
+irq_release
         lda $dc0d
-        jmp $ea81
 
 #anchor $ea81
 irq_exit

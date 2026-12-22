@@ -36,3 +36,30 @@ for (const [name, ntsc] of MACHINES) {
     assert.deepEqual(screenRows(m).slice(0, 2), ['A', 'B']);
   });
 }
+
+// The cycles of 10 interrupts and a half.
+const TEN = { PAL: Math.round(0x4026 * 10.5), NTSC: Math.round(0x4296 * 10.5) };
+
+for (const [name, ntsc] of MACHINES) {
+  test(`${name}: a routine on ($0314) that ends at $EA7E runs once an interrupt, and A, X and Y come back`, () => {
+    const m = kernalReady({ ntsc });
+    const { cpu, ram } = m.c64;
+    // lda #0; tax; tay; inc $C000; jmp $EA7E
+    ram.set([0xa9, 0x00, 0xaa, 0xa8, 0xee, 0x00, 0xc0, 0x4c, 0x7e, 0xea], 0xc100);
+    // lda #$11; ldx #$22; ldy #$33; jmp *
+    ram.set([0xa9, 0x11, 0xa2, 0x22, 0xa0, 0x33, 0x4c, 0x06, 0xc2], 0xc200);
+    ram[0xc000] = 0;
+    ram.set([0x00, 0xc1], 0x0314);
+    const clock = [...ram.subarray(0xa0, 0xa3)];
+    const stack = cpu.sp;
+    cpu.pc = 0xc200;
+    cpu.i = false;
+    m.run(TEN[name]);
+    assert.ok(ram[0xc000] >= 10 && ram[0xc000] <= 11, `${ram[0xc000]} interrupts`);
+    assert.deepEqual([...ram.subarray(0xa0, 0xa3)], clock, 'the handler at $EA31 does not run');
+    m.runUntil(() => cpu.pc === 0xc206, 1000);
+    assert.deepEqual(registers(cpu), [0x11, 0x22, 0x33]);
+    assert.equal(cpu.sp, stack);
+    assert.equal(cpu.i, false);
+  });
+}

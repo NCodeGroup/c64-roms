@@ -158,7 +158,7 @@ The 86 addresses a permitted source shows a program using, and `$FD15`, `RESTOR`
 | `$E566` | home cursor | JMP (X3 jumps to its `KERNAL_HOME`); sets `$D3` and `$D6` to 0 | L ch7; B p235; used: X3 | #93 | placed |
 | `$E716` | screen part of CHROUT | JSR (X2, 8 sites); A = character | L ch7; B p236; used: X2 | #93 | placed |
 | `$EA31` | IRQ handler, `CINV` default | JMP (W); enter with A, X, Y stacked | L ch7; B p236; used: W, M | holds now | placed |
-| `$EA7E` | acknowledge and leave IRQ | JMP (X3) at the end of its IRQ handler, A, X, Y stacked | X3 lib/irq/_c64.asm; used: X3; in no map; single source | #93 | to place |
+| `$EA7E` | acknowledge and leave IRQ | JMP (X3) at the end of its IRQ handler, A, X, Y stacked | X3 lib/irq/_c64.asm; used: X3; in no map; single source | #93 | placed |
 | `$EA81` | register restore and RTI | JMP (X3 names it `irqexit`) | X3 lib/irq/_c64.asm; used: X3; in no map; single source | holds now | placed |
 | `$FCE2` | power-on reset | SYS 64738 (PRG) | L ch7; B p238; used: PRG | holds now | placed |
 | `$FD15` | `RESTOR` | RESTOR, reached by the jump `$FF8A` | L ch7; B p238; M gives it only in a hex-to-decimal example; taken without a program shown using it (ADR-1010) | #93 | to place |
