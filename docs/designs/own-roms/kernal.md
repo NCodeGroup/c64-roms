@@ -350,8 +350,10 @@ Four of them report a device that isn't there with status bit 7: `LISTEN` and `T
 
 `ACPTR` reports a byte that doesn't come with status bits 1 and 6 and returns 13: when the talker sends nothing after
 the EOI answer, and when a bit doesn't come within its 255 looks at the port, as [iec.md](iec.md#the-c64-listening)
-says. `chrin` then returns 13 without reading the bus, until a `TALK`. `LOAD` takes the 13 as the file's last byte:
-its loop ends on bit 6 and the `LISTEN` of its close clears bit 1, so it returns as after a whole file.
+says. `chrin` then returns 13 without reading the bus, until a `TALK`. `LOAD` reports such a time-out in one of a
+file's two address bytes as error 4. In a later byte it takes the 13 as the file's last: its loop ends on bit 6 and the
+`LISTEN` of its close clears bit 1, so a load returns as after a whole file, and a verify has set status bit 4 unless
+memory holds 13 there.
 
 ## LOAD and SAVE
 
