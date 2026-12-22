@@ -190,3 +190,21 @@ test('ca1 sets flag bit 1 and reading port A clears it', () => {
   assert.equal(via.read(13) & 0x02, 0);
   assert.equal(via.irq, false);
 });
+
+test('ca2 and cb2 are high or low only while the PCR holds them so', () => {
+  const via = new Via6522();
+  assert.deepEqual([via.ca2, via.cb2], [null, null]);
+  via.write(12, 0xee);
+  assert.deepEqual([via.ca2, via.cb2], [true, true]);
+  via.write(12, 0xce);
+  assert.deepEqual([via.ca2, via.cb2], [true, false]);
+  via.write(12, 0xec);
+  assert.deepEqual([via.ca2, via.cb2], [false, true]);
+  for (const mode of [0, 1, 2, 3, 4, 5]) {
+    via.write(12, (mode << 5) | (mode << 1) | 0x11);
+    assert.deepEqual([via.ca2, via.cb2], [null, null], `mode ${mode}`);
+  }
+  via.write(12, 0xce);
+  via.reset();
+  assert.deepEqual([via.ca2, via.cb2], [null, null]);
+});
