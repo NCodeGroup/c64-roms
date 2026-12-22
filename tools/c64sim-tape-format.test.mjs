@@ -102,3 +102,20 @@ test("the decoder reads ADR-1005's layout, other gaps, a silence and other pulse
     assert.deepEqual(decodePrograms(tape.map(change))[0].bytes, PROGRAM);
   }
 });
+
+test('a copy cut short that passes its checksum is not taken for its block', () => {
+  const zeros = new Uint8Array(300);
+  const options = { name: 'AC', start: 0x1000, leader: 50, blockLeader: 20, gap: 8 };
+  const blank = encodeProgram({ ...options, bytes: zeros });
+  // A bad pulse in byte 100 of the data block's first copy: the zeros before it pass as a payload of their own.
+  blank[blank.length - 2 * ((9 + 300 + 1) * 20 + 1 + 8) + (9 + 100) * 20 + 2] = LONG;
+  const cut = decodeTape(blank)[2];
+  assert.deepEqual([cut.payload.length, cut.checksum, cut.parity, cut.ended], [99, true, 0, false]);
+  assert.deepEqual(decodePrograms(blank)[0].bytes, zeros);
+  // The same in the header's first copy: its first seven bytes cancel under exclusive-or, as pairs of spaces do.
+  const headed = encodeProgram({ ...options, bytes: [1, 2, 3] });
+  headed[50 + (9 + 23) * 20 + 2] = LONG;
+  const short = decodeTape(headed)[0];
+  assert.deepEqual([short.payload.length, short.checksum, short.parity], [22, true, 0]);
+  assert.deepEqual(decodePrograms(headed)[0].bytes, Uint8Array.of(1, 2, 3));
+});

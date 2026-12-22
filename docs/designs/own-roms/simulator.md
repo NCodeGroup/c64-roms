@@ -277,7 +277,9 @@ the encoder writes one of them and the decoder reads them all.
   whether a long and a short pulse, the end-of-data marker, follow. It passes over every pulse outside a copy, so any
   gap, a silence and ADR-1005's layout, where the second copy follows the first's marker, read too.
 - `decodePrograms(pulses)` gives `{ type, start, end, name, bytes }` for each header of type 1 or 3, with `bytes` the
-  next block's payload, taken from its first copy whose checksum and parity hold, or `null`.
+  next block's payload, or `null`. A block's payload is that of its first copy whose checksum and parity hold and
+  whose length is the block's, 192 bytes for a header and `end - start` for a program: a copy cut short at a bad pulse
+  can pass its checksum.
 
 ## The RS-232 peer
 

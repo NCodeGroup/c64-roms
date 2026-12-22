@@ -126,29 +126,28 @@ export function decodeTape(pulses) {
 
 /**
  * The programs on a tape: `{ type, start, end, name, bytes }` for each header of type 1 or 3, with `bytes` the
- * payload of the block after it, or null. A block's payload is that of its first copy whose checksum and parity hold.
+ * payload of the block after it, or null. A block's payload is that of its first copy whose checksum and parity hold
+ * and whose length is the block's: 192 bytes for a header, `end - start` for a program. A copy cut short at a bad
+ * pulse can pass its checksum, and its length gives it away.
  */
 export function decodePrograms(pulses) {
   const blocks = [];
   for (const copy of decodeTape(pulses)) {
-    if (!copy.second || blocks.length === 0 || blocks.at(-1).closed) blocks.push({ payload: null, closed: false });
+    if (!copy.second || blocks.length === 0 || blocks.at(-1).closed) blocks.push({ sound: [], closed: false });
     const block = blocks.at(-1);
     if (copy.second) block.closed = true;
-    if (!block.payload && copy.checksum && copy.parity === 0) block.payload = copy.payload;
+    if (copy.checksum && copy.parity === 0) block.sound.push(copy.payload);
   }
   const programs = [];
   for (let index = 0; index < blocks.length; index += 1) {
-    const header = blocks[index].payload;
-    if (!header || header.length !== HEADER_LENGTH || (header[0] !== 1 && header[0] !== 3)) continue;
+    const header = blocks[index].sound.find((payload) => payload.length === HEADER_LENGTH);
+    if (!header || (header[0] !== 1 && header[0] !== 3)) continue;
+    const start = header[1] | (header[2] << 8);
+    const end = header[3] | (header[4] << 8);
     const name = String.fromCharCode(...header.subarray(5, 21)).replace(/ +$/, '');
     index += 1;
-    programs.push({
-      type: header[0],
-      start: header[1] | (header[2] << 8),
-      end: header[3] | (header[4] << 8),
-      name,
-      bytes: blocks[index]?.payload ?? null,
-    });
+    const bytes = blocks[index]?.sound.find((payload) => payload.length === ((end - start) & 0xffff)) ?? null;
+    programs.push({ type: header[0], start, end, name, bytes });
   }
   return programs;
 }
