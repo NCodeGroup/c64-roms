@@ -56,7 +56,7 @@ Between bytes the talker pulls CLK and the listener pulls DATA.
    typical and never less than 200 µs, it pulls DATA for at least 60 µs and releases it; the Programmer's Reference
    Guide asks an external device that listens for at least 80 µs. The talker sees DATA go low and high again, waits
    40 µs and pulls CLK. The talker looks at DATA often enough to see an answer of 60 µs, and records a write
-   time-out when none comes within 2500 µs. The drive's ROM here counts 296 cycles and holds DATA 75, as
+   time-out when none comes within 2500 µs. The drive's ROM here counts 296 cycles and holds DATA 85, as
    [dos1541.md](dos1541.md#receiving-a-byte) says. The KERNAL here counts 329 cycles and holds DATA 102, as
    [the C64 listening](#the-c64-listening) says.
 5. **Eight bits, lowest first.** For each bit the talker, holding CLK, sets DATA: released for a 1, pulled for a 0.
