@@ -30,7 +30,7 @@
 - The serial bus's code lies in the region that ends with fragment A of
   [ADR-1004](1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md), which gives the
   fragment 814 bytes: 790 leased to the tape and RS-232 and 24 spare. The listing of commit `04a2b25` has 813 free
-  bytes there, `$F38F`-`$F6BB`.
+  bytes there, `$F38F`-`$F6BB`, one fewer than ADR-1004 counts, so 23 of them are spare.
 
 ## Decision
 
@@ -49,8 +49,8 @@ uses them up ends the byte with a read time-out.
    stays high until `ACPTR` answers, so no interrupt hides it. A talker that needs long for its next byte is waited
    for.
 5. **Fragment A's spare is 5 bytes.** The count and the reads in line add 18 bytes to `roms/kernal/serial.asm`.
-   Fragment A is 795 bytes with them, `$F3A1`-`$F6BB`: the 790 that ADR-1004 leases, and 5 spare where its item 3
-   says 24. Its leases, its other fragments and its order of capabilities to drop stay.
+   Fragment A is 795 bytes with them, `$F3A1`-`$F6BB`: the 790 that ADR-1004 leases, and 5 spare of those 23, where
+   its item 3 says 24. Its leases, its other fragments and its order of capabilities to drop stay.
 
 ## Options considered
 
@@ -64,8 +64,8 @@ uses them up ends the byte with a read time-out.
   [issue #80](https://github.com/NCodeGroup/c64-roms/issues/80) holds the KERNAL to the published times, the 60 µs
   of note 4 among them. The reads in line make the counted look shorter than the uncounted one.
 - **One read of the port for each look:** 6 bytes and a look of 13 cycles. It gives up the two reads that agree,
-  which guard every other look at CLK in the file against a line that is changing. Issue #80 is where a look's
-  length is judged.
+  which guard every other look at CLK in the file against a line that is changing.
+  [Issue #80](https://github.com/NCodeGroup/c64-roms/issues/80) is where a look's length is judged.
 - **A count for each wait:** two more bytes, and a bit could take 510 looks. One count for the bit is enough.
 - **A shorter count:** it could end while the talker still waits for the accept, with CLK held. 255 looks are more
   than three times the 1,438 cycles of the 1541 DOS here, so the bus is free when `ACPTR` returns, and 29 times the
@@ -81,13 +81,15 @@ uses them up ends the byte with a read time-out.
 
 ## Consequences
 
-- RESTORE with the STOP key up while a byte comes in costs that byte's read at most: `ACPTR` returns 5 to 8 ms after
-  the key, with 13 and the status 66 (`$42`). A program that asks the device to talk again gets the byte then.
+- RESTORE with the STOP key up while a byte comes in can end that `ACPTR` call: it returns 13 with the status 66
+  (`$42`), 5 to 8 ms after the key on the test machine on 2026-12-22, and a program that asks the device to talk again
+  gets the byte then.
 - `chrin` returns 13 without reading the bus while the status is not 0, so `INPUT#` and `GET#` end there.
-- `LOAD` ends its loop on status bit 6, and the `LISTEN` of its close clears bit 1
-  ([kernal.md](../designs/own-roms/kernal.md#channels)): a `LOAD` or `VERIFY` that a read time-out ends returns as
-  after a whole file, with the 13 as its last byte. That holds for the time-out after an EOI answer as well, and a
-  story of its own decides what `LOAD` reports.
+- `LOAD` reads a file's two address bytes first, and a read time-out in either is error 4, `FILE NOT FOUND`. In a
+  later byte it ends the loop on status bit 6, and the `LISTEN` of the close clears bit 1
+  ([kernal.md](../designs/own-roms/kernal.md#channels)): a `LOAD` returns as after a whole file, with the 13 as its
+  last byte, and a `VERIFY` compares that 13, so it reports a difference unless memory holds 13 there. That holds for
+  the time-out after an EOI answer as well, and a story of its own decides what `LOAD` reports.
 - The tape and RS-232 have 5 spare bytes in fragment A where ADR-1004 counts 24, so a lease that outgrows its bytes
   reaches ADR-1004's list of capabilities to drop sooner.
 - `ACPTR` leaves through one exit after the time-out as after a byte, which is where the `rs_release` of ADR-1006's
