@@ -42,13 +42,13 @@ A routine starts at its published address, and BASIC's six long stretches are sh
 1. **A routine's code starts at its published address.** BASIC keeps Microsoft's order and is padded up to each address:
    with `$AA`, the BASIC ROM's own fill, where the code before the gap doesn't run into it, and with `nop` (`$EA`) where
    it does. The build fails when the code before an address passes it, as `anchor` in `roms/c64.asm` does.
-2. **A `jmp` at a published address is allowed only where both of these hold:** every use shown for the address
-   enters at its first byte, as a `jsr`, a `jmp` or a vector's default, and the routine doesn't fit before the next
-   published address or its region. The KERNAL's tight places are such addresses: `CLRCHN` at `$F333`, with 23 bytes
-   for a routine that takes 28, holds a stub that leads to the routine in `kernal/pool.asm`, and `IERROR`'s default
-   `$E38B`, with 9 bytes of room, holds one that leads to `IERROR` in BASIC. A stub is never used for an address
-   inside a routine, such as `ERROR` plus 16, `GONE` plus 3 or `EVAL` plus 7, or for a constant, which a program
-   reads and doesn't call. Which routine goes to the pool and where each region ends is for the records of #107.
+2. **A `jmp` at a published address is allowed only where both of these hold:** every use shown for the address enters
+   at its first byte, as a `jsr`, a `jmp` or a vector's default, and the routine doesn't fit before the next published
+   address or its region. The KERNAL's tight places are such addresses: `CLRCHN` at `$F333`, with 23 bytes for a routine
+   that takes 28, holds a stub that leads to the routine in `kernal/pool.asm`, and `IERROR`'s default `$E38B`, with 9
+   bytes of room, holds one that leads to `IERROR` in BASIC. A stub is never used for an address inside a routine, such
+   as `$A447` (`ERROR` plus 16), `$A7E7` (`IGONE` plus 3) or `$AE8D` (`IEVAL` plus 7), or for a constant, which a
+   program reads and doesn't call. Which routine goes to the pool and where each region ends is for the records of #107.
 3. **A branch that the padding puts out of reach becomes the opposite branch over a `jmp`,** with a `; C64:` comment
    that says why. The stories that place the neighbours find each such branch. Measured on the build of 2026-12-22, `bcs
    ISVAR` reaches 122 of the 127 bytes a branch can span, so padding of more than 5 bytes between it and `ISVAR` puts it
@@ -97,8 +97,8 @@ A routine starts at its published address, and BASIC's six long stretches are sh
 - **Shorten `ERROR` to `READY` in place:** the measured candidates, such as dropping the second `txa`, clearing the
   channel with `ldy`, and doubling the error number earlier, save 5 of the 7 and change what the X register holds
   during `CRDO`, so the helper wins.
-- **Shorten `LINPRT` to `FOUT` with `tya`:** `FOUT` returns the buffer's address in the A and Y registers, so `tya`
-  stands for the second load and saves 3, one short.
+- **Shorten `LINPRT` to `FOUT` with `tya`:** `FOUT` returns the buffer's address in the A and Y registers, so Y already
+  holds what the second load gives and `tya` stands for the first, which saves 3, one short.
 - **Reorder BASIC to fit every address:** breaks the fall-throughs and the published order, and needs `jmp` between
   routines.
 
