@@ -81,10 +81,11 @@ KERNAL vectors and, after #93, `$028F` too.
    tables, reshaping `roms/kernal/keyboard.asm`; the region stays 560 bytes, as
    [ADR-1015](1015-the-kernals-regions-hold-the-published-addresses-and-add-up-to-8192-bytes.md) says. `$F5` and
    `$F6` are the KERNAL's, as the memory map has them, and no other routine takes them.
-3. **`$0003` holds `$B1AA`, and `$B1AA` is a new 8-byte routine.** It is `jsr AYINT`, `lda FACMO`, `ldy FACLO`, `rts`,
-   and it stands before `INTIDX`: ADR-1011 puts `AYINT` at `$B1BF`, 13 bytes after `INTIDX` here and in the published
-   ROM, so `INTIDX` stands at `$B1B2` and the routine ends just before it. #97 places it and the constant `N32768`.
-4. **`$0005` holds `GIVAYF`.** It is `$B391` once #97 has placed it, and it needs no new routine.
+3. **`$0003` holds `$B1AA`, and `$B1AA` is an 8-byte routine of its own.** It is `jsr AYINT`, `lda FACMO`,
+   `ldy FACLO`, `rts`, and it stands before `INTIDX`: ADR-1011 puts `AYINT` at `$B1BF`, 13 bytes after `INTIDX` here
+   and in the published ROM, so `INTIDX` stands at `$B1B2` and the routine ends just before it. #97 places it and the
+   constant `N32768`.
+4. **`$0005` holds `GIVAYF`.** It is `$B391` once #97 has placed it, and it needs no routine of its own.
 5. **The BASIC vectors hold Microsoft's routines at the published addresses.** `$0300` holds `$E38B`, a stub with 9
    bytes of room that leads to `IERROR`, as ADR-1011 says; the p. 68 example is not a default. `$0310` is `$4C` and
    `$0311/$0312` hold `FCERR`'s published `$B248`.
