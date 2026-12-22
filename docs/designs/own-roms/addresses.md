@@ -165,8 +165,9 @@ The 86 addresses a permitted source shows a program using, and `$FD15`, `RESTOR`
 
 ## The 21 Further Addresses
 
-The same sources use 21 more addresses, which item 3 of ADR-1010 takes. `$A09E` holds now. #118 places 14 of them,
-after #97, and #119 the other six, whose region ADR-1015 fixes.
+The same sources use 21 more addresses, which item 3 of ADR-1010 takes. The record counts 15 of them, `$A09E` among
+them, for one story, #118, and #118 places 14: the built `RESLST` already stands at `$A09E`, so no story has to
+place it. The 14 come after #97, and #119 places the other six, whose region ADR-1015 fixes.
 
 | Address | Name | How a program calls it | Source | Story | State |
 | --- | --- | --- | --- | --- | --- |
