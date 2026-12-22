@@ -64,14 +64,20 @@ Device 1 loads, verifies and saves programs in the published Datassette format, 
 3. **Reading.** `LOAD` and `VERIFY` read blocks until the header's type is `$01` or `$03` and the name matches: the
    header's name begins with the characters asked for, at most 16 of them, and no name matches any. The sources do not
    say how a name on tape matches, so this is the project's reading.
-   They skip every other type, data headers and data blocks included, and an end-of-tape header
-   (`$05`) ends the search with error 5 and bit 7 of the status. They read the first copy of the payload and check its
+   A header is the first block the search reads and the block after each program it skips whole: after a `$01` or
+   `$03` header that does not match, it reads both copies of the next block, whose length is the header's end address
+   minus its start address, and drops them, so a program's bytes are never read as a header. A header whose two copies
+   both fail ends the search with bits 4 and 5 of the status. A `$02` or `$04` block, which only data files write, ends
+   the search the way an end-of-tape header (`$05`) does, as the project's reading, with error 4, FILE NOT FOUND, and
+   bit 7 of the status. The PRG's appendix K gives that error for the end of the tape and the wiki gives error 5,
+   DEVICE NOT PRESENT, so the project follows the PRG. `FOUND` prints once, for the program that matches. They read the
+   first copy of the payload and check its
    checksum. When the checksum fails, they read the second copy whole and check that. Neither copy is merged with the
    other. When both fail, bit 4 of the status is set (the PRG's unrecoverable read error), and bit 5 too when a
    checksum is what failed. A copy that fails while the other passes sets neither, since BASIC's `LOAD` reports an
-   error for any status bit but 6 (`roms/kernal/basic_io.asm`). For `VERIFY` any mismatch sets bit 4. Bits 2 and 3, a
-   short and a long block, are never set, because the sources do not define them. `LOAD` follows the PRG's rule for
-   the KERNAL
+   error for any status bit but 6 (`roms/kernal/basic_io.asm`). For `VERIFY`, a copy that passes its checksum and
+   differs from memory sets bit 4. Bits 2 and 3, a short and a long block, are never set, because the sources do not
+   define them. `LOAD` follows the PRG's rule for the KERNAL
    call: secondary address 0 loads to the address in `.X` and `.Y` and ignores the header's, and 1 loads to the
    header's. The wiki says a type `$03` loads to its recorded address even without 1; that is not followed.
 4. **Timing.** A transfer runs with interrupts off and the screen blanked, as the PRG describes on pages 59 and 89. The
@@ -79,7 +85,7 @@ Device 1 loads, verifies and saves programs in the published Datassette format, 
    - Reading counts a pulse as the time between two falling edges of the read line, which is FLAG1 of CIA 1: the code
      polls bit 4 of `$DC0D` and times each pulse with CIA 1's timer B, which `tape_motor` sets up for the transfer and
      restores after it. A pulse of fewer than 442 cycles is short, from 442 to 605 medium and more than 605 long. These
-     are the midpoints between 360, 524 and 687, and tolerate a tape that runs up to 12 percent fast or slow without
+     are the midpoints between 360, 524 and 687, and tolerate a tape that runs up to 11 percent fast or slow without
      any speed correction, which the project leaves out.
    - Writing toggles bit 3 of the processor port every half-period: about 180, 262 and 344 cycles for a short, medium
      and long pulse, timed by the same timer.
@@ -119,7 +125,7 @@ Device 1 loads, verifies and saves programs in the published Datassette format, 
   describe only in outline. The budget has no room for it beside RS-232, so
   [#89](https://github.com/NCodeGroup/c64-roms/issues/89) is not planned.
 - **Speed correction and a merge of the two copies.** Each adds about 100 bytes. Programs read without them within
-  12 percent of the nominal speed, and a second copy that is read whole covers a dropout in the first.
+  11 percent of the nominal speed, and a second copy that is read whole covers a dropout in the first.
 - **Interrupts left on.** The margin between a pulse and its threshold is about 81 cycles, and a handler that scans the
   keyboard runs for more (an estimate), so interrupts stay off for a transfer.
 
@@ -129,7 +135,8 @@ Device 1 loads, verifies and saves programs in the published Datassette format, 
   machine check what the machine can: the cycle counts of a recorded pulse train, the block layout and the
   checksums. #82 gives the machine a deck whose read line is FLAG1 of CIA 1, a processor port with bits 3, 4 and 5,
   and timer B, and the story that writes the tape's tests records each edge's time as a cycle count.
-- Programs that use data files on tape get error 5 and have to use the disk or RS-232.
+- Programs that use data files on tape get error 5 and have to use the disk or RS-232. A tape that holds a data file
+  before the wanted program cannot be searched past it.
 - The jiffy clock is wrong after a tape transfer, and RS-232 receives nothing during one, as
   [ADR-1006](1006-rs-232-runs-from-cia-2s-nmi-with-eight-standard-rates-and-a-three-line-handshake.md), the RS-232 record, says.
 - The leader lengths, the end address and the thresholds are the project's choices where the sources are silent. A
