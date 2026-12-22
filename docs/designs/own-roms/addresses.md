@@ -241,3 +241,51 @@ These addresses appear in the sources or the records and no story places them. E
 
 | Address | Name | Why nothing places it | Source | Story | State |
 | --- | --- | --- | --- | --- | --- |
+| `$A43A` | after `jmp ($0300)` | The instruction after the jump in Leemon's example, not the vector's default, which is `$E38B` | L p68; ADR-1014 | none | no place |
+| `$AABC` | `FOUTDIRECT` | XC=BASIC 2 defines the symbol and no call is found; neither map lists it | X2 lib/nucleus.asm:33 | none | no place |
+| `$AEFF` | check and skip comma | The maps print it; G and T call `$AEFD`, which is among the 87 | L ch5; B p232 | none | no place |
+| `$BBC7` | FAC1 to memory | The maps print it; programs call `$BBD4`, which is among the 87 | L ch5; B p234 | none | no place |
+| `$E043` | `POLYX` | The maps alone list it; its label falls on it once #95 moves the code, and no program is shown using it | B pp234 to 235; ADR-1013 item 2 | none | no place |
+| `$E059` | `POLY` | The maps alone list it; its label falls on it once #95 moves the code, and no program is shown using it | B pp234 to 235; ADR-1013 item 2 | none | no place |
+| `$E12A` | `SYS` | The maps alone list it, in the stretch `$E0F9` to `$E263`, and no program is shown using it | L ch7; B p235; ADR-1015 | none | no place |
+| `$E156` | `SAVE` | As `$E12A` | L ch7; B p235 | none | no place |
+| `$E165` | `VERIFY` | As `$E12A` | L ch7; B p235 | none | no place |
+| `$E168` | `LOAD` | As `$E12A` | L ch7; B p235 | none | no place |
+| `$E1BE` | `OPEN` | As `$E12A`; programs enter `OPEN` at `$E1C1`, among the 21 further addresses | L ch7; B p235 | none | no place |
+| `$E1C7` | `CLOSE` | As `$E12A`; programs enter `CLOSE` at `$E1CC`, among the 21 further addresses | L ch7; B p235 | none | no place |
+| `$E219` | `OPEN` and `CLOSE` parameters | As `$E12A` | L ch7; B p235 | none | no place |
+| `$E268` | `SIN` | A misprint in Leemon's 1984 header; his function table, L87 and B give `$E26B` | L ch7 | none | no place |
+| `$E2EF` | `SINCON` | The maps alone list it; ADR-1012 counts the 31 bytes from it to `$E30E`, which #95 places | L ch7; B p235; ADR-1012 | none | no place |
+| `$E8D1` | colour table | A misprint in Leemon's 1984 text; L87 and B give `$E8DA` | L ch7 | none | no place |
+| `$F49E` | Leemon's `LOAD` default | The entry that leads to the vector; a default there would jump to itself, so ADR-1014 item 1 takes `$F4A5` | L p76; L87; ADR-1014 | none | no place |
+| `$F5DD` | Leemon's `SAVE` default | As `$F49E`; ADR-1014 item 1 takes `$F5ED` | L p76; L87; ADR-1014 | none | no place |
+
+### Groups without rows
+
+- **The jump table's other 28 targets.** No program is shown calling the routines behind them, and both maps tell
+  programs to use the jump table, whose entries keep their addresses. They lie from `$E4AD` up in the KERNAL, where each
+  would pin a routine in place.
+- **261 locations that only a map lists.** BASIC and the KERNAL addresses that Leemon's or Butterfield's map gives
+  and no program is shown using. Leemon says that direct jumps into the ROM may fail with later KERNALs, which is why
+  Commodore provides the jump table, and Butterfield's appendix says to stay with it.
+- **44 tables and texts that only a map lists.** The same reason.
+- **Two addresses for one routine.** `$B79B` and `$B79E` are both among the 87: the first is where the `jsr CHRGET`
+  before `GETBYT` stands and the second is `GETBYT` (ADR-1011). For `$AEFD` and `$AEFF`, and `$BBD4` and `$BBC7`, the
+  programs use the first of each, which is among the 87, and the maps' address has a row above.
+
+## XC=BASIC's Runtime
+
+Q3 of [the design](../own-roms.md#open-questions) is decided: XC=BASIC 2 calls 21 ROM addresses outside the jump
+table, and XC=BASIC 3 uses `$E566`, `$EA7E`, `$EA81` and `jmp ($A002)`. Both are under the MIT License:
+
+- XC=BASIC 2, <https://github.com/neilsf/XC-BASIC> at commit `c66766fca90dc36ba684c88858c698e259bea719`, copyright
+  2019 Csaba Fekete.
+- XC=BASIC 3, <https://github.com/neilsf/xc-basic3> at commit `a64e4c12161b7548bcda9ce1e6ae7b8ffcf076fc`, copyright
+  2021 Csaba Fekete.
+
+Each of the 21 addresses of XC=BASIC 2 has a row among the 87, with the tag X2 in its Source. Its symbol, where it is
+defined and where it is called, with `n` for `lib/nucleus.asm`, `st` for `lib/stdlib.asm` and `sr` for
+`lib/strings.asm`:
+
+| Address | Symbol | Defined at | Called at |
+| --- | --- | --- | --- |
