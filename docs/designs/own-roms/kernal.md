@@ -67,7 +67,8 @@ to another of them that has room before it moves to the pool.
 
 `listen` stands at `$EF24` because a branch taken across a page costs a cycle more, and the figures of
 [iec.md](iec.md#the-c64-listening) count none: no branch of `kernal/serial.asm` crosses a page while its first byte is
-at `$EF24` to `$EF2D`. A change of that file's length moves the range, and
+at `$EF24` to `$EF2D`, and a test in `tools/roms-kernal-serial.test.mjs` fails when one does.
+A change of that file's length moves the range, and
 [ADR-1022](../../decisions/1022-the-serial-bus-stands-before-the-channels-and-rs-channel-moves-to-fragment-b.md),
 which puts the serial bus there, also says which pieces of `$EDDA` to `$F6BB` are kept for the tape and RS-232.
 

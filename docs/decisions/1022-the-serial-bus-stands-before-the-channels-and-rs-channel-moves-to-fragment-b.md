@@ -83,8 +83,8 @@
 - Fragment B is nearly full: 60 bytes for whatever outgrows its lease, and then ADR-1004's order of capabilities to
   drop.
 - #119 places the filename printer at `$F5C1` with the room it needs.
-- A change to `serial.asm` that lets a branch cross a page shows in `tools/roms-kernal-serial.test.mjs` only where a
-  test holds that figure, so its author checks the branches in `artifacts/roms/c64.lst`.
+- A change that lets a branch of `serial.asm` cross a page fails the test "no branch of the serial bus crosses a page"
+  in `tools/roms-kernal-serial.test.mjs`, and its author moves the anchor into the new range.
 
 ## References
 
