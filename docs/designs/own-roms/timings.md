@@ -67,8 +67,8 @@ Every row starts from a machine whose `READY.` has just shown after a reset. Onl
   four seconds of them. The cycles the VIC-II takes from the CPU to draw the screen aren't counted. The longer ones
   flip the cursor or enter a character.
 - **`LOAD`'s time:** `LOAD"*",8,1` is typed at the prompt, and the time runs from the moment the editor takes RETURN
-  until the next `READY.` with the cursor below it. The file is the only one on the disk, its blocks are full, and its
-  zeros hold no BASIC line, so nothing but `LOAD` takes time.
+  until the next `READY.` with the cursor below it. The file is the only one on the disk, its blocks are full, and the
+  bytes after its two-byte load address are zeros, which hold no BASIC line, so nothing but `LOAD` takes time.
 - **The jiffies `TI` loses:** the time of the same `LOAD` in jiffies of the timer, less those `$A0`-`$A2` counted,
   rounded to a whole jiffy.
 

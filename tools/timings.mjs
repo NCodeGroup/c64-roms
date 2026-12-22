@@ -120,7 +120,8 @@ function interrupts(m, key) {
   return samples;
 }
 
-// A disk with one file of `blocks` full blocks. Its bytes are zeros, so BASIC finds no program line after the LOAD.
+// A disk with one file of `blocks` full blocks. The bytes after its two-byte load address are zeros, so BASIC finds
+// no program line after the LOAD.
 function diskOf(blocks) {
   const data = new Uint8Array(blocks * BLOCK);
   data.set([PROGRAM & 0xff, PROGRAM >> 8]);
