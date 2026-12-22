@@ -72,7 +72,7 @@
    | `$FF48` | `$FFFF` | 184 | `table.asm` and its gap | 150 | 34 |
 
    The total is 8,192 bytes, of which 5,455 are used and 2,737 free. The region of `$EA87` to `$F6BB` is one span of
-   2,274 bytes that holds, in order, `keyboard.asm`, `editor.asm`, `channel.asm`, `serial.asm` and `loadsave.asm`.
+   3,125 bytes that holds, in order, `keyboard.asm`, `editor.asm`, `channel.asm`, `serial.asm` and `loadsave.asm`.
    Every anchor that `kernal.md` holds stays, and each region guards its end with `.cerror`.
 2. **BASIC's I/O statements go to `$E0F9` to `$E263`, as many as fit, and the rest stay in `basic_io.asm`.** They do
    not fit whole: 405 is 42 more than 363. The gap holds the routines that need a published address first, then
@@ -86,7 +86,12 @@
 3. **Fragment A is cut into four pieces, and fragment B gains 303 bytes.** `LOAD`, at its default `$F4A5`, 182 bytes,
    `SAVE`, at `$F5ED`, 125 bytes, and the filename printer, at `$F5C1`, 19 bytes, leave `loadsave.asm`, whose other
    159 bytes, 41 of them messages, stay at `$F1AA`. The free bytes are 604 from `$F249` to `$F4A4`, 102
-   from `$F55B` to `$F5C0`, 25 from `$F5D4` to `$F5EC` and 82 from `$F66A` to `$F6BB`: 813. Fragment B has 1,290 free
+   from `$F55B` to `$F5C0`, 25 from `$F5D4` to `$F5EC` and 82 from `$F66A` to `$F6BB`: 813. These counts are
+   before item 4's pins: `$F13E` and `$F157` lie inside `serial.asm`'s bytes, `$F1CA` and `$F20E` inside the 159 bytes
+   at `$F1AA`, and `$F250`, `$F291`, `$F32F`, `$F333` and `$F34A` inside the 604-byte piece, so what stands at them
+   takes bytes there and splits those runs. #93 measures each lease against what the pins leave, and stops and asks as
+   item 4 says.
+   Fragment B has 1,290 free
    bytes, 987 and the 303 that leave `basic_io.asm`. The leases of ADR-1004 hold in them: of fragment A's 790,
    `rs_channel` (280) and `tape_file` (270) go in the 604-byte piece, `tape_motor` (90) in the 102-byte one, and the 150
    of growth in place take the rest, which leaves 23; fragment B has 890 of its 1,290, with 400 spare. A lease may
