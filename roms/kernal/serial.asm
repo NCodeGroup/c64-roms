@@ -3,8 +3,9 @@
 ; The serial bus: docs/designs/own-roms/iec.md (all sections) and docs/designs/own-roms/kernal.md, sections "Layout"
 ; and "Channels". CIA 2 port A ($DD00): bit 3 pulls ATN, bit 4 CLK, bit 5 DATA; bit 6 reads 1 while CLK is high and
 ; bit 7 while DATA is high. $94 bit 7 and $95 hold a byte CIOUT keeps back; $A3 is the byte on its way, $A4 the byte
-; being received, $A5 the last-byte flag. Every wait is a counted loop, so the screen's stolen cycles only lengthen
-; it. Every routine keeps X and Y.
+; being received, $A5 the last-byte flag. Three waits have no limit, each for a line that then stays as it is until
+; the C64 goes on: iec_wait_ready, iec_send_ready and iec_send_acked. Every other wait is a counted loop, so the
+; screen's stolen cycles only lengthen it. Every routine keeps X and Y.
 
 ; A the device: LISTEN. The command byte goes out under ATN, which stays low for SECOND. It clears status bits 0, 1
 ; and 7: bit 6, the end of the last read, and bit 4, a VERIFY's difference, stay for LOAD's close.
@@ -137,7 +138,9 @@ iec_release
         jmp iec_data_rel
 
 ; Reads a byte from the talker: A is the byte. Status bit 6 marks the last one; bit 1 is a read time-out, which
-; returns 13.
+; returns 13 with bit 6 set as well: the talker sent nothing after the EOI answer, and DATA is pulled, or a bit used
+; up its looks at the port, and DATA stays released, since a pull would accept a byte that was not read. The
+; RESTORE key's NMI, which sei doesn't mask, can hide a bit, and the count ends that byte.
 acptr
         sei
         txa
@@ -167,26 +170,40 @@ iec_ready
         ldy #10
         jsr iec_clk_low_wait
         bcc iec_bits
-        lda $90
-        ora #$02
-        sta $90
         jsr iec_data_pull
+; The read time-out: status bits 1 and 6, and 13 as the byte.
+iec_lost
+        lda $90
+        ora #$42
+        sta $90
         lda #13
         sta $a4
         bne iec_got
 iec_bits
         ldx #8
+; Y counts the looks of one bit, 255 for its two waits together. A look reads the port here until two reads agree,
+; and not through iec_bus_read: it takes 19 cycles, where the call would make it 33.
+iec_bit
+        ldy #0
 iec_bit_high
-        jsr iec_bus_read
+        dey
+        beq iec_lost
+        lda $dd00
+        cmp $dd00
+        bne iec_bit_high
         asl a
         bpl iec_bit_high
         ror $a4
 iec_bit_low
-        jsr iec_bus_read
+        dey
+        beq iec_lost
+        lda $dd00
+        cmp $dd00
+        bne iec_bit_low
         and #$40
         bne iec_bit_low
         dex
-        bne iec_bit_high
+        bne iec_bit
         jsr iec_data_pull
 iec_got
         pla

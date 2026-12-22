@@ -43,7 +43,7 @@ aren't all the same, it gives the most frequent one, then the lowest and the hig
 | `LOAD` of 31 blocks, seconds, PAL | 21 | [COMPUTE!](#sources) | 22.58 | matches |
 | `LOAD` of 31 blocks, seconds, NTSC | 21 | [COMPUTE!](#sources) | 21.75 | matches |
 | `LOAD` of 122 blocks, seconds, PAL | 75 | [COMPUTE!](#sources) | 86.09 | differs: accepted, [ADR-1008](../../decisions/1008-the-roms-keep-their-fast-start-and-their-own-load-speed.md) |
-| `LOAD` of 122 blocks, seconds, NTSC | 75 | [COMPUTE!](#sources) | 82.94 | matches |
+| `LOAD` of 122 blocks, seconds, NTSC | 75 | [COMPUTE!](#sources) | 82.93 | matches |
 | `LOAD` of 8 blocks, jiffies `TI` loses, PAL | - | [C64-Wiki](#sources): "a small number", no count | 65 | no published figure |
 | `LOAD` of 8 blocks, jiffies `TI` loses, NTSC | - | [C64-Wiki](#sources): "a small number", no count | 63 | no published figure |
 | Creative Computing benchmark, seconds | 1:53 | [Creative Computing](#sources), page 6 | 124.58 PAL, 120.95 NTSC | matches |

@@ -126,8 +126,33 @@ A drive with nothing to send on that channel, such as after a file that wasn't f
 2. Release DATA. Count up to 250 µs for CLK to go low. If it does, go to 4.
 3. EOI: pull DATA for 60 µs, release it, set status bit 6, and count another 250 µs for CLK low. If it doesn't
    come, set status bit 1, the read time-out, pull DATA and return 13 (`$0D`).
-4. Read eight bits: wait for CLK high, read DATA, wait for CLK low.
+4. Read eight bits: for each, wait for CLK high, read DATA, wait for CLK low. A bit has 255 looks at the port for its
+   two waits together. When a bit uses them up, the byte is lost: set status bits 1 and 6, leave DATA released and
+   return 13.
 5. Pull DATA: accepted.
+
+The wait of step 1 needs no limit: the talker's CLK stays high until the C64 releases DATA, so nothing hides it, and
+interrupts are served until it comes. From step 2 on `ACPTR` keeps interrupts off so that it sees every bit, but the
+RESTORE key's NMI isn't masked. With the STOP key up the KERNAL's handler takes 128 cycles, and the drive's ROM here
+holds CLK high for about 100 cycles of a bit, so an NMI can hide a whole bit. `ACPTR` is then a bit behind: the
+talker has sent its eight bits and waits for the accept, and `ACPTR` waits for one more bit. The count of step 4
+ends that byte. A look reads the port until two reads agree and takes 19 cycles, so a bit's 255 looks take 4845
+cycles, about 4.9 ms on a PAL machine and 4.7 ms on an NTSC one, and longer where the screen stops the CPU. A bit
+that the drive's ROM here sends takes 12 looks at most, and a talker gives up on its byte long before the last one:
+the drive's ROM here 1406 cycles after its first look for the accept, as [dos1541.md](dos1541.md#sending-a-byte)
+says. So when `ACPTR` returns 13 the talker has let go of the bus. `ACPTR` leaves DATA released as well, since DATA
+low would accept a byte it didn't read: the talker counts the byte as not accepted and sends it again when it is
+next asked to talk. The status gets bit 6 beside bit 1, as in step 3, so a program that reads to the end of the file
+stops there.
+
+No published figure limits a bit: the table "Serial Bus Timing" on page 365 of the Commodore 64 Programmer's
+Reference Guide, one of [the design's references](../own-roms.md#references), gives the talker's bit set-up and data
+valid times a minimum and a typical value, and no maximum. The 255 looks are this ROM's own figure, and
+[ADR-1016](../../decisions/1016-acptr-counts-255-looks-at-each-bit-and-ends-a-lost-byte-in-a-read-time-out.md)
+gives its reasons. The test "RESTORE with the STOP key up while ACPTR reads a byte: the byte comes or a read
+time-out" in `tools/roms-dos-status.test.mjs` holds that `ACPTR` returns at each of the 480 places it takes the NMI
+at, with the byte or with the time-out, and "ACPTR gives a bit 255 looks at the port, then returns 13 with status
+bits 1 and 6 and DATA released" in `tools/roms-kernal-serial.test.mjs` holds the count.
 
 ## Status
 
@@ -136,7 +161,7 @@ The KERNAL keeps the bus's status in `$90`, which `READST` returns and BASIC's `
 | Bit | Value | Meaning |
 | --- | --- | --- |
 | 0 | 1 | Write time-out: the listener didn't accept a byte |
-| 1 | 2 | Read time-out: the talker sent nothing |
+| 1 | 2 | Read time-out: the talker sent nothing, or a bit of a byte didn't come |
 | 6 | 64 | End of file: the byte just read was the last |
 | 7 | 128 | Device not present |
 

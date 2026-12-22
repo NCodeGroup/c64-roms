@@ -237,6 +237,40 @@ test('ACPTR from a device that never pulls CLK returns 13 with status bits 1 and
   assert.equal(bus.c64Data, true);
 });
 
+test('ACPTR gives a bit 255 looks at the port, then returns 13 with status bits 1 and 6 and DATA released', () => {
+  // A talker that pulls CLK for the first bit and stops: with CLK still low, or with CLK released and left high.
+  for (const [stops, release] of [['with CLK low', false], ['with CLK high', true]]) {
+    const { m, bus } = setup();
+    const { c64 } = m;
+    m.call(TALK, { a: 8 });
+    m.call(TKSA, { a: 0x60 });
+    let began = null;
+    let reads = 0;
+    const step = c64.step.bind(c64);
+    c64.step = () => {
+      const added = step();
+      if (began === null && !bus.c64Data) {
+        bus.driveClk = true;
+        began = c64.cycles;
+      } else if (release && began !== null && c64.cycles - began >= 150) bus.driveClk = false;
+      return added;
+    };
+    const read = c64.cpu.read;
+    c64.cpu.read = (address) => {
+      if (address === 0xdd00 && began !== null) reads += 1;
+      return read(address);
+    };
+    const result = m.call(ACPTR, { x: 3, y: 4 }, 20000);
+    // Two reads see CLK low after "ready for data", then each of the bit's 255 looks reads the port twice.
+    assert.equal(reads, 2 + 2 * 255, `a talker that stops ${stops}: reads of the port`);
+    assert.deepEqual([result.a, result.x, result.y], [13, 3, 4], `a talker that stops ${stops}`);
+    assert.equal(c64.ram[STATUS], 0x42, `a talker that stops ${stops}: the status`);
+    assert.equal(bus.c64Data, false, `a talker that stops ${stops}: DATA`);
+    assert.equal(c64.cpu.i, false, `a talker that stops ${stops}: interrupts`);
+    assert.ok(result.cycles < 7000, `a talker that stops ${stops}: ${result.cycles} cycles`);
+  }
+});
+
 test('TALK 9 and TKSA $6F beside a device 8 set status bit 7 and leave the bus released', () => {
   const { m, bus, received } = setup();
   m.call(TALK, { a: 9 });
