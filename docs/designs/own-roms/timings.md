@@ -16,14 +16,15 @@ text stands for. The report prints one of these:
 | differs | At least one isn't |
 | differs, with a reason | The ROMs keep the difference, for the reason of the decision record it names |
 | no published figure | No source was found, so the value is only reported |
+| no verdict: uncited | The figure's source names no one who took it, so the figure is shown and judges nothing |
 
 ## Figures
 
 The measured values were taken on 2026-12-22. They change with the ROMs' code, the interrupt's lengths most of all:
 `node tools/timings.mjs` prints the current ones.
 
-Each row holds on both machines, unless it names one. Where the measured values of a row aren't all the same, it gives
-the most frequent one, then the lowest and the highest.
+Each row holds on both machines, unless it names one or gives a value for each. Where the measured values of a row
+aren't all the same, it gives the most frequent one, then the lowest and the highest.
 
 | Timing | Published | Source | Measured | Verdict |
 | --- | --- | --- | --- | --- |
@@ -45,10 +46,22 @@ the most frequent one, then the lowest and the highest.
 | `LOAD` of 122 blocks, seconds, NTSC | 75 | [COMPUTE!](#sources) | 82.94 | matches |
 | `LOAD` of 8 blocks, jiffies `TI` loses, PAL | - | [C64-Wiki](#sources): "a small number", no count | 65 | no published figure |
 | `LOAD` of 8 blocks, jiffies `TI` loses, NTSC | - | [C64-Wiki](#sources): "a small number", no count | 63 | no published figure |
+| Creative Computing benchmark, seconds | 1:53 | [Creative Computing](#sources), page 6 | 124.58 PAL, 120.95 NTSC | matches |
+| Delay loop of 10,000 passes, seconds | `000011` | [Programmer's Reference Guide](#sources), page 89 | 11.38 PAL, 11.05 NTSC | matches |
+| PCW benchmark 1, seconds | 1.2 | [Wikipedia](#sources) | 1.36 PAL, 1.32 NTSC | no verdict: uncited |
+| PCW benchmark 2, seconds | 9.3 | [Wikipedia](#sources) | 9.60 PAL, 9.32 NTSC | no verdict: uncited |
+| PCW benchmark 3, seconds | 17.6 | [Wikipedia](#sources) | 18.13 PAL, 17.60 NTSC | no verdict: uncited |
+| PCW benchmark 4, seconds | 19.5 | [Wikipedia](#sources) | 20.09 PAL, 19.50 NTSC | no verdict: uncited |
+| PCW benchmark 5, seconds | 21.0 | [Wikipedia](#sources) | 22.09 PAL, 21.44 NTSC | no verdict: uncited |
+| PCW benchmark 6, seconds | 29.5 | [Wikipedia](#sources) | 32.68 PAL, 31.73 NTSC | no verdict: uncited |
+| PCW benchmark 7, seconds | 47.5 | [Wikipedia](#sources) | 51.08 PAL, 49.59 NTSC | no verdict: uncited |
+| PCW benchmark 8, seconds | 119.3 | [Wikipedia](#sources) | 115.69 PAL, 112.32 NTSC | no verdict: uncited |
 
-`tools/timings.test.mjs` holds the latch, the clock and the blink to their figures on both machines and `LOAD` to
-[its limits](#load), and `tools/roms-kernal-keyboard.test.mjs` holds a held key's repeats. No test holds the
-interrupt's length, which changes with the code of the interrupt, or the jiffies `TI` loses: the report gives today's.
+`tools/timings.test.mjs` holds the latch, the clock and the blink to their figures on both machines, `LOAD` to
+[its limits](#load), and the Creative Computing benchmark and the delay loop to 10% of theirs.
+`tools/roms-kernal-keyboard.test.mjs` holds a held key's repeats. No test holds the interrupt's length, which changes
+with the code of the interrupt, or the jiffies `TI` loses: the report gives today's. None holds the PCW benchmarks'
+times either, because an uncited figure judges nothing.
 
 ## What Is Measured
 
@@ -71,6 +84,40 @@ Every row starts from a machine whose `READY.` has just shown after a reset. Onl
   bytes after its two-byte load address are zeros, which hold no BASIC line, so nothing but `LOAD` takes time.
 - **The jiffies `TI` loses:** the time of the same `LOAD` in jiffies of the timer, less those `$A0`-`$A2` counted,
   rounded to a whole jiffy.
+- **The BASIC programs:** the time from the RETURN key of `RUN` until `READY.` shows and the cursor blinks, in cycles
+  over the machine's clock. The delay loop's is the jiffy clock's count at that point, which the program sets to 0 as it
+  starts: the loop prints `000011` on both machines.
+
+### BASIC's Speed
+
+This section's measured figures were taken on 2026-12-22 on the test machine, and change with the ROMs' code.
+`node tools/timings.mjs` gives the times of the programs as they are listed, and the percentages over a figure, the 0.27
+seconds and the 35 cycles are worked out from those times. The tool doesn't print the other two kinds: the 649 jiffies
+are the delay loop's time, taken the same way, with its spaces removed, and the shares of the benchmark's time are from
+a profile, which counted the cycles spent in each part while the program ran.
+
+`tools/basic-benchmarks.mjs` holds the programs as they are published, but for the comments, which have this project's
+words after a `REM`, and the three corrections to *Personal Computer World*'s listings below. The spaces and the line
+numbers stay, because BASIC reads each space whenever it passes one and, in these programs, whose line numbers are all
+below 256, looks for the line of a `THEN` or a `GOSUB` from the program's start. The delay loop shows how much a space
+is: it passes the space before `NEXT` 10,000 times, and without the program's spaces it takes 649 jiffies on NTSC, not
+663, and prints `000010`.
+
+The listings of *Personal Computer World* are corrected in three places. Benchmark 1 counts to 1000, not to the 100 the
+magazine prints, because the published times fit 1000. The `<` that the magazine's printer dropped from each `IF` is
+back. Benchmark 4 has `+ 4 - 5`, as benchmarks 5 to 7 do, where the magazine prints `+ 5 - 5`. The magazine gives no
+times for a Commodore 64; the ones in the table are from an uncited row of Wikipedia's.
+
+The Creative Computing benchmark takes 10% longer than its figure on PAL and 7% longer on NTSC, and stays within the
+rule. A forum member gives 123 seconds for the same program on a C64 ([the forum](#sources)). Its squares, roots and
+random numbers are nearly all multiplications: on PAL, 54% of the time goes to the loop of `MLTPLY` in
+`roms/basic/basic.asm` that adds and shifts one bit at a time, 5% to the VIC-II drawing the screen and 1% to the
+KERNAL's interrupt. That loop is Microsoft's, unchanged, and the program prints the same accuracy, 0.00104, as the
+forum gives for a C64. No shorter interrupt would bring the time to 1:53, and BASIC stays Microsoft's code, so the
+ROMs keep it.
+
+On PAL the benchmark is 0.27 seconds below the rule's limit of 124.85, so a change that makes each interrupt about 35
+cycles longer fails its test.
 
 ### The clock
 
@@ -102,9 +149,10 @@ from there until a byte is sent, as [iec.md](iec.md) says of a talker, so the cl
 ## Adding a Timing
 
 A timing is an entry of `TIMINGS` in `tools/timings.mjs`: its name, its figure for each machine that has one, made with
-`counted` or `timed`, a function that measures it, and, when it needs the drive, one that makes the disk. It gets a row
-in [the table](#figures) with its source and a line under [What Is Measured](#what-is-measured). The date above the
-table is that of every measured value in it, so measure them all again and change it too.
+`counted`, `timed` or, for a figure without a source, `uncited`, a function that measures it, and, when it needs the
+drive, one that makes the disk. It gets a row in [the table](#figures) with its source and a line under
+[What Is Measured](#what-is-measured). The date above the table is that of every measured value in it, so measure them
+all again and change it too.
 
 ## Sources
 
@@ -118,3 +166,13 @@ Read on 2026-12-22.
   <https://www.atarimagazines.com/compute/issue59/turbodisk.php>: the times of a normal `LOAD` from a 1541.
 - **C64-Wiki:** "TI", <https://www.c64-wiki.com/wiki/TI>: "when communicating over the IEC bus, a small number of
   jiffies will be lost".
+- **Creative Computing:** "Creative Computing Benchmark", *Creative Computing*, March 1984, page 6,
+  <https://archive.org/details/creativecomputing-1984-03>.
+- **The forum:** carlsson, "David Ahl's benchmark", CreatiVEmu Forum, 17 December 2013,
+  <https://www.madrigaldesign.it/forum/viewtopic.php?t=139>: "Commodore 64: 123 sec - 0,00104".
+- **Programmer's Reference Guide:** *Commodore 64 Programmer's Reference Guide* (Commodore, 1982),
+  <https://archive.org/details/c64-programmer-ref>.
+- **PCW:** Peter Rodwell, "Benchmarks Summary", *Personal Computer World*, December 1983, pages 238 and 241,
+  <https://archive.org/details/PersonalComputerWorld1983-12>: the eight listings, and times of other machines.
+- **Wikipedia:** "Rugg/Feldman benchmarks", <https://en.wikipedia.org/wiki/Rugg/Feldman_benchmarks>: a row of times for
+  the Commodore 64 that names no one who took them.

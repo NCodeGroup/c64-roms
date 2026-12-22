@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: MIT
 
 // Measures the built ROMs' timings on the test machine, PAL and NTSC, and prints each beside its published figure and
-// whether it matches by ADR-1007: a counted figure exactly, a timed one within 10%. The annex
-// docs/designs/own-roms/timings.md gives each figure's source and what is measured. A timing is an entry of TIMINGS.
+// whether it matches by ADR-1007: a counted figure exactly, a timed one within 10%, and one without a source never. The
+// annex docs/designs/own-roms/timings.md gives each figure's source and what is measured. A timing is an entry of
+// TIMINGS.
 //
 // Usage: node tools/timings.mjs    after ./build/build.ps1
 
 import { pathToFileURL } from 'node:url';
+import { CREATIVE_COMPUTING, DELAY_LOOP, PCW, runListing } from './basic-benchmarks.mjs';
 import { booted, screenRows } from './c64sim/rig.mjs';
 import { writeD64 } from './d64-write.mjs';
 
@@ -47,9 +49,15 @@ export function timed(low, high, text) {
   return { text, low, high, slack: 0.1 };
 }
 
+/** A figure whose source doesn't say who took it: it is printed as `text` and judges nothing. */
+export function uncited(text) {
+  return { text, uncited: true };
+}
+
 /** The verdict on a timing's samples beside its figure; `kept` says why the ROMs keep a timing that differs. */
 export function judge(samples, figure, kept) {
   if (!figure) return 'no published figure';
+  if (figure.uncited) return 'no verdict: uncited';
   const low = figure.low * (1 - figure.slack);
   const high = figure.high * (1 + figure.slack);
   if (samples.length > 0 && samples.every((sample) => sample >= low && sample <= high)) return 'matches';
@@ -144,6 +152,15 @@ function load(m, blocks) {
   return { cycles, lost: Math.round(cycles / (c64.cia1.latchA + 1) - (jiffies(m) - start)) };
 }
 
+// The seconds the clock counts from a program's TI$ = "000000" until READY. shows.
+function clockOf(m, listing) {
+  runListing(m, listing);
+  return [jiffies(m) / 60];
+}
+
+// The times of a C64 in Wikipedia's table, which names no one who took them, for PCW's benchmarks 1 to 8.
+const PCW_TIMES = ['1.2', '9.3', '17.6', '19.5', '21.0', '29.5', '47.5', '119.3'];
+
 const seconds = (value) => value.toFixed(2);
 const hexadecimal = (value) => `$${value.toString(16).toUpperCase().padStart(4, '0')}`;
 const both = (figure) => ({ PAL: figure, NTSC: figure });
@@ -201,6 +218,24 @@ export const TIMINGS = [
     disk: () => diskOf(8),
     measure: (m) => [load(m, 8).lost],
   },
+  {
+    name: 'Creative Computing benchmark, seconds',
+    published: both(timed(112.5, 113.5, '1:53')),
+    show: seconds,
+    measure: (m, clock) => [runListing(m, CREATIVE_COMPUTING).cycles / clock],
+  },
+  {
+    name: 'Delay loop of 10,000 passes, seconds',
+    published: both(timed(11, 12, '000011')),
+    show: seconds,
+    measure: (m) => clockOf(m, DELAY_LOOP),
+  },
+  ...PCW.map((listing, index) => ({
+    name: `PCW benchmark ${index + 1}, seconds`,
+    published: both(uncited(PCW_TIMES[index])),
+    show: seconds,
+    measure: (m, clock) => [runListing(m, listing).cycles / clock],
+  })),
 ];
 
 /** Measures each of `timings` on both machines, a row for each: { name, machine, published, measured, verdict }. */
