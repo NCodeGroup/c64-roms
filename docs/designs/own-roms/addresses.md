@@ -155,8 +155,8 @@ The 86 addresses a permitted source shows a program using, and `$FD15`, `RESTOR`
 | `$E2E5` | `TWOPI` | read as data: 2*pi (N: 6.28318531) | L ch7; used: N | #95 | to place |
 | `$E30E` | `ATN` | JSR (X2); ATN of FAC1; S lists it as a function entry | L ch7; B p235; used: S, X2 | #95 | to place |
 | `$E544` | build line table, clear screen | JSR (S) | L ch7; B p235; used: S | holds now | placed |
-| `$E566` | home cursor | JMP (X3 jumps to its `KERNAL_HOME`); sets `$D3` and `$D6` to 0 | L ch7; B p235; used: X3 | #93 | to place |
-| `$E716` | screen part of CHROUT | JSR (X2, 8 sites); A = character | L ch7; B p236; used: X2 | #93 | to place |
+| `$E566` | home cursor | JMP (X3 jumps to its `KERNAL_HOME`); sets `$D3` and `$D6` to 0 | L ch7; B p235; used: X3 | #93 | placed |
+| `$E716` | screen part of CHROUT | JSR (X2, 8 sites); A = character | L ch7; B p236; used: X2 | #93 | placed |
 | `$EA31` | IRQ handler, `CINV` default | JMP (W); enter with A, X, Y stacked | L ch7; B p236; used: W, M | holds now | placed |
 | `$EA7E` | acknowledge and leave IRQ | JMP (X3) at the end of its IRQ handler, A, X, Y stacked | X3 lib/irq/_c64.asm; used: X3; in no map; single source | #93 | to place |
 | `$EA81` | register restore and RTI | JMP (X3 names it `irqexit`) | X3 lib/irq/_c64.asm; used: X3; in no map; single source | holds now | placed |
