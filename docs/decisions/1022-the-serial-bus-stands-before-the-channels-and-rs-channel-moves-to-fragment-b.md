@@ -59,7 +59,7 @@
    890 and the 60 but not `rs_channel` too: a story that builds it before #119 lands puts its routines, each whole, in
    the pieces of item 2, or waits for #119.
 5. **`clrchn` stands behind `chrin`, not in `kernal/pool.asm`,** where it would take 28 of fragment B's bytes.
-6. **`cint` stands at `$FF5B` itself,** 32 of the 37 bytes up to `$FF80`, where a `jmp` to it stood. Reset's region has
+6. **`cint` stands at `$FF5B` itself,** 32 of the 37 bytes up to `$FF80`, with no `jmp` to it there. Reset's region has
    24 bytes free, 6 before `$FD15` and 18 before `$FE43`, and `$FF7B` to `$FF7F` are 5.
 7. **The totals of ADR-1015's table become 5,480 bytes used and 2,712 free,** 7 bytes more than ADR-1016 gives: 10 for
    `$028F`, less the 3 of the `jmp` to `cint`. Its other rows, pins and anchors stay.
@@ -70,8 +70,8 @@
   a bit's CLK low crosses a page there, and each of its looks takes a cycle more than `iec.md` says. Rejected.
 - **The serial bus at `$EE24`, the first place where no branch crosses a page.** It leaves pieces of 74 and 273 bytes:
   `tape_file` would have 3 bytes to grow, against 60. Rejected.
-- **The serial bus where its page offset stays what it was, at `$EEB3`.** It leaves pieces of 217 and 130 bytes, and
-  neither big lease fits. Rejected.
+- **The serial bus at `$EEB3`, with the page offset of `$EFB3` in ADR-1015's table.**
+  It leaves pieces of 217 and 130 bytes, and neither big lease fits. Rejected.
 - **The serial bus's routines spread over the pieces.** It would make one piece hold both leases, and each routine's
   branches would need their own check. Rejected while fragment B has room.
 - **Stubs at the defaults, with the bodies in the pool.** ADR-1011 allows a stub only where the routine doesn't fit, and

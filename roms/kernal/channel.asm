@@ -1,7 +1,7 @@
 ; Copyright © NCode Group
 ; SPDX-License-Identifier: MIT
 ; The channels: docs/designs/own-roms/kernal.md, section "Channels". Each routine a vector leads to stands at its
-; published default, and the others fill the room between them.
+; published default, clrchn behind a jmp there, and the other routines fill the room between them.
 
 ; The keyboard buffer's first character for device 0, otherwise as chrin.
 #anchor $f13e
