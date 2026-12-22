@@ -23,14 +23,15 @@ differs from those records is wrong.
   up before and expects after.
 
 `tools/addresses.mjs` holds the rows of the first four tables below as data: the address, the name, the story and the
-State, a vector's default, and the label that stands at the address or that the story puts there. The label is `null`
-while no label of the ROMs names the place, and the story that places the row gives it one: the routine's, or the
-stub's where a stub stands there. `tools/addresses.test.mjs` fails when:
+State, a vector's default, and the label that stands at the address or that the story puts there. An address's label
+is `null` while no label of the ROMs names the place, and the story that places the row gives it one: the routine's,
+or the stub's where a stub stands there. A vector's row carries a label only where its default has no address row.
+`tools/addresses.test.mjs` fails when:
 
 - the data and this annex differ;
 - the label of a placed row is missing, or stands at another address;
 - a placed vector doesn't hold its default after a reset, or a KERNAL vector after `RESTOR`;
-- a row still `to place` holds its address or default already.
+- the label of an address still `to place` stands at that address, or a vector still `to place` holds its default.
 
 ## Sources
 

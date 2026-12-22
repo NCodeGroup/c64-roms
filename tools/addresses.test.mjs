@@ -3,7 +3,7 @@
 
 // Holds the built ROMs and docs/designs/own-roms/addresses.md to the address table in tools/addresses.mjs (ADR-1010):
 // the table and the annex have the same rows, each placed address has its label, each placed vector its default
-// (ADR-1014, item 6), and no row is left `to place` once the ROMs hold it.
+// (ADR-1014, item 6), and no row still `to place` has its label at its address or its default in its vector.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
