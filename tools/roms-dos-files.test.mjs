@@ -8,7 +8,7 @@
 
 import assert from 'node:assert/strict';
 import { readD64, writeD64 } from './d64-write.mjs';
-import { booted, direct, program } from './c64sim/rig.mjs';
+import { booted, direct, label, program } from './c64sim/rig.mjs';
 import { sampleDisk } from './c64sim/sample-disk.mjs';
 import { romTest as test } from './test-needs.mjs';
 
@@ -96,6 +96,43 @@ const count = (file) => [
   '30 CLOSE 2:PRINT N;T;S',
 ];
 
+// The byte of a program that cutShort loses, counted from 0 after the file's two address bytes. In MENU it lies in a
+// line's text, not in a line's link, which BASIC writes again after a LOAD.
+const CUT = 60;
+
+// Types a line that loads or verifies a file, as direct does, with a drive that stops while ACPTR reads the byte at
+// CUT and goes on once the status holds the read time-out. The drive stops before it pulls CLK for the byte, so nothing
+// comes after ACPTR's EOI answer, or `inside` the byte, with CLK low, so a bit uses up its looks. Returns the rows the
+// line printed.
+function cutShort(c64, line, inside) {
+  const { bus, cpu, ram } = c64.c64;
+  const { drive } = c64;
+  const ready = label('iec_ready');
+  const step = c64.step.bind(c64);
+  const turn = drive.step.bind(drive);
+  let bytes = 0;
+  let stopped = false;
+  let lost = false;
+  c64.step = () => {
+    step();
+    if (cpu.pc === ready) bytes += 1;
+    if (bytes === CUT + 3 && !lost && !bus.c64Data && (!inside || bus.driveClk)) stopped = true;
+    if (stopped && ram[0x90] & 0x02) {
+      stopped = false;
+      lost = true;
+    }
+  };
+  drive.step = () => {
+    if (stopped) drive.cycles = c64.c64.cycles;
+    else turn();
+  };
+  const printed = direct(c64, line, LIMIT);
+  delete c64.step;
+  delete drive.step;
+  assert.ok(lost, 'ACPTR ends the byte in a read time-out');
+  return printed;
+}
+
 for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
   const make = (image = disk) => booted({ ntsc, drive: true, disk: image });
 
@@ -171,6 +208,38 @@ for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
       direct(c64, 'VERIFY"SAMPLE",8', LIMIT),
       ['SEARCHING FOR SAMPLE', 'VERIFYING', '?VERIFY  ERROR'],
     );
+  });
+
+  test(`${name}: a LOAD that a read time-out cuts short ends in ?LOAD ERROR`, () => {
+    for (const [where, inside] of [['before a byte', false], ['inside a byte', true]]) {
+      const c64 = make();
+      assert.deepEqual(
+        cutShort(c64, 'LOAD"MENU",8', inside),
+        ['SEARCHING FOR MENU', 'LOADING', '?LOAD  ERROR'],
+        `the rows of a LOAD cut short ${where}`,
+      );
+      assert.equal(word(c64, 0xae), 0x0801 + CUT + 1, `the end of a LOAD cut short ${where}`);
+      assert.deepEqual(direct(c64, 'PRINT ST'), [' 66'], `the status of a LOAD cut short ${where}`);
+      assert.deepEqual(program(c64, [READ]), [OK], `the drive after a LOAD cut short ${where}`);
+      released(c64);
+      assert.deepEqual(direct(c64, 'LOAD"MENU",8', LIMIT), ['SEARCHING FOR MENU', 'LOADING']);
+    }
+  });
+
+  test(`${name}: a VERIFY that a read time-out cuts short ends in ?VERIFY ERROR where memory holds 13`, () => {
+    for (const [where, inside] of [['before a byte', false], ['inside a byte', true]]) {
+      const c64 = make();
+      direct(c64, 'LOAD"MENU",8', LIMIT);
+      c64.c64.ram[0x0801 + CUT] = 13;
+      assert.deepEqual(
+        cutShort(c64, 'VERIFY"MENU",8', inside),
+        ['SEARCHING FOR MENU', 'VERIFYING', '?VERIFY  ERROR'],
+        `the rows of a VERIFY cut short ${where}`,
+      );
+      assert.deepEqual(direct(c64, 'PRINT ST'), [' 66'], `the status of a VERIFY cut short ${where}`);
+      assert.deepEqual(program(c64, [READ]), [OK], `the drive after a VERIFY cut short ${where}`);
+      released(c64);
+    }
   });
 
   test(`${name}: errors`, () => {
