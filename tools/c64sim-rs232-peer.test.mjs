@@ -35,6 +35,16 @@ test('a frame is a start bit, the data bits from bit 0 up, the parity bit and th
   assert.throws(() => new Rs232Peer({ bitCycles: 100, parity: 'both' }), RangeError);
 });
 
+test('the peer refuses a word length other than 5 to 8 and a number of stop bits other than 1 or 2', () => {
+  for (const options of [
+    ...[0, 4, 9, 7.5, '8', null].map((dataBits) => ({ dataBits })),
+    ...[0, 3, 1.5, '1', null].map((stopBits) => ({ stopBits })),
+  ]) {
+    const make = () => new Rs232Peer({ bitCycles: 100, ...options });
+    assert.throws(make, RangeError, `the peer accepts ${JSON.stringify(options)}`);
+  }
+});
+
 test('two peers exchange bytes both ways at every word length, parity and number of stop bits', () => {
   const bytes = [0x00, 0xff, 0x55, 0xa3, 0x41];
   for (const dataBits of [5, 6, 7, 8]) {
