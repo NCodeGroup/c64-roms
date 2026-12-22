@@ -6,6 +6,7 @@
 ; nor $AE/$AF, and calls nothing below $E000. The cursor blinks while $CC is 0: every 20 interrupts it flips the
 ; character at the cursor and its colour, keeping the original in $CE and, for the colour, in $0287.
 #anchor $ea31
+irq_handler
         jsr udtim
         lda $cc
         bne irq_keys
@@ -40,6 +41,7 @@ irq_keys
         jmp $ea81
 
 #anchor $ea81
+irq_exit
         pla
         tay
         pla

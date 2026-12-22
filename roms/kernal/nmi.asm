@@ -7,6 +7,7 @@
         jmp ($0318)
 
 #anchor $fe47
+nmi_entry
         jmp nmi_default
 
 ; The BRK vector and the RESTORE key's way out: the vectors, the chips and the screen start again, then BASIC's warm

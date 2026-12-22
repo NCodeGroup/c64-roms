@@ -18,6 +18,7 @@ touches anything else.
 | `tools/c64sim/drive1541.mjs` | `Drive1541` | The drive: its CPU, RAM, ROM, VIAs, motor, head and disk |
 | `tools/c64sim/c64.mjs` | `C64` | The computer: its CPU, memory map, VIC-II and SID registers, CIAs, keyboard and bus |
 | `tools/c64sim/machine.mjs` | `Machine`, `loadRoms` | A C64 with or without a drive, stepped together, with the helpers the tests use |
+| `tools/c64sim/floats.mjs` | `writeFloat`, `readFloat`, `writeFac1`, `readFac1` and five more | [BASIC's numbers](#basics-numbers), in memory and in the accumulators |
 
 Every class takes plain `Uint8Array` ROM images and never reads a file; `loadRoms` is the one function that does.
 
@@ -228,15 +229,38 @@ through `direct` and 0.2 through `runListing`, for the same 9.6 seconds of the C
 20,000,000 cycles and `program` after 50,000,000, about 20 and 50 seconds of the C64's time, unless the call passes a
 higher limit.
 
+## BASIC's Numbers
+
+`tools/c64sim/floats.mjs` writes and reads BASIC's floating-point numbers, so a test can call an arithmetic routine and
+check its result as a JavaScript number, which holds every number of BASIC's exactly.
+
+- `packFloat(value)` gives the 5 bytes a number has in memory, rounded to its 32 bits, and `unpackFloat(bytes)` the
+  number that 5 bytes hold. `packFloat` throws a `RangeError` for a number BASIC can't hold.
+- `writeFloat(machine, address, value)` stores a number in RAM and `readFloat(machine, address)` reads one as the CPU
+  sees memory, so it reads a constant in a ROM too.
+- `writeFac1(machine, value)` and `readFac1(machine)` do the same for FAC1, `$61` to `$66`, and `writeFac2` and
+  `readFac2` for FAC2, `$69` to `$6E`. `writeFac1` clears FAC1's rounding byte, `$70`, and `readFac1` leaves its bits
+  out: a test of a result that isn't exact stores it with `MOVMF`, which rounds, and reads it with `readFloat`.
+- `writeFacs(machine, fac1, fac2)` sets up a routine that takes both accumulators, such as `FADDT`: it writes both, sets
+  `$6F` from their signs and the zero flag from FAC1's exponent, and returns the registers to call the routine with.
+
+```js
+writeFloat(machine, 0xc000, 2.25);
+writeFac1(machine, 1.5);
+machine.call(label('FADD'), { a: 0x00, y: 0xc0 });
+assert.equal(readFac1(machine), 3.75);
+```
+
 ## What Checks the Rig Itself
 
-The rig is checked by tests of its own, on code and small ROMs the tests write:
+The rig is checked by tests of its own, on code and small ROMs the tests write, and on the built BASIC:
 
 - `tools/c64sim-cpu.test.mjs` runs the 6502 on small programs given as bytes, and on the 3,775 tests of
   `vendor/65x02/6502.jsonl`, the first 25 of SingleStepTests' tests for each documented opcode: each test is one
   instruction, with the registers and the memory before and after it and the cycles it takes;
 - `tools/c64sim-c64.test.mjs`, `tools/c64sim-drive.test.mjs` and `tools/c64sim-machine.test.mjs` run the memory
   map, the chips, the bus between the two machines and the helpers;
+- `tools/c64sim-floats.test.mjs` checks the bytes of BASIC's numbers, and calls the built BASIC's arithmetic with them;
 - `tools/c64sim-gcr.test.mjs` round-trips every sector of the sample disk through `diskFromD64` and `decodeGcr`.
 
 The last word is a real emulator: a person tries the built ROMs in vc64web, as

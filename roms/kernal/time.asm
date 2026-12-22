@@ -12,6 +12,7 @@ read_stop_row
         rts
 
 #anchor $f6ed
+stop_entry
         jmp stop_default
 
 ; With the STOP key down: closes the channels, empties the keyboard buffer and returns with the zero flag and the

@@ -161,6 +161,9 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
   runs only when `needsTass()` or `needsRoms()` returns `false`, so `node --test tools/*.test.mjs` passes where
   `findTass()` finds no 64tass, skipping each such test with the reason unless the ROMs a `romTest` reads are in
   `artifacts/roms/`, while CI, which installs 64tass and sets `CI` to `true`, runs every test.
+- **Published addresses.** `tools/addresses.mjs` holds the addresses of [addresses.md](own-roms/addresses.md) as data,
+  and `tools/addresses.test.mjs` fails when the two differ, when a placed address or vector isn't where its row says,
+  or when a row still `to place` has its label at its address, or its default in its vector.
 - **Timings.** `node tools/timings.mjs` measures the ROMs on the test machine and prints each timing beside its published
   figure and the verdict. [timings.md](own-roms/timings.md) gives each figure's source, and `tools/timings.test.mjs`
   holds the clock and the cursor's blink to theirs, `LOAD` to the limits of

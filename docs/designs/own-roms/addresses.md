@@ -14,13 +14,24 @@ differs from those records is wrong.
 - **Story** is the story that places the address, or `holds now` for an address the ROMs already hold. A vector's row
   names the story that writes its default.
 - **State** is `placed` where the built ROMs hold the address or default today, and `to place` where the story named
-  in the row places it. A story changes the State of its rows when it lands.
+  in the row places it. A story changes the State of its rows when it lands, here and in `tools/addresses.mjs`.
 - **Source** gives the tags below that publish the address, then `used:` and the tags of the programs, articles and
   libraries shown using it. `single source` marks an address that one source alone shows, and `in no map` one that
   neither map lists. A scan can misread a digit, so a story opens the source's page before a test rests on a row.
 - **How a program calls it** is what the sources say: `JSR` or `JMP`, the registers and the zero-page cells. Where they
   say nothing, the cell says `not said by the sources`. For an address inside a routine, it says what the program sets
   up before and expects after.
+
+`tools/addresses.mjs` holds the rows of the first four tables below as data: the address, the name, the story and the
+State, a vector's default, and the label that stands at the address or that the story puts there. An address's label
+is `null` while no label of the ROMs names the place, and the story that places the row gives it one: the routine's,
+or the stub's where a stub stands there. A vector's row carries a label only where its default has no address row.
+`tools/addresses.test.mjs` fails when:
+
+- the data and this annex differ;
+- the label of a placed row is missing, or stands at another address;
+- a placed vector doesn't hold its default after a reset, or a KERNAL vector after `RESTOR`;
+- the label of an address still `to place` stands at that address, or a vector still `to place` holds its default.
 
 ## Sources
 
@@ -154,12 +165,13 @@ The 86 addresses a permitted source shows a program using, and `$FD15`, `RESTOR`
 
 ## The 21 Further Addresses
 
-The same sources use 21 more addresses, which item 3 of ADR-1010 takes. #118 places 15 of them, after #97, and #119
-the other six, whose region ADR-1015 fixes.
+The same sources use 21 more addresses, which item 3 of ADR-1010 takes. The record counts 15 of them, `$A09E` among
+them, for one story, #118, and #118 places 14: the built `RESLST` already stands at `$A09E`, so no story has to
+place it. The 14 come after #97, and #119 places the other six, whose region ADR-1015 fixes.
 
 | Address | Name | How a program calls it | Source | Story | State |
 | --- | --- | --- | --- | --- | --- |
-| `$A09E` | `RESLST` | not called: a program builds a pointer to it (64word, L pp. 59-61) | L ch5; B p231; used: L (64word) | #118 | to place |
+| `$A09E` | `RESLST` | not called: a program builds a pointer to it (64word, L pp. 59-61) | L ch5; B p231; used: L (64word) | holds now | placed |
 | `$A533` | `LINKPRG` | `JSR $A533`, then reads the link pointer in $22/$23 | L ch5; B p231; used: G | #118 | to place |
 | `$A579` | `CRUNCH` | `JSR $A579` ("crunch line") | L ch5; B p231; used: W | #118 | to place |
 | `$A65E` | `CLEAR` | `JMP $A65E` | L ch5; B p231; used: G | #118 | to place |
@@ -224,7 +236,7 @@ vectors at `$FFFA` are in [Held by kernal.md](#held-by-kernalmd).
 | `$0306` | `IQPLOP` | `$A71A` | L pp68 to 70 | #96 | to place |
 | `$0308` | `IGONE` | `$A7E4` | L pp68 to 70 | #96 | to place |
 | `$030A` | `IEVAL` | `$AE86` | L p70 | #97 | to place |
-| `$0310` | `USR` jump, `$0310` to `$0312` | `$4C` at `$0310`, then `FCERR` at `$B248` in `$0311` and `$0312` | B p196 | #97 | to place |
+| `$0310` | `USR` jump, `$0310` to `$0312` | `$B248` (`FCERR`) in `$0311` and `$0312`, after the `$4C` at `$0310` | B p196 | #97 | to place |
 | `$0314` | `CINV` (IRQ) | `$EA31` | L pp73 to 76; B p196 | #93 | placed |
 | `$0316` | `CBINV` (BRK) | `$FE66` | L pp73 to 76; B p196 | #93 | placed |
 | `$0318` | `NMINV` (NMI) | `$FE47` | L pp73 to 76; B p196 | #93 | placed |
