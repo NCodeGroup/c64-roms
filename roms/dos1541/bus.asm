@@ -68,11 +68,13 @@ bus_rx_wait
         and #$fd
         sta $1800
         ldy #9
-; Looks for CLK low 9 times, 33 cycles apart, in a loop that reads the port until two reads agree: 296 cycles from
-; the first look to bus_rx_eoi. Then, with ATN high, the byte is the last: DATA is pulled 15 cycles later, 313
-; cycles after it was released, and held 75 cycles. The bus gives the listener's EOI response time 200 us at least
-; and 250 us typically, with no maximum: the 296 cycles are this ROM's own figure, and dos1541.md gives its reasons.
-; Under ATN no byte is the last, and the looks run out into the wait for CLK low.
+; Looks for CLK low 9 times, 33 cycles apart, in a loop that reads the port until two reads agree: 296 cycles from the
+; first look to bus_rx_eoi. Then, with ATN high, the byte is the last: DATA is pulled 15 cycles later, 313 cycles
+; after it was released, and held 85 cycles, from the write that pulls it to the write that releases it: the bus asks
+; 80 us at least of an external device that listens, and a count of 11 would make exactly 80 cycles, with no room. The
+; bus gives the listener's EOI response time 200 us at least and 250 us typically, with no maximum: the 296 cycles are
+; this ROM's own figure, and dos1541.md gives its reasons. Under ATN no byte is the last, and the looks run out into
+; the wait for CLK low.
 bus_rx_look
         jsr bus_read
         and #$04
@@ -85,7 +87,7 @@ bus_rx_eoi
         lda $1800
         ora #$02
         sta $1800
-        lda #10
+        lda #12
         jsr bus_delay
         lda $1800
         and #$fd
