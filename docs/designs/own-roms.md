@@ -228,7 +228,9 @@ The decisions are recorded in
 - **Q2.** What the comparison of phase 6 records about a Commodore ROM's behaviour, so that results can be shared
   without sharing anything of the ROM. Decided with [phase 6](#rollout-and-phases), Comparison.
 - **Q3.** Which of BASIC's routines XC=BASIC's runtime calls. Decided with
-  [#8](https://github.com/NCodeGroup/c64-tank-wars/issues/8).
+  [#8](https://github.com/NCodeGroup/c64-tank-wars/issues/8): XC=BASIC 2 calls 21 ROM addresses outside the jump
+  table, and XC=BASIC 3 uses `$E566`, `$EA7E`, `$EA81` and `jmp ($A002)`. Both are under the MIT License
+  ([XC=BASIC's Runtime](own-roms/addresses.md#xcbasics-runtime)).
 
 ## Rollout and Phases
 
@@ -248,6 +250,8 @@ before it too.
    published descriptions.
 3. **Published addresses.** BASIC's and the KERNAL's documented entry points, such as the arithmetic routines
    machine-code programs call, sit at their published addresses, and every vector's default is the published one.
+   [addresses.md](own-roms/addresses.md) lists each address and the story that places it; the epic is
+   [#12](https://github.com/NCodeGroup/c64-roms/issues/12).
 4. **Devices.** The drive writes: `SAVE`, files opened for writing, scratch, rename, format and validate. Programs on
    tape and RS-232 in the KERNAL, within the free bytes that
    [ADR-1004](../decisions/1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md)
@@ -272,7 +276,7 @@ before it too.
 - vc64web: <https://github.com/vc64web/virtualc64web>, GPL-3.0.
 - The annexes: [basic.md](own-roms/basic.md), [kernal.md](own-roms/kernal.md), [iec.md](own-roms/iec.md),
   [dos1541.md](own-roms/dos1541.md), [chargen.md](own-roms/chargen.md), [simulator.md](own-roms/simulator.md),
-  [timings.md](own-roms/timings.md).
+  [timings.md](own-roms/timings.md), [addresses.md](own-roms/addresses.md).
 - The [1541 disk format](http://unusedino.de/ec64/technical/formats/d64.html) and the
   [64tass manual](https://tass64.sourceforge.net/).
 - The published manuals plans cite for what the KERNAL, the serial bus and the 1541's DOS do, by title, year and
