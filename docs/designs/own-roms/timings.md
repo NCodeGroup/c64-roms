@@ -37,14 +37,22 @@ the most frequent one, then the lowest and the highest.
 | Interrupt with no key down, cycles, PAL | - | none found | 180 (180 to 235) | no published figure |
 | Interrupt with no key down, cycles, NTSC | - | none found | 180 (173 to 235) | no published figure |
 | Interrupt with SPACE held, cycles | - | none found | 1382 (1375 to 1439) | no published figure |
+| `LOAD` of 8 blocks, seconds, PAL | 7 | [COMPUTE!](#sources) | 6.60 | matches |
+| `LOAD` of 8 blocks, seconds, NTSC | 7 | [COMPUTE!](#sources) | 6.36 | matches |
+| `LOAD` of 31 blocks, seconds, PAL | 21 | [COMPUTE!](#sources) | 22.58 | matches |
+| `LOAD` of 31 blocks, seconds, NTSC | 21 | [COMPUTE!](#sources) | 21.75 | matches |
+| `LOAD` of 122 blocks, seconds, PAL | 75 | [COMPUTE!](#sources) | 86.09 | differs: accepted, [ADR-1008](../../decisions/1008-the-roms-keep-their-fast-start-and-their-own-load-speed.md) |
+| `LOAD` of 122 blocks, seconds, NTSC | 75 | [COMPUTE!](#sources) | 82.94 | matches |
+| `LOAD` of 8 blocks, jiffies `TI` loses, PAL | - | [C64-Wiki](#sources): "a small number", no count | 65 | no published figure |
+| `LOAD` of 8 blocks, jiffies `TI` loses, NTSC | - | [C64-Wiki](#sources): "a small number", no count | 63 | no published figure |
 
-`tools/timings.test.mjs` holds the latch, the clock and the blink to their figures on both machines, and
-`tools/roms-kernal-keyboard.test.mjs` holds a held key's repeats. No test holds the interrupt's length, which changes
-with the code of the interrupt: the report gives today's.
+`tools/timings.test.mjs` holds the latch, the clock and the blink to their figures on both machines and `LOAD` to
+[its limits](#load), and `tools/roms-kernal-keyboard.test.mjs` holds a held key's repeats. No test holds the
+interrupt's length, which changes with the code of the interrupt, or the jiffies `TI` loses: the report gives today's.
 
 ## What Is Measured
 
-Every row starts from a machine whose `READY.` has just shown after a reset, with no drive.
+Every row starts from a machine whose `READY.` has just shown after a reset. Only the rows of `LOAD` have a drive.
 
 - **Reset to `READY.`:** the time from the reset until the screen shows `READY.`, in cycles over the machine's clock:
   985,248 Hz on PAL and 1,022,730 Hz on NTSC. The published "approximately 2 seconds" is read as 1.5 to 2.5 seconds.
@@ -58,6 +66,11 @@ Every row starts from a machine whose `READY.` has just shown after a reset, wit
 - **The interrupt's length:** the CPU's cycles from taking the interrupt to the end of its `RTI`, for 240 interrupts,
   four seconds of them. The cycles the VIC-II takes from the CPU to draw the screen aren't counted. The longer ones
   flip the cursor or enter a character.
+- **`LOAD`'s time:** `LOAD"*",8,1` is typed at the prompt, and the time runs from the moment the editor takes RETURN
+  until the next `READY.` with the cursor below it. The file is the only one on the disk, its blocks are full, and its
+  zeros hold no BASIC line, so nothing but `LOAD` takes time.
+- **The jiffies `TI` loses:** the time of the same `LOAD` in jiffies of the timer, less those `$A0`-`$A2` counted,
+  rounded to a whole jiffy.
 
 ### The clock
 
@@ -67,12 +80,31 @@ either is 16,420.8 cycles, so the nearest latch is 16,421, `$4025`. The test mac
 its latch from one interrupt to the next, so its clock counts 3,599.7 jiffies a minute on PAL and 3,599.9 on NTSC, which
 is 3,600 to the nearest one.
 
+### LOAD
+
+[ADR-1008](../../decisions/1008-the-roms-keep-their-fast-start-and-their-own-load-speed.md) keeps the ROMs' own `LOAD`
+speed and sets limits 25% below and above COMPUTE!'s times. The test fails outside them, on either machine:
+
+| Blocks | COMPUTE!'s time | Limits |
+| --- | --- | --- |
+| 8 | 7 seconds | 5.25 to 8.75 seconds |
+| 31 | 21 seconds | 15.75 to 26.25 seconds |
+| 122 | 75 seconds | 56.25 to 93.75 seconds |
+
+The test machine runs the drive at the C64's clock, not at a 1541's 1 MHz, so the measured times are up to 1.5% too long
+on PAL and up to 2.3% too short on NTSC
+([ADR-1009](../../decisions/1009-the-test-machine-runs-the-drive-at-the-c64s-clock.md)).
+
+`TI` stands still in one wait before the file's first byte, so a longer file loses no more jiffies. Once the drive has
+the name it opens the file, and `TALK`'s command byte waits until the drive takes it. The KERNAL serves no interrupt
+from there until a byte is sent, as [iec.md](iec.md) says of a talker, so the clock counts one jiffy for the whole wait.
+
 ## Adding a Timing
 
 A timing is an entry of `TIMINGS` in `tools/timings.mjs`: its name, its figure for each machine that has one, made with
-`counted` or `timed`, and a function that measures it. It gets a row in [the table](#figures) with its source and a line
-under [What Is Measured](#what-is-measured). The date above the table is that of every measured value in it, so measure
-them all again and change it too.
+`counted` or `timed`, a function that measures it, and, when it needs the drive, one that makes the disk. It gets a row
+in [the table](#figures) with its source and a line under [What Is Measured](#what-is-measured). The date above the
+table is that of every measured value in it, so measure them all again and change it too.
 
 ## Sources
 
@@ -82,3 +114,7 @@ Read on 2026-12-22.
   <https://archive.org/stream/Compute_s_Mapping_the_64_and_64C/Compute_s_Mapping_the_64_and_64C_djvu.txt>.
 - **After Life:** *An After Life User's Guide to the C64*, <https://c64os.com/c64os/afterlifeguide/>: a C64 "powers on
   and is ready to accept input in approximately 2 seconds".
+- **COMPUTE!:** "TurboDisk", COMPUTE!, issue 59, April 1985, page 86,
+  <https://www.atarimagazines.com/compute/issue59/turbodisk.php>: the times of a normal `LOAD` from a 1541.
+- **C64-Wiki:** "TI", <https://www.c64-wiki.com/wiki/TI>: "when communicating over the IEC bus, a small number of
+  jiffies will be lost".
