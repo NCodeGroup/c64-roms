@@ -13,17 +13,17 @@
 - The published maps put the split there. Leemon says of `EXP`: "This routine is split between the BASIC ROM which ends
   at 49151 ($BFFF) and the Kernal ROM which begins at 57344 ($E000). Therefore, a JMP $E000 instruction is tacked on
   to the end" (*Mapping the Commodore 64*, p. 117), and his table lists `$BF71` `SQR`, `$BF7B` `FPWRT`, `$BFB4`
-  `NEGOP`, `$BFBF` `EXPCON`, `$BFED` `EXP` and, at `$E000`, "Continuation of EXP Routine" (pp. 116 and 206).
+  `NEGOP`, `$BFBF` `EXPCON`, `$BFED` `EXP` and, at `$E000`, "Continuation of EXP Routine" (pp. 117 and 206).
   Butterfield's Appendix C lists `$BF71`, `$BF7B`, `$BFB4` and `$BFED` and then `$E043`, `$E059` and `$E097` (*Machine
-  Language for the Commodore*, pp. 234 and 235). `$BF71`, `$BF7B`, `$BFED`, `$E043`, `$E059` and `$E097` are among
-  the addresses of
+  Language for the Commodore*, pp. 234 and 235). `$BF71`, `$BF7B`, `$BFED` and `$E097` are among the addresses of
   [ADR-1010](1010-the-roms-honour-the-published-addresses-that-programs-use-and-every-vectors-default.md) that the
-  ROMs honour.
+  ROMs honour; `$E043` and `$E059` come from the maps alone.
 - [ADR-1011](1011-a-routine-starts-at-its-published-address-and-basics-six-long-stretches-are-shortened.md) keeps
   BASIC in Microsoft's order, pads it up to each published address and leaves where the seam falls to this record. It
   puts its two helpers, `ERRCLR` (11 bytes) and `LINOUT` (8), in BASIC's free bytes before the seam.
-- The build has no seam today. `roms/c64.asm` assembles `$A000` to `$FFFF` as one program: BASIC's code ends at
-  `$BF4E` and is padded with `$AA` to `$C000`, the KERNAL begins at `$E000` with `roms/kernal/head.asm`, six bytes
+- The build of 2026-12-22 at `04a2b25` has no seam. `roms/c64.asm` assembles `$A000` to `$FFFF` as one program:
+  BASIC's code ends at `$BF4E` and is padded with `$AA` to `$C000`, the KERNAL begins at `$E000` with
+  `roms/kernal/head.asm`, six bytes
   (`lda #$93`, `jsr $FFD2`, `rts`) that nothing calls and that exist to make `kernal.rom` begin with `$A9 $93 $20`, a
   signature [ADR-1001](1001-the-roms-are-built-from-this-repository-and-released-as-checksummed-files.md) item 5
   names, and `roms/basic/tail.asm` follows it with 667 bytes, from `SQR` at `$E006` to `ATNCON`'s end at `$E2A0`.
@@ -51,7 +51,8 @@
    and `POLY` fall on `$E043` and `$E059`. `RND` stands at `$E097` after 2 bytes of padding, since `STOLD` to `RND` is
    149 bytes and `$E097` is 151 bytes from `$E000`. The 238 bytes from `STOLD` to the byte before `COS`, with that
    padding, lie in `$E000` to `$E0EF`.
-3. **BASIC's own code ends by `$BF70`.** The 34 bytes from `$BF4F`, where `TIMEND` stands, to `$BF70` hold
+3. **BASIC's own code ends by `$BF70`.** The 31 bytes from `$BF52`, where `TIMEND` stands once ADR-1011's stretches
+   are placed, to `$BF70` hold
    [ADR-1011](1011-a-routine-starts-at-its-published-address-and-basics-six-long-stretches-are-shortened.md)'s two
    helpers, 19 bytes, and the rest is padding. A `.cerror` stops the build when BASIC's code runs past `$BF70`, and
    another when the stretch of item 1 runs past `$BFFC`: the stretch has no spare byte, and the ROM's size and
@@ -82,8 +83,9 @@
 
 ## Consequences
 
-- `basic.rom`'s last 143 bytes and `kernal.rom`'s first 240 hold the maths routines in the published places. The
-  KERNAL has 6 bytes less of code, and of the 249 bytes of `$E000` to `$E0F8`, 238 are code, 2 are padding before
+- `basic.rom`'s last 143 bytes and `kernal.rom`'s first 240 hold the maths routines in the published places. The KERNAL
+  holds 146 bytes less code, the 6 of `head.asm` and the 140 that move into BASIC's ROM, and of the 249 bytes of
+  `$E000` to `$E0F8`, 238 are code, 2 are padding before
   `RND` and 9 are free.
 - A test of the seam reads `kernal.rom`'s first three bytes, the `jmp` at `$BFFD` and the label addresses that the
   build writes to `c64.lbl`; #95 writes it.
@@ -92,7 +94,7 @@
 
 ## References
 
-- Sheldon Leemon, *Mapping the Commodore 64* (COMPUTE! Books, 1984), pp. 116, 117 and 206, read on 2026-12-22,
+- Sheldon Leemon, *Mapping the Commodore 64* (COMPUTE! Books, 1984), pp. 117 and 206, read on 2026-12-22,
   <https://archive.org/details/Compute_s_Mapping_the_Commodore_64>; Jim Butterfield, *Machine Language for the
   Commodore* (Revised and Expanded Edition, Brady, 1986), Appendix C, pp. 234 and 235,
   <https://archive.org/details/Machine_Language_for_the_Commodore_Revised_and_Expanded_Edition>.
