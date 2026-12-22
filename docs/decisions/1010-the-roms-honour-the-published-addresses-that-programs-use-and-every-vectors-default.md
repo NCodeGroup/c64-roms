@@ -11,13 +11,13 @@
   published one, and [epic #12](https://github.com/NCodeGroup/c64-roms/issues/12) carries it out.
 - Two published maps list locations in the ROMs: chapters 5 and 7 of Sheldon Leemon's *Mapping the Commodore 64*
   (COMPUTE! Books, 1984) and Appendix C of Jim Butterfield's *Machine Language for the Commodore* (Revised and Expanded
-  Edition, Brady, 1986). With the addresses that programs and articles give, they make 442 addresses, 248 in BASIC
-  (`$A000`-`$E460`) and 194 in the KERNAL (`$E4AD`-`$FFFF`).
-- Programs, articles and XC=BASIC's runtime are shown using 86 of the 442. With `$FD15`, `RESTOR`'s own address, that
-  makes 87: 74 called or jumped to, `$FD15` among them, and 13 tables or constants that a listing reads. Five of the 87
-  hold in the ROMs (`$A002`, `$E544`, `$EA31`, `$EA81`, `$FCE2`); 82 don't. The other 355 are 22 vector addresses and
-  defaults, 28 targets of the jump table's entries, and addresses that only a map lists, 261 locations and 44 tables or
-  texts.
+  Edition, Brady, 1986). The research on #91 lists 442 addresses from the maps and the programs it read first, 248 in
+  BASIC (`$A000`-`$E460`) and 194 in the KERNAL (`$E4AD`-`$FFFF`).
+- In that list, programs, articles and XC=BASIC's runtime are shown using 86 addresses. With `$FD15`, `RESTOR`'s own
+  address, that makes 87: 74 called or jumped to, `$FD15` among them, and 13 tables or constants that a listing reads.
+  Five of the 87 hold in the ROMs (`$A002`, `$E544`, `$EA31`, `$EA81`, `$FCE2`); 82 don't. The other 355 are 22 vector
+  addresses and defaults, 28 targets of the jump table's entries, and addresses that the list takes from a map alone,
+  261 locations and 44 tables or texts.
 - Both maps advise programs to use the jump table. Leemon's introduction to chapter 7 says that direct jumps into the
   ROM may fail with later Kernals, which is why Commodore provides the table. Butterfield's appendix ends its
   warning with "Stick with the kernal jump table". The table's entries keep their addresses
@@ -55,10 +55,10 @@ and a test that finds the routine, the constant or the vector's default there.
 2. **Every vector's published default.** #93 writes the KERNAL's through `RESTOR`, #96 BASIC's `$0300` to `$0308`
    and #97 its `$030A`, `$0311`, `$0003` and `$0005`. Which default a vector takes where the maps differ, and a
    vector the ROMs don't have, is for the records of #107.
-3. **The 21 further addresses above.** Two more stories place them: one for the 15 in BASIC, `$A09E` and `$E2EA` among
-   them, after #97, since they lie among or beside the routines #94 to #97 place, and one for `$E0F9`, `$E1C1`, `$E1CC`,
-   `$EAE0`, `$EBC2` and `$F5C1`, after #107, whose region map says where the keyboard, the I/O statements and the
-   filename printer go.
+3. **The 21 further addresses above.** Two more stories place them: one for 15 of them, `$A09E` and `$E2EA` among them,
+   after #97, since they lie among or beside the routines #94 to #97 place, and one for the other six, `$E0F9`, `$E1C1`,
+   `$E1CC`, `$EAE0`, `$EBC2` and `$F5C1`, after #107, whose region map says where the keyboard, the I/O statements and
+   the filename printer go.
 
 How an address is judged, whether it is known or reported later:
 
@@ -85,8 +85,8 @@ How an address is judged, whether it is known or reported later:
   the moment a program jumps to one, and the rule would leave their programs unserved.
 - **Also the jump table's targets:** 28 more addresses that no program is shown calling and that both maps advise
   against calling. They lie from `$E4AD` up, in the KERNAL, where each would pin a routine in place.
-- **Every address found:** all 442, among them two addresses for one routine. It adds four BASIC stretches that are too
-  long, 12 bytes in all, which
+- **Every address the research lists:** all 442, among them two addresses for one routine. It adds four BASIC stretches
+  that are too long, 12 bytes in all, which
   [ADR-1011](1011-a-routine-starts-at-its-published-address-and-basics-six-long-stretches-are-shortened.md) names,
   for addresses that no program is shown using.
 - **Drop the 16 single-source rows:** each is a program's own use, and an address a program uses is the one the
