@@ -58,8 +58,11 @@ uses them up ends the byte with a read time-out.
    `$EFB3`-`$F1BB`, 18 more than its row, and `loadsave.asm` with fragment A takes `$F1BC`-`$F6BB`, 1,280 bytes, 485
    used and 795 free. The first piece is 586 bytes, `$F25B`-`$F4A4`, beside the pieces of 102, 25 and 82.
    `rs_channel` and `tape_file` go in the first, `tape_motor` in the 102-byte one, and the 150 bytes of growth take
-   the rest, which leaves 5. The totals of ADR-1015's table are 5,473 used and 2,719 free. Its other rows, its pins
-   and its anchors stay.
+   the rest, which leaves 5. These counts are before the pins of ADR-1015's item 4, as that record's are: `$F13E`
+   and `$F157` lie inside `serial.asm`'s bytes, `$F1CA`, `$F20E` and `$F250` inside the 159 bytes at `$F1BC`, and
+   `$F291`, `$F32F`, `$F333` and `$F34A` inside the 586-byte piece, so what stands at them takes bytes there and
+   splits those runs. The totals of ADR-1015's table are 5,473 used and 2,719 free. Its other rows, its pins and
+   its anchors stay.
 
 ## Options considered
 
