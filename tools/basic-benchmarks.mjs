@@ -3,7 +3,8 @@
 
 // The BASIC programs published times are for, and the function that runs one on the test machine and times it.
 // docs/designs/own-roms/timings.md names each program's source. The statements, their spaces and their line numbers are
-// the published ones, because each takes time; the text after a REM is this project's.
+// the published ones, because each takes time, but for the three corrections to Personal Computer World's listings that
+// the annex names; the text after a REM is this project's.
 
 import { tokenize } from './basic-tokenize.mjs';
 import { screenRows } from './c64sim/rig.mjs';

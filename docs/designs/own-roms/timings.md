@@ -76,10 +76,12 @@ Every row starts from a machine whose `READY.` has just shown after a reset, wit
 
 ### BASIC's Speed
 
-`tools/basic-benchmarks.mjs` holds the programs as they are published, but for the text after a `REM`. The spaces and
-the line numbers stay too, because BASIC reads each space whenever it passes one and looks for the line of a `THEN` or a
-`GOSUB` from the program's start. The delay loop shows how much that is: it passes the space before `NEXT` 10,000 times,
-and without the program's spaces it takes 649 jiffies on NTSC, not 663, and prints `000010`.
+`tools/basic-benchmarks.mjs` holds the programs as they are published, but for the comments, which have this project's
+words after a `REM`, and the three corrections to *Personal Computer World*'s listings below. The spaces and the line
+numbers stay, because BASIC reads each space whenever it passes one and, in these programs, whose line numbers are all
+below 256, looks for the line of a `THEN` or a `GOSUB` from the program's start. The delay loop shows how much a space
+is: it passes the space before `NEXT` 10,000 times, and without the program's spaces it takes 649 jiffies on NTSC, not
+663, and prints `000010`.
 
 The listings of *Personal Computer World* are corrected in three places. Benchmark 1 counts to 1000, not to the 100 the
 magazine prints, because the published times fit 1000. The `<` that the magazine's printer dropped from each `IF` is
@@ -108,9 +110,9 @@ is 3,600 to the nearest one.
 ## Adding a Timing
 
 A timing is an entry of `TIMINGS` in `tools/timings.mjs`: its name, its figure for each machine that has one, made with
-`counted` or `timed`, and a function that measures it. It gets a row in [the table](#figures) with its source and a line
-under [What Is Measured](#what-is-measured). The date above the table is that of every measured value in it, so measure
-them all again and change it too.
+`counted`, `timed` or, for a figure without a source, `uncited`, and a function that measures it. It gets a row in
+[the table](#figures) with its source and a line under [What Is Measured](#what-is-measured). The date above the
+table is that of every measured value in it, so measure them all again and change it too.
 
 ## Sources
 
