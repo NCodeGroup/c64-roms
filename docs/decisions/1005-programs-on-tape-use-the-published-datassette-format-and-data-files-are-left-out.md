@@ -21,14 +21,18 @@
   `$89` to `$81` before the first copy and `$09` to `$01` before the second. The first block of a file is a 192-byte
   header: its type, start and end addresses, 16 characters of name and spaces to the end. The types are `$01` for a
   relocatable program, `$02` for a data block, `$03` for a program that loads where it was saved, `$04` for the header
-  of a data file and `$05` for the end of the tape.
+  of a data file and `$05` for the end of the tape. An end-of-data marker, long then short, is an optional symbol that
+  marks the last data block. `SAVE` writes type `$03` with secondary address 1 or 3 and adds an end-of-tape block with 2
+  or 3.
+- The KERNAL's `STOP` reads `$91`, which only `read_stop_row` writes, from the interrupt handler
+  ([kernal.md](../designs/own-roms/kernal.md#memory-locations)).
 - The clock is 1,022,727 hertz on NTSC and 985,249 on PAL, and the PAL pulses are longer by the ratio of the clocks,
   3.8 percent, so a pulse is the same number of cycles on both machines: about 360, 524 and 687 (derived). The tape
   needs no table for each machine.
 - The sources are silent on how long a program's data block is, how the two copies differ in errors, the number of
-  pulses in a leader, the thresholds for telling pulses apart, the prompt for recording and which polarity bit 4 of
-  the processor port has when a key is down. PRG page 321 says "1 = Switch Closed", and nothing in the sources says
-  whether that means the key is down.
+  pulses in a leader, the thresholds for telling pulses apart, where the end-of-data marker sits, how a name on tape
+  matches, the prompt for recording and which polarity bit 4 of the processor port has when a key is down. PRG page
+  321 says "1 = Switch Closed", and nothing in the sources says whether that means the key is down.
 - The test machine in `tools/c64sim/` has no cassette lines, no FLAG pins and timers that count instructions
   ([own-roms.md](../designs/own-roms.md#verification)). [#82](https://github.com/NCodeGroup/c64-roms/issues/82)
   builds the deck the tape's tests need.
@@ -38,25 +42,29 @@
 Device 1 loads, verifies and saves programs in the published Datassette format, and keeps no data files.
 
 1. **Scope.** `LOAD`, `VERIFY` and `SAVE` on device 1 work. `OPEN`, `CLOSE`, `CHKIN`, `CHKOUT`, `CHRIN` and `CHROUT` on
-   device 1 still give error 5, so data files, `PRINT#`, `INPUT#` and `GET#` on tape are left out. This keeps about 400
+   device 1 give error 5, so data files, `PRINT#`, `INPUT#` and `GET#` on tape are left out. This keeps about 400
    bytes of the budget in
    [ADR-1004](1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md) free.
-   [#89](https://github.com/NCodeGroup/c64-roms/issues/89), data files on tape, is closed as not planned, as that issue
-   says it is when these records leave data files out.
+   [#89](https://github.com/NCodeGroup/c64-roms/issues/89), data files on tape, is to be closed as not planned, as that
+   issue says it will be when these records leave data files out.
 2. **Format.** The pulse, byte and block layers are the published ones above, and the block layer is the project's
    reading where the sources are silent:
    - A program is one header block, then one data block whose payload is the whole program, from its start address up to
      its end address. The payload is not cut into 192-byte pieces. It is written twice, each copy after its countdown,
-     the second copy straight after the first with its own checksum, then the gap.
+     the second copy straight after the first with its own checksum, then the gap. `SAVE` writes the end-of-data marker
+     after each copy's checksum, and reading ignores what follows a checksum. The sources call the marker optional and
+     do not say where it sits, so this is the project's reading.
    - A leader is 28,000 short pulses before the first block and 5,600 before each later one, which is 10 and 2
      seconds (estimates from the pulse length).
    - The header is built in the cassette buffer, `$033C`-`$03FB`, whose address is `$B2`/`$B3`. Its name is the first 16
-     characters of the file name, padded with `$20`. Its type is `$01` for secondary address 0 and `$03` for 1, and
-     `SAVE` writes an end-of-tape header after the program when the secondary address has bit 1 set (2 and 3).
+     characters of the file name, padded with `$20`. Its type is `$01` for secondary address 0 or 2 and `$03` for 1
+     or 3, and `SAVE` writes an end-of-tape header after the program when the secondary address has bit 1 set (2 and 3).
    - The end address in the header is the address after the program's last byte. The sources do not say whether it is
      inclusive.
-3. **Reading.** `LOAD` and `VERIFY` read blocks until the header's type is `$01` or `$03` and the name matches (no
-   name matches any). They skip every other type, data headers and data blocks included, and an end-of-tape header
+3. **Reading.** `LOAD` and `VERIFY` read blocks until the header's type is `$01` or `$03` and the name matches: the
+   header's name begins with the characters asked for, at most 16 of them, and no name matches any. The sources do not
+   say how a name on tape matches, so this is the project's reading.
+   They skip every other type, data headers and data blocks included, and an end-of-tape header
    (`$05`) ends the search with error 5 and bit 7 of the status. They read the first copy of the payload and check its
    checksum. When the checksum fails, they read the second copy whole and check that. Neither copy is merged with the
    other. When both fail, bit 4 of the status is set (the PRG's unrecoverable read error), and for `VERIFY` any
@@ -80,23 +88,29 @@ Device 1 loads, verifies and saves programs in the published Datassette format, 
    check the STOP key while they wait. That polarity is the common reading and the PRG's wording leaves it open: a
    person confirms it against a real tape deck or an emulator that models the key before the story builds on it, and the
    story records the result in `kernal.md`.
-6. **Messages.** `LOAD` prints `PRESS PLAY ON TAPE`, `SEARCHING FOR` and the name when it has one, `FOUND` and the
-   name, then `LOADING`. `VERIFY` prints `PRESS PLAY ON TAPE`, `OK`, then the same lines ending in `VERIFYING`
-   (PRG, pages 60 and 91). `SAVE` prints `PRESS RECORD & PLAY ON TAPE`, then `SAVING` and the name. `SEARCHING FOR `,
+6. **Messages.** `LOAD` and `VERIFY` print `PRESS PLAY ON TAPE`, then `OK` once the key is down, then `SEARCHING`, or
+   `SEARCHING FOR` and the name when there is one, then `FOUND` and the name, then `LOADING` or `VERIFYING`. These are
+   the lines of the PRG's `VERIFY` example (page 91). Its `LOAD` example (page 60) leaves `OK` and `SEARCHING` out, and
+   the same lines for both is the project's reading. After `FOUND` the transfer goes on at once. Page 59 says a key
+   pressed there loads the file, and the project leaves that wait out, so a program that loads another needs no key.
+   `SAVE` prints `PRESS RECORD & PLAY ON TAPE`, then `SAVING` and the name. `SEARCHING FOR `,
    `LOADING`, `VERIFYING` and `SAVING ` are the words the serial bus' `LOAD` and `SAVE` print, and the tape adds
-   `PRESS PLAY ON TAPE`, `PRESS RECORD & PLAY ON TAPE`, `OK` and `FOUND `, 57 bytes of the 70 of `tape_text`. The
-   PRG does not give the record prompt, so its words are the project's. The message flag `$9D` governs them as it
-   governs the serial bus' messages.
+   `PRESS PLAY ON TAPE`, `PRESS RECORD & PLAY ON TAPE`, `OK`, `FOUND ` and `SEARCHING`, 67 bytes of the 70 of
+   `tape_text`. The PRG does not give the record prompt, so its words are the project's. The message flag `$9D`
+   governs them as it governs the serial bus' messages.
 7. **Status and stop.** The status word is `$90`, as the PRG's table on page 85 gives it. STOP during a transfer ends
-   it with error 0, as it does on the serial bus.
+   it with error 0, as it does on the serial bus. With interrupts off nothing else updates `$91`, so the wait for a key
+   and the reading and writing of a block call `read_stop_row` and then `STOP` (`$FFE1`) at least once for each byte,
+   and in a leader once for every 256 pulses.
 8. **Where the code lives.** `roms/kernal/tape.asm` holds the tape's four leases and its text, `tape_file`,
    `tape_motor`, `tape_line` and `tape_text`, with the sizes in ADR-1004: 270, 90, 420 and 70 bytes. The device checks
    in `channel.asm` and `loadsave.asm` call them for device 1 through the growth in place of ADR-1004.
 
 ## Options considered
 
-- **The published format.** Chosen. Tapes made here load on a real machine, and its tapes load here. The sources
-  give every layer but a few details, and item 2 fixes those.
+- **The published format.** Chosen. Tapes made here load on a real machine, and its tapes load here, except that a
+  `$03` program loaded without secondary address 1 goes to the start of BASIC (item 3). The sources give every layer
+  but a few details, and item 2 fixes those.
 - **A format of the project's own.** It would need no thresholds from the wiki, but no tape from outside could be
   read or made, which is what the device is for.
 - **Data files as well.** About 400 bytes more, and a state machine for the 192-byte buffer that the sources
