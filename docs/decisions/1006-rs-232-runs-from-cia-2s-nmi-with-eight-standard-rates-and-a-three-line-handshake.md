@@ -12,7 +12,7 @@
   down it goes on into `warm_start` ([kernal.md](../designs/own-roms/kernal.md#interrupts)). An NMI that CIA 2 raises
   would therefore act as RESTORE, and as RUN/STOP with RESTORE while STOP is down.
 - The source is the Commodore 64 Programmer's Reference Guide, 1982 ("PRG", Internet Archive item
-  `c64-programmer-ref`), pages 280-306, 329-333, 340, 348-359 and 397, read on 2026-12-22. Its statements:
+  `c64-programmer-ref`), pages 280-306, 329-333, 340, 348-359, 397 and 433, read on 2026-12-22. Its statements:
   - `OPEN lfn,2,0,"<control><command><baud low><baud high>"`. The control character is required and the others are not.
     Control bit 7 is the stop bits (0 for one, 1 for two), bits 6-5 the word length (00 is 8 bits, 01 is 7, 10 is 6
     and 11 is 5) and bits 3-0 the rate: 0 for the user rate, then 50, 75, 110, 134.5, 150, 300, 600 and 1200 baud, and
@@ -30,6 +30,10 @@
   - The KERNAL's RS-232 code runs from CIA 2's NMIs, and "during cassette or serial bus activities, data can NOT be
     received from RS-232 devices": the KERNAL holds the NMIs off there (page 349).
   - A line feed follows each carriage return when the logical file number is above 127.
+  - A CIA's interrupt sets its flag in the data register whether its mask enables it or not, and only an enabled one
+    sets bit 7 of that register (appendix M, page 433).
+- BASIC's `OPEN` runs no `CLR` here, BASIC's `CLR` closes every open file (`CLEARC` in `roms/basic/basic.asm`), and
+  BASIC reads the top of memory only at its cold start (`roms/kernal/basic_init.asm`).
 - The PRG leaves open which timer does which job, where a bit is sampled, what half duplex does, the order in which
   the X-line handshake tests its lines, and which error `LOAD` and `SAVE` give for device 2. It names the same pin
   FLAG1 on page 333 and FLAG2 on pages 355 and 360.
@@ -69,21 +73,29 @@ with a three-line handshake and full duplex.
    when it receives and sends at once; a rate above that overruns.
    [#90](https://github.com/NCodeGroup/c64-roms/issues/90) takes no rate above these.
 3. **How a byte moves.** The handler `rs_nmi` is installed in `$0318` by OPEN and runs from CIA 2's NMIs. It reads
-   `$DD0D`, which clears it, and works on the bits it finds: bit 4 (FLAG1, the receive line's falling edge, the start
-   bit), bit 1 (timer B) and bit 0 (timer A). Receiving waits for the start bit's edge, then waits half a bit cell with
-   timer B, checks that Sin is still low, and samples Sin on `$DD01` bit 0 once each bit cell. Sending sets Sout,
+   `$DD0D`, which clears it, and works on the bits it finds that are also set in `ENABL`: bit 4 (FLAG1, the receive
+   line's falling edge, the start bit), bit 1 (timer B) and bit 0 (timer A). Receiving waits for the start bit's edge,
+   then waits half a bit cell with timer B, checks that Sin is still low, and samples Sin on `$DD01` bit 0 once each
+   bit cell. Sending sets Sout,
    `$DD00` bit 2, at each timer A interrupt. A bit of `ENABL`, `$02A1`, marks each phase, as the PRG's table says: 4
    for the wait, 1 for receiving and 0 for sending, and `ENABL` is also the mask `rs_release` writes back.
-   - When `$DD0D` holds none of those bits, `rs_nmi` jumps to `nmi_default`, so RESTORE and RUN/STOP with RESTORE
-     keep working while the channel is open.
+   - A data bit's falling edge sets bit 4 while the receiver has it masked, so the bits alone do not say who raised the
+     NMI. When bit 7 of `$DD0D` is 0, it was not CIA 2: `rs_nmi` restores the registers it saved and jumps to
+     `nmi_default` at `$FE47`, so RESTORE and RUN/STOP with RESTORE keep working while the channel is open.
    - CLOSE puts `$FE47` back in `$0318`, masks CIA 2's interrupts, sets RTS and Sout high and zeroes `ENABL`.
 4. **Buffers.** OPEN lowers the top of memory by 512 bytes, points `RIBUF` (`$F7`/`$F8`) and `ROBUF` (`$F9`/`$FA`) at
-   the two pages and makes no check for room. BASIC's OPEN statement does the `CLR` the PRG describes. CLOSE
-   zeroes `$F8` and `$FA`, discards the contents and raises the top of memory again. A second OPEN resets the pointers
+   the two pages and makes no check for room. CLOSE zeroes `$F8` and `$FA`, discards the contents and raises the top
+   of memory again. A second OPEN resets the pointers
    and loses what was buffered. `CHKIN`, `CHKOUT`, `CHRIN`, `GETIN` and `CHROUT` on device 2 use the buffers: `CHRIN`
    and `GETIN` return a null and set bit 3 when the buffer is empty; `CHROUT` waits for room as the PRG says, with
    the interrupts on, so that RUN/STOP with RESTORE ends the wait. When the logical file number is above 127 a line feed
    follows each carriage return.
+   For the automatic `CLR` the PRG describes, BASIC's `OPEN` in `basic_io.asm` acts after an open on device 2: it takes
+   the lowered top of memory from `MEMTOP` (`$FF99`) into `MEMSIZ`, then empties the variables, arrays and strings and
+   closes no file, which BASIC's own `CLR` would. After a `CLOSE` of device 2 it takes `MEMSIZ` from `MEMTOP` again.
+   This comes out of fragment B's spare bytes in
+   [ADR-1004](1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md), about 30 of them (an
+   estimate).
 5. **Status.** `RSSTAT` has the bits the Context lists. A receiver that sees a zero stop bit sets bit 1, framing, and
    when the data are all zero it sets bit 7, break: that is the project's reading, as the PRG does not describe the
    break. `READST` reads and clears `RSSTAT` only when the RS-232 channel was the last I/O used.
@@ -114,8 +126,8 @@ with a three-line handshake and full duplex.
 
 - RS-232 receives nothing during a tape transfer or a serial bus call, and a character in flight is lost.
 - A user rate above what the handler sustains overruns the receiver, and RSSTAT bit 2 says so.
-- RESTORE and RUN/STOP with RESTORE keep working with a channel open, because `rs_nmi` passes an NMI that is not
-  CIA 2's to `nmi_default`.
+- RESTORE and RUN/STOP with RESTORE keep working with a channel open, because `rs_nmi` passes an NMI that leaves bit
+  7 of `$DD0D` clear to `nmi_default`.
 - The tests need #82's peer on the user port, timers that count cycles and FLAG1 on CIA 2, and RESTORE wired apart
   from CIA 2's NMI. The first story that builds the handler lists what its test needs of the machine.
 

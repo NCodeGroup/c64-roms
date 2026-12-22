@@ -79,8 +79,8 @@ its 814 bytes, fragment B 890 of its 987, `$FEE8` 70 of 96 and `$FE73` 50 of 73.
    `$FE73` 23. Beyond that it drops capabilities in this order, each of them named in its device's record: RS-232's
    user baud rate, RS-232's mark and space parity, the end-of-tape block of `SAVE`, the line feed after a carriage
    return on RS-232. When that is not enough, the story stops and asks, as `kernal.md` says of the pool.
-4. **What is left out.** Data files on tape, the X-line handshake, rates above 1200 baud as standard rates, the
-   tape's speed correction and its merge of the two copies. The records of the devices give the reasons.
+4. **What is left out.** Data files on tape, the X-line handshake, half duplex, rates above 1200 baud as standard
+   rates, the tape's speed correction and its merge of the two copies. The records of the devices give the reasons.
 
 ## Options considered
 
