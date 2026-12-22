@@ -75,10 +75,13 @@ its 814 bytes, fragment B 890 of its 987, `$FEE8` 70 of 96 and `$FE73` 50 of 73.
    start-up, the screen and the interrupt handler, where #12 places BASIC's routines and the screen's at their
    published addresses. The 38, 2, 28 and 34 bytes of the other four fragments stay free too. #12 may move a device
    routine between leases, since none has a published address but the entry points the vectors name.
-3. **When a lease outgrows its bytes.** A story may use its fragment's spare bytes: A 24, B 97, `$FEE8` 26 and
-   `$FE73` 23. Beyond that it drops capabilities in this order, each of them named in its device's record: RS-232's
-   user baud rate, RS-232's mark and space parity, the end-of-tape block of `SAVE`, the line feed after a carriage
-   return on RS-232. When that is not enough, the story stops and asks, as `kernal.md` says of the pool.
+3. **When a lease outgrows its bytes.** A story may use its fragment's spare bytes: A 24, B 37, `$FEE8` 26 and
+   `$FE73` 15, after the 60 and 8 bytes that
+   [ADR-1006](1006-rs-232-runs-from-cia-2s-nmi-with-eight-standard-rates-and-a-three-line-handshake.md) takes for
+   BASIC's `OPEN` and `CLOSE` and for the hold-off's check. Beyond that it drops capabilities in this order, each of
+   them named in its device's record, and only one that frees bytes in the fragment that overflows: RS-232's user baud
+   rate, RS-232's mark and space parity, the end-of-tape block of `SAVE`, the line feed after a carriage return on
+   RS-232. When that is not enough, the story stops and asks, as `kernal.md` says of the pool.
 4. **What is left out.** Data files on tape, the X-line handshake, half duplex, rates above 1200 baud as standard
    rates, the tape's speed correction and its merge of the two copies. The records of the devices give the reasons.
 
@@ -96,7 +99,8 @@ its 814 bytes, fragment B 890 of its 987, `$FEE8` 70 of 96 and `$FE73` 50 of 73.
 
 ## Consequences
 
-- 782 bytes stay free: 510 kept for #12, 170 spare in the fragments devices use, and 102 untouched.
+- 714 bytes stay free: 510 kept for #12, 102 spare in the fragments devices use, and 102 untouched. The spare is 170
+  less the 68 bytes that ADR-1006 takes.
 - Fragments A and B are nearly full. #12 and the devices both draw on them when #12 pins KERNAL routines at published
   addresses; whichever lands second checks its fit against what the first left, and a device routine may move.
 - A budget is an estimate. A device routine that grows past its lease costs the spare, and then a capability from the
