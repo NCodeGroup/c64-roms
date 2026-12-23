@@ -5,7 +5,7 @@
 // test machine.
 
 import assert from 'node:assert/strict';
-import { booted, direct } from './c64sim/rig.mjs';
+import { booted, direct, program } from './c64sim/rig.mjs';
 import { needsRoms, romTest as test } from './test-needs.mjs';
 
 const PRINTS = [
@@ -87,6 +87,18 @@ for (const ntsc of [false, true]) {
     const shown = direct(booted({ ntsc }), 'PRINT RND(1)');
     assert.equal(shown.length, 1);
     assert.ok(Number(shown[0]) >= 0 && Number(shown[0]) < 1);
+  });
+
+  // Sheldon Leemon, Mapping the Commodore 64 & 64C, locations 139-143: "the five bytes are 128, 79, 199, 82, 88".
+  test(`${name}: RND's seed is its five published bytes after a reset`, () => {
+    const { ram } = booted({ ntsc }).c64;
+    assert.equal(ram.subarray(0x8b, 0x90).join(' '), '128 79 199 82 88', 'the seed is not the published one');
+  });
+
+  // https://www.c64-wiki.com/wiki/RND, "RND(1) giving a constant value".
+  test(`${name}: RND(1) repeats .166823086 after RND(-8008/10371)`, () => {
+    const shown = program(booted({ ntsc }), ['1 X=RND(-8008/10371)', '2 FOR I=1 TO 3:PRINT RND(1):NEXT']);
+    assert.equal(shown.join(), Array(3).fill(' .166823086').join(), 'RND(1) does not repeat the published number');
   });
 
   test(`${name}: two RND(0) calls a second apart differ`, () => {
