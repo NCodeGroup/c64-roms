@@ -156,7 +156,7 @@ The row of `$BC44` says where the integer is. `FLOATS`, Microsoft's routine at t
 | `$BFE8` | constant 1 | read as data; compiled code stores a one from here (S) | in no map; used: S; single source | #95 | to place |
 | `$BFED` | `EXP` | S lists it as a function entry; EXP of FAC1, ends with JMP `$E000` | L ch5; B p235; used: S | #95 | to place |
 | `$E097` | `RND` | JSR (X2); argument in FAC1; S lists it as a function entry | L ch7; B p235; used: S, X2 | #95 | to place |
-| `$E1D4` | LOAD/SAVE parameters | JSR after `$AEFD`, then `$AEFD` again; SETNAM/SETLFS done | L ch7; B p235; used: G; ADR-1015 lists its `basic_params` among the I/O statements #119 places, ADR-1010 counts it under #95 | #95 | to place |
+| `$E1D4` | LOAD/SAVE parameters | JSR after `$AEFD`, then `$AEFD` again; SETNAM/SETLFS done | L ch7; B p235; used: G; ADR-1015 lists its `basic_params` among the I/O statements #119 places, ADR-1010 counts it under #95 | #95 | placed |
 | `$E264` | `COS` | JSR (X2); COS of FAC1, radians | L ch7; B p235; used: S, N, X2 | #95 | placed |
 | `$E26B` | `SIN` | JSR (X2); SIN of FAC1, radians | L ch7; B p235; used: S, N, X2; L's ch7 header misprints `$E268` | #95 | placed |
 | `$E2B4` | `TAN` | JSR (X2); TAN of FAC1; S lists it as a function entry | L ch7; B p235; used: S, X2 | #95 | placed |

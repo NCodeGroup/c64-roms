@@ -82,7 +82,7 @@ export const ADDRESSES = [
   { address: 0xbfe8, name: 'constant 1', label: null, story: '#95', placed: false },
   { address: 0xbfed, name: 'EXP', label: 'EXP', story: '#95', placed: false },
   { address: 0xe097, name: 'RND', label: 'RND', story: '#95', placed: false },
-  { address: 0xe1d4, name: 'LOAD/SAVE parameters', label: 'basic_params', story: '#95', placed: false },
+  { address: 0xe1d4, name: 'LOAD/SAVE parameters', label: 'basic_params', story: '#95', placed: true },
   { address: 0xe264, name: 'COS', label: 'COS', story: '#95', placed: true },
   { address: 0xe26b, name: 'SIN', label: 'SIN', story: '#95', placed: true },
   { address: 0xe2b4, name: 'TAN', label: 'TAN', story: '#95', placed: true },
