@@ -138,7 +138,8 @@ tape_key
         rts
 
 ; A transfer begins: interrupts off, the screen blank, CIA 1's interrupts masked, timer B stopped in one-shot mode,
-; the write line low and the motor on.
+; the write line low and the motor on. $C0 isn't 0 from here until the interrupt finds the deck's keys up, so the
+; motor that tape_end turns off stays off while a key is still down.
 tape_start
         sei
         lda $d011
@@ -146,6 +147,7 @@ tape_start
         sta $d011
         lda #$7f
         sta $dc0d
+        sta $c0
         lda #$08
         sta $dc0f
         lda $01
