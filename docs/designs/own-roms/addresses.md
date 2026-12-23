@@ -70,14 +70,18 @@ The rows cite these decision records by their numbers, some with an item:
 
 ## The 87 Addresses Programs Use
 
-The 86 addresses a permitted source shows a program using, and `$FD15`, `RESTOR`'s own address. 40 are placed: the 31
-of #94, `$B850` to `$BF11`, and `$A002`, `$E544`, `$E566`, `$E716`, `$EA31`, `$EA7E`, `$EA81`, `$FCE2` and `$FD15`. #95
-places 12, #96 13 and #97 22.
+The 86 addresses a permitted source shows a program using, and `$FD15`, `RESTOR`'s own address. 52 are placed: the 31
+of #94, `$B850` to `$BF11`, the 12 of #95, `$BF71` to `$E30E`, and `$A002`, `$E544`, `$E566`, `$E716`, `$EA31`, `$EA7E`,
+`$EA81`, `$FCE2` and `$FD15`. #96 places 13 and #97 22.
 
 The pages behind #94's rows were read as images on 2026-12-22: N pages 32 and 34, S pages 254, 255, 258, 261 and 262,
 and T page 64. The calls of `$BC49` rest on the scanned text of A and Y, and those of `$B853` and `$BC39` on X2's
 source. N sets `$6F` with an `ORA` of `$66` and `$6E`, which is right unless both numbers are negative: the routines
 need the signs' exclusive OR there.
+
+Those behind #95's rows were read as images on 2026-12-22 too: S pages 254, 255 and 268, N pages 32 and 34, and G pages
+26 and 135. G's `MSAVE`, page 135, is called as `SYS 16384,"name",device,1,start,finish+1` and shows the calls around
+`$E1D4`.
 
 The row of `$BC44` says where the integer is. `FLOATS`, Microsoft's routine at that address
 (`roms/basic/basic.asm`), also takes the number's exponent in X, so a program sets X to `$90` for the 16-bit integer.
@@ -175,9 +179,9 @@ The row of `$BC44` says where the integer is. `FLOATS`, Microsoft's routine at t
 ## The 21 Further Addresses
 
 The same sources use 21 more addresses, which item 3 of ADR-1010 takes. The record counts 15 of them, `$A09E` among
-them, for one story, #118, and #118 places 12: the built `RESLST` already stands at `$A09E`, so no story has to
-place it, and `$BC44` and `$BC9B` lie among the routines of #94 and stand at their addresses with them. The 12 come
-after #97, and #119 places the other six, whose region ADR-1015 fixes.
+them, for one story, #118, and #118 places 11: the built `RESLST` already stands at `$A09E`, so no story has to
+place it, `$BC44` and `$BC9B` lie among the routines of #94 and `$E2EA` among the constants of #95, and stand at their
+addresses with them. The 11 come after #97, and #119 places the other six, whose region ADR-1015 fixes.
 
 | Address | Name | How a program calls it | Source | Story | State |
 | --- | --- | --- | --- | --- | --- |
@@ -283,8 +287,8 @@ These addresses appear in the sources or the records and no story places them. E
 | `$AABC` | `FOUTDIRECT` | XC=BASIC 2 defines the symbol and no call is found; neither map lists it | X2 lib/nucleus.asm:33 | none | no place |
 | `$AEFF` | check and skip comma | The maps print it; G and T call `$AEFD`, which is among the 87 | L ch5; B p232 | none | no place |
 | `$BBC7` | FAC1 to memory | The maps print it; programs call `$BBD4`, which is among the 87 | L ch5; B p234 | none | no place |
-| `$E043` | `POLYX` | The maps alone list it; its label falls on it once #95 moves the code, and no program is shown using it | L ch7; B pp234 to 235; ADR-1013 item 2 | none | no place |
-| `$E059` | `POLY` | The maps alone list it; its label falls on it once #95 moves the code, and no program is shown using it | L ch7; B pp234 to 235; ADR-1013 item 2 | none | no place |
+| `$E043` | `POLYX` | The maps alone list it; its label stands there, and no program is shown using it | L ch7; B pp234 to 235; ADR-1013 item 2 | none | no place |
+| `$E059` | `POLY` | The maps alone list it; its label stands there, and no program is shown using it | L ch7; B pp234 to 235; ADR-1013 item 2 | none | no place |
 | `$E12A` | `SYS` | The maps alone list it, in the stretch `$E0F9` to `$E263`, and no program is shown using it | L ch7; B p235; ADR-1015 | none | no place |
 | `$E156` | `SAVE` | As `$E12A` | L ch7; B p235 | none | no place |
 | `$E165` | `VERIFY` | As `$E12A` | L ch7; B p235 | none | no place |
@@ -293,7 +297,7 @@ These addresses appear in the sources or the records and no story places them. E
 | `$E1C7` | `CLOSE` | As `$E12A`; programs enter `CLOSE` at `$E1CC`, among the 21 further addresses | L ch7; B p235 | none | no place |
 | `$E219` | `OPEN` and `CLOSE` parameters | As `$E12A` | L ch7; B p235 | none | no place |
 | `$E268` | `SIN` | A misprint in Leemon's 1984 header; his function table, L87 and B give `$E26B` | L ch7 | none | no place |
-| `$E2EF` | `SINCON` | Leemon's map alone lists it; ADR-1012 counts the 31 bytes from it to `$E30E`, which #95 places | L ch7; ADR-1012 | none | no place |
+| `$E2EF` | `SINCON` | Leemon's map alone lists it; ADR-1012 counts the 31 bytes from it to `$E30E`, where `ATN` stands | L ch7; ADR-1012 | none | no place |
 | `$E8D1` | colour table | A misprint in Leemon's 1984 text; L87 and B give `$E8DA` | L ch7 | none | no place |
 | `$F49E` | Leemon's `LOAD` default | The entry that leads to the vector; a default there would jump to itself, so ADR-1014 item 1 takes `$F4A5` | L p76; L87; ADR-1014 | none | no place |
 | `$F5DD` | Leemon's `SAVE` default | As `$F49E`; ADR-1014 item 1 takes `$F5ED` | L p76; L87; ADR-1014 | none | no place |
