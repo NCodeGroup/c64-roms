@@ -16,6 +16,7 @@ For an agent working for someone without write access to this repository. First 
 - `docs/decisions/` — this project's architecture decision records, and in `project-template/` the template's; read the ones a change touches before deciding otherwise.
 - `docs/designs/own-roms.md` — the ROMs' design: what each ROM is, the provenance rules, how the ROMs are verified and released, and the phases; read it, and the annex in `docs/designs/own-roms/` of the part a change touches, before changing `roms/`, `tools/` or `vendor/`.
 - Project instruction files: add one line for each, `@<path> — what it covers`.
+- @.github/instructions/markdown.instructions.md — how this repository's Markdown names issues and pull requests.
 
 ## Commands
 
