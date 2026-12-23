@@ -51,9 +51,10 @@ basic_ram
         sta ADRAY2
         lda #>GIVAYF
         sta ADRAY2+1
-; The loop below is Microsoft's, unchanged: it is from INIT in m6502.asm, Microsoft BASIC for 6502
+; The loop below is Microsoft's: it is from INIT in m6502.asm, Microsoft BASIC for 6502
 ; Microprocessor, Version 1.1 (MIT License, Copyright (c) Microsoft Corporation).
-        ldx #RNDX+4-CHRGET
+; C64: it copies all five bytes of RND's seed, where Microsoft's source has RNDX+4 and leaves the last one out.
+        ldx #RNDX+5-CHRGET
 MOVCHG lda INITAT-1,x
         sta CHRGET-1,x
         dex

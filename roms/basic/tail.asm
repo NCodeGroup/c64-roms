@@ -222,10 +222,14 @@ RMULZC  .byte 152
         .byte 53
         .byte 68
         .byte 122
+; C64: a number is five bytes here, and Microsoft's source gives these two constants four: the 0 behind each is the
+; fifth, and puts RND at its published address.
+        .byte 0
 RADDZC  .byte 104
         .byte 40
         .byte 177
         .byte 70
+        .byte 0
 
 RND     jsr SIGN ;GET SIGN INTO ACCX.
 			;GET INTO ACCX, SINCE "MOVFM" USES ACCX.
