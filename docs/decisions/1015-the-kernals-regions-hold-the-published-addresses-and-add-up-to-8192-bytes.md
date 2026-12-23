@@ -1,6 +1,6 @@
 # 1015. The KERNAL's regions hold the published addresses and add up to 8192 bytes
 
-- **Status:** Accepted (amended by 1016 and 1022)
+- **Status:** Accepted (amended by 1016, 1022 and 1025)
 - **Date:** 2026-12-22
 - **Deciders:** The maintainers
 
