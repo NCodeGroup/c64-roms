@@ -87,10 +87,31 @@ test('a damaged copy is told by its parity and checksum, and the other copy give
   assert.deepEqual(decodePrograms(cut)[0].bytes, PROGRAM);
 });
 
-test("the decoder reads ADR-1005's layout, other gaps, a silence and other pulse lengths", () => {
-  // ADR-1005: a long and a short pulse after each copy, the second copy straight after the first, then the gap.
-  const saved = encodeBlock(PROGRAM, { leader: 100, gap: 1 }).concat([LONG], shorts(60));
-  assert.deepEqual(decodeTape(saved).map((copy) => [copy.leader, copy.second, copy.checksum, copy.ended]),
+test('the decoder reads the layout ADR-1023 gives SAVE', () => {
+  // A long pulse and 80 short ones after each copy, and no silence: 27,136 short pulses before each header's block,
+  // the end-of-tape header's too, and 6,656 before the program's.
+  const gap = 80;
+  const tape = encodeProgram({ name: 'SAVED', start: 0x0801, bytes: PROGRAM, leader: 27136, blockLeader: 6656, gap })
+    .concat(encodeBlock(tapeHeader({ type: 5 }), { leader: 27136, gap }));
+  // The header's first copy is 202 bytes. The gap after it begins with the end-of-data marker, long then short.
+  const end = 27136 + 202 * 20;
+  assert.equal(types(tape.slice(end, end + 83)), 'L' + 'S'.repeat(80) + 'LM');
+  assert.deepEqual(
+    decodeTape(tape).map((copy) => [copy.leader, copy.second, copy.payload.length, copy.checksum, copy.ended]),
+    [
+      [27136, false, 192, true, true], [80, true, 192, true, true],
+      [80 + 6656, false, 300, true, true], [80, true, 300, true, true],
+      [80 + 27136, false, 192, true, true], [80, true, 192, true, true],
+    ],
+  );
+  assert.deepEqual(decodePrograms(tape),
+    [{ type: 1, start: 0x0801, end: 0x0801 + 300, name: 'SAVED', bytes: PROGRAM }]);
+});
+
+test('the decoder reads other gaps, a second copy without one, a silence and other pulse lengths', () => {
+  // The second copy straight after the first's end-of-data marker, a long and a short pulse.
+  const close = encodeBlock(PROGRAM, { leader: 100, gap: 1 }).concat([LONG], shorts(60));
+  assert.deepEqual(decodeTape(close).map((copy) => [copy.leader, copy.second, copy.checksum, copy.ended]),
     [[100, false, true, true], [1, true, true, true]]);
   // Simon's guide gives a gap of $50 short pulses, and SID Preservation 0.4 seconds of silence after a header.
   const header = encodeBlock(tapeHeader({ start: 0x0801, end: 0x0801 + 300, name: 'GAPS' }), { leader: 100, gap: 80 });
