@@ -55,7 +55,7 @@ GETCMD := 1
 LINLEN := 40
 ; C64: the input buffer holds 89 characters.
 BUFLEN := 89
-; C64: the basic_ labels below are routines of roms/kernal/basic_io.asm; the two numbers are the KERNAL's own.
+; C64: the basic_ labels below are routines of roms/kernal/basic_*.asm; the two numbers are the KERNAL's own.
 CQOPEN = basic_open
 CQCLOS = basic_close
 CQOIN = basic_chkin ;OPEN CHANNEL FOR INPUT

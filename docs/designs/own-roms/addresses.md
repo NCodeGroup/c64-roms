@@ -195,6 +195,11 @@ rest stand at their addresses with the routines and constants they lie among, `$
 `$E2EA` with those of #95, `$A533`, `$A579`, `$A65E` and `$A7E7` with those of #96, and `$AB7E`, `$AD9E`, `$AE8D`,
 `$AEFA`, `$B3A2`, `$B6A3` and `$B7A1` with those of #97. #119 places the other six, whose region ADR-1015 fixes.
 
+The pages behind #119's rows were read as images on 2026-12-23: W pages 63, 64, 65 and 67, and L pages 60, 61 and 220.
+W prints its own `READING` or `WRITING` through `$AB1E` before it jumps to `$F5C1`, in a program as in direct mode, so
+the name is printed whatever the KERNAL's message flag `$9D` holds. Before `$E1CC` it has the file's number in A and in
+`$49`; the ROMs read A.
+
 | Address | Name | How a program calls it | Source | Story | State |
 | --- | --- | --- | --- | --- | --- |
 | `$A09E` | `RESLST` | not called: a program builds a pointer to it (64word, L pp. 59-61) | L ch5; B p231; used: L (64word) | holds now | placed |
@@ -211,13 +216,13 @@ rest stand at their addresses with the routines and constants they lie among, `$
 | `$B7A1` | FAC1 to byte in X | T lists it as a routine to use; byte (0 to 255) comes back in X | T p.64; used: T; in no map; single source | #97 | placed |
 | `$BC44` | integer in $62/$63 to FAC1 | T lists it as a routine to use; the integer is in $62/$63 | T p.64; used: T; in no map; single source; A and Y use $BC49, a different address | #94 | placed |
 | `$BC9B` | `QINT` | T lists it as a routine to use; FAC1 to a 4-byte signed integer in $62-$65 | L ch5; B p234; used: T; X2 defines it, no call found | #94 | placed |
-| `$E0F9` | BASIC's error-checked Kernal calls | `JMP $E0F9` ("send error"), twice, error code in A; inside the $E0F9-$E263 area | L ch7; B p235; used: W | #119 | to place |
-| `$E1C1` | inside `OPEN` | `JMP $E1C1` ("OPEN"): enters 3 bytes inside `OPEN` ($E1BE); in no map | not in either map; used: W; single source | #119 | to place |
-| `$E1CC` | inside `CLOSE` | `JSR $E1CC` ("close file"): enters 5 bytes inside `CLOSE` ($E1C7); in no map | not in either map; used: W; single source | #119 | to place |
+| `$E0F9` | BASIC's error-checked Kernal calls | `JMP $E0F9` ("send error") with the KERNAL's error number in A | L ch7; B p235; used: W | #119 | placed |
+| `$E1C1` | inside `OPEN` | `JMP $E1C1` ("OPEN") with `$B7` to `$BC` set; enters 3 bytes inside `OPEN` ($E1BE) | not in either map; used: W; single source | #119 | placed |
+| `$E1CC` | inside `CLOSE` | `JSR $E1CC` ("close file"), A = the file's number; enters 5 bytes inside `CLOSE` ($E1C7) | not in either map; used: W; single source | #119 | placed |
 | `$E2EA` | `FR4` | read as data: the constant 0.25 (N lists it) | L ch7; used: N | #95 | placed |
-| `$EAE0` | decode key, store in buffer | `JMP $EAE0`: 64word ends with it (its DATA 76,224,234) | L ch7; used: L (64word, pp. 59-61); single source | #119 | to place |
-| `$EBC2` | shifted table | not called: 64word builds the pointer in $F5/$F6 to it (65 bytes) | L ch7; B p236; used: L (64word) | #119 | to place |
-| `$F5C1` | print filename | `JMP $F5C1` ("print filename") | L ch7; B p237; used: W | #119 | to place |
+| `$EAE0` | decode key, store in buffer | `JMP $EAE0`: 64word ends with it (its DATA 76,224,234) | L ch7; used: L (64word, pp. 59-61); single source | #119 | placed |
+| `$EBC2` | shifted table | not called: 64word builds the pointer in $F5/$F6 to it (65 bytes) | L ch7; B p236; used: L (64word) | #119 | placed |
+| `$F5C1` | print filename | `JMP $F5C1` ("print filename") with the name in `$B7`, `$BB` and `$BC` | L ch7; B p237; used: W | #119 | placed |
 
 ## Addresses That Follow From the Records
 
@@ -231,8 +236,8 @@ program is shown using them.
 | `$BFFD` | `jmp STOLD` | BASIC's ROM ends with `SQR` at `$BF71`, and `jmp STOLD` at `$BFFD` to `$BFFF` | ADR-1013 item 1; L names the jump | #95 | placed |
 | `$E000` | `STOLD` | The KERNAL's ROM begins with `STOLD`, so `kernal.rom` begins `$85 $56 $20` | ADR-1013 item 2 | #95 | placed |
 | `$E38B` | `IERROR` default | A stub with 9 bytes of room that leads to `IERROR`, `$0300`'s default | ADR-1011; ADR-1014 item 5; L p69 | #96 | placed |
-| `$EB48` | `KEYLOG` default | Reads `$028D`, picks a decode table and stores its address in `$F5/$F6`; the scan decodes through `jmp ($028F)` | ADR-1014 item 2; L pp59 and 220; used: L (64word) | #119 | to place |
-| `$EB81` | first decode table | 65 bytes; the second table is at `$EBC2` | ADR-1015 item 5 | #119 | to place |
+| `$EB48` | `KEYLOG` default | Reads `$028D`, picks a decode table and stores its address in `$F5/$F6`; the scan decodes through `jmp ($028F)` | ADR-1014 item 2; L pp59 and 220; used: L (64word) | #119 | placed |
+| `$EB81` | first decode table | 65 bytes; the second table is at `$EBC2` | ADR-1015 item 5 | #119 | placed |
 | `$F13E` | `GETIN` | The default of `$032A`; a routine, or a stub that leads to it, stands here | ADR-1014 item 1; ADR-1015 | #93 | placed |
 | `$F157` | `CHRIN` | The default of `$0324`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | placed |
 | `$F1CA` | `CHROUT` | The default of `$0326`; a routine or a stub stands here | ADR-1014 item 1; ADR-1015 | #93 | placed |
@@ -255,7 +260,7 @@ vectors at `$FFFA` are in [Held by kernal.md](#held-by-kernalmd).
 | --- | --- | --- | --- | --- | --- |
 | `$0003` | `ADRAY1` | `$B1AA`, an 8-byte routine that calls `AYINT` and returns the high byte in A and the low in Y | L pp8 and 105 | #97 | placed |
 | `$0005` | `ADRAY2` | `$B391` (`GIVAYF`) | L p8 | #97 | placed |
-| `$028F` | `KEYLOG` | `$EB48`; #93 writes the vector and #119 places the routine | L pp59 and 220 | #93 | placed |
+| `$028F` | `KEYLOG` | `$EB48`; the keyboard scan jumps through it | L pp59 and 220 | #93 | placed |
 | `$0300` | `IERROR` | `$E38B`, a stub that leads to `IERROR` | L p69 | #96 | placed |
 | `$0302` | `IMAIN` | `$A483` | L pp68 to 70 | #96 | placed |
 | `$0304` | `ICRNCH` | `$A57C` | L pp68 to 70 | #96 | placed |
@@ -285,8 +290,9 @@ vectors at `$FFFA` are in [Held by kernal.md](#held-by-kernalmd).
 [kernal.md](kernal.md#layout) holds the addresses that its anchors fix, and each stays whichever group an address
 belongs to: `$E37B`, `$E394`, `$E544`, `$EA31`, `$EA81`, `$EA87`, `$F6BC`, `$F6ED`, `$FCE2`, `$FE43`, `$FE47`,
 `$FE66`, `$FEBC`, `$FF48`, `$FF5B` and `$FF80`. Its other anchors have their rows above, but for `$EF24`, which serves
-the serial bus's timing and which no program relies on. [The jump table](kernal.md#the-jump-table) keeps its entries
-from `$FF81` to `$FFF5`, and the hardware vectors at `$FFFA`, `$FFFC` and `$FFFE` hold `$FE43`, `$FCE2` and `$FF48`.
+the serial bus's timing, and `$E1C8`, `$ECB7` and `$F5BD`, which place the code beside them; no program relies on these.
+[The jump table](kernal.md#the-jump-table) keeps its entries from `$FF81` to `$FFF5`, and the hardware vectors at
+`$FFFA`, `$FFFC` and `$FFFE` hold `$FE43`, `$FCE2` and `$FF48`.
 [basic.md](basic.md#layout) holds BASIC's cold and warm start vectors at `$A000` to `$A003`.
 
 ## Addresses No Group Holds

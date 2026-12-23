@@ -38,7 +38,7 @@ Commodore ROM listing or disassembly into these files ([provenance](../own-roms.
 | `$BF62` | `$BF70` | | Free, filled with `$AA` |
 | `$BF71` | `$BFFC` | `basic/basic.asm` | From `SQR`, an anchor, to the first 16 bytes of `EXP` |
 | `$BFFD` | `$BFFF` | `basic/basic.asm` | `jmp STOLD` |
-| `$E000` | `$E1D3` | `basic/tail.asm` | From `STOLD`, the rest of `EXP`, to the end of `RND` at `$E0EF`, then free |
+| `$E000` | `$E0F8` | `basic/tail.asm` | From `STOLD`, the rest of `EXP`, to the end of `RND` at `$E0EF`, then free |
 | `$E264` | `$E37A` | `basic/trig.asm` | From `COS`, an anchor, to the end of `ATN`'s constants |
 
 The build fails when the code before an anchor passes it, when `EXP`'s part in the BASIC ROM doesn't end at `$BFFC`, and
@@ -191,10 +191,21 @@ Tokens are `$80` (`END`) to `$CB` (`GO`), and `$FF` for π, as the source's Comm
 
 ## I/O Statements
 
-In `roms/kernal/basic_io.asm`; the statement table's entries for `LOAD`, `SAVE`, `VERIFY`, `SYS`, `OPEN` and
-`CLOSE` point at them, each as its address minus 1. `basic_params`, which reads the parameters of `LOAD`, `SAVE` and
-`VERIFY`, is in `roms/kernal/basic_params.asm`, at `$E1D4`: a program calls it to read a name, a device and a secondary
-address after its `SYS`, and goes on at the comma behind them.
+The statement table's entries for `LOAD`, `SAVE`, `VERIFY`, `SYS`, `OPEN` and `CLOSE` point at them, each as its address
+minus 1. `SYS`, `OPEN` and `CLOSE` are in `roms/kernal/basic_calls.asm`, at `$E0F9` to `$E1D3`; `SAVE` is in
+`roms/kernal/basic_params.asm`, at `$E1D4` to `$E263`; and `LOAD` and `VERIFY`, which don't fit there, are in
+`roms/kernal/basic_io.asm`
+([ADR-1015](../../decisions/1015-the-kernals-regions-hold-the-published-addresses-and-add-up-to-8192-bytes.md) says
+which go where). Machine code enters them at four addresses:
+
+- **`$E0F9`**, `basic_io_error`: a jump there with a KERNAL error number in A prints BASIC's message for it.
+- **`$E1C1`**, `open_go`: opens the file that `SETNAM` and `SETLFS`, or `$B7` to `$BC`, describe, and prints the error
+  when that fails.
+- **`$E1CC`**, `close_go`: closes the file whose number is in A, with the same check.
+- **`$E1D4`**, `basic_params`, which reads the parameters of `LOAD`, `SAVE` and `VERIFY`: a program calls it to read a
+  name, a device and a secondary address after its `SYS`, and goes on at the comma behind them.
+
+The statements:
 
 - **`SYS address`**: evaluate with `FRMNUM` and `GETADR`. Load A, X, Y and the status from `$030C`-`$030F`, call
   the address, and store all four back.
@@ -213,15 +224,16 @@ address after its `SYS`, and goes on at the comma behind them.
     keep `VARTAB`, call `STXTPT`, `LNKPRG`, the `RESTORE` statement's routine and `STKINI`, and go on at `NEWSTT`:
     the loaded program runs from its start with the variables kept.
 - **`OPEN file [, device [, secondary [, "name"]]]`**: defaults device 1, secondary 0, an empty name, handed
-  over through `SETNAM` and `SETLFS` in the same way; then `$FFC0`. **`CLOSE file`**: `$FFC3`.
+  over through `SETNAM` and `SETLFS` in the same way; then `open_go`, which calls `$FFC0`. **`CLOSE file`**: `close_go`,
+  which calls `$FFC3`.
 
 Direct mode is `CURLIN + 1` equal to `$FF`. `READY` sets the KERNAL's message flag `$9D` to `$80`; `LOAD`, `SAVE`
 and `VERIFY` set it to 0 first when a program runs them, so only a typed command prints `SEARCHING` and the like.
 
-The same file holds BASIC's calls of the KERNAL's `CHKIN`, `CHKOUT`, `CHRIN`, `CHROUT` and `GETIN`: `basic_chkin`,
-`basic_chkout`, `basic_chrin`, `basic_chrout` and `basic_getin` each call the routine and return when the carry is
-clear. With the carry set they go to `basic_io_error`: A not 0 is `ERROR` with X = A; A 0 sets the carry and jumps
-to `STOP`, as the STOP key does. `basic_chkin` and `basic_chkout` return with X as it came, the file number, which
+`basic_calls.asm` also holds BASIC's calls of the KERNAL's `CHKIN`, `CHKOUT`, `CHRIN`, `CHROUT` and `GETIN`:
+`basic_chkin`, `basic_chkout`, `basic_chrin`, `basic_chrout` and `basic_getin` each call the routine and return when the
+carry is clear. With the carry set they go to `basic_io_error`: A not 0 is `ERROR` with X = A; A 0 sets the carry and
+jumps to `STOP`, as the STOP key does. `basic_chkin` and `basic_chkout` return with X as it came, the file number, which
 BASIC stores in `CHANNL` after the call: the KERNAL's `CHKIN` and `CHKOUT` change X.
 
 ## Start-up

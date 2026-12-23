@@ -257,6 +257,37 @@ for (const ntsc of [false, true]) {
     assert.deepEqual([ram[0xfb], ram[0xfc]], [0x34, 0x12]);
   });
 
+  // lda #error; jmp $E0F9
+  for (const [error, shown] of [[4, '?FILE NOT FOUND  ERROR'], [0, 'BREAK']]) {
+    test(`${name}: $E0F9 with ${error} in A prints ${shown}`, () => {
+      const c64 = booted({ ntsc });
+      c64.c64.ram.set([0xa9, error, 0x4c, 0xf9, 0xe0], 0xc000);
+      assert.deepEqual(direct(c64, 'SYS 49152'), [shown]);
+    });
+  }
+
+  test(`${name}: $E1C1 opens the file of $B7 to $BC and $E1CC closes the file in A, or they print the error`, () => {
+    const c64 = booted({ ntsc });
+    const { ram } = c64.c64;
+    // $C000: no name, file 5, secondary address 0, device 3, then jmp $E1C1.
+    ram.set([
+      0xa9, 0x00, 0x85, 0xb7, 0x85, 0xb9, 0xa9, 0x05, 0x85, 0xb8, 0xa9, 0x03, 0x85, 0xba, 0x4c, 0xc1, 0xe1,
+    ], 0xc000);
+    // $C100: lda $B8; sta $49; jsr $E1CC; inc $C200; rts.
+    ram.set([0xa5, 0xb8, 0x85, 0x49, 0x20, 0xcc, 0xe1, 0xee, 0x00, 0xc2, 0x60], 0xc100);
+    ram[0xc200] = 0;
+    assert.deepEqual(direct(c64, 'SYS 49152'), []);
+    assert.deepEqual([ram[0x98], ram[0x0259], ram[0x0263]], [1, 5, 3]);
+    assert.deepEqual(direct(c64, 'SYS 49152'), ['?FILE OPEN  ERROR']);
+    assert.deepEqual(direct(c64, 'SYS 49408'), []);
+    assert.deepEqual([ram[0x98], ram[0xc200]], [0, 1]);
+    // A program's own ICLOSE at $C300 that fails with error 5: lda #5; sec; rts.
+    ram.set([0xa9, 0x05, 0x38, 0x60], 0xc300);
+    ram.set([0x00, 0xc3], 0x031c);
+    assert.deepEqual(direct(c64, 'SYS 49408'), ['?DEVICE NOT PRESENT  ERROR']);
+    assert.equal(ram[0xc200], 1);
+  });
+
   for (const [address, what, value] of CONSTANTS) {
     test(`${name}: ${hex(address)} holds ${what}`, () => {
       assert.equal(readFloat(m, address), rounded(value));
