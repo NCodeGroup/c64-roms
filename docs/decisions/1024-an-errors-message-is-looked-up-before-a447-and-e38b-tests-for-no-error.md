@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-23
 - **Deciders:** The maintainers
-- **Amends:** 1011
+- **Amends:** 1011, 1013
 
 ## Context
 
@@ -28,7 +28,7 @@
 1. **`IERROR`, at `$A43A`, looks the message up:** `txa`, `asl a`, `tax`, and the two bytes of the address from `ERRTAB`
    to `INDEX1`, 13 bytes. At `$A447` the channels are cleared, and the new line, the `?` and the message follow. A
    program that enters there needs `$22` and `$23` alone, whatever A holds.
-2. **The stub at `$E38B` is `txa`, `bmi`, `jmp IERROR` and `jmp READY`,** 9 bytes: X with bit 7 set goes to `READY` with
+2. **The stub at `$E38B`, the default of `$0300` by ADR-1014, is `txa`, `bmi`, `jmp IERROR` and `jmp READY`,** 9 bytes: X with bit 7 set goes to `READY` with
    no message. It takes the place of the `bmi READY` in `IERROR`.
 3. **`ERRCLR` is `jsr $FFCC`, `lda #0`, `sta CHANNL` and `rts`,** 8 bytes at `$BF52`, with `LINOUT` behind it. Nothing
    behind `$A447` needs the error's number, so `ERRCLR` doesn't keep X.
@@ -49,7 +49,8 @@
 
 - A program that hooks `$0300` and goes on at the address it found there gets the test of bit 7. One that jumps to
   `IERROR` itself with bit 7 set gets a wrong message; no source shows one.
-- `ERRCLR` and `LINOUT` take 16 of the 31 bytes from `$BF52` to `$BF70`, not 19, and 15 stay free.
+- `ERRCLR` and `LINOUT` take 16 of the 31 bytes from `$BF52` to `$BF70`, where
+  [ADR-1013](1013-basics-rom-ends-with-sqr-at-bf71-and-the-kernals-begins-with-stold.md) counts 19, and 15 stay free.
 - `tools/roms-basic-main-loop.test.mjs` enters at `$A447` with the address's bytes stored in either order, and at
   `$A462` and `$E38B`.
 
@@ -59,6 +60,7 @@
   which describes the routine.
 - [ADR-1014](1014-every-vector-takes-its-published-default-and-028f-gets-a-vector-that-leads-to-eb48.md), which gives
   `$0300` the default `$E38B`.
+- [ADR-1013](1013-basics-rom-ends-with-sqr-at-bf71-and-the-kernals-begins-with-stold.md), which places the two helpers.
 - Read on 2026-12-23: Sheldon Leemon, "Adding New Keywords to BASIC", *COMPUTE!'s Second Book of Commodore 64* (1984),
   <https://archive.org/details/COMPUTES_Second_Book_of_Commodore_64_1984_COMPUTE_Publications>, page 198 from its
   scanned text and page 207 as an image; *Your Commodore* issue 16,
