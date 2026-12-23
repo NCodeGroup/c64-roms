@@ -218,7 +218,7 @@ program is shown using them.
 | `$B248` | `FCERR` | The published address of `FCERR`: `$0311` and `$0312` hold it after the `$4C` at `$0310` | ADR-1014 item 5; B p196 | #97 | to place |
 | `$BFFD` | `jmp STOLD` | BASIC's ROM ends with `SQR` at `$BF71`, and `jmp STOLD` at `$BFFD` to `$BFFF` | ADR-1013 item 1; L names the jump | #95 | placed |
 | `$E000` | `STOLD` | The KERNAL's ROM begins with `STOLD`, so `kernal.rom` begins `$85 $56 $20` | ADR-1013 item 2 | #95 | placed |
-| `$E38B` | `IERROR` default | A stub with 9 bytes of room that leads to `IERROR`, `$0300`'s default | ADR-1011; ADR-1014 item 5; L p69 | #96 | to place |
+| `$E38B` | `IERROR` default | A stub with 9 bytes of room that leads to `IERROR`, `$0300`'s default | ADR-1011; ADR-1014 item 5; L p69 | #96 | placed |
 | `$EB48` | `KEYLOG` default | Reads `$028D`, picks a decode table and stores its address in `$F5/$F6`; the scan decodes through `jmp ($028F)` | ADR-1014 item 2; L pp59 and 220; used: L (64word) | #119 | to place |
 | `$EB81` | first decode table | 65 bytes; the second table is at `$EBC2` | ADR-1015 item 5 | #119 | to place |
 | `$F13E` | `GETIN` | The default of `$032A`; a routine, or a stub that leads to it, stands here | ADR-1014 item 1; ADR-1015 | #93 | placed |
@@ -244,7 +244,7 @@ vectors at `$FFFA` are in [Held by kernal.md](#held-by-kernalmd).
 | `$0003` | `ADRAY1` | `$B1AA`, an 8-byte routine that calls `AYINT` and returns the high byte in A and the low in Y | L pp8 and 105 | #97 | to place |
 | `$0005` | `ADRAY2` | `$B391` (`GIVAYF`) | L p8 | #97 | to place |
 | `$028F` | `KEYLOG` | `$EB48`; #93 writes the vector and #119 places the routine | L pp59 and 220 | #93 | placed |
-| `$0300` | `IERROR` | `$E38B`, a stub that leads to `IERROR` | L p69 | #96 | to place |
+| `$0300` | `IERROR` | `$E38B`, a stub that leads to `IERROR` | L p69 | #96 | placed |
 | `$0302` | `IMAIN` | `$A483` | L pp68 to 70 | #96 | to place |
 | `$0304` | `ICRNCH` | `$A57C` | L pp68 to 70 | #96 | to place |
 | `$0306` | `IQPLOP` | `$A71A` | L pp68 to 70 | #96 | to place |
