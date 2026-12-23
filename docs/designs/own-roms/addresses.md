@@ -151,11 +151,11 @@ The row of `$BC44` says where the integer is. `FLOATS`, Microsoft's routine at t
 | `$BDCD` | `LINPRT` | JSR (M, W, S); A = high, X = low | L ch5; B p234; used: W, S, M | #94 | placed |
 | `$BDDD` | `FOUT` | JSR (S, X2); out pointer A,Y; buffer `$0100` | L ch5; B p234; T p.65; used: S, T, X2 | #94 | placed |
 | `$BF11` | `FHALF` | read as data: constant .5 (N: 0.5) | L ch5; used: N | #94 | placed |
-| `$BF71` | `SQR` | JSR (X2); SQR of FAC1; S lists it among the function entries | L ch5; B p234; used: S, X2 | #95 | to place |
-| `$BF7B` | `FPWRT` | JSR (S), after `$BA8C`; FAC2 ^ FAC1 | L ch5; B p234; used: S | #95 | to place |
-| `$BFE8` | constant 1 | read as data; compiled code stores a one from here (S) | in no map; used: S; single source | #95 | to place |
-| `$BFED` | `EXP` | S lists it as a function entry; EXP of FAC1, ends with JMP `$E000` | L ch5; B p235; used: S | #95 | to place |
-| `$E097` | `RND` | JSR (X2); argument in FAC1; S lists it as a function entry | L ch7; B p235; used: S, X2 | #95 | to place |
+| `$BF71` | `SQR` | JSR (X2); SQR of FAC1; S lists it among the function entries | L ch5; B p234; used: S, X2 | #95 | placed |
+| `$BF7B` | `FPWRT` | JSR (S), after `$BA8C`; FAC2 ^ FAC1 | L ch5; B p234; used: S | #95 | placed |
+| `$BFE8` | constant 1 | read as data; compiled code stores a one from here (S) | in no map; used: S; single source | #95 | placed |
+| `$BFED` | `EXP` | S lists it as a function entry; EXP of FAC1, ends with JMP `$E000` | L ch5; B p235; used: S | #95 | placed |
+| `$E097` | `RND` | JSR (X2); argument in FAC1; S lists it as a function entry | L ch7; B p235; used: S, X2 | #95 | placed |
 | `$E1D4` | LOAD/SAVE parameters | JSR after `$AEFD`, then `$AEFD` again; SETNAM/SETLFS done | L ch7; B p235; used: G; ADR-1015 lists its `basic_params` among the I/O statements #119 places, ADR-1010 counts it under #95 | #95 | placed |
 | `$E264` | `COS` | JSR (X2); COS of FAC1, radians | L ch7; B p235; used: S, N, X2 | #95 | placed |
 | `$E26B` | `SIN` | JSR (X2); SIN of FAC1, radians | L ch7; B p235; used: S, N, X2; L's ch7 header misprints `$E268` | #95 | placed |
@@ -212,8 +212,8 @@ program is shown using them.
 | --- | --- | --- | --- | --- | --- |
 | `$B1B2` | `INTIDX` | Stands 13 bytes before `AYINT` at `$B1BF`, as in the published ROM; the 8-byte routine of `$0003` ends just before it | ADR-1014 item 3; ADR-1011 | #97 | to place |
 | `$B248` | `FCERR` | The published address of `FCERR`: `$0311` and `$0312` hold it after the `$4C` at `$0310` | ADR-1014 item 5; B p196 | #97 | to place |
-| `$BFFD` | `jmp STOLD` | BASIC's ROM ends with `SQR` at `$BF71`, and `jmp STOLD` at `$BFFD` to `$BFFF` | ADR-1013 item 1; L names the jump | #95 | to place |
-| `$E000` | `STOLD` | The KERNAL's ROM begins with `STOLD`, `head.asm` is deleted and `kernal.rom` begins `$85 $56 $20` | ADR-1013 item 2 | #95 | to place |
+| `$BFFD` | `jmp STOLD` | BASIC's ROM ends with `SQR` at `$BF71`, and `jmp STOLD` at `$BFFD` to `$BFFF` | ADR-1013 item 1; L names the jump | #95 | placed |
+| `$E000` | `STOLD` | The KERNAL's ROM begins with `STOLD`, `head.asm` is deleted and `kernal.rom` begins `$85 $56 $20` | ADR-1013 item 2 | #95 | placed |
 | `$E38B` | `IERROR` default | A stub with 9 bytes of room that leads to `IERROR`, `$0300`'s default | ADR-1011; ADR-1014 item 5; L p69 | #96 | to place |
 | `$EB48` | `KEYLOG` default | Reads `$028D`, picks a decode table and stores its address in `$F5/$F6`; the scan decodes through `jmp ($028F)` | ADR-1014 item 2; L pp59 and 220; used: L (64word) | #119 | to place |
 | `$EB81` | first decode table | 65 bytes; the second table is at `$EBC2` | ADR-1015 item 5 | #119 | to place |

@@ -110,9 +110,12 @@ tassTest('the built BASIC and KERNAL ROMs have their sizes, first bytes and vect
   assert.equal(basic.length, 8192);
   assert.equal(kernal.length, 8192);
   assert.deepEqual([...basic.subarray(0, 3)], [0x94, 0xE3, 0x7B]);
-  assert.deepEqual([...kernal.subarray(0, 3)], [0xA9, 0x93, 0x20]);
+  assert.deepEqual([...kernal.subarray(0, 3)], [0x85, 0x56, 0x20]);
+  // The seam of ADR-1013: BASIC's ROM ends with jmp $E000, where the KERNAL's begins with the rest of EXP.
+  assert.deepEqual([...basic.subarray(0x1FFD)], [0x4C, 0x00, 0xE0]);
+  assert.equal(labels.get('STOLD'), 0xE000);
   assert.deepEqual([...kernal.subarray(8186)], [0x43, 0xFE, 0xE2, 0xFC, 0x48, 0xFF]);
-  assert.equal(labels.get('SQR'), 0xE006);
+  assert.equal(labels.get('SQR'), 0xBF71);
 });
 
 test('findOnPath gives the first file with one of the names in a folder on PATH, else null', () => {

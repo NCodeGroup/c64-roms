@@ -5652,6 +5652,138 @@ LINOUT  jsr FOUT
         #LDWDI FBUFFR+1
         rts
 
-; C64: Microsoft's source goes on from here. The page of SQR to the end of ATN's constants is roms/basic/tail.asm,
-; and its system initialization code (INIT, its messages, LASTWR and the space after it) is in no file:
-; roms/kernal/basic_init.asm holds the C64's start-up.
+; PAGE
+; SUBTTL	EXPONENTIATION AND SQUARE ROOT FUNCTION.
+	;SQUARE ROOT FUNCTION --- SQR(A)
+	;USE SQR(X)=X^.5
+; C64: SQR and, by Microsoft's own order and lengths, FPWRT and EXP stand at their published addresses
+; (docs/designs/own-roms/addresses.md).
+        #anchor $bf71, $aa
+SQR     jsr MOVAF ;MOVE FAC INTO ARG.
+        #LDWDI FHALF
+        jsr MOVFM ;PUT MEMORY INTO FAC.
+				;LAST THING FETCHED IS FACEXP. INTO ACCX.
+;	JMP	FPWRT		;FALL INTO FPWRT.
+
+	;EXPONENTIATION ---  X^Y.
+	;N.B.  0^0=1
+	;FIRST CHECK IF Y=0. IF SO, THE RESULT IS 1.
+	;NEXT CHECK IF X=0. IF SO THE RESULT IS 0.
+	;THEN CHECK IF X.GT.0. IF NOT CHECK THAT Y IS AN INTEGER.
+	;IF SO, NEGATE X, SO THAT LOG DOESN'T GIVE FCERR.
+	;IF X IS NEGATIVE AND Y IS ODD, NEGATE THE RESULT
+	;RETURNED BY EXP.
+	;TO COMPUTE THE RESULT USE X^Y=EXP((Y*LOG(X)).
+FPWRT   beq EXP ;IF FAC=0, JUST EXPONENTIATE THAT.
+        lda ARGEXP ;IS X=0?
+        bne FPWRT1
+        jmp ZEROF1 ;ZERO FAC.
+FPWRT1  #LDXYI TEMPF3 ;SAVE FOR LATER IN A TEMP.
+        jsr MOVMF
+	;Y=0 ALREADY. GOOD IN CASE NO ONE CALLS INT.
+        lda ARGSGN
+        bpl FPWR1 ;NO PROBLEMS IF X.GT.0.
+        jsr INT ;INTEGERIZE THE FAC.
+        #LDWDI TEMPF3 ;GET ADDR OF COMPERAND.
+        jsr FCOMP ;EQUAL?
+        bne FPWR1 ;LEAVE X NEG. LOG WILL BLOW HIM OUT.
+				;A=-1 AND Y IS IRRELEVANT.
+        tya ;NEGATE X. MAKE POSITIVE.
+        ldy INTEGR ;GET EVENNESS.
+FPWR1   jsr MOVFA1 ;ALTERNATE ENTRY POINT.
+        tya
+        pha ;SAVE EVENNESS FOR LATER.
+        jsr LOG ;FIND LOG.
+        #LDWDI TEMPF3 ;MULTIPLY FAC TIMES LOG(X).
+        jsr FMULT
+        jsr EXP ;EXPONENTIATE THE FAC.
+        pla
+        lsr a ;IS IT EVEN?
+        bcc NEGRTS ;YES. OR X.GT.0.
+	;NEGATE THE NUMBER IN FAC.
+NEGOP   lda FACEXP
+        beq NEGRTS
+        #COM FACSGN
+NEGRTS  rts
+
+; PAGE
+; SUBTTL	EXPONENTIATION FUNCTION.
+	;FIRST SAVE THE ORIGINAL ARGUMENT AND MULTIPLY THE FAC BY
+	;LOG2(E). THE RESULT IS USED TO DETERMINE IF OVERFLOW
+	;WILL OCCUR SINCE EXP(X)=2^(X*LOG2(E)) WHERE
+	;LOG2(E)=LOG(E) BASE 2. THEN SAVE THE INTEGER PART OF
+	;THIS TO SCALE THE ANSWER AT THE END. SINCE
+	;2^Y=2^INT(Y)*2^(Y-INT(Y)) AND 2^INT(Y) IS EASY TO COMPUTE.
+	;NOW COMPUTE 2^(X*LOG2(E)-INT(X*LOG2(E)) BY
+	;P(LN(2)*(INT(X*LOG2(E))+1)-X) WHERE P IS AN APPROXIMATION
+	;POLYNOMIAL. THE RESULT IS THEN SCALED BY THE POWER OF 2
+	;PREVIOUSLY SAVED.
+
+LOGEB2  .byte 129 ;LOG(E) BASE 2.
+        .byte 56
+        .byte 170
+        .byte 59
+        .byte 41
+
+
+
+
+
+EXPCON  .byte 7 ;DEGREE-1
+        .byte 113 ; .000021498763697
+        .byte 52
+        .byte 88
+        .byte 62
+        .byte 86
+        .byte 116 ; .00014352314036
+        .byte 22
+        .byte 126
+        .byte 179
+        .byte 27
+        .byte 119 ; .0013422634824
+        .byte 47
+        .byte 238
+        .byte 227
+        .byte 133
+        .byte 122 ; .0096140170119
+        .byte 29
+        .byte 132
+        .byte 28
+        .byte 42
+        .byte 124 ; .055505126860
+        .byte 99
+        .byte 89
+        .byte 88
+        .byte 10
+        .byte 126 ; .24022638462
+        .byte 117
+        .byte 253
+        .byte 231
+        .byte 198
+        .byte 128 ; .69314718608
+        .byte 49
+        .byte 114
+        .byte 24
+        .byte 16
+; C64: the label names the constant 1 that programs read here.
+EXPONE  .byte 129 ; 1.0
+        .byte 0
+        .byte 0
+        .byte 0
+        .byte 0
+
+EXP
+        #LDWDI LOGEB2 ;MULTIPLY BY LOG(E) BASE 2.
+        jsr FMULT
+        lda FACOV
+        #ADCI 80
+; C64: EXP goes on at STOLD, in the KERNAL's ROM, and the branch reaches the jump there, the BASIC ROM's last three
+; bytes (ADR-1013, BASIC's ROM ends with SQR at $BF71 and a jump to STOLD).
+        bcc EXPJMP
+        jsr INCRND
+        .cerror * != $bffd, "EXP's part in the BASIC ROM ends at ", *, ", not at $BFFD"
+EXPJMP  jmp STOLD
+
+; C64: Microsoft's source goes on from here in roms/basic/tail.asm, from STOLD to the end of RND, and
+; roms/basic/trig.asm, from COS to the end of ATN's constants. Its system initialization code (INIT, its messages,
+; LASTWR and the space after it) is in no file: roms/kernal/basic_init.asm holds the C64's start-up.
