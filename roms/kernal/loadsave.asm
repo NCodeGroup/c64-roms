@@ -204,6 +204,13 @@ ls_load_missing
         lda #4
         jmp io_error
 
+; The tape's motor, keys and set-up, the section tape_motor of kernal/tape.asm: a lease of 90 bytes (ADR-1004) that
+; ends before $F5C1 (ADR-1022).
+tape_motor_lease
+        .dsection tape_motor
+        .cerror * - tape_motor_lease > 90, "tape_motor passes its lease of 90 bytes"
+        .cerror * > $f5c1, "tape_motor passes $F5C1"
+
 ; The save: vector $0332, with the start address in $C1/$C2 and the end in $AE/$AF set by save_entry.
 #anchor $f5ed
 save

@@ -198,3 +198,8 @@ key_get
         plp
 key_get_end
         rts
+
+; The tape's file layer, the section tape_file of kernal/tape.asm: a lease of 270 bytes (ADR-1004), here by ADR-1022.
+tape_file_lease
+        .dsection tape_file
+        .cerror * - tape_file_lease > 270, "tape_file passes its lease of 270 bytes"
