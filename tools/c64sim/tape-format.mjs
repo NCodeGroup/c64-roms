@@ -18,6 +18,11 @@ export const GAP = 60;
 const HEADER_LENGTH = 192;
 const COUNTDOWN = 9;
 
+// What an encoder can damage, each at the index that is its number of damaged copies, and the payload byte it
+// inverts there: the start address's high byte in a header and the first line number's low byte in a BASIC program.
+const DAMAGES = ['none', 'first', 'both'];
+const DAMAGED_BYTE = 2;
+
 /** 'S', 'M' or 'L' for a pulse of `cycles` cycles, by ADR-1005's thresholds. */
 export function pulseType(cycles) {
   if (cycles < 442) return 'S';
@@ -39,14 +44,22 @@ function putByte(pulses, byte) {
   else pulses.push(SHORT, MEDIUM);
 }
 
-/** A block's pulses: `leader` short ones, then twice a countdown, the payload, its checksum, a long pulse and a gap. */
-export function encodeBlock(payload, { leader = BLOCK_LEADER, gap = GAP } = {}) {
+/**
+ * A block's pulses: `leader` short ones, then twice a countdown, the payload, its checksum, a long pulse and a gap.
+ * `damage` is 'none', 'first' or 'both': a damaged copy has one payload byte inverted, with the parity bit of the
+ * byte as written, so its checksum fails and its parity holds.
+ */
+export function encodeBlock(payload, { leader = BLOCK_LEADER, gap = GAP, damage = 'none' } = {}) {
+  if (!DAMAGES.includes(damage)) throw new RangeError(`damage must be one of ${DAMAGES.join(', ')}`);
+  if (damage !== 'none' && payload.length === 0) throw new RangeError('an empty payload has no byte to damage');
+  const damagedCopies = DAMAGES.indexOf(damage);
+  const damagedIndex = Math.min(DAMAGED_BYTE, payload.length - 1);
   const pulses = new Array(leader).fill(SHORT);
-  for (const first of [0x89, 0x09]) {
+  for (const [copy, first] of [0x89, 0x09].entries()) {
     for (let count = 0; count < COUNTDOWN; count += 1) putByte(pulses, first - count);
     let checksum = 0;
-    for (const byte of payload) {
-      putByte(pulses, byte);
+    for (const [index, byte] of payload.entries()) {
+      putByte(pulses, copy < damagedCopies && index === damagedIndex ? byte ^ 0xff : byte);
       checksum ^= byte;
     }
     putByte(pulses, checksum);
@@ -64,10 +77,13 @@ export function tapeHeader({ type = 1, start = 0, end = 0, name = '' } = {}) {
   return header;
 }
 
-/** A program's pulses: its header block, then its bytes as one block. */
-export function encodeProgram({ name = '', start, bytes, type = 1, leader = LEADER, blockLeader = BLOCK_LEADER, gap }) {
+/** A program's pulses: its header block, then its bytes as one block, each damaged as `encodeBlock` says. */
+export function encodeProgram({
+  name = '', start, bytes, type = 1, leader = LEADER, blockLeader = BLOCK_LEADER, gap, damageHeader, damageData,
+}) {
   const header = tapeHeader({ type, start, end: start + bytes.length, name });
-  return encodeBlock(header, { leader, gap }).concat(encodeBlock(bytes, { leader: blockLeader, gap }));
+  return encodeBlock(header, { leader, gap, damage: damageHeader })
+    .concat(encodeBlock(bytes, { leader: blockLeader, gap, damage: damageData }));
 }
 
 // The byte whose marker is at `index`, as { value, odd }, or null when one of its nine pairs is no bit.
