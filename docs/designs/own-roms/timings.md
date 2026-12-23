@@ -37,7 +37,7 @@ aren't all the same, it gives the most frequent one, then the lowest and the hig
 | Held key, jiffies between later repeats | 4 | [Mapping](#sources), location 651, page 58 | 4 | matches |
 | Interrupt with no key down, cycles, PAL | - | none found | 180 (180 to 235) | no published figure |
 | Interrupt with no key down, cycles, NTSC | - | none found | 180 (173 to 235) | no published figure |
-| Interrupt with SPACE held, cycles | - | none found | 1382 (1375 to 1439) | no published figure |
+| Interrupt with SPACE held, cycles | - | none found | 1409 (1402 to 1466) | no published figure |
 | `LOAD` of 8 blocks, seconds, PAL | 7 | [COMPUTE!](#sources) | 6.60 | matches |
 | `LOAD` of 8 blocks, seconds, NTSC | 7 | [COMPUTE!](#sources) | 6.35 | matches |
 | `LOAD` of 31 blocks, seconds, PAL | 21 | [COMPUTE!](#sources) | 22.58 | matches |
