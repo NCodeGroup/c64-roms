@@ -77,13 +77,18 @@ export function tapeHeader({ type = 1, start = 0, end = 0, name = '' } = {}) {
   return header;
 }
 
-/** A program's pulses: its header block, then its bytes as one block, each damaged as `encodeBlock` says. */
+/**
+ * A program's pulses: its header block, then its bytes as one block, each damaged as `encodeBlock` says. With
+ * `endOfTape`, the end-of-tape block follows, a blank header of type 5 behind a leader as long as the first header's.
+ */
 export function encodeProgram({
   name = '', start, bytes, type = 1, leader = LEADER, blockLeader = BLOCK_LEADER, gap, damageHeader, damageData,
+  endOfTape = false,
 }) {
   const header = tapeHeader({ type, start, end: start + bytes.length, name });
-  return encodeBlock(header, { leader, gap, damage: damageHeader })
+  const program = encodeBlock(header, { leader, gap, damage: damageHeader })
     .concat(encodeBlock(bytes, { leader: blockLeader, gap, damage: damageData }));
+  return endOfTape ? program.concat(encodeBlock(tapeHeader({ type: 5 }), { leader, gap })) : program;
 }
 
 // The byte whose marker is at `index`, as { value, odd }, or null when one of its nine pairs is no bit.
