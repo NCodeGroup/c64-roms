@@ -512,9 +512,10 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   "One-Shot/Continuous" and control register B). `tape_edge` waits until that bit reads 0, writes `$19` to `$DC0F`,
   which loads the latch into the timer and starts it, and turns bit 3 of `$01` over. The latch is the half less 12
   cycles, 168, 250 or 332: on the test machine, from one start of the timer to the next are the latch's count and 9
-  to 15 cycles, since the wait's loop is 7 cycles long. So a pulse is its length to 6 cycles, on PAL and NTSC alike,
-  and `tools/roms-kernal-tape.test.mjs` holds every pulse of a tape to that. The code between two pulses has to reach
-  the wait before the timer stops, which is about 120 cycles in a short pulse's second half.
+  to 15 cycles, since the wait's loop is 7 cycles long. So a pulse there is its length to 6 cycles, on PAL and NTSC
+  alike, and `tools/roms-kernal-tape.test.mjs` holds every pulse of a tape to that; [on an emulator](#on-an-emulator)
+  it is its length to 12. The code between two pulses has to reach the wait before the timer stops, which is about 120
+  cycles in a short pulse's second half.
 - **`tape_stop`**: `read_stop_row`, then `STOP` `$FFE1`, since nothing else reads the key with interrupts off.
   `tape_key` calls it each time round its wait, `tape_block` after every 256 pulses of a leader but the last, and
   `tape_byte` in every byte, in its long pulse's second half. With the key down: the stack pointer from `$97`,
@@ -528,6 +529,30 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   on through the transfer with its interrupt masked, so the clock stands still for it and counts on afterwards. The
   motor stays off while the deck's key is still down, because `$C0` isn't 0, and once the key is up
   [the interrupt](#interrupts) makes `$C0` 0, so the next key runs the motor.
+
+### On an Emulator
+
+The test machine's CIA and tape deck are this project's own, so the tape is also checked on a machine with other ones:
+VICE 3.9's `x64sc`, an emulator, not a real deck ([#179](https://github.com/NCodeGroup/c64-roms/issues/179)). On
+2026-12-23 it ran this project's ROMs with no drive and a TAP image, version 1, in its deck, on PAL and NTSC. A program
+of three lines and 46 bytes was typed and saved, with `SAVE"TAPECHECK",1,0` on PAL and `SAVE"TAPECHECK",1,3` on NTSC,
+and the deck's keys were pressed from the monitor. The image gives each pulse in steps of 8 cycles (VICE's manual, [The
+emulator file formats](https://vice-emu.sourceforge.io/vice_17.html), "The raw tape image format"), and `decodeTape` and
+`decodePrograms` of `tools/c64sim/tape-format.mjs` read those pulses.
+
+- **The program.** `decodePrograms` gives one program for each image: `TAPECHECK`, of type `$01` on PAL and `$03` on
+  NTSC, from `$0801` to `$082F`, with the 46 bytes the computer's memory holds there.
+- **The blocks.** Each copy passes its checksum and the parity of every byte, and has the end-of-data marker behind it.
+  The leaders are 27,136 and 6,656 pulses, with 80 after each copy, and the end-of-tape block is there with secondary
+  address 3.
+- **The pulses.** A short pulse is 360 or 368 cycles, a medium one 520 to 536 and a long one 680 to 696. That is at most
+  12 from its length, where the thresholds of ADR-1005 leave a short pulse 82 and the others 81 or more. The exceptions
+  are at the start of the first leader: the time before the first whole pulse counts as a pulse of its own, and up to
+  eight of the next 30 are from 320 to 408 cycles long, short pulses all the same. The test machine has no such pulses:
+  it stops the VIC-II's bad lines the moment `tape_start` blanks the screen.
+- **The motor.** With no program running, PLAY, F.FWD and REWIND each move the tape, and it stops when the key goes up.
+  With F.FWD down, 1 in `$C0` and bit 5 of `$01` set, the tape runs down and stands still until `$C0` is 0 again. After
+  `SAVE`, with RECORD still down, the motor is off and `$C0` is `$7F`, and once the key is up it is 0.
 
 ## The Clock and the STOP Key
 
