@@ -28,7 +28,7 @@ const PROMPT = 'PRESS RECORD & PLAY ON TAPE';
 const GAP = 80;
 const TOLERANCE = 6;
 const NOMINAL = { S: SHORT, M: MEDIUM, L: LONG };
-// A SAVE with the end-of-tape block takes 35.4 million cycles.
+// The cycles a test gives a SAVE to finish, well past the longest here, one with the end-of-tape block.
 const LIMIT = 60000000;
 
 // jsr $FFD8, php, sta $C201, pla, sta $C200, and a jmp to itself at $C00B: the flags and A that SAVE returned.
