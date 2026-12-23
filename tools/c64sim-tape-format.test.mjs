@@ -87,6 +87,57 @@ test('a damaged copy is told by its parity and checksum, and the other copy give
   assert.deepEqual(decodePrograms(cut)[0].bytes, PROGRAM);
 });
 
+test('the encoder damages the first copy or both copies of the header or the data block', () => {
+  const options = { name: 'X', start: 0x1000, bytes: PROGRAM, leader: 50, blockLeader: 20, gap: 8 };
+  const program = { type: 1, start: 0x1000, end: 0x1000 + 300, name: 'X', bytes: PROGRAM };
+  const sound = decodeTape(encodeProgram(options));
+  for (const [damage, damaged, programs] of [
+    [{}, [], [program]],
+    [{ damageHeader: 'none', damageData: 'none' }, [], [program]],
+    [{ damageHeader: 'first' }, [0], [program]],
+    [{ damageHeader: 'both' }, [0, 1], []],
+    [{ damageData: 'first' }, [2], [program]],
+    [{ damageData: 'both' }, [2, 3], [{ ...program, bytes: null }]],
+    [{ damageHeader: 'first', damageData: 'both' }, [0, 2, 3], [{ ...program, bytes: null }]],
+  ]) {
+    const tape = encodeProgram({ ...options, ...damage });
+    // A damaged copy differs from a sound one in its third byte, inverted, and in its checksum, and in nothing else.
+    const expected = sound.map((copy, index) => {
+      if (!damaged.includes(index)) return copy;
+      return { ...copy, payload: copy.payload.with(2, copy.payload[2] ^ 0xff), checksum: false };
+    });
+    assert.deepEqual(decodeTape(tape), expected, JSON.stringify(damage));
+    assert.deepEqual(decodePrograms(tape), programs, JSON.stringify(damage));
+  }
+});
+
+test('damage reaches the last byte of a short payload, and what the encoder cannot damage throws', () => {
+  const [first, second] = decodeTape(encodeBlock([0x60], { leader: 5, gap: 4, damage: 'first' }));
+  assert.deepEqual([[...first.payload], first.checksum, first.parity], [[0x9f], false, 0]);
+  assert.deepEqual([[...second.payload], second.checksum, second.parity], [[0x60], true, 0]);
+  assert.throws(() => encodeBlock([], { damage: 'first' }), RangeError);
+  assert.throws(() => encodeBlock([1], { damage: 'second' }), RangeError);
+  assert.throws(() => encodeProgram({ start: 0x1000, bytes: [1], damageHeader: true }), RangeError);
+});
+
+test('the encoder ends a tape with a block of a blank header of type 5, behind a leader like the first', () => {
+  const options = { name: 'LAST', start: 0x0801, bytes: PROGRAM };
+  const plain = encodeProgram(options);
+  assert.deepEqual(encodeProgram({ ...options, endOfTape: false }), plain);
+  const ended = encodeProgram({ ...options, endOfTape: true });
+  assert.deepEqual(ended.slice(0, plain.length), plain);
+  const blank = Uint8Array.from([5, 0, 0, 0, 0, ...new Array(187).fill(0x20)]);
+  assert.deepEqual(decodeTape(ended.slice(plain.length)), [
+    { leader: LEADER, second: false, payload: blank, checksum: true, parity: 0, ended: true },
+    { leader: GAP, second: true, payload: blank, checksum: true, parity: 0, ended: true },
+  ]);
+  assert.deepEqual(decodePrograms(ended), decodePrograms(plain));
+  // The block takes the tape's own leader and gap, and no damage from the program's blocks.
+  const short = { ...options, leader: 50, blockLeader: 20, gap: 8, damageHeader: 'both', damageData: 'both' };
+  const copies = decodeTape(encodeProgram({ ...short, endOfTape: true })).slice(4);
+  assert.deepEqual(copies.map((copy) => [copy.leader, copy.payload[0], copy.checksum]), [[58, 5, true], [8, 5, true]]);
+});
+
 test('the decoder reads the layout ADR-1023 gives SAVE', () => {
   // A long pulse and 80 short ones after each copy, and no silence: 27,136 short pulses before each header's block,
   // the end-of-tape header's too, and 6,656 before the program's.

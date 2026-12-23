@@ -264,16 +264,25 @@ the encoder writes one of them and the decoder reads them all.
   above, as ADR-1005 tells them apart.
 - A 0 bit is short then medium and a 1 bit medium then short. A byte is 20 pulses: long then medium, its bits from bit 0
   up, and a parity bit that makes the 1 bits odd in number.
-- `encodeBlock(payload, { leader, gap })` gives `leader` short pulses, then two copies: the countdown `$89` to `$81`,
-  `$09` to `$01` in the second, the payload, the exclusive-or of its bytes, a long pulse and `gap` short ones.
-  `tapeHeader({ type, start, end, name })` gives a header's 192 bytes: type 1 or 3, the start address, the address after
-  the last byte, 16 characters of name and spaces.
-- `encodeProgram({ name, start, bytes, type, leader, blockLeader, gap })` gives the header's block, then the bytes as
-  one block of any length. `LEADER` and `BLOCK_LEADER`, 27,136 and 6,656 short pulses, are the `$6A00` and `$1A00` of
-  Simon's guide and SID Preservation. `GAP`, 60, is the wiki's, where the other two have 79 or 80, counted, as `GAP`
-  is, from the pulse after the long one.
+- `encodeBlock(payload, { leader, gap, damage })` gives `leader` short pulses, then two copies: the countdown `$89` to
+  `$81`, `$09` to `$01` in the second, the payload, the exclusive-or of its bytes, a long pulse and `gap` short ones.
+  `tapeHeader({ type, start, end, name })` gives a header's 192 bytes: type 1 or 3, or 5 for the end of the tape, the
+  start address, the address after the last byte, 16 characters of name and spaces.
+- `damage` is `'none'`, the default, `'first'` or `'both'`, the copies to damage. A damaged copy has the third byte of
+  its payload, or the last of a shorter one, inverted, with a parity bit that fits the inverted byte: its checksum
+  fails and its parity holds. That byte is the start address's high byte in a header and the first line number's low
+  byte in a BASIC program, never the link before it, which BASIC's `LOAD` writes again. Any other value, and damage to
+  an empty payload, throws a `RangeError`.
+- `encodeProgram({ name, start, bytes, type, leader, blockLeader, gap, damageHeader, damageData, endOfTape })` gives
+  the header's block, then the bytes as one block of any length. `LEADER` and `BLOCK_LEADER`, 27,136 and 6,656 short
+  pulses, are the `$6A00` and `$1A00` of Simon's guide and SID Preservation. `GAP`, 60, is the wiki's, where the other
+  two have 79 or 80, counted, as `GAP` is, from the pulse after the long one.
   [ADR-1023](../../decisions/1023-save-writes-a-gap-after-each-copy-and-leaders-of-27136-and-6656-pulses.md) gives
-  `SAVE` the same leaders and a gap of 80.
+  `SAVE` the same leaders and a gap of 80. `damageHeader` and `damageData` are the `damage` of the two blocks.
+- `endOfTape: true` adds the end-of-tape block that `SAVE` writes with secondary address 2 or 3: a header of type 5,
+  its addresses 0 and its name blank, with `leader` short pulses before it, as ADR-1023 has it. SID Preservation calls
+  it an empty header, one whose name and body bytes are all `$20`. No description gives its addresses, so the 0s are
+  the project's reading.
 - `decodeTape(pulses)` gives each copy as `{ leader, second, payload, checksum, parity, ended }`: the short pulses
   before it, whether its countdown starts at `$09`, whether its checksum holds, its bytes with a wrong parity bit, and
   whether a long and a short pulse, the end-of-data marker, follow. It passes over every pulse outside a copy, so any
@@ -394,10 +403,11 @@ The rig is checked by tests of its own, on code and small ROMs the tests write, 
   instruction, with the registers and the memory before and after it and the cycles it takes;
 - `tools/c64sim-c64.test.mjs`, `tools/c64sim-drive.test.mjs` and `tools/c64sim-machine.test.mjs` run the memory
   map, the chips, the bus between the two machines and the helpers;
-- `tools/c64sim-tape-format.test.mjs` decodes what the encoder writes, the layout ADR-1023 gives `SAVE`, a damaged copy,
-  a tape that runs fast or slow and the other descriptions' layouts; `tools/c64sim-tape-deck.test.mjs` runs the deck
-  alone and under two programs that time a tape's pulses and write some; `tools/c64sim-rs232-peer.test.mjs` runs the
-  peer alone and against CIA 2's registers; in both files, the tests that use a C64 run on PAL and NTSC;
+- `tools/c64sim-tape-format.test.mjs` decodes what the encoder writes, with each damage and the end-of-tape block, the
+  layout ADR-1023 gives `SAVE`, a copy with a bad pulse or parity bit, a tape that runs fast or slow and the other
+  descriptions' layouts; `tools/c64sim-tape-deck.test.mjs` runs the deck alone and under two programs that time a
+  tape's pulses and write some; `tools/c64sim-rs232-peer.test.mjs` runs the peer alone and against CIA 2's registers;
+  in both files, the tests that use a C64 run on PAL and NTSC;
 - `tools/c64sim-floats.test.mjs` checks the bytes of BASIC's numbers, and calls the built BASIC's arithmetic with them;
 - `tools/c64sim-drive.test.mjs` also writes: a program on the drive's CPU writes a sector that decodes to the same
   bytes, a protected disk stays as it was, and a write longer than the track goes on over its start;
