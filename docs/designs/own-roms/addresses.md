@@ -70,9 +70,9 @@ The rows cite these decision records by their numbers, some with an item:
 
 ## The 87 Addresses Programs Use
 
-The 86 addresses a permitted source shows a program using, and `$FD15`, `RESTOR`'s own address. 52 are placed: the 31
-of #94, `$B850` to `$BF11`, the 12 of #95, `$BF71` to `$E30E`, and `$A002`, `$E544`, `$E566`, `$E716`, `$EA31`, `$EA7E`,
-`$EA81`, `$FCE2` and `$FD15`. #96 places 13 and #97 22.
+The 86 addresses a permitted source shows a program using, and `$FD15`, `RESTOR`'s own address. 65 are placed: the 31
+of #94, `$B850` to `$BF11`, the 12 of #95, `$BF71` to `$E30E`, the 13 of #96, `$A437` to `$A7E4`, and `$A002`, `$E544`,
+`$E566`, `$E716`, `$EA31`, `$EA7E`, `$EA81`, `$FCE2` and `$FD15`. #97 places 22.
 
 The pages behind #94's rows were read as images on 2026-12-22: N pages 32 and 34, S pages 254, 255, 258, 261 and 262,
 and T page 64. The calls of `$BC49` rest on the scanned text of A and Y, and those of `$B853` and `$BC39` on X2's
@@ -82,6 +82,13 @@ need the signs' exclusive OR there.
 Those behind #95's rows were read as images on 2026-12-22 too: S pages 254, 255 and 268, N pages 32 and 34, and G pages
 26 and 135. G's `MSAVE`, page 135, is called as `SYS 16384,"name",device,1,start,finish+1` and shows the calls around
 `$E1D4`.
+
+Those behind #96's rows were read as images on 2026-12-23: A pages 203, 204, 206 and 207, W pages 13 and 65, and Y page
+66. A's page 198 rests on its scanned text, and so does G's page 86, whose "Old" uses `$A533` and `$A65E`. At
+`$A447`, A's listing holds the high byte of the message's address in A, which its text doesn't ask for. At `$A462`, Y's
+messages, such as `?ARRAY NOT FOUND`, don't hold the word `ERROR`, which BASIC prints before the line. A program enters
+`$A65E` as `CLR` does, with the zero flag set at the statement's end; with the flag clear, as at the end of "Old", it
+returns at once.
 
 The row of `$BC44` says where the integer is. `FLOATS`, Microsoft's routine at that address
 (`roms/basic/basic.asm`), also takes the number's exponent in X, so a program sets X to `$90` for the 16-bit integer.
@@ -179,9 +186,10 @@ The row of `$BC44` says where the integer is. `FLOATS`, Microsoft's routine at t
 ## The 21 Further Addresses
 
 The same sources use 21 more addresses, which item 3 of ADR-1010 takes. The record counts 15 of them, `$A09E` among
-them, for one story, #118, and #118 places 11: the built `RESLST` already stands at `$A09E`, so no story has to
-place it, `$BC44` and `$BC9B` lie among the routines of #94 and `$E2EA` among the constants of #95, and stand at their
-addresses with them. The 11 come after #97, and #119 places the other six, whose region ADR-1015 fixes.
+them, for one story, #118, and #118 places seven: the built `RESLST` already stands at `$A09E`, so no story has to
+place it, `$BC44` and `$BC9B` lie among the routines of #94, `$E2EA` among the constants of #95 and `$A533`, `$A579`,
+`$A65E` and `$A7E7` among the routines of #96, and stand at their addresses with them. The seven come after #97, and
+#119 places the other six, whose region ADR-1015 fixes.
 
 | Address | Name | How a program calls it | Source | Story | State |
 | --- | --- | --- | --- | --- | --- |

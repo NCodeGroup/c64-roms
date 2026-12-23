@@ -29,11 +29,13 @@ Commodore ROM listing or disassembly into these files ([provenance](../own-roms.
 | page zero, page one | | `basic/basic.asm` | The variables, as `.virtual` blocks |
 | `$A000` | `$A003` | `basic/basic.asm` | `.word $E394, $E37B`: the cold and warm start, which emulators also know the ROM by |
 | `$A004` | `$A00B` | `basic/basic.asm` | `.text "NCODEBAS"`, the ROM's name ([ADR-1003](../../decisions/1003-the-roms-print-ncode-groups-name.md)) |
-| `$A00C` | `$B84F` | `basic/basic.asm` | From `STMDSP`, the statement table, to `FADDH`, then `$AA` up to the anchor |
+| `$A00C` | `$A434` | `basic/basic.asm` | From `STMDSP`, the statement table, to `REASON`, then `$AA` up to the anchor |
+| `$A435` | `$A7E0` | `basic/basic.asm` | From `OMERR`, an anchor, through `ERROR`, the main loop and `LIST` to `NEWSTT` |
+| `$A7E1` | `$B84F` | `basic/basic.asm` | From `GONE`, an anchor, to `FADDH`, then `$AA` up to the anchor |
 | `$B850` | `$BDDC` | `basic/basic.asm` | From `FSUB`, an anchor, to `LINPRT` |
 | `$BDDD` | `$BF51` | `basic/basic.asm` | From `FOUT`, an anchor, to the end of its powers of ten, at `TIMEND` |
-| `$BF52` | `$BF59` | `basic/basic.asm` | `LINOUT`, which `LINPRT` calls |
-| `$BF5A` | `$BF70` | | Free, filled with `$AA` |
+| `$BF52` | `$BF61` | `basic/basic.asm` | `ERRCLR`, which `ERROR` calls, and `LINOUT`, which `LINPRT` calls |
+| `$BF62` | `$BF70` | | Free, filled with `$AA` |
 | `$BF71` | `$BFFC` | `basic/basic.asm` | From `SQR`, an anchor, to the first 16 bytes of `EXP` |
 | `$BFFD` | `$BFFF` | `basic/basic.asm` | `jmp STOLD` |
 | `$E000` | `$E1D3` | `basic/tail.asm` | From `STOLD`, the rest of `EXP`, to the end of `RND` at `$E0EF`, then free |
@@ -54,8 +56,15 @@ The arithmetic, its constants and the number's input and output stand at the add
 `LINPRT` and from `FOUT` to `TIMEND` also the published lengths, so two anchors place them all: `#anchor $b850, $aa`
 fails the build when the code before it runs past the address, and fills the gap up to it with `$AA`. `LINPRT` has 16
 bytes up to `FOUT`, 4 fewer than its code takes, so its call of `FOUT` and the text's address are in `LINOUT`, behind
-`TIMEND` ([ADR-1011](../../decisions/1011-a-routine-starts-at-its-published-address-and-basics-six-long-stretches-are-shortened.md)
+`ERRCLR` ([ADR-1011](../../decisions/1011-a-routine-starts-at-its-published-address-and-basics-six-long-stretches-are-shortened.md)
 shortens the stretches that are too long).
+
+The error routine, the main loop, the tokeniser, `LIST` and the statement loop, from `ERROR` at `$A437` to `IGONE` at
+`$A7E4`, stand at theirs by four anchors, whose gaps come to seven bytes. The byte before `OMERR` is `$AA`. Code runs
+into the other three gaps, so they hold `nop`: four bytes before `TYPERR` at `$A462`, one before `MAIN` at `$A480` and
+one before `GONE` at `$A7E1`. Two stretches there are shortened: `ERROR` to `READY` by `ERRCLR`, behind `TIMEND`, which
+[Errors](#errors) describes, and `IMAIN` to `ICRNCH` by `INLIN`'s call of `CQINCH`, which goes there itself and not
+through Microsoft's `INCHR`, a routine of that one call.
 
 Bytes `$BF52/$BF53` of the BASIC ROM and `$E4B9/$E4BA` of the KERNAL ROM must not both be `$4F $52`: vc64web reads
 that as another maker's ROM. `tools/roms-build.mjs` fails on it.
@@ -79,7 +88,8 @@ Constants: `ROMLOC` `$A000`, `RAMLOC` `$0800`, `BUF` `$0200`, `BUFLEN` 89, `LINL
 address at `$0311`.
 
 Six vectors at `$0300`, which [start-up](#start-up) fills, let programs take over parts of BASIC. Each is taken with
-a `jmp ($03xx)` placed where the routine begins, the label moving to the instruction after it:
+a `jmp ($03xx)` placed where the routine begins, the label moving to the instruction after it. A vector's default is
+that label, but for `$0300`: its default is `basic_error`, at `$E38B`, which leads to `IERROR`.
 
 | Vector | Routine | Label after the jump |
 | --- | --- | --- |
@@ -114,10 +124,18 @@ Microsoft's symbols take these numbers: `ERRNF` 10, `ERRSN` 11, `ERRRG` 12, `ERR
 `ERROM` 16, `ERRUS` 17, `ERRBS` 18, `ERRDD` 19, `ERRDV0` 20, `ERRID` 21, `ERRTM` 22, `ERRLS` 23, `ERRBD` 24,
 `ERRST` 25, `ERRCN` 26, `ERRUF` 27.
 
-`ERROR`: when X has bit 7 set, go to `READY` with no message. Otherwise call `CLRCHN` (`$FFCC`) keeping X, set
-`CHANNL` to 0, print a new line, `?`, the message, and `  ERROR` with two spaces; then, as Microsoft's code does,
-` IN ` and the line number when a program was running, and `READY.`. Numbers 1 to 9 are also the KERNAL's own
-[error numbers](kernal.md#channels).
+`ERROR` jumps through `$0300` to `basic_error`, in `roms/kernal/basic_init.asm`: when X has bit 7 set, it goes to
+`READY` with no message, and otherwise to `IERROR`. `IERROR` puts the address of the message in `INDEX1`, `$22` and
+`$23`. From `ERRTXT`, `ERRCLR` calls `CLRCHN` (`$FFCC`) and sets `CHANNL` to 0, and a new line, `?`, the message and
+`  ERROR` with two spaces follow; then, as Microsoft's code does, ` IN ` and the line number when a program was running,
+and `READY.`. Numbers 1 to 9 are also the KERNAL's own [error numbers](kernal.md#channels).
+
+A program prints an error of its own in one of two ways, which
+[ADR-1024](../../decisions/1024-an-errors-message-is-looked-up-before-a447-and-e38b-tests-for-no-error.md) fits into the
+routine:
+
+- It sets `$22` and `$23` to a message whose last character has bit 7 set and jumps to `ERRTXT`, at `$A447`.
+- It prints its message itself and jumps to `TYPERR`, at `$A462`, which prints `  ERROR` and what follows it.
 
 Every call of the KERNAL's `CHKIN`, `CHKOUT`, `CHRIN`, `CHROUT`, `GETIN`, `OPEN` and `CLOSE` from BASIC checks the
 carry on return: set, with A not 0, is `ERROR` with X = A; set with A 0 is the same path as the STOP key.
@@ -197,7 +215,8 @@ In `roms/kernal/basic_init.asm`.
   `STKINI` puts it too: `STKEND` itself holds the 0 that `basic_ram` stores, so no return address may lie there.
   Call `basic_vectors`, `basic_ram` and `basic_banner`; then call `SCRTCH`, from `basic_cold` itself because it
   resets the stack, and go to `READY`.
-- **`basic_vectors`**: copy the six addresses `IERROR`, `IMAIN`, `ICRNCH`, `IQPLOP`, `IGONE`, `IEVAL` to `$0300`.
+- **`basic_error`**, at `$E38B`: the default of `$0300`, which [Errors](#errors) describes.
+- **`basic_vectors`**: copy the six addresses `basic_error`, `IMAIN`, `ICRNCH`, `IQPLOP`, `IGONE`, `IEVAL` to `$0300`.
 - **`basic_ram`**, which does what Microsoft's `INIT` did to RAM: store `$4C` at `JMPER` and at `USRPOK`, and
   `FCERR`'s address after `USRPOK`; `AYINT`'s address at `ADRAY1` and `GIVAYF`'s at `ADRAY2`. Copy `INITAT`'s bytes
   to `CHRGET` with the `MOVCHG` loop: the routine and `RND`'s seed, the five bytes 128, 79, 199, 82 and 88, of which
