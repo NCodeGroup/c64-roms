@@ -51,6 +51,10 @@ const PRINTS = [
   ['RIGHT$("TANKWARS",4)', 'WARS'],
   ['PEEK(1)AND7', ' 7'],
   ['LOG(0)', '?ILLEGAL QUANTITY  ERROR'],
+  // The Transactor 7:01, page 64, gives an integer's range as -32768 to 32767.
+  ['-32768 AND 255', ' 0'],
+  ['NOT -32768', ' 32767'],
+  ['-32769 AND 255', '?ILLEGAL QUANTITY  ERROR'],
 ];
 
 for (const ntsc of [false, true]) {
@@ -64,6 +68,12 @@ for (const ntsc of [false, true]) {
       assert.deepEqual(direct(shared, 'PRINT ' + expression), [shown]);
     });
   }
+
+  test(`${name}: an integer variable takes -32768 and nothing lower`, () => {
+    const m = booted({ ntsc });
+    assert.deepEqual(direct(m, 'A%=-32768:PRINT A%'), ['-32768']);
+    assert.deepEqual(direct(m, 'A%=-32769'), ['?ILLEGAL QUANTITY  ERROR']);
+  });
 
   test(`${name}: ATN(1)*4 is pi rounded to 32 bits`, () => {
     const m = booted({ ntsc });

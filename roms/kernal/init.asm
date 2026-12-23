@@ -40,15 +40,11 @@ restor_copy
         sta $0314,y
         dey
         bpl restor_copy
-        lda #<keylog_default
+        lda #<scan_setup
         sta $028f
-        lda #>keylog_default
+        lda #>scan_setup
         sta $0290
         rts
-
-; The published default of $028F (ADR-1014, item 2). Issue #119 places the routine there and has the keyboard scan
-; jump through the vector.
-keylog_default = $eb48
 
 ; Both CIAs, the CPU port and the sound chip's volume, then the timer.
 ioinit

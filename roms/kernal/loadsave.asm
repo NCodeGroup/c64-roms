@@ -63,21 +63,6 @@ ls_message_next
 ls_message_end
         rts
 
-; Prints the file name, when bit 7 of $9D is set.
-ls_print_name
-        bit $9d
-        bpl ls_print_name_end
-        ldy #0
-ls_print_name_next
-        cpy $b7
-        beq ls_print_name_end
-        lda ($bb),y
-        jsr print_screen
-        iny
-        bne ls_print_name_next
-ls_print_name_end
-        rts
-
 ; Sends the file name with CIOUT.
 ls_send_name
         ldy #0
@@ -210,6 +195,26 @@ tape_motor_lease
         .dsection tape_motor
         .cerror * - tape_motor_lease > 90, "tape_motor passes its lease of 90 bytes"
         .cerror * > $f5c1, "tape_motor passes $F5C1"
+
+; Prints the file name, when bit 7 of $9D is set.
+#anchor $f5bd
+ls_print_name
+        bit $9d
+        bpl ls_name_end
+
+; Prints the file name, $B7 characters at ($BB), whatever $9D holds: a program jumps here.
+        .cerror * != $f5c1, "ls_name is not at $F5C1"
+ls_name
+        ldy #0
+ls_name_next
+        cpy $b7
+        beq ls_name_end
+        lda ($bb),y
+        jsr print_screen
+        iny
+        bne ls_name_next
+ls_name_end
+        rts
 
 ; The save: vector $0332, with the start address in $C1/$C2 and the end in $AE/$AF set by save_entry. Device 1 is the
 ; tape: tape_save, in kernal/tape.asm, takes it before any check, so its name may be empty.

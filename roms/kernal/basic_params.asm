@@ -1,6 +1,6 @@
 ; Copyright © NCode Group
 ; SPDX-License-Identifier: MIT
-; The parameters of BASIC's LOAD, SAVE and VERIFY, at the address programs call with the text after a SYS:
+; The parameters of BASIC's LOAD, SAVE and VERIFY, at the address programs call with the text after a SYS, and SAVE:
 ; docs/designs/own-roms/kernal.md, section "Layout", and docs/designs/own-roms/basic.md, section "I/O Statements".
 
         #anchor $e1d4
@@ -43,3 +43,16 @@ params_pull
         pla
 params_done
         rts
+
+; SAVE: the program from TXTTAB to VARTAB.
+basic_save
+        jsr basic_quiet
+        jsr basic_params
+        lda #TXTTAB
+        ldx VARTAB
+        ldy VARTAB+1
+        jsr $ffd8
+        bcs loadsave_error
+        rts
+loadsave_error
+        jmp basic_io_error
