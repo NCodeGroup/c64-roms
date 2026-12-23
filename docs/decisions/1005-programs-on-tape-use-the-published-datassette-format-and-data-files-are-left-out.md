@@ -1,6 +1,6 @@
 # 1005. Programs on tape use the published Datassette format, and data files are left out
 
-- **Status:** Accepted
+- **Status:** Accepted (amended by 1023)
 - **Date:** 2026-12-22
 - **Deciders:** The maintainers
 
