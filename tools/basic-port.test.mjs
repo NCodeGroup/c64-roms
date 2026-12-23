@@ -111,7 +111,7 @@ test('a REPEAT that is not "count,<instruction>" is a warning that names its lin
 });
 
 test('roms/basic/ holds the port lines with no correction by hand', () => {
-  for (const file of ['roms/basic/basic.asm', 'roms/basic/tail.asm']) {
+  for (const file of ['roms/basic/basic.asm', 'roms/basic/tail.asm', 'roms/basic/trig.asm']) {
     const lines = readFileSync(join(root, file), 'utf8').split('\n');
     assert.deepEqual(lines.filter((line) => line.startsWith('; PORT:')), [], file);
   }

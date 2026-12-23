@@ -1,14 +1,14 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: MIT
 
-// Calls BASIC's arithmetic and reads its constants at their published addresses, by number and not by label, as a
+// Calls BASIC's arithmetic and functions and reads its constants at their published addresses, by number and not by label, as a
 // program does (docs/designs/own-roms/addresses.md and ADR-1010), on a PAL and an NTSC machine.
 
 import assert from 'node:assert/strict';
 import {
   packFloat, readFac1, readFac2, readFloat, unpackFloat, writeFac1, writeFacs, writeFloat,
 } from './c64sim/floats.mjs';
-import { booted, screenRows } from './c64sim/rig.mjs';
+import { booted, direct, label, screenRows } from './c64sim/rig.mjs';
 import { needsRoms, romTest as test } from './test-needs.mjs';
 
 const FREE = 0xc000;
@@ -49,6 +49,19 @@ const OF_FAC1 = [
   [0xbccc, 'INT', -3.5, -4],
 ];
 
+// FAC1 in and out, to 7 decimals: the angles are in radians.
+const FUNCTIONS = [
+  [0xbf71, 'SQR', 2, Math.sqrt(2)],
+  [0xbfed, 'EXP', 1, Math.E],
+  [0xbfed, 'EXP', -2.5, Math.exp(-2.5)],
+  [0xe264, 'COS', 1, Math.cos(1)],
+  [0xe26b, 'SIN', 1, Math.sin(1)],
+  [0xe26b, 'SIN', -4, Math.sin(-4)],
+  [0xe2b4, 'TAN', 1, Math.tan(1)],
+  [0xe30e, 'ATN', 0.5, Math.atan(0.5)],
+  [0xe30e, 'ATN', -3, Math.atan(-3)],
+];
+
 const CONSTANTS = [
   [0xb9bc, '1', 1],
   [0xb9d6, 'SQR(0.5)', Math.SQRT1_2],
@@ -57,6 +70,10 @@ const CONSTANTS = [
   [0xbdb3, '99999999.9', 99999999.9],
   [0xbdbd, '1000000000', 1e9],
   [0xbf11, '0.5', 0.5],
+  [0xbfe8, '1', 1],
+  [0xe2e0, 'pi/2', Math.PI / 2],
+  [0xe2e5, '2*pi', 2 * Math.PI],
+  [0xe2ea, '0.25', 0.25],
 ];
 
 for (const ntsc of [false, true]) {
@@ -189,6 +206,55 @@ for (const ntsc of [false, true]) {
       assert.deepEqual([a, y], [0x00, 0x01]);
       assert.equal(Buffer.from(ram.subarray(0x0100, ram.indexOf(0, 0x0100))).toString('latin1'), text);
     }
+  });
+
+  for (const [address, routine, value, result] of FUNCTIONS) {
+    test(`${name}: ${hex(address)}, ${routine}, of ${value} gives ${result.toFixed(7)}`, () => {
+      writeFac1(m, value);
+      m.call(address);
+      assert.equal(readFac1(m).toFixed(7), result.toFixed(7));
+    });
+  }
+
+  test(`${name}: $BF7B raises FAC2, which $BA8C loads from memory, to the power of FAC1`, () => {
+    // jsr $BA8C; jmp $BF7B
+    m.c64.ram.set([0x20, 0x8c, 0xba, 0x4c, 0x7b, 0xbf], 0xc100);
+    for (const [base, power, result] of [[2, 10, 1024], [-2, 3, -8], [9, 0.5, 3], [5, 0, 1]]) {
+      writeFloat(m, FREE, base);
+      writeFac1(m, power);
+      m.call(0xc100, pointer);
+      assert.equal(readFac1(m).toFixed(5), result.toFixed(5));
+    }
+  });
+
+  // https://www.c64-wiki.com/wiki/RND: from this seed, RND(1) gives the same number each time.
+  test(`${name}: $E097, RND, takes a new seed from a negative FAC1 and the next number for a positive one`, () => {
+    // $BB0F divides -8008 by 10371, with BASIC's own rounding.
+    writeFloat(m, FREE, -8008);
+    writeFac1(m, 10371);
+    m.call(0xbb0f, pointer);
+    m.call(0xe097);
+    for (let i = 0; i < 3; i += 1) {
+      writeFac1(m, 1);
+      m.call(0xe097);
+      assert.equal(readFac1(m).toFixed(9), '0.166823086');
+    }
+  });
+
+  test(`${name}: $E1D4 reads the name, device and secondary address after a SYS and stops at the next comma`, () => {
+    const c64 = booted({ ntsc });
+    const { ram } = c64.c64;
+    const jsr = (address) => [0x20, address & 0xff, address >> 8];
+    // The address behind the parameters goes to $FB and $FC: lda $14, sta $FB, lda $15, sta $FC, rts.
+    ram.set([
+      ...jsr(label('CHKCOM')), ...jsr(0xe1d4), ...jsr(label('CHKCOM')), ...jsr(label('FRMNUM')), ...jsr(label('GETADR')),
+      0xa5, 0x14, 0x85, 0xfb, 0xa5, 0x15, 0x85, 0xfc, 0x60,
+    ], 0xc000);
+    assert.deepEqual(direct(c64, 'SYS 49152,"AB",8,1,4660'), []);
+    assert.deepEqual([ram[0xb7], ram[0xba], ram[0xb9]], [2, 8, 1]);
+    const text = ram[0xbb] | (ram[0xbc] << 8);
+    assert.deepEqual([...ram.subarray(text, text + 2)], [0x41, 0x42]);
+    assert.deepEqual([ram[0xfb], ram[0xfc]], [0x34, 0x12]);
   });
 
   for (const [address, what, value] of CONSTANTS) {
