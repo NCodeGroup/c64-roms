@@ -22,8 +22,9 @@
   ([timings.md](../designs/own-roms/timings.md#basics-speed)).
 - Item 2 of [ADR-1004](1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md), which leases
   the KERNAL's free bytes to the tape and RS-232, keeps `$E9BB` to `$EA30` and `$EA74` to `$EA80` free of device code
-  for #12, and [ADR-1015](1015-the-kernals-regions-hold-the-published-addresses-and-add-up-to-8192-bytes.md), which
-  lists the KERNAL's regions, gives `$E544` to `$EA30` to `screen.asm`. #12 is closed, and its addresses are placed.
+  for [#12][issue-12], and
+  [ADR-1015](1015-the-kernals-regions-hold-the-published-addresses-and-add-up-to-8192-bytes.md), which lists the
+  KERNAL's regions, gives `$E544` to `$EA30` to `screen.asm`. [#12][issue-12] is closed, and its addresses are placed.
 
 ## Decision
 
@@ -39,8 +40,8 @@ sets `$C0`.
 3. **The common case,** no key down and the motor off, stands in the handler and takes 13 cycles, the write of 0 to
    `$C0` included. The rest is `irq_deck`, which stands before the handler, in the free bytes behind `screen.asm`.
    Both are in `roms/kernal/irq.asm`.
-4. **Item 2 of ADR-1004** keeps no bytes for #12, so the handler's part of the deck stands there. The leases stay as
-   they are.
+4. **Item 2 of ADR-1004** keeps no bytes for [#12][issue-12], so the handler's part of the deck stands there. The leases
+   stay as they are.
 
 ## Options considered
 
@@ -62,8 +63,8 @@ sets `$C0`.
   or takes them over without going on to `$EA31`.
 - `$C0` is no free byte for a program that leaves the interrupt on: it is 0 at most a jiffy after it is written, unless
   a key of the deck is down.
-- The benchmark is 0.16 seconds below its limit on PAL, about 21 cycles in each interrupt, so a longer handler has
-  that much left.
+- Measured with this change, on 2026-12-23, the benchmark is 0.16 seconds below its limit on PAL, about 21 cycles in
+  each interrupt ([timings.md](../designs/own-roms/timings.md#basics-speed)), so a longer handler has that much left.
 - `SAVE` starts the motor up to a jiffy before its transfer begins, as the key goes down. The tape holds no pulse of
   it.
 
@@ -76,5 +77,6 @@ sets `$C0`.
 - [kernal.md](../designs/own-roms/kernal.md#interrupts), and the tests in `tools/roms-kernal-irq.test.mjs` and
   `tools/roms-kernal-tape.test.mjs`.
 
+[issue-12]: https://github.com/NCodeGroup/c64-roms/issues/12
 [mapping]: https://archive.org/stream/Compute_s_Mapping_the_64_and_64C/Compute_s_Mapping_the_64_and_64C_djvu.txt
 [wiki]: https://www.c64-wiki.com/wiki/Zeropage
