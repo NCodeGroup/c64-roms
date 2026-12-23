@@ -217,7 +217,7 @@ program is shown using them.
 | `$B1B2` | `INTIDX` | Stands 13 bytes before `AYINT` at `$B1BF`, as in the published ROM; the 8-byte routine of `$0003` ends just before it | ADR-1014 item 3; ADR-1011 | #97 | to place |
 | `$B248` | `FCERR` | The published address of `FCERR`: `$0311` and `$0312` hold it after the `$4C` at `$0310` | ADR-1014 item 5; B p196 | #97 | to place |
 | `$BFFD` | `jmp STOLD` | BASIC's ROM ends with `SQR` at `$BF71`, and `jmp STOLD` at `$BFFD` to `$BFFF` | ADR-1013 item 1; L names the jump | #95 | placed |
-| `$E000` | `STOLD` | The KERNAL's ROM begins with `STOLD`, `head.asm` is deleted and `kernal.rom` begins `$85 $56 $20` | ADR-1013 item 2 | #95 | placed |
+| `$E000` | `STOLD` | The KERNAL's ROM begins with `STOLD`, so `kernal.rom` begins `$85 $56 $20` | ADR-1013 item 2 | #95 | placed |
 | `$E38B` | `IERROR` default | A stub with 9 bytes of room that leads to `IERROR`, `$0300`'s default | ADR-1011; ADR-1014 item 5; L p69 | #96 | to place |
 | `$EB48` | `KEYLOG` default | Reads `$028D`, picks a decode table and stores its address in `$F5/$F6`; the scan decodes through `jmp ($028F)` | ADR-1014 item 2; L pp59 and 220; used: L (64word) | #119 | to place |
 | `$EB81` | first decode table | 65 bytes; the second table is at `$EBC2` | ADR-1015 item 5 | #119 | to place |
