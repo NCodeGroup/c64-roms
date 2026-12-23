@@ -1,11 +1,12 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: MIT
 
-// Tests the KERNAL's interrupt handler, the clock, STOP and RESTORE (docs/designs/own-roms/kernal.md, sections
-// "Interrupts" and "The Clock and the STOP Key") on the test machine.
+// Tests the KERNAL's interrupt handler, the clock, the tape deck's motor, STOP and RESTORE
+// (docs/designs/own-roms/kernal.md, sections "Interrupts" and "The Clock and the STOP Key") on the test machine.
 
 import assert from 'node:assert/strict';
 import { kernalReady, label } from './c64sim/rig.mjs';
+import { TapeDeck } from './c64sim/tape-deck.mjs';
 import { romTest as test } from './test-needs.mjs';
 
 const STOP_KEY = 63;
@@ -15,6 +16,19 @@ const COLOURS = 0xd800;
 // The cycles of one interrupt on a PAL machine.
 const PERIOD = 0x4025 + 1;
 const clock = (ram) => (ram[0xa0] << 16) | (ram[0xa1] << 8) | ram[0xa2];
+
+// Two interrupts or more on either machine, and the deck's motor line, bit 5 of $01, which runs the motor at 0.
+const TWO_INTERRUPTS = 40000;
+const MOTOR = 0x20;
+const INTERLOCK = 0xc0;
+
+// A machine after start-up with interrupts running and a tape of short pulses in its deck, no key of it down.
+function withDeck(ntsc) {
+  const m = kernalReady({ ntsc });
+  m.c64.deck = new TapeDeck({ tape: new Array(5000).fill(360) });
+  m.idle(TWO_INTERRUPTS);
+  return m;
+}
 
 for (const ntsc of [false, true]) {
   const name = ntsc ? 'an NTSC' : 'a PAL';
@@ -37,6 +51,60 @@ for (const ntsc of [false, true]) {
     ram[0x0315] = 0xc1;
     m.idle(ntsc ? 1022727 : 985248);
     assert.ok(ram[0xc000] >= 59 && ram[0xc000] <= 61, `${ram[0xc000]} calls`);
+  });
+
+  test(`the deck's motor runs while a key of the deck is down on ${name} machine`, () => {
+    const m = withDeck(ntsc);
+    const { c64 } = m;
+    const { deck, ram } = c64;
+    assert.deepEqual([c64.motor, ram[INTERLOCK], deck.position], [false, 0, 0]);
+    // BASIC's ROM is out, bit 0 at 0, and the interrupt leaves that bit and the write line, bit 3, alone.
+    c64.write(1, 0x3e);
+    deck.play();
+    m.idle(TWO_INTERRUPTS);
+    assert.deepEqual([c64.motor, ram[INTERLOCK], c64.read(1) & 0x3f], [true, 0, 0x0e]);
+    const { position } = deck;
+    assert.ok(position > 50, `${position} pulses went by`);
+    deck.stop();
+    m.idle(TWO_INTERRUPTS);
+    assert.deepEqual([c64.motor, ram[INTERLOCK], c64.read(1) & 0x3f], [false, 0, 0x3e]);
+  });
+
+  test(`$C0 leaves the motor to a program until the key goes up on ${name} machine`, () => {
+    const m = withDeck(ntsc);
+    const { c64 } = m;
+    const { deck, ram } = c64;
+    deck.play();
+    m.idle(TWO_INTERRUPTS);
+    ram[INTERLOCK] = 1;
+    for (const on of [false, true, false]) {
+      c64.write(1, on ? c64.read(1) & ~MOTOR : c64.read(1) | MOTOR);
+      m.idle(TWO_INTERRUPTS);
+      assert.deepEqual([c64.motor, ram[INTERLOCK]], [on, 1]);
+    }
+    ram[INTERLOCK] = 0;
+    m.idle(TWO_INTERRUPTS);
+    assert.equal(c64.motor, true);
+    ram[INTERLOCK] = 1;
+    deck.stop();
+    m.idle(TWO_INTERRUPTS);
+    assert.deepEqual([c64.motor, ram[INTERLOCK]], [false, 0]);
+  });
+
+  test(`no program keeps the motor on with no key of the deck down on ${name} machine`, () => {
+    const m = withDeck(ntsc);
+    const { c64 } = m;
+    for (const interlock of [0, 1]) {
+      c64.ram[INTERLOCK] = interlock;
+      c64.write(1, c64.read(1) & ~MOTOR);
+      assert.equal(c64.motor, true);
+      m.idle(TWO_INTERRUPTS);
+      assert.deepEqual([c64.motor, c64.ram[INTERLOCK]], [false, 0]);
+    }
+    // $C0 goes back to 0 with the motor off too.
+    c64.ram[INTERLOCK] = 1;
+    m.idle(TWO_INTERRUPTS);
+    assert.deepEqual([c64.motor, c64.ram[INTERLOCK]], [false, 0]);
   });
 }
 

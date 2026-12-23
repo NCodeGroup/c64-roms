@@ -2,9 +2,30 @@
 ; SPDX-License-Identifier: MIT
 ; The interrupt handler: docs/designs/own-roms/kernal.md, section "Interrupts".
 
-; The handler: the clock, the cursor, the keyboard, then the release of the CIA's interrupt. It uses neither $AC/$AD
-; nor $AE/$AF, and calls nothing below $E000. The cursor blinks while $CC is 0: every 20 interrupts it flips the
-; character at the cursor and its colour, keeping the original in $CE and, for the colour, in $0287.
+; The deck's motor, for the handler, while a key of the deck is down or the motor runs: A's bit 4 is set for a key
+; down. Returns in A what $C0 becomes. With no key down, the motor goes off and $C0 is 0. With one down, the motor
+; goes on while $C0 is 0; any other value leaves the motor to the program that wrote it.
+irq_deck
+        and #$10
+        beq irq_deck_off
+        lda $c0
+        bne irq_deck_end
+        lda $01
+        and #$df
+        sta $01
+        lda #0
+irq_deck_end
+        rts
+irq_deck_off
+        lda $01
+        ora #$20
+        sta $01
+        lda #0
+        rts
+
+; The handler: the clock, the cursor, the deck's motor, the keyboard, then the release of the CIA's interrupt. It uses
+; neither $AC/$AD nor $AE/$AF, and calls nothing below $E000. The cursor blinks while $CC is 0: every 20 interrupts it
+; flips the character at the cursor and its colour, keeping the original in $CE and, for the colour, in $0287.
 #anchor $ea31
 irq_handler
         jsr udtim
@@ -36,6 +57,13 @@ irq_cursor_back
         lda #0
         sta $cf
 irq_keys
+        lda $01                 ; A is 0 with no key of the deck down, bit 4 at 1, and its motor off, bit 5 at 1
+        and #$30
+        eor #$30
+        beq irq_interlock
+        jsr irq_deck
+irq_interlock
+        sta $c0
         jsr scan_keyboard
         jmp irq_release
 
