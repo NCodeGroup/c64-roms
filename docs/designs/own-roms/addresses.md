@@ -217,7 +217,7 @@ rest stand at their addresses with the routines and constants they lie among, `$
 | `$E2EA` | `FR4` | read as data: the constant 0.25 (N lists it) | L ch7; used: N | #95 | placed |
 | `$EAE0` | decode key, store in buffer | `JMP $EAE0`: 64word ends with it (its DATA 76,224,234) | L ch7; used: L (64word, pp. 59-61); single source | #119 | placed |
 | `$EBC2` | shifted table | not called: 64word builds the pointer in $F5/$F6 to it (65 bytes) | L ch7; B p236; used: L (64word) | #119 | placed |
-| `$F5C1` | print filename | `JMP $F5C1` ("print filename") | L ch7; B p237; used: W | #119 | to place |
+| `$F5C1` | print filename | `JMP $F5C1` ("print filename") with the name in `$B7`, `$BB` and `$BC` | L ch7; B p237; used: W | #119 | placed |
 
 ## Addresses That Follow From the Records
 

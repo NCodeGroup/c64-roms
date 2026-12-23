@@ -265,3 +265,19 @@ for (const [name, ntsc] of MACHINES) {
     assert.equal(vic[0x18], set ^ 2);
   });
 }
+
+for (const [name, ntsc] of MACHINES) {
+  test(`${name}: $F5C1 prints the file name, whatever the message flag $9D holds`, () => {
+    const m = kernalReady({ ntsc });
+    const { ram } = m.c64;
+    ram.set([0x41, 0x42, 0x43], 0xc100);
+    m.call(0xffbd, { a: 2, x: 0x00, y: 0xc1 });
+    for (const flag of [0x00, 0x80]) {
+      ram[0x9d] = flag;
+      m.call(0xf5c1);
+    }
+    m.call(0xffbd, { a: 0 });
+    m.call(0xf5c1);
+    assert.equal(screenRows(m)[0], 'ABAB');
+  });
+}

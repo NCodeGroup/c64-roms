@@ -117,7 +117,7 @@ export const ADDRESSES = [
   { address: 0xe2ea, name: 'FR4', label: 'FR4', story: '#95', placed: true },
   { address: 0xeae0, name: 'decode key, store in buffer', label: 'scan_decode', story: '#119', placed: true },
   { address: 0xebc2, name: 'shifted table', label: 'scan_shifted', story: '#119', placed: true },
-  { address: 0xf5c1, name: 'print filename', label: 'ls_print_name', story: '#119', placed: false },
+  { address: 0xf5c1, name: 'print filename', label: 'ls_name', story: '#119', placed: true },
   { address: 0xb1b2, name: 'INTIDX', label: 'INTIDX', story: '#97', placed: true },
   { address: 0xb248, name: 'FCERR', label: 'FCERR', story: '#97', placed: true },
   { address: 0xbffd, name: 'jmp STOLD', label: 'EXPJMP', story: '#95', placed: true },
