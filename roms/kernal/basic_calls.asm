@@ -143,14 +143,16 @@ open_pull2
 open_pull1
         pla
         jmp open_go
-open_error
+
+; An error of OPEN or CLOSE.
+file_error
         jmp basic_io_error
 
 ; Opens the file that SETNAM and SETLFS have set, for OPEN and for a program that jumps here.
         #anchor $e1c1
 open_go
         jsr $ffc0
-        bcs open_error
+        bcs file_error
         rts
 
 ; CLOSE: the file number.
@@ -163,5 +165,5 @@ basic_close
         .cerror * != $e1cc, "close_go is not at $E1CC"
 close_go
         jsr $ffc3
-        bcs open_error
+        bcs file_error
         rts
