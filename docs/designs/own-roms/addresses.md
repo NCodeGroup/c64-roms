@@ -157,12 +157,12 @@ The row of `$BC44` says where the integer is. `FLOATS`, Microsoft's routine at t
 | `$BFED` | `EXP` | S lists it as a function entry; EXP of FAC1, ends with JMP `$E000` | L ch5; B p235; used: S | #95 | to place |
 | `$E097` | `RND` | JSR (X2); argument in FAC1; S lists it as a function entry | L ch7; B p235; used: S, X2 | #95 | to place |
 | `$E1D4` | LOAD/SAVE parameters | JSR after `$AEFD`, then `$AEFD` again; SETNAM/SETLFS done | L ch7; B p235; used: G; ADR-1015 lists its `basic_params` among the I/O statements #119 places, ADR-1010 counts it under #95 | #95 | to place |
-| `$E264` | `COS` | JSR (X2); COS of FAC1, radians | L ch7; B p235; used: S, N, X2 | #95 | to place |
-| `$E26B` | `SIN` | JSR (X2); SIN of FAC1, radians | L ch7; B p235; used: S, N, X2; L's ch7 header misprints `$E268` | #95 | to place |
-| `$E2B4` | `TAN` | JSR (X2); TAN of FAC1; S lists it as a function entry | L ch7; B p235; used: S, X2 | #95 | to place |
-| `$E2E0` | `PI2` | read as data: pi/2 (N: 1.570796327), a table to `$E30D` | L ch7; used: N | #95 | to place |
-| `$E2E5` | `TWOPI` | read as data: 2*pi (N: 6.28318531) | L ch7; used: N | #95 | to place |
-| `$E30E` | `ATN` | JSR (X2); ATN of FAC1; S lists it as a function entry | L ch7; B p235; used: S, X2 | #95 | to place |
+| `$E264` | `COS` | JSR (X2); COS of FAC1, radians | L ch7; B p235; used: S, N, X2 | #95 | placed |
+| `$E26B` | `SIN` | JSR (X2); SIN of FAC1, radians | L ch7; B p235; used: S, N, X2; L's ch7 header misprints `$E268` | #95 | placed |
+| `$E2B4` | `TAN` | JSR (X2); TAN of FAC1; S lists it as a function entry | L ch7; B p235; used: S, X2 | #95 | placed |
+| `$E2E0` | `PI2` | read as data: pi/2 (N: 1.570796327), a table to `$E30D` | L ch7; used: N | #95 | placed |
+| `$E2E5` | `TWOPI` | read as data: 2*pi (N: 6.28318531) | L ch7; used: N | #95 | placed |
+| `$E30E` | `ATN` | JSR (X2); ATN of FAC1; S lists it as a function entry | L ch7; B p235; used: S, X2 | #95 | placed |
 | `$E544` | build line table, clear screen | JSR (S) | L ch7; B p235; used: S | holds now | placed |
 | `$E566` | home cursor | JMP (X3 jumps to its `KERNAL_HOME`); sets `$D3` and `$D6` to 0 | L ch7; B p235; used: X3 | #93 | placed |
 | `$E716` | screen part of CHROUT | JSR (X2, 8 sites); A = character | L ch7; B p236; used: X2 | #93 | placed |
@@ -198,7 +198,7 @@ after #97, and #119 places the other six, whose region ADR-1015 fixes.
 | `$E0F9` | BASIC's error-checked Kernal calls | `JMP $E0F9` ("send error"), twice, error code in A; inside the $E0F9-$E263 area | L ch7; B p235; used: W | #119 | to place |
 | `$E1C1` | inside `OPEN` | `JMP $E1C1` ("OPEN"): enters 3 bytes inside `OPEN` ($E1BE); in no map | not in either map; used: W; single source | #119 | to place |
 | `$E1CC` | inside `CLOSE` | `JSR $E1CC` ("close file"): enters 5 bytes inside `CLOSE` ($E1C7); in no map | not in either map; used: W; single source | #119 | to place |
-| `$E2EA` | `FR4` | read as data: the constant 0.25 (N lists it; its scan garbles the digits) | L ch7; used: N | #118 | to place |
+| `$E2EA` | `FR4` | read as data: the constant 0.25 (N lists it) | L ch7; used: N | #95 | placed |
 | `$EAE0` | decode key, store in buffer | `JMP $EAE0`: 64word ends with it (its DATA 76,224,234) | L ch7; used: L (64word, pp. 59-61); single source | #119 | to place |
 | `$EBC2` | shifted table | not called: 64word builds the pointer in $F5/$F6 to it (65 bytes) | L ch7; B p236; used: L (64word) | #119 | to place |
 | `$F5C1` | print filename | `JMP $F5C1` ("print filename") | L ch7; B p237; used: W | #119 | to place |

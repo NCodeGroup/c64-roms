@@ -17,6 +17,7 @@ anchor  .macro address, fill=$ff
         * = $e000
         .include "kernal/head.asm"
         .include "basic/tail.asm"
+        .include "basic/trig.asm"
         .include "kernal/basic_init.asm"
         .include "kernal/screen.asm"
         .include "kernal/irq.asm"
