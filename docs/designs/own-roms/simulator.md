@@ -280,8 +280,9 @@ the encoder writes one of them and the decoder reads them all.
   [ADR-1023](../../decisions/1023-save-writes-a-gap-after-each-copy-and-leaders-of-27136-and-6656-pulses.md) gives
   `SAVE` the same leaders and a gap of 80. `damageHeader` and `damageData` are the `damage` of the two blocks.
 - `endOfTape: true` adds the end-of-tape block that `SAVE` writes with secondary address 2 or 3: a header of type 5,
-  its addresses 0 and its name blank, with `leader` short pulses before it, as ADR-1023 has it. The descriptions give
-  no contents for it, and SID Preservation calls it an empty header, so the blank ones are the project's reading.
+  its addresses 0 and its name blank, with `leader` short pulses before it, as ADR-1023 has it. SID Preservation calls
+  it an empty header, one whose name and body bytes are all `$20`. No description gives its addresses, so the 0s are
+  the project's reading.
 - `decodeTape(pulses)` gives each copy as `{ leader, second, payload, checksum, parity, ended }`: the short pulses
   before it, whether its countdown starts at `$09`, whether its checksum holds, its bytes with a wrong parity bit, and
   whether a long and a short pulse, the end-of-data marker, follow. It passes over every pulse outside a copy, so any
