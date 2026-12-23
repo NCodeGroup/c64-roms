@@ -270,7 +270,8 @@ the encoder writes one of them and the decoder reads them all.
   the last byte, 16 characters of name and spaces.
 - `encodeProgram({ name, start, bytes, type, leader, blockLeader, gap })` gives the header's block, then the bytes as
   one block of any length. `LEADER` and `BLOCK_LEADER`, 27,136 and 6,656 short pulses, are the `$6A00` and `$1A00` of
-  Simon's guide and SID Preservation. `GAP`, 60, is the wiki's, where the other two have 78 to 80.
+  Simon's guide and SID Preservation. `GAP`, 60, is the wiki's, where the other two have 79 or 80, counted, as `GAP`
+  is, from the pulse after the long one.
   [ADR-1023](../../decisions/1023-save-writes-a-gap-after-each-copy-and-leaders-of-27136-and-6656-pulses.md) gives
   `SAVE` the same leaders and a gap of 80.
 - `decodeTape(pulses)` gives each copy as `{ leader, second, payload, checksum, parity, ended }`: the short pulses

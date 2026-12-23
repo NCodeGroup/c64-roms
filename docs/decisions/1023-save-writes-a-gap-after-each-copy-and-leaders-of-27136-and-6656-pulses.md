@@ -54,14 +54,19 @@
 
 - **The second copy straight after the first's marker,** as ADR-1005 has it. No description shows such a tape, and a
   real machine may not read one. Rejected.
-- **A gap of 60 pulses,** the wiki's, or of 79 and 78, SID Preservation's. 80 is the longest, so it leaves a reader the
-  most time between the copies, and it is one number for both places. The 20 pulses more take 7 milliseconds. Chosen.
+- **A gap of 80 pulses,** Simon's guide's. SID Preservation's 79 after the marker between the copies is the same gap,
+  since the marker's short pulse is one of the 80, and its 78 after the second copy is one pulse shorter. No description
+  gives a longer gap, so it leaves a reader the most time between the copies, and it is one number for both places.
+  Chosen.
+- **A gap of 60 pulses,** the wiki's. It saves 20 pulses, 7 milliseconds, after each copy, and leaves a reader less
+  time. Rejected.
 - **Leaders of 28,000 and 5,600 pulses.** They are estimates, where two descriptions agree on the counts. Rejected.
 - **6,656 pulses before the end-of-tape header,** the wiki's 2 seconds. It saves about 7 seconds of a `SAVE` with
   secondary address 2 or 3. The longer leader follows the one description that names this block's count, and a reader
   that takes the shorter one takes it too. Rejected.
-- **A silence between the blocks.** It carries nothing, and the wiki gives the leader the purpose of letting the motor
-  reach its speed. Rejected.
+- **A silence,** before a header, as Simon's guide has it for the motor to reach a constant speed and the tape's tension
+  to even out, or between a header and its program, as SID Preservation has it. The leader before each header gives the
+  motor 9.6 seconds or more, which is the purpose the wiki gives a leader, and a silence carries nothing. Rejected.
 
 ## Consequences
 
