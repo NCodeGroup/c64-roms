@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 // Runs the built ROMs on VICE's x64sc, an emulator, for a check the test machine can't answer (ADR-1026), and prints
-// what the machine shows. docs/designs/own-roms/emulator.md says how. No test and no CI job runs x64sc, and VICE loads
-// no ROM but this repository's own.
+// what the machine shows. docs/designs/own-roms/emulator.md says how. No test and no CI job runs x64sc, and the C64
+// and the drive it starts run no ROM but this repository's own.
 //
 // Usage:
 //   node tools/vice.mjs                              prints where x64sc is, or the command that installs it
@@ -161,6 +161,21 @@ export function screenRows(codes) {
   return rows;
 }
 
+/** Whether a row of the screen holds the text. The screen's letters are capitals, so the text's case doesn't count. */
+export function screenHolds(rows, text) {
+  return rows.some((row) => row.includes(text.toUpperCase()));
+}
+
+/** Throws when the disk image or a ROM is missing: x64sc starts without a disk image it can't find. */
+export function checkFiles({ roms, disk }) {
+  if (disk && !existsSync(disk)) throw new Error(`There is no disk image at ${disk}.`);
+  for (const name of ['kernal', 'basic', 'chargen', 'dos1541']) {
+    if (!existsSync(join(roms, `${name}.rom`))) {
+      throw new Error(`${roms} holds no ${name}.rom: run ./build/build.ps1 first.`);
+    }
+  }
+}
+
 /**
  * x64sc's arguments: no settings of the user's, no sound, and no ROM but those of `roms`. There is no -logfile among
  * them: with it, x64sc 3.9 often aborts as it starts.
@@ -207,20 +222,24 @@ class Vice {
     this.text = '';
     // A process group of its own, so stop() ends the display with x64sc and nothing else.
     this.child = spawn('xvfb-run', ['-a', 'x64sc', ...viceArguments(options, port)], {
-      stdio: ['ignore', 'ignore', 'pipe'],
+      stdio: ['ignore', 'pipe', 'pipe'],
       detached: true,
-      // Its window opens on xvfb-run's display, and its log and whatever else it writes at home go with the folder.
+      // Its window opens on xvfb-run's display. What it writes at home, and xvfb-run's own files, go with the folder.
       env: {
         ...process.env,
         GDK_BACKEND: 'x11',
         HOME: folder,
+        TMPDIR: folder,
         XDG_CACHE_HOME: folder,
         XDG_CONFIG_HOME: folder,
         XDG_STATE_HOME: folder,
       },
     });
-    let errors = '';
-    this.child.stderr.on('data', (data) => { errors += data; });
+    // x64sc logs to standard output: the end of both streams is kept for the error on an x64sc that ends.
+    let log = '';
+    for (const stream of [this.child.stdout, this.child.stderr]) {
+      stream.on('data', (data) => { log = `${log}${data}`.slice(-1000); });
+    }
     this.child.on('exit', () => { this.exited = true; });
     this.child.on('error', () => { this.exited = true; });
     for (const signal of ['SIGHUP', 'SIGINT', 'SIGTERM']) {
@@ -232,7 +251,7 @@ class Vice {
     }
     const end = Date.now() + START_MS;
     while (!this.socket) {
-      if (this.exited) throw new Error(`x64sc ended as it started.\n${errors.slice(-1000)}`);
+      if (this.exited) throw new Error(`x64sc ended as it started.\n${log}`);
       if (Date.now() > end) throw new Error(`x64sc's monitor didn't answer within ${START_MS / 1000} seconds.`);
       await sleep(250);
       this.socket = await new Promise((done) => {
@@ -264,6 +283,7 @@ class Vice {
   async go(ms) {
     this.socket.write('x\n');
     await sleep(ms);
+    if (this.exited) throw new Error('x64sc ended during a step.');
   }
 
   async memory(from, count) {
@@ -298,7 +318,7 @@ class Vice {
         await this.command(`keybuf ${keyboardLine(value)}`);
         return this.go(TYPE_MS);
       case 'wait':
-        return this.until(async () => (await this.screen()).some((row) => row.includes(value)), WAIT_MS, `"${value}"`);
+        return this.until(async () => screenHolds(await this.screen(), value), WAIT_MS, `"${value}"`);
       case 'ready':
         // The cursor blinks while $CC is 0, and $C6 counts the keys that wait (docs/designs/own-roms/kernal.md).
         return this.until(async () => {
@@ -333,11 +353,7 @@ class Vice {
 }
 
 async function check(options) {
-  for (const name of ['kernal', 'basic', 'chargen', 'dos1541']) {
-    if (!existsSync(join(options.roms, `${name}.rom`))) {
-      throw new Error(`${options.roms} holds no ${name}.rom: run ./build/build.ps1 first.`);
-    }
-  }
+  checkFiles(options);
   if (options.tape && !existsSync(options.tape)) writeFileSync(options.tape, newTape(options.ntsc));
   const folder = mkdtempSync(join(tmpdir(), 'vice-'));
   let vice;

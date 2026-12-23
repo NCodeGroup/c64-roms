@@ -9,8 +9,8 @@ import { resolve } from 'node:path';
 import { test } from 'node:test';
 import { encodeProgram } from './c64sim/tape-format.mjs';
 import {
-  keyboardLine, memoryBytes, missingPrograms, newTape, parseArguments, screenRows, tapePulses, tapeReport,
-  viceArguments,
+  checkFiles, keyboardLine, memoryBytes, missingPrograms, newTape, parseArguments, screenHolds, screenRows, tapePulses,
+  tapeReport, viceArguments,
 } from './vice.mjs';
 
 test('the options and the steps are read in order', () => {
@@ -87,6 +87,16 @@ test("a screen's codes give 25 rows without the spaces at their ends", () => {
   const rows = screenRows(codes);
   assert.equal(rows.length, 25);
   assert.deepEqual(rows.slice(0, 4), ['', 'READY.', '@1.', '']);
+});
+
+test('a text is found on the screen whatever its case', () => {
+  assert.equal(screenHolds(['', 'PRESS RECORD & PLAY ON TAPE'], 'press record'), true);
+  assert.equal(screenHolds(['READY.'], 'LOADING'), false);
+});
+
+test('a disk image or a ROM that is missing is named', () => {
+  assert.throws(() => checkFiles({ roms: 'no-such-folder', disk: 'no-such.d64' }), /no disk image at no-such\.d64/);
+  assert.throws(() => checkFiles({ roms: 'no-such-folder' }), /holds no kernal\.rom/);
 });
 
 test('the programs that are missing are named', () => {
