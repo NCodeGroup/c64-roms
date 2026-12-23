@@ -45,6 +45,17 @@ const TAP_HEADER = 20;
 const FILLER = 64;
 const FILLER_BYTE = 360 / 8;
 
+// The screen after a reset, and what BASIC shows that it waits with: $C6 counts the keys that wait, and the cursor
+// blinks while $CC is 0 (docs/designs/own-roms/kernal.md).
+const SCREEN = 0x0400;
+const COLUMNS = 40;
+const ROWS = 25;
+const KEYS_WAITING = 0xc6;
+const CURSOR_OFF = 0xcc;
+
+// The most bytes that one m command of the monitor is asked for.
+const MONITOR_BYTES = 200;
+
 const START_MS = 30_000;
 const WAIT_MS = 120_000;
 const TYPE_MS = 400;
@@ -80,6 +91,7 @@ function parseStep(text) {
     && (name !== 'run' || /^\d+$/.test(value))
     && (name !== 'warp' || ['on', 'off'].includes(value));
   if (!valid) throw new Error(`"${text}" is no option and no step: tools/vice.mjs lists them at its top.`);
+  // Called for its error alone, so a line that can't be typed is refused before x64sc starts.
   if (name === 'type') keyboardLine(value);
   return { name, value };
 }
@@ -100,6 +112,15 @@ export function newTape(ntsc) {
   bytes[14] = ntsc ? 1 : 0;
   bytes.writeUInt32LE(FILLER, 16);
   return bytes;
+}
+
+/** Makes a new tape at `file`, and leaves a file that is there as it is. */
+export function makeTape(file, ntsc) {
+  try {
+    writeFileSync(file, newTape(ntsc), { flag: 'wx' });
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+  }
 }
 
 /** A version 1 TAP image's pulses in cycles: a byte of 8 cycles each, or a 0 and the cycles in three bytes. */
@@ -146,11 +167,11 @@ export function memoryBytes(answer) {
   return rows.flatMap((row) => row[1].split(/\s+/)).map((hex) => Number.parseInt(hex, 16));
 }
 
-/** A screen's 1000 codes as 25 rows: letters, digits and signs, and "." for every other character. */
+/** A screen's codes as its rows: letters, digits and signs, and "." for every other character. */
 export function screenRows(codes) {
   const rows = [];
-  for (let at = 0; at < 1000; at += 40) {
-    const row = codes.slice(at, at + 40).map((code) => {
+  for (let at = 0; at < ROWS * COLUMNS; at += COLUMNS) {
+    const row = codes.slice(at, at + COLUMNS).map((code) => {
       const c = code & 0x7f;
       if (c === 0) return '@';
       if (c <= 26) return String.fromCharCode(64 + c);
@@ -189,6 +210,15 @@ export function viceArguments({ ntsc, roms, tape, disk }, port) {
     ...(tape ? ['-tapeport1device', '1', '-dstapewobbleamp', '0', '-dstapeerror', '0', '-1', tape] : []),
     '+saveres', '+confirmonexit', '+sound', '-warp',
     '-remotemonitor', '-remotemonitoraddress', `ip4://127.0.0.1:${port}`];
+}
+
+/** Ends the process group `pid` leads. One that has ended already is no error. */
+export function endGroup(pid) {
+  try {
+    process.kill(-pid);
+  } catch (error) {
+    if (error.code !== 'ESRCH') throw error;
+  }
 }
 
 const sleep = (ms) => new Promise((done) => { setTimeout(done, ms); });
@@ -290,7 +320,7 @@ class Vice {
     const bytes = [];
     while (bytes.length < count) {
       const at = from + bytes.length;
-      const size = Math.min(200, count - bytes.length);
+      const size = Math.min(MONITOR_BYTES, count - bytes.length);
       const read = memoryBytes(await this.command(`m ${at.toString(16)} ${(at + size - 1).toString(16)}`));
       if (read.length < size) throw new Error(`VICE's monitor gave no memory at $${at.toString(16)}.`);
       bytes.push(...read.slice(0, size));
@@ -299,7 +329,7 @@ class Vice {
   }
 
   async screen() {
-    return screenRows(await this.memory(0x0400, 1000));
+    return screenRows(await this.memory(SCREEN, ROWS * COLUMNS));
   }
 
   async until(test, ms, what) {
@@ -320,10 +350,9 @@ class Vice {
       case 'wait':
         return this.until(async () => screenHolds(await this.screen(), value), WAIT_MS, `"${value}"`);
       case 'ready':
-        // The cursor blinks while $CC is 0, and $C6 counts the keys that wait (docs/designs/own-roms/kernal.md).
         return this.until(async () => {
-          const bytes = await this.memory(0xc6, 7);
-          return bytes[0] === 0 && bytes[6] === 0;
+          const bytes = await this.memory(KEYS_WAITING, CURSOR_OFF - KEYS_WAITING + 1);
+          return bytes[0] === 0 && bytes[CURSOR_OFF - KEYS_WAITING] === 0;
         }, WAIT_MS, 'cursor');
       case 'deck':
         await this.command(`tapectrl ${DECK_KEYS[value]}`);
@@ -340,21 +369,26 @@ class Vice {
     }
   }
 
+  // Prints what goes wrong and throws nothing, so the error that led here is the one the caller reports.
   async stop() {
-    if (!this.exited) this.socket?.write('quit\n');
-    for (let i = 0; i < 20 && !this.exited; i += 1) await sleep(100);
-    this.socket?.destroy();
-    this.kill();
+    try {
+      if (!this.exited) this.socket?.write('quit\n');
+      for (let i = 0; i < 20 && !this.exited; i += 1) await sleep(100);
+      this.socket?.destroy();
+      this.kill();
+    } catch (error) {
+      console.error(`x64sc may still run: ${error.message}`);
+    }
   }
 
   kill() {
-    if (!this.exited && this.child?.pid) process.kill(-this.child.pid);
+    if (!this.exited && this.child?.pid) endGroup(this.child.pid);
   }
 }
 
 async function check(options) {
   checkFiles(options);
-  if (options.tape && !existsSync(options.tape)) writeFileSync(options.tape, newTape(options.ntsc));
+  if (options.tape) makeTape(options.tape, options.ntsc);
   const folder = mkdtempSync(join(tmpdir(), 'vice-'));
   let vice;
   try {
@@ -378,8 +412,11 @@ async function check(options) {
       }
     }
   } finally {
-    await vice?.stop();
-    rmSync(folder, { recursive: true, force: true });
+    try {
+      await vice?.stop();
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   }
 }
 

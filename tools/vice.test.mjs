@@ -5,12 +5,14 @@
 // reads the monitor's answers.
 
 import assert from 'node:assert/strict';
-import { resolve } from 'node:path';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { encodeProgram } from './c64sim/tape-format.mjs';
 import {
-  checkFiles, keyboardLine, memoryBytes, missingPrograms, newTape, parseArguments, screenHolds, screenRows, tapePulses,
-  tapeReport, viceArguments,
+  checkFiles, endGroup, keyboardLine, makeTape, memoryBytes, missingPrograms, newTape, parseArguments, screenHolds,
+  screenRows, tapePulses, tapeReport, viceArguments,
 } from './vice.mjs';
 
 test('the options and the steps are read in order', () => {
@@ -59,6 +61,17 @@ test('a new tape is a TAP image of short pulses that says how long it is', () =>
   }
 });
 
+test('a tape is made where no file is, and a file that is there stays as it is', (t) => {
+  const folder = mkdtempSync(join(tmpdir(), 'vice-test-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  makeTape(join(folder, 'new.tap'), true);
+  assert.deepEqual(readFileSync(join(folder, 'new.tap')), newTape(true));
+  writeFileSync(join(folder, 'old.tap'), 'recorded');
+  makeTape(join(folder, 'old.tap'), true);
+  assert.equal(readFileSync(join(folder, 'old.tap'), 'utf8'), 'recorded');
+  assert.throws(() => makeTape(join(folder, 'none', 'new.tap'), true), { code: 'ENOENT' });
+});
+
 test('a TAP image gives a pulse for each byte and for each 0 with its three bytes', () => {
   const header = newTape(false).subarray(0, 20);
   const tape = Buffer.concat([header, Buffer.from([45, 0, 0x34, 0x12, 0x01, 86])]);
@@ -97,6 +110,15 @@ test('a text is found on the screen whatever its case', () => {
 test('a disk image or a ROM that is missing is named', () => {
   assert.throws(() => checkFiles({ roms: 'no-such-folder', disk: 'no-such.d64' }), /no disk image at no-such\.d64/);
   assert.throws(() => checkFiles({ roms: 'no-such-folder' }), /holds no kernal\.rom/);
+});
+
+test('ending a process group that has ended is no error, and any other failure is one', (t) => {
+  let code = 'ESRCH';
+  const kill = t.mock.method(process, 'kill', () => { throw Object.assign(new Error(code), { code }); });
+  endGroup(6510);
+  assert.deepEqual(kill.mock.calls[0].arguments, [-6510]);
+  code = 'EPERM';
+  assert.throws(() => endGroup(6510), { code: 'EPERM' });
 });
 
 test('the programs that are missing are named', () => {
