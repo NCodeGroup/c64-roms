@@ -89,12 +89,12 @@ The row of `$BC44` says where the integer is. `FLOATS`, Microsoft's routine at t
 | Address | Name | How a program calls it | Source | Story | State |
 | --- | --- | --- | --- | --- | --- |
 | `$A002` | warm start vector | `jmp ($A002)` through the word at the address (X3 `lib/sys/sys.asm:173`) | L ch5; used: X3 | holds now | placed |
-| `$A437` | `ERROR` | `JMP $A437` with X = error number (Y, T); A reaches it only as `ERROR+16` (`$A447`) | L ch5; B p231; used: Y, T, A | #96 | to place |
-| `$A447` | `ERROR+16` (A) | Set `$22`/`$23` to own message (last letter has bit 7 set), then `JMP ERROR+16`; enters inside `ERROR`, nothing else set up | A; used: A; in no map; single source | #96 | to place |
-| `$A462` | print "IN" (Y listing comment) | After own message printed (`JSR $AB1E`, A = low, Y = high), `JMP $A462`; enters mid-routine | in no map; used: Y; single source | #96 | to place |
-| `$A474` | `READY` | `JMP $A474` (W) | L ch5; B p231; used: W | #96 | to place |
-| `$A483` | `IMAIN` default | Target stored in vector `$0302`; A has it as an equate only, W POKEs 131,164 into `$0300`; no JSR or JMP seen | A (+L for the vector defaults); used: A, W | #96 | to place |
-| `$A486` | "EXEC IT" entry (W) | Zero-terminated line at `$0200`, X = `$FF`, Y = `$01`, `JMP $A486`; `$0302` set to own label for the return | in no map; used: W; single source | #96 | to place |
+| `$A437` | `ERROR` | `JMP $A437` with X = error number (Y, T); A reaches it only as `ERROR+16` (`$A447`) | L ch5; B p231; used: Y, T, A | #96 | placed |
+| `$A447` | `ERROR+16` (A) | Set `$22`/`$23` to own message (last letter has bit 7 set), then `JMP ERROR+16`; enters inside `ERROR`, nothing else set up | A; used: A; in no map; single source | #96 | placed |
+| `$A462` | print "IN" (Y listing comment) | After own message printed (`JSR $AB1E`, A = low, Y = high), `JMP $A462`; enters mid-routine | in no map; used: Y; single source | #96 | placed |
+| `$A474` | `READY` | `JMP $A474` (W) | L ch5; B p231; used: W | #96 | placed |
+| `$A483` | `IMAIN` default | Target stored in vector `$0302`; A has it as an equate only, W POKEs 131,164 into `$0300`; no JSR or JMP seen | A (+L for the vector defaults); used: A, W | #96 | placed |
+| `$A486` | "EXEC IT" entry (W) | Zero-terminated line at `$0200`, X = `$FF`, Y = `$01`, `JMP $A486`; `$0302` set to own label for the return | in no map; used: W; single source | #96 | placed |
 | `$A57C` | `ICRNCH` default (`CRNCH` in A) | `JSR` it to tokenise the line at `$0200` (A) | A (+L for the vector defaults); used: A | #96 | to place |
 | `$A659` | routine called before `$A7AE` (W) | Program in memory after LOAD, no registers set: `JSR $A659`, `JMP $A7AE`; enters mid-routine | in no map; used: W; single source | #96 | to place |
 | `$A6EF` | `PRIT4` (A) | `JMP PRIT4` in a `$0306` hook after the last keyword letter: A = letter, `$49` = saved index (inferred) | A; used: A; in no map; single source | #96 | to place |
@@ -186,7 +186,7 @@ addresses with them. The 11 come after #97, and #119 places the other six, whose
 | Address | Name | How a program calls it | Source | Story | State |
 | --- | --- | --- | --- | --- | --- |
 | `$A09E` | `RESLST` | not called: a program builds a pointer to it (64word, L pp. 59-61) | L ch5; B p231; used: L (64word) | holds now | placed |
-| `$A533` | `LINKPRG` | `JSR $A533`, then reads the link pointer in $22/$23 | L ch5; B p231; used: G | #118 | to place |
+| `$A533` | `LINKPRG` | `JSR $A533`, then reads the link pointer in $22/$23 | L ch5; B p231; used: G | #96 | placed |
 | `$A579` | `CRUNCH` | `JSR $A579` ("crunch line") | L ch5; B p231; used: W | #118 | to place |
 | `$A65E` | `CLEAR` | `JMP $A65E` | L ch5; B p231; used: G | #118 | to place |
 | `$A7E7` | `GONE`+3 (A) | `JMP GONE+3`: the old dispatcher after `CHRGOT` | A; used: A; in no map; single source; A uses $A7E7, not $A7E4 (L, `IGONE` default) | #118 | to place |
@@ -245,7 +245,7 @@ vectors at `$FFFA` are in [Held by kernal.md](#held-by-kernalmd).
 | `$0005` | `ADRAY2` | `$B391` (`GIVAYF`) | L p8 | #97 | to place |
 | `$028F` | `KEYLOG` | `$EB48`; #93 writes the vector and #119 places the routine | L pp59 and 220 | #93 | placed |
 | `$0300` | `IERROR` | `$E38B`, a stub that leads to `IERROR` | L p69 | #96 | placed |
-| `$0302` | `IMAIN` | `$A483` | L pp68 to 70 | #96 | to place |
+| `$0302` | `IMAIN` | `$A483` | L pp68 to 70 | #96 | placed |
 | `$0304` | `ICRNCH` | `$A57C` | L pp68 to 70 | #96 | to place |
 | `$0306` | `IQPLOP` | `$A71A` | L pp68 to 70 | #96 | to place |
 | `$0308` | `IGONE` | `$A7E4` | L pp68 to 70 | #96 | to place |
