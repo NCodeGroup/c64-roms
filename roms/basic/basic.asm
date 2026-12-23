@@ -2364,6 +2364,9 @@ SAVEIT  php
         stx CHANNL ;CHANNL TO OUTPUT ON.
         plp ;GET STATUS BACK.
         jmp PRINT
+; C64: PRINT stands at its published address, $AAA0 (docs/designs/own-roms/addresses.md). No code runs into the gap
+; before STRDON.
+        #anchor $aa9a, $aa
 STRDON  jsr STRPRT
 NEWCHR  jsr CHRGOT ;REGET LAST CHARACTER.
 PRINT   beq CRDO ;TERMINATOR SO TYPE CRLF.
@@ -2448,6 +2451,9 @@ XSPAC1  jsr OUTSPC
 ; PRINT THE STRING POINTED TO BY [Y,A] WHICH ENDS WITH A ZERO.
 ; IF THE STRING IS BELOW DSCTMP IT WILL BE COPIED INTO STRING SPACE.
 ;
+; C64: STROUT stands at its published address, and with it OUTDO, at $AB47, and GETSTA, at $AB7E. No code runs into the
+; gap.
+        #anchor $ab1e, $aa
 STROUT  jsr STRLIT ;GET A STRING LITERAL.
 ;
 ; PRINT THE STRING WHOSE DESCRIPTOR IS POINTED TO BY FACMO.
@@ -2527,7 +2533,8 @@ DOAGIN  #LDWDI TRYAGN
 
 GET     jsr ERRDIR ;DIRECT IS NOT OK.
 
-        #CMPI 35 ;SEE IF "GET#".
+; C64: GETSTA names $AB7E, where a program enters GET with the character behind the word in A.
+GETSTA  #CMPI 35 ;SEE IF "GET#".
         bne GETTTY ;NO, JUST GET TTY INPUT.
         jsr CHRGET ;MOVE UP TO NEXT BYTE.
         jsr GETBYT ;GET CHANNEL INTO X
@@ -2750,6 +2757,9 @@ TRYAGN  #DT "?REDO FROM START"
 ;
 ; TOTAL 16+2*ADDPRC BYTES.
 ;
+; C64: this gap puts FRMNUM, CHKNUM, FRMEVL and IEVAL at their published addresses, $AD8A, $AD8D, $AD9E and $AE86. It
+; is between the text at TRYAGN and NEXT, so no code runs into it.
+        #anchor $ad1e, $aa
 NEXT    bne GETFOR
         #LDYI 0 ;WITHOUT ARG CALL "FNDFOR" WITH
         #BEQA STXFOR ;[FORPNT]=0.
@@ -2968,7 +2978,8 @@ UNPRTS  rts ;RETURN.
 EVAL    jmp ($030A)
 IEVAL   #CLR VALTYP ;ASSUME VALUE WILL BE NUMERIC.
 EVAL0   jsr CHRGET ;GET A CHARACTER.
-        bcs EVAL2
+; C64: EVALCH names $AE8D, where a program enters with the character in A and CHRGET's flags.
+EVALCH  bcs EVAL2
 EVAL1   jmp FIN ;IT IS A NUMBER.
 EVAL2   jsr ISLETC ;VARIABLE NAME?
         bcs ISVAR ;YES.
@@ -2978,6 +2989,9 @@ EVAL2   jsr ISLETC ;VARIABLE NAME?
         #LDWDI PIVAL
         jsr MOVFM ;PUT VALUE IN FOR PI.
         jmp CHRGET
+; C64: PIVAL stands at its published address, and with it PARCHK, CHKCLS, CHKOPN, CHKCOM and SNERR, at $AEF1, $AEF7,
+; $AEFA, $AEFD and $AF08. No code runs into the gap.
+        #anchor $aea8, $aa
 PIVAL   .byte 130
         .byte 73
         .byte 15

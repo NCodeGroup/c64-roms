@@ -109,17 +109,17 @@ The row of `$BC44` says where the integer is. `FLOATS`, Microsoft's routine at t
 | `$A71A` | `IQPLOP` default | `JMP` to it from a `$0306` hook to use the old detokeniser (A calls it `QPLOP`) | A (+L for the vector defaults); used: A | #96 | placed |
 | `$A7AE` | `NEWSTT` | `JMP $A7AE` after a statement (A, W); W prose misprints decimal 42946 | L ch5; used: W, A | #96 | placed |
 | `$A7E4` | `GONE` | Not said by the sources (`$0308` default); A ends its hook with `JMP GONE+3` (`$A7E7`) instead | L ch5; used: A; B has execute-statement at `$A7ED` | #96 | placed |
-| `$AAA0` | `PRINT` | `JSR` CHRGET (`$0073`) first, then `JMP $AAA0` (T) | L ch5; B p232; used: T | #97 | to place |
-| `$AB1E` | `STROUT` | `JSR $AB1E`, A = low, Y = high of the zero-terminated string | L ch5; B p232; used: Y, W, S | #97 | to place |
-| `$AB47` | `OUTDO` (A) | `JSR OUTDO`, character in A; Y kept; A's loop relies on Z clear on return | A; used: A; in no map; single source | #97 | to place |
-| `$AD8A` | `FRMNUM` | `JSR $AD8A` evaluates a numeric expression, result in FAC1; B prints `$AD78` for the type check | L ch5; used: A, G, W | #97 | to place |
-| `$AD8D` | `CHKNUM` (A) | `JMP CHKNUM` ending a function hook, with `$0D` = 0 set earlier; B prints `$AD78` | A; used: A; in no map; single source | #97 | to place |
-| `$AE86` | `IEVAL` default | Target stored in vector `$030A`; A does not jump to it and jumps to `$AE8D` (`EVAL+7`) instead | A (+L for the vector defaults); used: A | #97 | to place |
-| `$AEA8` | `PIVAL` | Data: pi constant, read by a program; N lists `$AEA8: PI` | L ch5; B p232; used: N | #97 | to place |
-| `$AEF1` | `PARCHK` | `JSR $AEF1` evaluates an expression in parentheses | L ch5; B p232; used: Y, A | #97 | to place |
-| `$AEF7` | `CHKCLS` | `JSR $AEF7` requires ")" | L ch5; B p232; used: Y | #97 | to place |
-| `$AEFD` | check and skip comma | `JSR $AEFD`; SYNTAX ERROR if no comma; L and B have `$AEFF` instead | G p.25-26; T p.63-65; used: G, T; in no map | #97 | to place |
-| `$AF08` | `SNERR` | `JMP $AF08` raises SYNTAX ERROR (Y, W) | L ch5; B p232; used: Y, W | #97 | to place |
+| `$AAA0` | `PRINT` | `JSR` CHRGET (`$0073`) first, then `JMP $AAA0` (T) | L ch5; B p232; used: T | #97 | placed |
+| `$AB1E` | `STROUT` | `JSR $AB1E`, A = low, Y = high of the zero-terminated string | L ch5; B p232; used: Y, W, S | #97 | placed |
+| `$AB47` | `OUTDO` (A) | `JSR OUTDO`, character in A; Y kept; A's loop relies on Z clear on return | A; used: A; in no map; single source | #97 | placed |
+| `$AD8A` | `FRMNUM` | `JSR $AD8A` evaluates a numeric expression, result in FAC1; B prints `$AD78` for the type check | L ch5; used: A, G, W | #97 | placed |
+| `$AD8D` | `CHKNUM` (A) | `JMP CHKNUM` ending a function hook, with `$0D` = 0 set earlier; B prints `$AD78` | A; used: A; in no map; single source | #97 | placed |
+| `$AE86` | `IEVAL` default | Target stored in vector `$030A`; A does not jump to it and jumps to `$AE8D` (`EVAL+7`) instead | A (+L for the vector defaults); used: A | #97 | placed |
+| `$AEA8` | `PIVAL` | Data: pi constant, read by a program; N lists `$AEA8: PI` | L ch5; B p232; used: N | #97 | placed |
+| `$AEF1` | `PARCHK` | `JSR $AEF1` evaluates an expression in parentheses | L ch5; B p232; used: Y, A | #97 | placed |
+| `$AEF7` | `CHKCLS` | `JSR $AEF7` requires ")" | L ch5; B p232; used: Y | #97 | placed |
+| `$AEFD` | check and skip comma | `JSR $AEFD`; SYNTAX ERROR if no comma; L and B have `$AEFF` instead | G p.25-26; T p.63-65; used: G, T; in no map | #97 | placed |
+| `$AF08` | `SNERR` | `JMP $AF08` raises SYNTAX ERROR (Y, W) | L ch5; B p232; used: Y, W | #97 | placed |
 | `$B08B` | `PTRGET` | `JSR $B08B` finds or creates a variable (Y) | L ch5; B p233; used: Y | #97 | to place |
 | `$B1A5` | `N32768` | Data: constant -32768 (B: value 32768), read by a program; N lists `$B1A5: 32768` | L ch5; B p233; used: N | #97 | to place |
 | `$B1AA` | FAC1 to signed 16-bit (`ADRAY1` target) | `JSR $B1AA`: out A = high, Y = low, also `$64`/`$65` | L ch5; T p.64; used: N, T, L says programs may use it | #97 | to place |
@@ -198,10 +198,10 @@ place it, `$BC44` and `$BC9B` lie among the routines of #94, `$E2EA` among the c
 | `$A579` | `CRUNCH` | `JSR $A579` ("crunch line") | L ch5; B p231; used: W | #96 | placed |
 | `$A65E` | `CLEAR` | `JMP $A65E` | L ch5; B p231; used: G | #96 | placed |
 | `$A7E7` | `GONE`+3 (A) | `JMP GONE+3`: the old dispatcher after `CHRGOT` | A; used: A; in no map; single source; A uses $A7E7, not $A7E4 (L, `IGONE` default) | #96 | placed |
-| `$AB7E` | `GET` entry (W) | `JMP $AB7E` ("perform BASIC GET") | not in either map ($AB7B is `GET`); used: W; single source | #118 | to place |
-| `$AD9E` | `FRMEVL` | `JSR $AD9E` ("get text in quotes"); T says to use it; any expression, type in $0D | L ch5; B p232; used: W, T | #118 | to place |
-| `$AE8D` | `EVAL`+7 (A) | `JMP EVAL+7`: the old evaluator | A; used: A; in no map; single source; A uses $AE8D, not $AE86 (L, `IEVAL` default) | #118 | to place |
-| `$AEFA` | `CHKOPN` | `JSR $AEFA` ("scan '('") | L ch5; used: Y; G and T use $AEFD (comma), a different address | #118 | to place |
+| `$AB7E` | `GET` entry (W) | `JSR $0079`, then `JMP $AB7E` ("perform BASIC GET"), in a running program | not in either map ($AB7B is `GET`); used: W; single source | #97 | placed |
+| `$AD9E` | `FRMEVL` | `JSR $AD9E` ("get text in quotes"); T says to use it; any expression, type in $0D | L ch5; B p232; used: W, T | #97 | placed |
+| `$AE8D` | `EVAL`+7 (A) | `JMP EVAL+7`: the old evaluator | A; used: A; in no map; single source; A uses $AE8D, not $AE86 (L, `IEVAL` default) | #97 | placed |
+| `$AEFA` | `CHKOPN` | `JSR $AEFA` ("scan '('") | L ch5; used: Y; G and T use $AEFD (comma), a different address | #97 | placed |
 | `$B3A2` | unsigned byte in Y to FAC1 | T lists it as a routine to use; Y holds the byte | T p.64; used: T; in no map; single source (T's prose list) | #118 | to place |
 | `$B6A3` | `FRESTR` | `JSR $B6A3`; registers not said by the sources | L ch5; B p233; used: W | #118 | to place |
 | `$B7A1` | FAC1 to byte in X | T lists it as a routine to use; byte (0 to 255) comes back in X | T p.64; used: T; in no map; single source | #118 | to place |
@@ -257,7 +257,7 @@ vectors at `$FFFA` are in [Held by kernal.md](#held-by-kernalmd).
 | `$0304` | `ICRNCH` | `$A57C` | L pp68 to 70 | #96 | placed |
 | `$0306` | `IQPLOP` | `$A71A` | L pp68 to 70 | #96 | placed |
 | `$0308` | `IGONE` | `$A7E4` | L pp68 to 70 | #96 | placed |
-| `$030A` | `IEVAL` | `$AE86` | L p70 | #97 | to place |
+| `$030A` | `IEVAL` | `$AE86` | L p70 | #97 | placed |
 | `$0310` | `USR` jump, `$0310` to `$0312` | `$B248` (`FCERR`) in `$0311` and `$0312`, after the `$4C` at `$0310` | B p196 | #97 | to place |
 | `$0314` | `CINV` (IRQ) | `$EA31` | L pp73 to 76; B p196 | #93 | placed |
 | `$0316` | `CBINV` (BRK) | `$FE66` | L pp73 to 76; B p196 | #93 | placed |
