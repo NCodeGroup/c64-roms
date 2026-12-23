@@ -7,6 +7,7 @@
 
 import assert from 'node:assert/strict';
 import { booted, direct, label, program } from './c64sim/rig.mjs';
+import { sampleDisk } from './c64sim/sample-disk.mjs';
 import { romTest as test } from './test-needs.mjs';
 
 const CODE = 0xc000;
@@ -64,11 +65,14 @@ for (const ntsc of [false, true]) {
   }
 
   test(`${name}: $A447 prints on the screen when the output goes to a file`, () => {
-    const m = withCode(lda(low(TEXT)), sta(0x22), lda(high(TEXT)), sta(0x23), jmp(0xa447));
+    const m = booted({ ntsc, drive: true, disk: sampleDisk() });
+    const code = [lda(low(TEXT)), sta(0x22), lda(high(TEXT)), sta(0x23), jmp(0xa447)];
+    m.c64.ram.set(code.flat(), CODE);
     m.c64.ram.set(message('NOT A VALID COLOR'), TEXT);
-    // Device 3 is the screen: CMD makes file 1 BASIC's channel, $13, and the error sets it back to 0.
-    assert.deepEqual(direct(m, 'OPEN 1,3:CMD 1:SYS 49152'), ['?NOT A VALID COLOR  ERROR']);
+    // CMD makes the file on the disk BASIC's channel, $13, and the output device, $9A: the error sets both back.
+    assert.deepEqual(direct(m, 'OPEN 1,8,2,"OUT,S,W":CMD 1:SYS 49152'), ['?NOT A VALID COLOR  ERROR']);
     assert.equal(m.c64.ram[0x13], 0);
+    assert.equal(m.c64.ram[0x9a], 3);
   });
 
   test(`${name}: $A462 ends a message the program has printed with ERROR and the line`, () => {
