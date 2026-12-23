@@ -1,0 +1,444 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: MIT
+
+// Runs the built ROMs on VICE's x64sc, an emulator, for a check the test machine can't answer (ADR-1026), and prints
+// what the machine shows. docs/designs/own-roms/emulator.md says how. No test and no CI job runs x64sc, and the C64
+// and the drive it starts run no ROM but this repository's own.
+//
+// Usage:
+//   node tools/vice.mjs                              prints where x64sc is, or the command that installs it
+//   node tools/vice.mjs [options] <step> [<step>...] starts the C64, waits for READY. and takes the steps in order
+//
+// Options:
+//   --ntsc           an NTSC machine; PAL without it
+//   --tape <file>    a TAP image in the deck, made when the file is missing, and what it holds is printed at the end
+//   --disk <file>    a D64 image, read-only, in a 1541 with this repository's ROM; without it there is no drive
+//   --roms <folder>  the four ROMs; artifacts/roms without it
+//
+// Steps, each one argument:
+//   type <line>      types the line and RETURN
+//   wait <text>      runs until a row of the screen holds the text
+//   ready            runs until BASIC waits for a key
+//   deck <key>       play, record, rewind, forward or stop, a key of the tape deck
+//   run <ms>         runs for that many milliseconds of this computer's time
+//   warp <on|off>    as fast as it goes, as it starts, or at the C64's own speed
+//   screen           prints the screen's rows that aren't blank
+//   monitor <line>   prints what VICE's monitor answers
+
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { connect, createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { decodePrograms, decodeTape, pulseType } from './c64sim/tape-format.mjs';
+import { findOnPath } from './roms-build.mjs';
+
+/** What installs x64sc and the display it draws on where no screen is, on Ubuntu, from its multiverse component. */
+export const INSTALL = 'sudo apt-get update && sudo apt-get install -y --no-install-recommends vice xvfb xauth';
+
+const DECK_KEYS = { stop: 0, play: 1, forward: 2, rewind: 3, record: 4 };
+const STEPS = { type: true, wait: true, ready: false, deck: true, run: true, warp: true, screen: false, monitor: true };
+const TAP_HEADER = 20;
+
+// x64sc attaches no TAP image without data, so a new one begins with short pulses, which belong to its first leader.
+const FILLER = 64;
+const FILLER_BYTE = 360 / 8;
+
+// The screen after a reset, and what BASIC shows that it waits with: $C6 counts the keys that wait, and the cursor
+// blinks while $CC is 0 (docs/designs/own-roms/kernal.md).
+const SCREEN = 0x0400;
+const COLUMNS = 40;
+const ROWS = 25;
+const KEYS_WAITING = 0xc6;
+const CURSOR_OFF = 0xcc;
+
+// The most bytes that one m command of the monitor is asked for.
+const MONITOR_BYTES = 200;
+
+const START_MS = 30_000;
+const WAIT_MS = 120_000;
+const TYPE_MS = 400;
+const POLL_MS = 150;
+
+/** The programs of `names` that aren't on PATH. */
+export function missingPrograms(env = process.env, names = ['x64sc', 'xvfb-run']) {
+  return names.filter((name) => findOnPath([name], env) === null);
+}
+
+/** The options and steps of a command line, or an error that names the first argument that is neither. */
+export function parseArguments(argv) {
+  const options = { ntsc: false, roms: join(import.meta.dirname, '..', 'artifacts', 'roms'), steps: [] };
+  for (let at = 0; at < argv.length; at += 1) {
+    const argument = argv[at];
+    if (argument === '--ntsc') {
+      options.ntsc = true;
+    } else if (['--tape', '--disk', '--roms'].includes(argument)) {
+      at += 1;
+      if (argv[at] === undefined) throw new Error(`${argument} needs a path.`);
+      options[argument.slice(2)] = resolve(argv[at]);
+    } else {
+      options.steps.push(parseStep(argument));
+    }
+  }
+  return options;
+}
+
+function parseStep(text) {
+  const [, name, value] = /^(\S*) ?(.*)$/s.exec(text);
+  const valid = Object.hasOwn(STEPS, name) && STEPS[name] === (value !== '')
+    && (name !== 'deck' || Object.hasOwn(DECK_KEYS, value))
+    && (name !== 'run' || /^\d+$/.test(value))
+    && (name !== 'warp' || ['on', 'off'].includes(value));
+  if (!valid) throw new Error(`"${text}" is no option and no step: tools/vice.mjs lists them at its top.`);
+  // Called for its error alone, so a line that can't be typed is refused before x64sc starts.
+  if (name === 'type') keyboardLine(value);
+  return { name, value };
+}
+
+/** A line and RETURN as the monitor's keybuf command takes them: all but letters, digits and spaces by code. */
+export function keyboardLine(text) {
+  if (!/^[ -Z\[\]a-z]*$/.test(text)) throw new Error(`"${text}" holds a character that this tool can't type.`);
+  const codes = text.toLowerCase().replace(/[^a-z0-9 ]/g, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}`);
+  return `${codes}\\x0d`;
+}
+
+/** A version 1 TAP image that holds only a few short pulses, for a tape to record on. */
+export function newTape(ntsc) {
+  const bytes = Buffer.alloc(TAP_HEADER + FILLER, FILLER_BYTE);
+  bytes.fill(0, 0, TAP_HEADER);
+  bytes.write('C64-TAPE-RAW', 0, 'latin1');
+  bytes[12] = 1;
+  bytes[14] = ntsc ? 1 : 0;
+  bytes.writeUInt32LE(FILLER, 16);
+  return bytes;
+}
+
+/** Makes a new tape at `file`, and leaves a file that is there as it is. */
+export function makeTape(file, ntsc) {
+  try {
+    writeFileSync(file, newTape(ntsc), { flag: 'wx' });
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+  }
+}
+
+/** A version 1 TAP image's pulses in cycles: a byte of 8 cycles each, or a 0 and the cycles in three bytes. */
+export function tapePulses(bytes) {
+  if (bytes.toString('latin1', 0, 12) !== 'C64-TAPE-RAW' || bytes[12] !== 1) {
+    throw new Error('The tape is no TAP image of version 1.');
+  }
+  const pulses = [];
+  for (let at = TAP_HEADER; at < bytes.length; at += 1) {
+    if (bytes[at] !== 0) {
+      pulses.push(bytes[at] * 8);
+    } else if (at + 3 < bytes.length) {
+      pulses.push(bytes.readUIntLE(at + 1, 3));
+      at += 3;
+    } else {
+      break;
+    }
+  }
+  return pulses;
+}
+
+/** What a tape holds, as lines: its pulses' lengths by kind, each copy of a block, and each program. */
+export function tapeReport(pulses) {
+  const lengths = { S: new Map(), M: new Map(), L: new Map() };
+  for (const pulse of pulses) {
+    const kind = lengths[pulseType(pulse)];
+    kind.set(pulse, (kind.get(pulse) ?? 0) + 1);
+  }
+  const lines = [`${pulses.length} pulses`];
+  for (const [kind, counts] of Object.entries(lengths)) {
+    const text = [...counts].sort(([a], [b]) => a - b).map(([cycles, count]) => `${cycles} x${count}`).join(', ');
+    lines.push(`  ${kind}: ${text || 'none'}`);
+  }
+  for (const { leader, second, payload, checksum, parity, ended } of decodeTape(pulses)) {
+    lines.push(`copy ${second ? 2 : 1}: leader ${leader}, ${payload.length} bytes, `
+      + `checksum ${checksum ? 'right' : 'wrong'}, ${parity} parity errors, end marker ${ended ? 'there' : 'missing'}`);
+  }
+  return lines;
+}
+
+/** The bytes in the monitor's answer to an m command, whose rows end with the same bytes as text, three spaces on. */
+export function memoryBytes(answer) {
+  const rows = [...answer.matchAll(/^>C:[0-9a-f]{4} +((?:[0-9a-f]{2} {1,2})*[0-9a-f]{2})(?= |$)/gim)];
+  return rows.flatMap((row) => row[1].split(/\s+/)).map((hex) => Number.parseInt(hex, 16));
+}
+
+/** A screen's codes as its rows: letters, digits and signs, and "." for every other character. */
+export function screenRows(codes) {
+  const rows = [];
+  for (let at = 0; at < ROWS * COLUMNS; at += COLUMNS) {
+    const row = codes.slice(at, at + COLUMNS).map((code) => {
+      const c = code & 0x7f;
+      if (c === 0) return '@';
+      if (c <= 26) return String.fromCharCode(64 + c);
+      return c >= 32 && c < 64 ? String.fromCharCode(c) : '.';
+    });
+    rows.push(row.join('').trimEnd());
+  }
+  return rows;
+}
+
+/** Whether a row of the screen holds the text. The screen's letters are capitals, so the text's case doesn't count. */
+export function screenHolds(rows, text) {
+  return rows.some((row) => row.includes(text.toUpperCase()));
+}
+
+/** Throws when the disk image or a ROM is missing: x64sc starts without a disk image it can't find. */
+export function checkFiles({ roms, disk }) {
+  if (disk && !existsSync(disk)) throw new Error(`There is no disk image at ${disk}.`);
+  for (const name of ['kernal', 'basic', 'chargen', 'dos1541']) {
+    if (!existsSync(join(roms, `${name}.rom`))) {
+      throw new Error(`${roms} holds no ${name}.rom: run ./build/build.ps1 first.`);
+    }
+  }
+}
+
+/**
+ * x64sc's arguments: no settings of the user's, no sound, and no ROM but those of `roms`. There is no -logfile among
+ * them: with it, x64sc 3.9 often aborts as it starts.
+ */
+export function viceArguments({ ntsc, roms, tape, disk }, port) {
+  const rom = (name) => join(roms, `${name}.rom`);
+  return ['-default', ntsc ? '-ntsc' : '-pal', '-kernal', rom('kernal'), '-basic', rom('basic'),
+    '-chargen', rom('chargen'), '-dos1541', rom('dos1541'),
+    ...(disk ? ['-drive8type', '1541', '-drive8truedrive', '+virtualdev8', '-attach8ro', '-8', disk]
+      : ['-drive8type', '0']),
+    ...(tape ? ['-tapeport1device', '1', '-dstapewobbleamp', '0', '-dstapeerror', '0', '-1', tape] : []),
+    '+saveres', '+confirmonexit', '+sound', '-warp',
+    '-remotemonitor', '-remotemonitoraddress', `ip4://127.0.0.1:${port}`];
+}
+
+/** Ends the process group `pid` leads. One that has ended already is no error. */
+export function endGroup(pid) {
+  try {
+    process.kill(-pid);
+  } catch (error) {
+    if (error.code !== 'ESRCH') throw error;
+  }
+}
+
+const sleep = (ms) => new Promise((done) => { setTimeout(done, ms); });
+
+function freePort() {
+  return new Promise((done, fail) => {
+    const server = createServer().on('error', fail);
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address();
+      server.close(() => done(port));
+    });
+  });
+}
+
+// An x64sc of this process's own, and the connection to its monitor. A command stops the C64, and go() lets it run.
+class Vice {
+  static async start(options, folder) {
+    const vice = new Vice();
+    try {
+      await vice.#open(options, folder);
+      return vice;
+    } catch (error) {
+      await vice.stop();
+      throw error;
+    }
+  }
+
+  async #open(options, folder) {
+    const port = await freePort();
+    this.exited = false;
+    this.text = '';
+    // A process group of its own, so stop() ends the display with x64sc and nothing else.
+    this.child = spawn('xvfb-run', ['-a', 'x64sc', ...viceArguments(options, port)], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      detached: true,
+      // Its window opens on xvfb-run's display. What it writes at home, and xvfb-run's own files, go with the folder.
+      env: {
+        ...process.env,
+        GDK_BACKEND: 'x11',
+        HOME: folder,
+        TMPDIR: folder,
+        XDG_CACHE_HOME: folder,
+        XDG_CONFIG_HOME: folder,
+        XDG_STATE_HOME: folder,
+      },
+    });
+    // x64sc logs to standard output: the end of both streams is kept for the error on an x64sc that ends.
+    let log = '';
+    for (const stream of [this.child.stdout, this.child.stderr]) {
+      stream.on('data', (data) => { log = `${log}${data}`.slice(-1000); });
+    }
+    this.child.on('exit', () => { this.exited = true; });
+    this.child.on('error', () => { this.exited = true; });
+    for (const signal of ['SIGHUP', 'SIGINT', 'SIGTERM']) {
+      process.once(signal, () => {
+        this.kill();
+        rmSync(folder, { recursive: true, force: true });
+        process.exit(1);
+      });
+    }
+    const end = Date.now() + START_MS;
+    while (!this.socket) {
+      if (this.exited) throw new Error(`x64sc ended as it started.\n${log}`);
+      if (Date.now() > end) throw new Error(`x64sc's monitor didn't answer within ${START_MS / 1000} seconds.`);
+      await sleep(250);
+      this.socket = await new Promise((done) => {
+        const socket = connect(port, '127.0.0.1', () => done(socket));
+        socket.on('error', () => done(null));
+      });
+    }
+    this.socket.on('data', (data) => { this.text += data.toString('latin1'); });
+    await this.until(async () => (await this.screen()).includes('READY.'), START_MS, 'READY.');
+  }
+
+  // An answer ends with a prompt that nothing follows for a while: stopping the C64 prints a prompt of its own first.
+  async command(line) {
+    this.text = '';
+    this.socket.write(`${line}\n`);
+    let length = 0;
+    let quiet = 0;
+    for (const end = Date.now() + 10_000; Date.now() < end && !this.exited;) {
+      await sleep(5);
+      quiet = this.text.length === length ? quiet + 1 : 0;
+      length = this.text.length;
+      if (quiet >= 8 && /\(C:\$[0-9a-f]{4}\) $/i.test(this.text)) {
+        return this.text.replace(/\(C:\$[0-9a-f]{4}\) /gi, '').trim();
+      }
+    }
+    throw new Error(`VICE's monitor didn't answer "${line}".`);
+  }
+
+  async go(ms) {
+    this.socket.write('x\n');
+    await sleep(ms);
+    if (this.exited) throw new Error('x64sc ended during a step.');
+  }
+
+  async memory(from, count) {
+    const bytes = [];
+    while (bytes.length < count) {
+      const at = from + bytes.length;
+      const size = Math.min(MONITOR_BYTES, count - bytes.length);
+      const read = memoryBytes(await this.command(`m ${at.toString(16)} ${(at + size - 1).toString(16)}`));
+      if (read.length < size) throw new Error(`VICE's monitor gave no memory at $${at.toString(16)}.`);
+      bytes.push(...read.slice(0, size));
+    }
+    return bytes;
+  }
+
+  async screen() {
+    return screenRows(await this.memory(SCREEN, ROWS * COLUMNS));
+  }
+
+  async until(test, ms, what) {
+    for (const end = Date.now() + ms; Date.now() < end;) {
+      if (await test()) return;
+      await this.go(POLL_MS);
+    }
+    const rows = (await this.screen()).filter((row) => row !== '');
+    throw new Error(`No ${what} within ${ms / 1000} seconds. The screen:\n${rows.join('\n')}`);
+  }
+
+  // What a step prints, or nothing.
+  async take({ name, value }) {
+    switch (name) {
+      case 'type':
+        await this.command(`keybuf ${keyboardLine(value)}`);
+        return this.go(TYPE_MS);
+      case 'wait':
+        return this.until(async () => screenHolds(await this.screen(), value), WAIT_MS, `"${value}"`);
+      case 'ready':
+        return this.until(async () => {
+          const bytes = await this.memory(KEYS_WAITING, CURSOR_OFF - KEYS_WAITING + 1);
+          return bytes[0] === 0 && bytes[CURSOR_OFF - KEYS_WAITING] === 0;
+        }, WAIT_MS, 'cursor');
+      case 'deck':
+        await this.command(`tapectrl ${DECK_KEYS[value]}`);
+        return this.go(POLL_MS);
+      case 'run':
+        return this.go(Number(value));
+      case 'warp':
+        await this.command(`warp ${value}`);
+        return undefined;
+      case 'screen':
+        return (await this.screen()).filter((row) => row !== '').join('\n');
+      default:
+        return this.command(value);
+    }
+  }
+
+  // Prints what goes wrong and throws nothing, so the error that led here is the one the caller reports.
+  async stop() {
+    try {
+      if (!this.exited) this.socket?.write('quit\n');
+      for (let i = 0; i < 20 && !this.exited; i += 1) await sleep(100);
+      this.socket?.destroy();
+      this.kill();
+    } catch (error) {
+      console.error(`x64sc may still run: ${error.message}`);
+    }
+  }
+
+  kill() {
+    if (!this.exited && this.child?.pid) endGroup(this.child.pid);
+  }
+}
+
+async function check(options) {
+  checkFiles(options);
+  if (options.tape) makeTape(options.tape, options.ntsc);
+  const folder = mkdtempSync(join(tmpdir(), 'vice-'));
+  let vice;
+  try {
+    vice = await Vice.start(options, folder);
+    for (const step of options.steps) {
+      console.log(`> ${step.name} ${step.value}`.trimEnd());
+      const output = await vice.take(step);
+      if (output) console.log(output);
+    }
+    if (options.tape) {
+      // Taking the image out of the deck writes it to its file.
+      await vice.command('detach 1');
+      await vice.go(POLL_MS);
+      const pulses = tapePulses(readFileSync(options.tape));
+      console.log(['> the tape', ...tapeReport(pulses)].join('\n'));
+      for (const { type, name, start, end, bytes } of decodePrograms(pulses)) {
+        const memory = await vice.memory(start, end - start);
+        const same = bytes !== null && bytes.length === memory.length && memory.every((byte, at) => byte === bytes[at]);
+        console.log(`program "${name}": type ${type}, $${start.toString(16)} to $${end.toString(16)}, `
+          + `${bytes === null ? 'no sound copy' : `${bytes.length} bytes`}, ${same ? 'the same as' : 'not'} in memory`);
+      }
+    }
+  } finally {
+    try {
+      await vice?.stop();
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  }
+}
+
+async function main(argv) {
+  const options = parseArguments(argv);
+  const missing = missingPrograms();
+  if (missing.length > 0) {
+    throw new Error(`${missing.join(' and ')} not found on PATH. On Ubuntu: ${INSTALL}`);
+  }
+  if (options.steps.length === 0) {
+    const version = execFileSync('x64sc', ['-version'], { encoding: 'utf8' }).trim();
+    console.log(`${findOnPath(['x64sc'])}: ${version}`);
+    return;
+  }
+  await check(options);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    await main(process.argv.slice(2));
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
+}

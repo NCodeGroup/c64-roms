@@ -1,0 +1,126 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: MIT
+
+// Tests the parts of tools/vice.mjs that need no x64sc: its arguments, the TAP images it writes and reads, and how it
+// reads the monitor's answers.
+
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { test } from 'node:test';
+import { encodeProgram } from './c64sim/tape-format.mjs';
+import {
+  checkFiles, endGroup, keyboardLine, makeTape, memoryBytes, missingPrograms, newTape, parseArguments, screenHolds,
+  screenRows, tapePulses, tapeReport, viceArguments,
+} from './vice.mjs';
+
+test('the options and the steps are read in order', () => {
+  const options = parseArguments(['--ntsc', '--tape', 'a.tap', 'type RUN', 'ready', 'deck play', 'run 50', 'warp off']);
+  assert.equal(options.ntsc, true);
+  assert.equal(options.tape, resolve('a.tap'));
+  assert.equal(options.disk, undefined);
+  assert.deepEqual(options.steps.map(({ name, value }) => [name, value]),
+    [['type', 'RUN'], ['ready', ''], ['deck', 'play'], ['run', '50'], ['warp', 'off']]);
+});
+
+test('an argument that is no option and no step is refused, and so is a step with a wrong value', () => {
+  for (const text of ['--pal', 'press A', 'type', 'ready now', 'deck eject', 'run fast', 'warp', 'toString', '']) {
+    assert.throws(() => parseArguments([text]), /is no option and no step/, text);
+  }
+  assert.throws(() => parseArguments(['--tape']), /--tape needs a path/);
+  assert.throws(() => parseArguments(['type é']), /can't type/);
+});
+
+test('a typed line ends with RETURN and gives its signs by code', () => {
+  assert.equal(keyboardLine('SAVE"A B",1'), 'save\\x22a b\\x22\\x2c1\\x0d');
+});
+
+test('VICE gets the ROMs of one folder for the C64 and its drive, and a drive only with a disk', () => {
+  const options = { ntsc: false, roms: 'roms' };
+  const alone = viceArguments(options, 6510);
+  for (const [name, file] of [['-kernal', 'kernal'], ['-basic', 'basic'], ['-chargen', 'chargen'],
+    ['-dos1541', 'dos1541']]) {
+    assert.match(alone[alone.indexOf(name) + 1], new RegExp(`^roms[\\\\/]${file}\\.rom$`));
+  }
+  assert.equal(alone[alone.indexOf('-drive8type') + 1], '0');
+  assert.ok(alone.includes('-pal') && alone.includes('ip4://127.0.0.1:6510') && !alone.includes('-1'));
+  const both = viceArguments({ ...options, ntsc: true, tape: 'a.tap', disk: 'b.d64' }, 6510);
+  assert.equal(both[both.indexOf('-drive8type') + 1], '1541');
+  assert.equal(both[both.indexOf('-8') + 1], 'b.d64');
+  assert.equal(both[both.indexOf('-1') + 1], 'a.tap');
+  assert.ok(both.includes('-ntsc') && both.includes('-attach8ro'));
+});
+
+test('a new tape is a TAP image of short pulses that says how long it is', () => {
+  for (const ntsc of [false, true]) {
+    const tape = newTape(ntsc);
+    assert.equal(tape.readUInt32LE(16), tape.length - 20);
+    assert.equal(tape[14], ntsc ? 1 : 0);
+    assert.deepEqual([...new Set(tapePulses(tape))], [360]);
+  }
+});
+
+test('a tape is made where no file is, and a file that is there stays as it is', (t) => {
+  const folder = mkdtempSync(join(tmpdir(), 'vice-test-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  makeTape(join(folder, 'new.tap'), true);
+  assert.deepEqual(readFileSync(join(folder, 'new.tap')), newTape(true));
+  writeFileSync(join(folder, 'old.tap'), 'recorded');
+  makeTape(join(folder, 'old.tap'), true);
+  assert.equal(readFileSync(join(folder, 'old.tap'), 'utf8'), 'recorded');
+  assert.throws(() => makeTape(join(folder, 'none', 'new.tap'), true), { code: 'ENOENT' });
+});
+
+test('a TAP image gives a pulse for each byte and for each 0 with its three bytes', () => {
+  const header = newTape(false).subarray(0, 20);
+  const tape = Buffer.concat([header, Buffer.from([45, 0, 0x34, 0x12, 0x01, 86])]);
+  assert.deepEqual(tapePulses(tape), [360, 0x011234, 688]);
+  assert.deepEqual(tapePulses(Buffer.concat([tape, Buffer.from([0, 1])])), [360, 0x011234, 688]);
+  assert.throws(() => tapePulses(Buffer.alloc(40)), /no TAP image/);
+});
+
+test('the report on a tape counts its pulses and names each copy', () => {
+  const lines = tapeReport(encodeProgram({ name: 'A', start: 0x0801, bytes: [1, 2, 3], leader: 100, blockLeader: 50 }));
+  assert.match(lines[1], /^ {2}S: 360 x\d+$/);
+  assert.equal(lines.filter((line) => line.startsWith('copy ')).length, 4);
+  assert.equal(lines[4], 'copy 1: leader 100, 192 bytes, checksum right, 0 parity errors, end marker there');
+});
+
+test("the monitor's rows give their bytes and not the text beside them", () => {
+  const answer = '>C:0400  41 42 43 44  45 46 47 48  49 4a 4b 4c  4d 4e 4f 50   ab cd efghijklmn\n>C:0410  41 42   ab';
+  assert.deepEqual(memoryBytes(answer), [...Array.from({ length: 16 }, (_, at) => 0x41 + at), 0x41, 0x42]);
+  assert.deepEqual(memoryBytes('>C:00c0  7f'), [0x7f]);
+});
+
+test("a screen's codes give 25 rows without the spaces at their ends", () => {
+  const codes = new Array(1000).fill(0x20);
+  codes.splice(40, 6, 0x12, 0x05, 0x01, 0x04, 0x19, 0x2e);
+  codes.splice(80, 3, 0x80, 0x31, 0x5f);
+  const rows = screenRows(codes);
+  assert.equal(rows.length, 25);
+  assert.deepEqual(rows.slice(0, 4), ['', 'READY.', '@1.', '']);
+});
+
+test('a text is found on the screen whatever its case', () => {
+  assert.equal(screenHolds(['', 'PRESS RECORD & PLAY ON TAPE'], 'press record'), true);
+  assert.equal(screenHolds(['READY.'], 'LOADING'), false);
+});
+
+test('a disk image or a ROM that is missing is named', () => {
+  assert.throws(() => checkFiles({ roms: 'no-such-folder', disk: 'no-such.d64' }), /no disk image at no-such\.d64/);
+  assert.throws(() => checkFiles({ roms: 'no-such-folder' }), /holds no kernal\.rom/);
+});
+
+test('ending a process group that has ended is no error, and any other failure is one', (t) => {
+  let code = 'ESRCH';
+  const kill = t.mock.method(process, 'kill', () => { throw Object.assign(new Error(code), { code }); });
+  endGroup(6510);
+  assert.deepEqual(kill.mock.calls[0].arguments, [-6510]);
+  code = 'EPERM';
+  assert.throws(() => endGroup(6510), { code: 'EPERM' });
+});
+
+test('the programs that are missing are named', () => {
+  assert.deepEqual(missingPrograms({ PATH: '' }), ['x64sc', 'xvfb-run']);
+});

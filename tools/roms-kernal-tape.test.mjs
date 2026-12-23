@@ -73,7 +73,8 @@ function assertLengths(pulses) {
   }
 }
 
-// The transfer is over: the motor is off, the screen on, the 60 hertz interrupt counts the clock and a key arrives.
+// The transfer is over: the motor is off, the screen on, the 60 hertz interrupt counts the clock and a key arrives,
+// and the interrupt leaves the motor off, though a key of the deck may still be down.
 function assertRestored(m, ntsc) {
   const { c64 } = m;
   const { ram } = c64;
@@ -85,6 +86,7 @@ function assertRestored(m, ntsc) {
   ram[0xc6] = 0;
   m.press(10, 40000);
   assert.deepEqual([ram[0xc6], ram[0x0277]], [1, 0x41]);
+  assert.equal(c64.motor, false);
 }
 
 // A secondary address, the name, $9D and the screen's rows 1 and 2 after the SAVE.
@@ -172,6 +174,25 @@ for (const ntsc of [false, true]) {
       assertRestored(m, ntsc);
     });
   }
+
+  test(`${machine}: after SAVE the motor stays off until the deck's key goes up, and the next key runs it`, () => {
+    const m = setup({ ntsc });
+    const { c64 } = m;
+    const { deck, ram } = c64;
+    deck.record();
+    m.call(SAVE, { a: 0xfb, x: END & 0xff, y: END >> 8 }, LIMIT);
+    m.idle(100000);
+    assert.equal(c64.motor, false);
+    assert.notEqual(ram[0xc0], 0);
+    deck.stop();
+    m.idle(40000);
+    assert.deepEqual([c64.motor, ram[0xc0]], [false, 0]);
+    deck.rewind();
+    deck.play();
+    m.idle(40000);
+    assert.equal(c64.motor, true);
+    assert.ok(deck.position > 50, `${deck.position} pulses went by`);
+  });
 
   test(`${machine}: SAVE typed in BASIC saves the program on the tape`, () => {
     const m = booted({ ntsc });

@@ -35,6 +35,7 @@ Each component of the diagram, and the tools and workflow around it, has a role 
 | `tools/tass-install.mjs` | Says whether the 64tass `TASS` pins is there, and with `--install` installs it: Ubuntu's package where `apt-get` offers that version; on Windows, its Windows build, checked by its SHA-256 and extracted with Windows' own `tar` into the user's cache folder; elsewhere its source release, checked by its SHA-256 and built into the user's cache folder |
 | `tools/roms-release.mjs` | Copies the four ROMs, `roms/NOTICE.md` and `LICENSE.txt` into `artifacts/release/` and writes `SHA256SUMS`, the SHA-256 of each |
 | `tools/c64sim/` | The test machine: a C64 and a 1541 in Node.js that the ROM tests run the built ROMs on, as a PAL and an NTSC machine ([simulator.md](designs/own-roms/simulator.md)) |
+| `tools/vice.mjs` | Runs the built ROMs on VICE's `x64sc`, for a check that needs an emulator; no test and no CI job runs it ([emulator.md](designs/own-roms/emulator.md)) |
 | `tools/basic-tokenize.mjs`, `tools/d64-write.mjs`, `tools/fixtures/` | Make the sample disk the drive's tests load: the BASIC listings in `tools/fixtures/`, tokenized into programs on a `.d64` image |
 | `tools/*.test.mjs` | The tests `./build/test.ps1` runs: the tools, the test machine, the vendored files' pins, the release workflow's rules, and the ROMs on the test machine |
 | `build/build.ps1`, `build/test.ps1` | The build and test commands, PowerShell glue that runs the Node.js tools |

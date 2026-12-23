@@ -414,6 +414,5 @@ The rig is checked by tests of its own, on code and small ROMs the tests write, 
 - `tools/c64sim-gcr.test.mjs` round-trips every sector of the sample disk through `diskFromD64` and `decodeGcr`, and the
   disk through `sectorsOfRing` and `d64FromDisk`.
 
-The last word is a real emulator: a person tries the built ROMs in vc64web, as
-[the design's verification](../own-roms.md#verification) says, and a project that ships the ROMs plays its own
-programs on them.
+What the rig can't answer, because it is this project's own reading of the hardware, an agent puts to VICE, as
+[emulator.md](emulator.md) says, and a project that ships the ROMs plays its own programs on them.
