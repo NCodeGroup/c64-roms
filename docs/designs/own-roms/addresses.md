@@ -95,13 +95,13 @@ The row of `$BC44` says where the integer is. `FLOATS`, Microsoft's routine at t
 | `$A474` | `READY` | `JMP $A474` (W) | L ch5; B p231; used: W | #96 | placed |
 | `$A483` | `IMAIN` default | Target stored in vector `$0302`; A has it as an equate only, W POKEs 131,164 into `$0300`; no JSR or JMP seen | A (+L for the vector defaults); used: A, W | #96 | placed |
 | `$A486` | "EXEC IT" entry (W) | Zero-terminated line at `$0200`, X = `$FF`, Y = `$01`, `JMP $A486`; `$0302` set to own label for the return | in no map; used: W; single source | #96 | placed |
-| `$A57C` | `ICRNCH` default (`CRNCH` in A) | `JSR` it to tokenise the line at `$0200` (A) | A (+L for the vector defaults); used: A | #96 | to place |
-| `$A659` | routine called before `$A7AE` (W) | Program in memory after LOAD, no registers set: `JSR $A659`, `JMP $A7AE`; enters mid-routine | in no map; used: W; single source | #96 | to place |
-| `$A6EF` | `PRIT4` (A) | `JMP PRIT4` in a `$0306` hook after the last keyword letter: A = letter, `$49` = saved index (inferred) | A; used: A; in no map; single source | #96 | to place |
-| `$A6F3` | `PLOOP` (A) | `JMP PLOOP` from `PRINT1` in a `$0306` hook for a non-token: A = character, Y = line index as LIST left it (inferred) | A; used: A; in no map; single source | #96 | to place |
-| `$A71A` | `IQPLOP` default | `JMP` to it from a `$0306` hook to use the old detokeniser (A calls it `QPLOP`) | A (+L for the vector defaults); used: A | #96 | to place |
-| `$A7AE` | `NEWSTT` | `JMP $A7AE` after a statement (A, W); W prose misprints decimal 42946 | L ch5; used: W, A | #96 | to place |
-| `$A7E4` | `GONE` | Not said by the sources (`$0308` default); A ends its hook with `JMP GONE+3` (`$A7E7`) instead | L ch5; used: A; B has execute-statement at `$A7ED` | #96 | to place |
+| `$A57C` | `ICRNCH` default (`CRNCH` in A) | `JSR` it to tokenise the line at `$0200` (A) | A (+L for the vector defaults); used: A | #96 | placed |
+| `$A659` | routine called before `$A7AE` (W) | Program in memory after LOAD, no registers set: `JSR $A659`, `JMP $A7AE`; enters mid-routine | in no map; used: W; single source | #96 | placed |
+| `$A6EF` | `PRIT4` (A) | `JMP PRIT4` in a `$0306` hook after the last keyword letter: A = letter, `$49` = saved index (inferred) | A; used: A; in no map; single source | #96 | placed |
+| `$A6F3` | `PLOOP` (A) | `JMP PLOOP` from `PRINT1` in a `$0306` hook for a non-token: A = character, Y = line index as LIST left it (inferred) | A; used: A; in no map; single source | #96 | placed |
+| `$A71A` | `IQPLOP` default | `JMP` to it from a `$0306` hook to use the old detokeniser (A calls it `QPLOP`) | A (+L for the vector defaults); used: A | #96 | placed |
+| `$A7AE` | `NEWSTT` | `JMP $A7AE` after a statement (A, W); W prose misprints decimal 42946 | L ch5; used: W, A | #96 | placed |
+| `$A7E4` | `GONE` | Not said by the sources (`$0308` default); A ends its hook with `JMP GONE+3` (`$A7E7`) instead | L ch5; used: A; B has execute-statement at `$A7ED` | #96 | placed |
 | `$AAA0` | `PRINT` | `JSR` CHRGET (`$0073`) first, then `JMP $AAA0` (T) | L ch5; B p232; used: T | #97 | to place |
 | `$AB1E` | `STROUT` | `JSR $AB1E`, A = low, Y = high of the zero-terminated string | L ch5; B p232; used: Y, W, S | #97 | to place |
 | `$AB47` | `OUTDO` (A) | `JSR OUTDO`, character in A; Y kept; A's loop relies on Z clear on return | A; used: A; in no map; single source | #97 | to place |
@@ -187,9 +187,9 @@ addresses with them. The 11 come after #97, and #119 places the other six, whose
 | --- | --- | --- | --- | --- | --- |
 | `$A09E` | `RESLST` | not called: a program builds a pointer to it (64word, L pp. 59-61) | L ch5; B p231; used: L (64word) | holds now | placed |
 | `$A533` | `LINKPRG` | `JSR $A533`, then reads the link pointer in $22/$23 | L ch5; B p231; used: G | #96 | placed |
-| `$A579` | `CRUNCH` | `JSR $A579` ("crunch line") | L ch5; B p231; used: W | #118 | to place |
-| `$A65E` | `CLEAR` | `JMP $A65E` | L ch5; B p231; used: G | #118 | to place |
-| `$A7E7` | `GONE`+3 (A) | `JMP GONE+3`: the old dispatcher after `CHRGOT` | A; used: A; in no map; single source; A uses $A7E7, not $A7E4 (L, `IGONE` default) | #118 | to place |
+| `$A579` | `CRUNCH` | `JSR $A579` ("crunch line") | L ch5; B p231; used: W | #96 | placed |
+| `$A65E` | `CLEAR` | `JMP $A65E` | L ch5; B p231; used: G | #96 | placed |
+| `$A7E7` | `GONE`+3 (A) | `JMP GONE+3`: the old dispatcher after `CHRGOT` | A; used: A; in no map; single source; A uses $A7E7, not $A7E4 (L, `IGONE` default) | #96 | placed |
 | `$AB7E` | `GET` entry (W) | `JMP $AB7E` ("perform BASIC GET") | not in either map ($AB7B is `GET`); used: W; single source | #118 | to place |
 | `$AD9E` | `FRMEVL` | `JSR $AD9E` ("get text in quotes"); T says to use it; any expression, type in $0D | L ch5; B p232; used: W, T | #118 | to place |
 | `$AE8D` | `EVAL`+7 (A) | `JMP EVAL+7`: the old evaluator | A; used: A; in no map; single source; A uses $AE8D, not $AE86 (L, `IEVAL` default) | #118 | to place |
@@ -246,9 +246,9 @@ vectors at `$FFFA` are in [Held by kernal.md](#held-by-kernalmd).
 | `$028F` | `KEYLOG` | `$EB48`; #93 writes the vector and #119 places the routine | L pp59 and 220 | #93 | placed |
 | `$0300` | `IERROR` | `$E38B`, a stub that leads to `IERROR` | L p69 | #96 | placed |
 | `$0302` | `IMAIN` | `$A483` | L pp68 to 70 | #96 | placed |
-| `$0304` | `ICRNCH` | `$A57C` | L pp68 to 70 | #96 | to place |
-| `$0306` | `IQPLOP` | `$A71A` | L pp68 to 70 | #96 | to place |
-| `$0308` | `IGONE` | `$A7E4` | L pp68 to 70 | #96 | to place |
+| `$0304` | `ICRNCH` | `$A57C` | L pp68 to 70 | #96 | placed |
+| `$0306` | `IQPLOP` | `$A71A` | L pp68 to 70 | #96 | placed |
+| `$0308` | `IGONE` | `$A7E4` | L pp68 to 70 | #96 | placed |
 | `$030A` | `IEVAL` | `$AE86` | L p70 | #97 | to place |
 | `$0310` | `USR` jump, `$0310` to `$0312` | `$B248` (`FCERR`) in `$0311` and `$0312`, after the `$4C` at `$0310` | B p196 | #97 | to place |
 | `$0314` | `CINV` (IRQ) | `$EA31` | L pp73 to 76; B p196 | #93 | placed |

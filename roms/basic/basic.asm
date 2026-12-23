@@ -61,7 +61,7 @@ CQCLOS = basic_close
 CQOIN = basic_chkin ;OPEN CHANNEL FOR INPUT
 CQOOUT = basic_chkout ;FILL FOR COMMO.
 CQCCHN = 65484
-CQINCH = basic_chrin ;INCHR'S CALL TO GET A CHARACTER
+CQINCH = basic_chrin ;INLIN'S CALL TO GET A CHARACTER
 OUTCH = basic_chrout
 CQLOAD = basic_load
 CQSAVE = basic_save
@@ -1552,7 +1552,8 @@ LNKRTS  rts
 
 
 INLIN   #LDXI 0
-INLINC  jsr INCHR ;GET A CHARACTER.
+; C64: INLINC calls CQINCH itself: INCHR, whose one call this was, is gone, so CRUNCH stands at its published address.
+INLINC  jsr CQINCH ;GET A CHARACTER.
 
         #CMPI 13 ;CARRIAGE RETURN?
         beq FININ1 ;YES, FINISH UP.
@@ -1569,18 +1570,6 @@ GOODCH
         jmp ERROR
 		;CYCLE ALWAYS.
 FININ1  jmp FININL ;GO TO FININL FAR, FAR AWAY.
-INCHR
-
-        jsr CQINCH ;FOR COMMODORE.
-
-	;1E5A FOR MOS TECH.
-
-	;GET A CHARACTER FROM SIMULATOR
-
-
-
-; C64: the ^W output-suppress check is gone: INCHR returns what CQINCH gives.
-INCRTS  rts ;END OF INCHR.
 
 ;
 ; ALL "RESERVED" WORDS ARE TRANSLATED INTO SINGLE
@@ -1978,10 +1967,13 @@ DIRCON
         sta TXTPTR
         bcc GONE
         inc TXTPTR+1
-; C64: vector $0308 takes GONE; IGONE is the routine it holds at first.
+; C64: vector $0308 takes GONE; IGONE is the routine it holds at first, at its published address. NEWSTT runs into the
+; anchor's one byte, a nop, only when TXTPTR crosses a page.
+        #anchor $a7e1, $ea
 GONE    jmp ($0308)
 IGONE   jsr CHRGET ;GET THE STATEMENT TYPE.
-        jsr GONE3
+; C64: the label names the place where a program that has fetched the statement's first character goes on.
+IGONE3  jsr GONE3
         jmp NEWSTT
 GONE3   beq ISCRTS ;IF TERMINATOR, TRY AGAIN.
 				;NO NEED TO SET UP CARRY SINCE IT WILL
