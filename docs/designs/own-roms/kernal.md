@@ -44,7 +44,7 @@ anchor stands, so its range includes the free bytes before it. The ROM's first t
 | `$EB48` | `$EB80` | `kernal/keyboard.asm` | `scan_setup`, the default of `$028F` |
 | `$EB81` | `$EBC1` | `kernal/keyboard.asm` | The plain [key table](#key-tables) |
 | `$EBC2` | `$ECB6` | `kernal/keyboard.asm` | The shifted, the C= and the control table, their addresses and `scan_down` |
-| `$ECB7` | `$EF23` | `kernal/editor.asm` | Line input |
+| `$ECB7` | `$EF23` | `kernal/editor.asm`, `kernal/tape.asm` | Line input, and from `$EDDA` the tape's lease `tape_file` ([The Tape](#the-tape)) |
 | `$EF24` | `$F13D` | `kernal/serial.asm` | The serial bus |
 | `$F13E` | `$F156` | `kernal/channel.asm` | `getin` |
 | `$F157` | `$F1C9` | `kernal/channel.asm` | `chrin`, then `clrchn` |
@@ -55,18 +55,18 @@ anchor stands, so its range includes the free bytes before it. The ROM's first t
 | `$F32F` | `$F332` | `kernal/channel.asm` | `clall`, and on into `$F333` |
 | `$F333` | `$F349` | `kernal/channel.asm` | `jmp clrchn` |
 | `$F34A` | `$F4A4` | `kernal/channel.asm`, `kernal/loadsave.asm` | `open`, then `load_entry`, `save_entry` and what `LOAD` and `SAVE` share |
-| `$F4A5` | `$F5BC` | `kernal/loadsave.asm` | `load` |
+| `$F4A5` | `$F5BC` | `kernal/loadsave.asm`, `kernal/tape.asm` | `load`, and from `$F55B` the tape's lease `tape_motor` |
 | `$F5BD` | `$F5EC` | `kernal/loadsave.asm` | `ls_print_name`, and `ls_name` at `$F5C1`, which print the file name |
 | `$F5ED` | `$F6BB` | `kernal/loadsave.asm` | `save`, then the messages |
 | `$F6BC` | `$F6EC` | `kernal/time.asm` | `read_stop_row`, then the clock |
-| `$F6ED` | `$FCE1` | `kernal/time.asm`, `kernal/basic_io.asm`, `kernal/pool.asm` | `jmp stop_default`, then BASIC's `LOAD` and `VERIFY` ([basic.md](basic.md#io-statements)), the small routines (`setlfs`, `setnam`, `readst`, `setmsg`, `settmo`, `memtop`, `membot`, `iobase`) and whatever a fuller region hands on |
+| `$F6ED` | `$FCE1` | `kernal/time.asm`, `kernal/basic_io.asm`, `kernal/pool.asm`, `kernal/tape.asm` | `jmp stop_default`, then BASIC's `LOAD` and `VERIFY` ([basic.md](basic.md#io-statements)), the small routines (`setlfs`, `setnam`, `readst`, `setmsg`, `settmo`, `memtop`, `membot`, `iobase`), whatever a fuller region hands on, and from `$F7DB` the tape's lease `tape_line` |
 | `$FCE2` | `$FD14` | `kernal/init.asm` | `jmp reset`, then reset |
 | `$FD15` | `$FE42` | `kernal/init.asm` | `RESTOR`, then `IOINIT`, `set_timer`, `RAMTAS`, `VECTOR` and the vectors' defaults |
 | `$FE43` | `$FE46` | `kernal/nmi.asm` | `sei`, `jmp ($0318)` |
 | `$FE47` | `$FE65` | `kernal/nmi.asm` | `jmp nmi_default` |
 | `$FE66` | `$FEBB` | `kernal/nmi.asm` | `warm_start` |
 | `$FEBC` | `$FEC1` | `kernal/nmi.asm` | `pla`, `tay`, `pla`, `tax`, `pla`, `rti` |
-| `$FEC2` | `$FF47` | `kernal/nmi.asm` | `nmi_default`'s body |
+| `$FEC2` | `$FF47` | `kernal/nmi.asm`, `kernal/tape.asm` | `nmi_default`'s body, and from `$FEE8` the tape's lease `tape_text` |
 | `$FF48` | `$FF5A` | `kernal/table.asm` | `irq_entry` |
 | `$FF5B` | `$FF7F` | `kernal/table.asm` | `cint` |
 | `$FF80` | `$FF80` | `kernal/table.asm` | The version byte, `$03` |
@@ -99,16 +99,23 @@ locations. It uses none of the locations that map leaves to programs: `$02`, `$F
 | `$91` | `stop_row` | The keyboard row with STOP, as last read: `$7F` while STOP is down |
 | `$94` | | Bit 7 set while `$95` holds a byte waiting to be sent on the serial bus |
 | `$95` | | That byte |
+| `$97` | | The stack pointer a transfer on the tape goes back to when the STOP key ends it |
 | `$98` | | How many files are open |
 | `$99` | | The input device: 0 is the keyboard |
 | `$9A` | | The output device: 3 is the screen |
+| `$9B` | | The tape: bit 0 is the parity of the byte on its way |
 | `$9D` | | Messages: bit 7 lets `SEARCHING` and the like print, bit 6 lets `I/O ERROR #` print |
 | `$A0`-`$A2` | | The clock: jiffies, 1/60 s, highest byte first |
-| `$A3`-`$A5` | | Work bytes of the serial bus |
+| `$A3`-`$A5` | | Work bytes of the serial bus; `$A5` is the tape's countdown too |
+| `$A6` | | The tape: the checksum of a block's copy |
+| `$AB` | | The tape: a count, of a leader's pulses in units of 256 or of the spaces after a block's bytes |
 | `$AC`-`$AF` | | Work pointers: `$AE/$AF` is the address after the last byte loaded |
+| `$B2/$B3` | | The address of the tape's buffer, `$033C` |
 | `$B7` | | The file name's length |
 | `$B8`, `$B9`, `$BA` | | The logical file number, the secondary address, the device |
 | `$BB/$BC` | | The file name's address |
+| `$BD` | | The tape: the byte on its way |
+| `$BE` | | The tape: how many spaces follow a block's bytes |
 | `$C1/$C2`, `$C3/$C4` | | `SAVE`'s start address; `LOAD`'s target address |
 | `$C5` | | The key number of the last scan, 64 for none |
 | `$C6` | | How many characters are in the keyboard buffer |
@@ -146,6 +153,7 @@ locations. It uses none of the locations that map leaves to programs: `$02`, `$F
 | `$0291` | | Bit 7 set stops SHIFT with C= from switching the character set |
 | `$02A6` | | 1 on a PAL machine, 0 on NTSC |
 | `$0314`-`$0333` | | [The vectors](#vectors) |
+| `$033C`-`$03FB` | | The tape's buffer: `SAVE` builds a header's first 21 bytes in it |
 
 ## Reset
 
@@ -361,7 +369,7 @@ first prints `$0D`, `I/O ERROR #` and the number's digit with `print_screen`: no
 | 9 | Illegal device number |
 
 Devices: 0 the keyboard, 3 the screen, 4 and above the serial bus. Devices 1 and 2, the tape and RS-232, give
-error 5.
+error 5, but for `SAVE` on device 1, which writes the program on [the tape](#the-tape).
 
 - **`SETLFS`** `$FFBA`: A to `$B8`, X to `$BA`, Y to `$B9`. **`SETNAM`** `$FFBD`: A to `$B7`, X and Y to
   `$BB/$BC`. **`READST`** `$FFB7`: A = `$90`. **`SETMSG`** `$FF90`: A to `$9D`. **`SETTMO`** `$FFA2`: A to `$0285`.
@@ -427,14 +435,87 @@ one that stops inside it.
   `$E0`, `UNLSN`. Return with carry clear and X and Y = `$AE/$AF`. Status bit 1 is set when a read time-out ended the
   file, as [Channels](#channels) says.
 - **`SAVE`** `$FFD8`, A the zero-page address of the start pointer, X and Y the address after the last byte:
-  store them and jump through `($0332)` to `save`. Devices and the empty name as for `LOAD`. Print `SAVING` and the
-  name. `LISTEN`, `SECOND` `$F1`, the name, `UNLSN`; status bit 7 after that `LISTEN` or `SECOND` is error 5, with
-  nothing more sent. `LISTEN`, `SECOND` `$61`; `CIOUT` the start address, low byte first, then each byte, with
-  `STOP` checked as for `LOAD`; `UNLSN`; close with `$E1`.
+  store them and jump through `($0332)` to `save`. Device 1 is [the tape](#the-tape), before any other check, so its
+  name may be empty. The other devices and the empty name as for `LOAD`. Print `SAVING` and the name. `LISTEN`,
+  `SECOND` `$F1`, the name, `UNLSN`; status bit 7 after that `LISTEN` or `SECOND` is error 5, with nothing more sent.
+  `LISTEN`, `SECOND` `$61`; `CIOUT` the start address, low byte first, then each byte, with `STOP` checked as for
+  `LOAD`; `UNLSN`; close with `$E1`.
 - **Messages**, printed only while bit 7 of `$9D` is set, each beginning on a new line: `SEARCHING FOR <name>`,
-  `LOADING`, `VERIFYING`, `SAVING <name>`. Each is a `$0D` and the words: nothing after them.
+  `LOADING`, `VERIFYING`, `SAVING <name>` and, on the tape, `PRESS RECORD & PLAY ON TAPE`. Each is a `$0D` and the
+  words: nothing after them.
 - **`$F5C1`** prints the file name `SETNAM` set on the screen, whatever `$9D` holds, for a program that has printed a
   message of its own.
+
+## The Tape
+
+Device 1 is the Datassette. `SAVE` writes a program on it in the published format, with the pulses, the header, the
+messages and the STOP key's checks of
+[ADR-1005](../../decisions/1005-programs-on-tape-use-the-published-datassette-format-and-data-files-are-left-out.md),
+which fixes the tape's format, and the leaders and gaps of
+[ADR-1023](../../decisions/1023-save-writes-a-gap-after-each-copy-and-leaders-of-27136-and-6656-pulses.md), which
+fixes what `SAVE` writes around a block's copies. `LOAD`, `VERIFY` and `OPEN` on device 1 give error 5.
+
+The code is `roms/kernal/tape.asm`, in four sections. Each is a lease of
+[ADR-1004](../../decisions/1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md), which
+shares the KERNAL's free bytes out between the tape and RS-232: the file whose code ends the lease's region places the
+section with `.dsection`, and a `.cerror` behind it fails the build when the section passes its lease. `tape_file`
+and `tape_motor` stand where
+[ADR-1022](../../decisions/1022-the-serial-bus-stands-before-the-channels-and-rs-channel-moves-to-fragment-b.md),
+which keeps pieces of `$EDDA` to `$F6BB` for the tape, puts them: at `$EDDA`, and behind `load`, before `$F5C1`.
+
+| Lease | From | To | Bytes | Of | Holds |
+| --- | --- | --- | --- | --- | --- |
+| `tape_file` | `$EDDA` | `$EEA2` | 201 | 270 | `tape_save`, the end-of-tape header's bytes and `tape_message` |
+| `tape_motor` | `$F55B` | `$F59F` | 69 | 90 | `tape_key`, `tape_start` and `tape_end` |
+| `tape_line` | `$F7DB` | `$F8C7` | 237 | 420 | `tape_pulse`, `tape_edge`, `tape_byte`, `tape_bit`, `tape_block` and `tape_stop` |
+| `tape_text` | `$FEE8` | `$FF03` | 28 | 70 | The words `PRESS RECORD & PLAY ON TAPE` |
+
+The work bytes are the ones the published memory map gives the tape (C64-Wiki,
+[Zeropage](https://www.c64-wiki.com/wiki/Zeropage)), and [Memory Locations](#memory-locations) lists them.
+
+- **The lines.** Bit 3 of `$01` is the write line, bit 4 the sense line and bit 5 the motor line, which runs the motor
+  while it is 0 ([simulator.md](simulator.md#the-tape-deck)). The sense line reads 0 while a key of the deck is down
+  and 1 with none: [#160](https://github.com/NCodeGroup/c64-roms/issues/160#issuecomment-7976841931) read it so on
+  VICE 3.9's `x64sc`, an emulator, for PLAY, F.FWD, REWIND and RECORD alike, so the KERNAL can't tell which key is
+  down.
+- **`tape_save`**, from `save` when `$BA` is 1. Store the stack pointer in `$97`. Print `PRESS RECORD & PLAY ON TAPE`
+  and call `tape_key`, which returns once the sense line reads 0; interrupts stay on while it waits. `$90` = 0; print
+  `SAVING` and the name. Build the header in the buffer `$B2/$B3` points to: the type, `$01`, or `$03` when bit 0 of
+  the secondary address is set; `$C1/$C2`; `$AE/$AF`; the name's first 16 characters, with spaces after a shorter
+  name. `tape_start`. Write the header's block: a leader of 27,136 short pulses, the buffer's 21 bytes and 171 spaces.
+  Write the program's block: a leader of 6,656, and the bytes from `$C1/$C2` up to `$AE/$AF`. When bit 1 of the
+  secondary address is set, write the end-of-tape block: a leader of 27,136, the bytes `$05 $00 $00 $00 $00` and 187
+  spaces. Write one short pulse more: a pulse on the tape runs from one rising edge of the write line to the next
+  ([simulator.md](simulator.md#the-tape-deck)), so this pulse's rising edge ends the 80th pulse of the last gap.
+  `tape_end`; return with carry clear. It changes `$AC/$AD`, and after an end-of-tape block `$C3/$C4` and `$AE/$AF`
+  hold addresses in the ROM.
+- **`tape_block`**, A the leader in units of 256 short pulses, X the zero-page address of the pointer to the first
+  byte, `$AE/$AF` the address after the last byte and Y the spaces that follow the bytes: the leader; then twice the
+  countdown, `$89` down to `$81` in the first copy and `$09` down to `$01` in the second, the bytes, the spaces, the
+  exclusive-or of the bytes and the spaces, a long pulse and 80 short ones. The bytes end where the pointer meets
+  `$AE/$AF`, or passes `$FFFF`.
+- **`tape_byte`**: a long pulse and a medium one, the bits from bit 0 up, and a bit that makes the 1 bits odd in
+  number. A 0 bit is a short pulse then a medium one, and a 1 bit a medium one then a short one.
+- **`tape_pulse`**, X 0 for a short pulse, 1 for a medium one and 2 for a long one: the write line is high for half
+  the pulse and low for the other half, 180, 262 or 344 cycles each, so a pulse is 360, 524 or 688 cycles. CIA 1's
+  timer B times each half in one-shot mode, in which it stops at its underflow and bit 0 of `$DC0F` reads 0 again (MOS
+  Technology, [6526 Complex Interface Adapter (CIA)](https://archive.6502.org/datasheets/mos_6526_cia_recreated.pdf),
+  "One-Shot/Continuous" and control register B). `tape_edge` waits until that bit reads 0, writes `$19` to `$DC0F`,
+  which loads the latch into the timer and starts it, and turns bit 3 of `$01` over. The latch is the half less 12
+  cycles, 168, 250 or 332: on the test machine, from one start of the timer to the next are the latch's count and 9
+  to 15 cycles, since the wait's loop is 7 cycles long. So a pulse is its length to 6 cycles, on PAL and NTSC alike,
+  and `tools/roms-kernal-tape.test.mjs` holds every pulse of a tape to that. The code between two pulses has to reach
+  the wait before the timer stops, which is about 120 cycles in a short pulse's second half.
+- **`tape_stop`**: `read_stop_row`, then `STOP` `$FFE1`, since nothing else reads the key with interrupts off.
+  `tape_key` calls it each time round its wait, `tape_block` after every 256 pulses of a leader but the last, and
+  `tape_byte` in every byte, in its long pulse's second half. With the key down: the stack pointer from `$97`,
+  `tape_end`, and error 0 through `io_error`, so `SAVE` returns with carry set and A 0, and BASIC prints `BREAK`.
+- **`tape_start`** begins a transfer: interrupts off; `$D011` with bit 4 clear, which blanks the screen, and bit 7
+  clear; `$7F` to `$DC0D`, which masks CIA 1's interrupts; `$08` to `$DC0F`, timer B stopped in one-shot mode; bit 3
+  of `$01` clear, the write line low, and bit 5 clear, the motor on.
+- **`tape_end`** ends one: bit 5 of `$01` set and bit 3 clear; `$D011` with bit 4 set and bit 7 clear; 0 to `$DC0F`;
+  a read of `$DC0D`, which clears what built up; `$81` to `$DC0D`, timer A's interrupt; interrupts on. Timer A runs
+  on through the transfer with its interrupt masked, so the clock stands still for it and counts on afterwards.
 
 ## The Clock and the STOP Key
 

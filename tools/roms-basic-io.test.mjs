@@ -39,10 +39,11 @@ const HANDED = [
   ['VERIFY"AB",3,5', 2, 3, 5, 1],
 ];
 
-// A typed line and the error the KERNAL's LOAD or SAVE answers it with.
+// A typed line and the error the KERNAL's LOAD or SAVE answers it with. SAVE that names no device is the tape's,
+// which tools/roms-kernal-tape.test.mjs tests.
 const DEVICES = [
   ['LOAD', '?DEVICE NOT PRESENT  ERROR'],
-  ['SAVE', '?DEVICE NOT PRESENT  ERROR'],
+  ['SAVE"X",2', '?DEVICE NOT PRESENT  ERROR'],
   ['VERIFY', '?DEVICE NOT PRESENT  ERROR'],
   ['LOAD"X",3', '?ILLEGAL DEVICE NUMBER  ERROR'],
 ];

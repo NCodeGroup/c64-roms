@@ -51,3 +51,8 @@ nmi_stop
         jmp $febc
 nmi_restart
         jmp warm_start
+
+; The tape's words, the section tape_text of kernal/tape.asm: a lease of 70 bytes (ADR-1004).
+tape_text_lease
+        .dsection tape_text
+        .cerror * - tape_text_lease > 70, "tape_text passes its lease of 70 bytes"

@@ -51,3 +51,8 @@ iobase
         ldx #$00
         ldy #$dc
         rts
+
+; The tape's pulses, bytes and blocks, the section tape_line of kernal/tape.asm: a lease of 420 bytes (ADR-1004).
+tape_line_lease
+        .dsection tape_line
+        .cerror * - tape_line_lease > 420, "tape_line passes its lease of 420 bytes"

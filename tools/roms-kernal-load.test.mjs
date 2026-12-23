@@ -31,11 +31,14 @@ function setup({ device, name = 'X', messages = 0x80 }) {
   return m;
 }
 
-for (const [what, call] of [
-  ['LOAD', (m) => m.call(LOAD, { a: 0, x: 0, y: 0x08 })],
-  ['SAVE', (m) => m.call(SAVE, { a: 0xfb, x: 0, y: 0x10 })],
+// A call and the devices that refuse it, each with its error. SAVE on device 1 is the tape's, which
+// tools/roms-kernal-tape.test.mjs tests.
+for (const [what, call, devices] of [
+  ['LOAD', (m) => m.call(LOAD, { a: 0, x: 0, y: 0x08 }), [[0, 9], [3, 9], [1, 5], [2, 5]]],
+  ['VERIFY', (m) => m.call(LOAD, { a: 1, x: 0, y: 0x08 }), [[1, 5]]],
+  ['SAVE', (m) => m.call(SAVE, { a: 0xfb, x: 0, y: 0x10 }), [[0, 9], [3, 9], [2, 5]]],
 ]) {
-  for (const [device, error] of [[0, 9], [3, 9], [1, 5], [2, 5]]) {
+  for (const [device, error] of devices) {
     test(`${what} from device ${device} returns carry and error ${error}`, () => {
       const m = setup({ device });
       const result = call(m);
