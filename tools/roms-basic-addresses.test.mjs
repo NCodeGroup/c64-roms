@@ -281,6 +281,11 @@ for (const ntsc of [false, true]) {
     assert.deepEqual(direct(c64, 'SYS 49152'), ['?FILE OPEN  ERROR']);
     assert.deepEqual(direct(c64, 'SYS 49408'), []);
     assert.deepEqual([ram[0x98], ram[0xc200]], [0, 1]);
+    // A program's own ICLOSE at $C300 that fails with error 5: lda #5; sec; rts.
+    ram.set([0xa9, 0x05, 0x38, 0x60], 0xc300);
+    ram.set([0x00, 0xc3], 0x031c);
+    assert.deepEqual(direct(c64, 'SYS 49408'), ['?DEVICE NOT PRESENT  ERROR']);
+    assert.equal(ram[0xc200], 1);
   });
 
   for (const [address, what, value] of CONSTANTS) {
