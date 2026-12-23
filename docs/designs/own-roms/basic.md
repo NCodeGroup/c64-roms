@@ -13,11 +13,11 @@ version 1.1 of 1978, under the MIT License; it holds the configuration Microsoft
 - `tools/basic-port.mjs` ports it to 64tass, mechanically: `node tools/basic-port.mjs vendor/ms-basic/m6502.asm
   <out>` keeps 188 conditional blocks, drops 109, and assembles to 8455 bytes: the figures
   `tools/basic-port.test.mjs` holds the port to. `roms/basic/macros.asm` holds the source's macros.
-- `roms/basic/basic.asm` and `roms/basic/tail.asm` are that output, changed. Every change is the project's own,
-  made from this document, and carries or sits under a comment that begins `; C64:` and names what it does. A line
-  the port translates wrongly is fixed in `tools/basic-port.mjs`, with its case in `tools/basic-port.test.mjs`,
-  never by hand in these files, so the tool's output needs no correction: that test fails on a line that begins
-  `; PORT:` in either file.
+- `roms/basic/basic.asm`, `roms/basic/tail.asm` and `roms/basic/trig.asm` are that output, changed. Every change is
+  the project's own, made from this document, and carries or sits under a comment that begins `; C64:` and names what
+  it does. A line the port translates wrongly is fixed in `tools/basic-port.mjs`, with its case in
+  `tools/basic-port.test.mjs`, never by hand in these files, so the tool's output needs no correction: that test fails
+  on a line that begins `; PORT:` in any of them.
 
 Labels are Microsoft's, cut to six characters as its assembler did, in upper case. Never copy a line from a
 Commodore ROM listing or disassembly into these files ([provenance](../own-roms.md#provenance)).
@@ -33,12 +33,21 @@ Commodore ROM listing or disassembly into these files ([provenance](../own-roms.
 | `$B850` | `$BDDC` | `basic/basic.asm` | From `FSUB`, an anchor, to `LINPRT` |
 | `$BDDD` | `$BF51` | `basic/basic.asm` | From `FOUT`, an anchor, to the end of its powers of ten, at `TIMEND` |
 | `$BF52` | `$BF59` | `basic/basic.asm` | `LINOUT`, which `LINPRT` calls |
-| `$BF5A` | `$BFFF` | | Free |
-| `$E006` | `$E37A` | `basic/tail.asm` | From `SQR` to the end of `ATN`'s constants |
+| `$BF5A` | `$BF70` | | Free, filled with `$AA` |
+| `$BF71` | `$BFFC` | `basic/basic.asm` | From `SQR`, an anchor, to the first 16 bytes of `EXP` |
+| `$BFFD` | `$BFFF` | `basic/basic.asm` | `jmp STOLD` |
+| `$E000` | `$E1D3` | `basic/tail.asm` | From `STOLD`, the rest of `EXP`, to the end of `RND` at `$E0EF`, then free |
+| `$E264` | `$E37A` | `basic/trig.asm` | From `COS`, an anchor, to the end of `ATN`'s constants |
 
-`roms/c64.asm` fails the build when `basic.asm` passes `$C000` or `tail.asm` passes `$E37B`, and fills what is left
-of the BASIC ROM with `$AA`. Microsoft's `INIT`, the last routine of its source, is not in either file:
+The build fails when the code before an anchor passes it, when `EXP`'s part in the BASIC ROM doesn't end at `$BFFC`, and
+when `trig.asm` passes `$E37B`. Microsoft's `INIT`, the last routine of its source, is in none of these files:
 [start-up](#start-up) replaces it.
+
+BASIC runs over the seam between the two ROMs inside `EXP`, as published: BASIC's ends with a jump to `$E000`, where
+the KERNAL's begins with `STOLD`
+([ADR-1013](../../decisions/1013-basics-rom-ends-with-sqr-at-bf71-and-the-kernals-begins-with-stold.md) puts it there).
+From `SQR` to `ATN` the functions keep Microsoft's order and lengths, so `SQR`'s anchor, the ROM's start and `COS`'s
+anchor place them all.
 
 The arithmetic, its constants and the number's input and output stand at the addresses programs call, which
 [addresses.md](addresses.md#the-87-addresses-programs-use) lists. BASIC keeps Microsoft's order, and from `FSUB` to
@@ -131,6 +140,10 @@ carry on return: set, with A not 0, is `ERROR` with X = A; set with A 0 is the s
   routine nor its ten bytes is in the ROMs, which leaves `FADD` and `ATN` their published distances
   ([ADR-1012](../../decisions/1012-the-roms-drop-microsofts-hidden-message.md) drops the message).
 - **`RND(0)`** takes its seed from `CQHTIM`: the CIA's timer and clock.
+- **`RND`'s constants**, `RMULZC` and `RADDZC`, are five bytes each, as every number in memory is: Microsoft's source
+  gives them four, so each has a 0 behind it. The numbers of `RND(1)` then follow the published sequence:
+  `RND(-8008/10371)` sets a seed from which each `RND(1)` is `.166823086`
+  ([C64-Wiki's page on `RND`](https://www.c64-wiki.com/wiki/RND)).
 - **`TI`, `TI$`, `ST`** read the KERNAL's clock and status, through `CQTIMR` and `CQSTAT`.
 - **`CLR`, `NEW` and `RUN`** close every file with `CLALL` (`$FFE7`), as Microsoft's code does through `CQCALL`.
 - **The STOP key:** `ISCNTC` is a routine of its own, placed right before `STOP`: `jsr $FFE1`, then on into `STOP`
@@ -144,7 +157,9 @@ Tokens are `$80` (`END`) to `$CB` (`GO`), and `$FF` for π, as the source's Comm
 ## I/O Statements
 
 In `roms/kernal/basic_io.asm`; the statement table's entries for `LOAD`, `SAVE`, `VERIFY`, `SYS`, `OPEN` and
-`CLOSE` point at them, each as its address minus 1.
+`CLOSE` point at them, each as its address minus 1. `basic_params`, which reads the parameters of `LOAD`, `SAVE` and
+`VERIFY`, is in `roms/kernal/basic_params.asm`, at `$E1D4`: a program calls it to read a name, a device and a secondary
+address after its `SYS`, and goes on at the comma behind them.
 
 - **`SYS address`**: evaluate with `FRMNUM` and `GETADR`. Load A, X, Y and the status from `$030C`-`$030F`, call
   the address, and store all four back.
@@ -185,7 +200,8 @@ In `roms/kernal/basic_init.asm`.
 - **`basic_vectors`**: copy the six addresses `IERROR`, `IMAIN`, `ICRNCH`, `IQPLOP`, `IGONE`, `IEVAL` to `$0300`.
 - **`basic_ram`**, which does what Microsoft's `INIT` did to RAM: store `$4C` at `JMPER` and at `USRPOK`, and
   `FCERR`'s address after `USRPOK`; `AYINT`'s address at `ADRAY1` and `GIVAYF`'s at `ADRAY2`. Copy `INITAT`'s bytes
-  to `CHRGET` with the `MOVCHG` loop: the routine and `RND`'s seed. Store `STRSIZ` at `FOUR6`; 0 at `BITS`,
+  to `CHRGET` with the `MOVCHG` loop: the routine and `RND`'s seed, the five bytes 128, 79, 199, 82 and 88, of which
+  Microsoft's loop leaves the last one out. Store `STRSIZ` at `FOUR6`; 0 at `BITS`,
   `CHANNL`, `LASTPT + 1` and `STKEND`, the end of the stack, where `FNDFOR` stops; 1 at `BUF - 3` and `BUF - 4`;
   `TEMPST`'s address at `TEMPPT`; `$80` at `$9D`. `MEMBOT` (`$FF9C`, carry set) gives `TXTTAB`: store 0 at that
   address, then add 1. `MEMTOP` (`$FF99`, carry set) gives `MEMSIZ` and `FRETOP`. `INITAT`'s table and `MOVCHG`'s

@@ -46,7 +46,7 @@ aren't all the same, it gives the most frequent one, then the lowest and the hig
 | `LOAD` of 122 blocks, seconds, NTSC | 75 | [COMPUTE!](#sources) | 82.93 | matches |
 | `LOAD` of 8 blocks, jiffies `TI` loses, PAL | - | [C64-Wiki](#sources): "a small number", no count | 65 | no published figure |
 | `LOAD` of 8 blocks, jiffies `TI` loses, NTSC | - | [C64-Wiki](#sources): "a small number", no count | 63 | no published figure |
-| Creative Computing benchmark, seconds | 1:53 | [Creative Computing](#sources), page 6 | 124.57 PAL, 120.94 NTSC | matches |
+| Creative Computing benchmark, seconds | 1:53 | [Creative Computing](#sources), page 6 | 124.58 PAL, 120.94 NTSC | matches |
 | Delay loop of 10,000 passes, seconds | `000011` | [Programmer's Reference Guide](#sources), page 89 | 11.38 PAL, 11.05 NTSC | matches |
 | PCW benchmark 1, seconds | 1.2 | [Wikipedia](#sources) | 1.36 PAL, 1.32 NTSC | no verdict: uncited |
 | PCW benchmark 2, seconds | 9.3 | [Wikipedia](#sources) | 9.59 PAL, 9.31 NTSC | no verdict: uncited |
@@ -55,7 +55,7 @@ aren't all the same, it gives the most frequent one, then the lowest and the hig
 | PCW benchmark 5, seconds | 21.0 | [Wikipedia](#sources) | 22.08 PAL, 21.43 NTSC | no verdict: uncited |
 | PCW benchmark 6, seconds | 29.5 | [Wikipedia](#sources) | 32.67 PAL, 31.71 NTSC | no verdict: uncited |
 | PCW benchmark 7, seconds | 47.5 | [Wikipedia](#sources) | 51.07 PAL, 49.58 NTSC | no verdict: uncited |
-| PCW benchmark 8, seconds | 119.3 | [Wikipedia](#sources) | 115.68 PAL, 112.30 NTSC | no verdict: uncited |
+| PCW benchmark 8, seconds | 119.3 | [Wikipedia](#sources) | 115.68 PAL, 112.31 NTSC | no verdict: uncited |
 
 `tools/timings.test.mjs` holds the latch, the clock and the blink to their figures on both machines, `LOAD` to
 [its limits](#load), and the Creative Computing benchmark and the delay loop to 10% of theirs.
@@ -91,8 +91,8 @@ Every row starts from a machine whose `READY.` has just shown after a reset. Onl
 ### BASIC's Speed
 
 This section's measured figures were taken on 2026-12-22 on the test machine, and change with the ROMs' code.
-`node tools/timings.mjs` gives the times of the programs as they are listed, and the percentages over a figure, the 0.28
-seconds and the 37 cycles are worked out from those times. The tool doesn't print the other two kinds: the 649 jiffies
+`node tools/timings.mjs` gives the times of the programs as they are listed, and the percentages over a figure, the 0.27
+seconds and the 36 cycles are worked out from those times. The tool doesn't print the other two kinds: the 649 jiffies
 are the delay loop's time, taken the same way, with its spaces removed, and the shares of the benchmark's time are from
 a profile, which counted the cycles spent in each part while the program ran.
 
@@ -116,7 +116,7 @@ KERNAL's interrupt. That loop is Microsoft's, unchanged, and the program prints 
 forum gives for a C64. No shorter interrupt would bring the time to 1:53, and BASIC stays Microsoft's code, so the
 ROMs keep it.
 
-On PAL the benchmark is 0.28 seconds below the rule's limit of 124.85, so a change that makes each interrupt about 37
+On PAL the benchmark is 0.27 seconds below the rule's limit of 124.85, so a change that makes each interrupt about 36
 cycles longer fails its test.
 
 ### The clock

@@ -71,7 +71,7 @@ Constraints:
 | ROM | Bytes | Made from | Specified in |
 | --- | --- | --- | --- |
 | `basic.rom` | 8192 | `roms/basic/`: Microsoft's source, ported by `tools/basic-port.mjs`, then changed here | [basic.md](own-roms/basic.md) |
-| `kernal.rom` | 8192 | `roms/kernal/`, written here, and the end of BASIC in `roms/basic/tail.asm` | [kernal.md](own-roms/kernal.md), [iec.md](own-roms/iec.md) |
+| `kernal.rom` | 8192 | `roms/kernal/`, written here, and the end of BASIC in `roms/basic/tail.asm` and `roms/basic/trig.asm` | [kernal.md](own-roms/kernal.md), [iec.md](own-roms/iec.md) |
 | `chargen.rom` | 4096 | `roms/chargen/glyphs.txt`, drawn here, built by `tools/chargen-build.mjs` | [chargen.md](own-roms/chargen.md) |
 | `dos1541.rom` | 16384 | `roms/dos1541/`, written here | [dos1541.md](own-roms/dos1541.md), [iec.md](own-roms/iec.md) |
 

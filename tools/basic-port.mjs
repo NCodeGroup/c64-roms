@@ -4,9 +4,9 @@
 // Ports Microsoft's BASIC for the 6502 (m6502.asm, MACRO-10 syntax, MIT, Copyright (c) Microsoft Corporation) to
 // 64tass source, in the configuration Microsoft built for Commodore (REALIO=3). The port is mechanical: it keeps or
 // drops each IFE/IFN block by the switches the source itself sets, then rewrites every line, one for one, with its
-// label, its operands and its comment. It knows nothing about the Commodore 64: roms/basic/basic.asm and
-// roms/basic/tail.asm are this tool's output with the project's own changes, which docs/designs/own-roms/basic.md
-// describes.
+// label, its operands and its comment. It knows nothing about the Commodore 64: roms/basic/basic.asm,
+// roms/basic/tail.asm and roms/basic/trig.asm are this tool's output with the project's own changes, which
+// docs/designs/own-roms/basic.md describes.
 //
 // The method, flatten the conditionals first and translate line by line after, follows src/flatten.py and
 // src/translate.py of Pascuals-BASIC (MIT, Copyright (c) 2026 Proyecto ROMs libres C64).

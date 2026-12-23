@@ -28,7 +28,7 @@ const VC64WEB = {
 };
 const BUILT = {
   'basic.rom': '94 E3 7B',
-  'kernal.rom': 'A9 93 20',
+  'kernal.rom': '85 56 20',
   'chargen.rom': '00 3C 66',
   'dos1541.rom': '97 AA AA',
 };
@@ -53,7 +53,7 @@ tassTest('each built ROM has its slot, its size and a first three bytes vc64web 
   }
 });
 
-tassTest('the bytes the signatures stand on are never run', async () => {
+tassTest("the start vectors in basic.rom's first bytes and the drive's reset vector lead to code", async () => {
   const { dir } = await buildRoms(root, { outDir: mkdtempSync(join(tmpdir(), 'c64-roms-')) });
   const kernal = readFileSync(join(dir, 'kernal.rom'));
   assert.equal(kernal[0x0394], 0x4c);

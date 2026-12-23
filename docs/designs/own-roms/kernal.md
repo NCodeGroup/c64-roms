@@ -17,12 +17,14 @@ underscores; the ported BASIC's are upper case; 64tass is run case-sensitive, so
 one, `$EF24`, is there for the serial bus's timing: `#anchor $e544` fails the build when the code before it runs past
 the address, and fills the gap up to it with `$FF`, or with the byte a second operand gives, as BASIC's anchors do. Each
 file places its own anchors, so `roms/c64.asm` holds only the macro and the includes. A row ends where the next anchor
-stands, so its range includes the free bytes before it.
+stands, so its range includes the free bytes before it. The ROM's first three bytes, `$85 $56 $20`, are `STOLD`'s code
+and what vc64web knows the KERNAL by.
 
 | From | To | File | Holds |
 | --- | --- | --- | --- |
-| `$E000` | `$E005` | `kernal/head.asm` | `lda #$93`, `jsr $FFD2`, `rts`: clears the screen |
-| `$E006` | `$E37A` | `basic/tail.asm` | The ported BASIC's last routines, [basic.md](basic.md#layout) |
+| `$E000` | `$E1D3` | `basic/tail.asm` | The ported BASIC from `STOLD` to `RND`, [basic.md](basic.md#layout); free from `$E0F0` |
+| `$E1D4` | `$E263` | `kernal/basic_params.asm` | `basic_params`, the parameters of `LOAD` and `SAVE` ([basic.md](basic.md#io-statements)); free from `$E21D` |
+| `$E264` | `$E37A` | `basic/trig.asm` | The ported BASIC from `COS` to the end of `ATN`'s constants |
 | `$E37B` | `$E37D` | `kernal/basic_init.asm` | `jmp basic_warm` |
 | `$E37E` | `$E393` | | Free |
 | `$E394` | `$E543` | `kernal/basic_init.asm` | `jmp basic_cold`, then BASIC's start-up, [basic.md](basic.md#start-up) |

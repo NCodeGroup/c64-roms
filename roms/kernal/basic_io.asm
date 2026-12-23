@@ -95,45 +95,6 @@ basic_quiet
 basic_quiet_end
         rts
 
-; The name, device and secondary address of LOAD, SAVE and VERIFY, handed to the KERNAL as each is read.
-basic_params
-        lda #0
-        jsr $ffbd
-        lda #0
-        ldx #1
-        ldy #0
-        jsr $ffba
-        jsr CHRGOT
-        beq params_done
-        jsr FRMEVL
-        jsr FRESTR
-        ldx INDEX
-        ldy INDEX+1
-        jsr $ffbd
-        jsr CHRGOT
-        beq params_done
-        jsr CHKCOM
-        jsr GETBYT
-        txa
-        pha
-        lda #0
-        tay
-        jsr $ffba
-        jsr CHRGOT
-        beq params_pull
-        jsr CHKCOM
-        jsr GETBYT
-        txa
-        tay
-        pla
-        tax
-        lda #0
-        jmp $ffba
-params_pull
-        pla
-params_done
-        rts
-
 ; SAVE: the program from TXTTAB to VARTAB.
 basic_save
         jsr basic_quiet
