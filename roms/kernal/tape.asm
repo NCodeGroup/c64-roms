@@ -1,0 +1,345 @@
+; Copyright © NCode Group
+; SPDX-License-Identifier: MIT
+; The tape, device 1: docs/designs/own-roms/kernal.md, section "The Tape". Each .section is a lease of ADR-1004, and
+; the file whose code ends the lease's region places it with .dsection. The work bytes: $97 the stack pointer to
+; go back to when the STOP key ends a transfer, $9B a byte's parity, $A5 the countdown, $A6 the checksum, $AB a
+; count, $BD the byte on its way and $BE the spaces after a block's bytes.
+
+        .section tape_file
+
+; SAVE on device 1, from save: the start address in $C1/$C2 and the address after the last byte in $AE/$AF. Returns
+; with carry clear, or through tape_stop with carry set and A 0. It changes $AC-$AF, and $C3/$C4 when it writes the
+; end-of-tape block.
+tape_save
+        tsx
+        stx $97
+        ldx #tape_record - tape_words
+        jsr tape_message
+        jsr tape_key
+        lda #0
+        sta $90
+        ldx #ls_saving - ls_words
+        jsr ls_message
+        jsr ls_print_name
+        ldy #20                 ; the header's 21 bytes: spaces where the name ends
+        lda #$20
+tape_save_blank
+        sta ($b2),y
+        dey
+        bne tape_save_blank
+        lda $b9                 ; the type: $01, or $03 when the secondary address is odd
+        and #1
+        asl a
+        ora #1
+        sta ($b2),y
+        iny
+        lda $c1
+        sta ($b2),y
+        iny
+        lda $c2
+        sta ($b2),y
+        iny
+        lda $ae
+        sta ($b2),y
+        iny
+        lda $af
+        sta ($b2),y
+        clc                     ; $AC/$AD: the name's place in the header
+        lda $b2
+        adc #5
+        sta $ac
+        lda $b3
+        adc #0
+        sta $ad
+        ldy #0
+tape_save_name
+        cpy $b7
+        beq tape_save_named
+        lda ($bb),y
+        sta ($ac),y
+        iny
+        cpy #16
+        bne tape_save_name
+tape_save_named
+        clc                     ; $AE/$AF: the address after the header's 21 bytes
+        lda $ac
+        adc #16
+        sta $ae
+        lda $ad
+        adc #0
+        sta $af
+        jsr tape_start
+        lda #106                ; the header's block: 27,136 pulses, the 21 bytes and 171 spaces
+        ldx #$b2
+        ldy #171
+        jsr tape_block
+        ldy #3                  ; $AE/$AF again, from the header
+        lda ($b2),y
+        sta $ae
+        iny
+        lda ($b2),y
+        sta $af
+        lda #26                 ; the program's block: 6,656 pulses and the program
+        ldx #$c1
+        ldy #0
+        jsr tape_block
+        lda $b9
+        and #2
+        beq tape_save_end
+        lda #<tape_last         ; the end-of-tape block: 27,136 pulses, tape_last's five bytes and 187 spaces
+        sta $c3
+        lda #>tape_last
+        sta $c4
+        lda #<tape_last_end
+        sta $ae
+        lda #>tape_last_end
+        sta $af
+        lda #106
+        ldx #$c3
+        ldy #187
+        jsr tape_block
+tape_save_end
+        ldx #0                  ; a pulse more: its rising edge ends the last gap's 80th pulse
+        jsr tape_pulse
+        jsr tape_end
+        clc
+        rts
+
+; The end-of-tape header's type and its two addresses.
+tape_last
+        .byte 5, 0, 0, 0, 0
+tape_last_end
+
+; X the offset of a message in tape_words: prints $0D and its words, when bit 7 of $9D is set.
+tape_message
+        bit $9d
+        bpl tape_message_end
+        lda #$0d
+        jsr print_screen
+tape_message_next
+        lda tape_words,x
+        beq tape_message_end
+        jsr print_screen
+        inx
+        bne tape_message_next
+tape_message_end
+        rts
+
+        .send
+
+        .section tape_motor
+
+; Waits for a key of the deck, which is bit 4 of $01 at 0, and looks at the STOP key first and while it waits.
+tape_key
+        jsr tape_stop
+        lda #$10
+        bit $01
+        bne tape_key
+        rts
+
+; A transfer begins: interrupts off, the screen blank, CIA 1's interrupts masked, timer B stopped in one-shot mode,
+; the write line low and the motor on.
+tape_start
+        sei
+        lda $d011
+        and #$6f
+        sta $d011
+        lda #$7f
+        sta $dc0d
+        lda #$08
+        sta $dc0f
+        lda $01
+        and #$d7
+        sta $01
+        rts
+
+; A transfer ends: the motor off, the write line low, the screen on, timer B stopped, CIA 1's flags read, timer A's
+; interrupt on and interrupts on.
+tape_end
+        lda $01
+        and #$f7
+        ora #$20
+        sta $01
+        lda $d011
+        and #$7f
+        ora #$10
+        sta $d011
+        lda #0
+        sta $dc0f
+        lda $dc0d
+        lda #$81
+        sta $dc0d
+        cli
+        rts
+
+        .send
+
+        .section tape_line
+
+; Timer B's latch for a half of a short, a medium and a long pulse, low bytes then high: 180, 262 and 344 cycles less
+; the 12 that tape_edge takes from one start of the timer to the next.
+tape_half_low
+        .byte <168, <250, <332
+tape_half_high
+        .byte >168, >250, >332
+
+; X the pulse, 0 short, 1 medium or 2 long: the write line is high for a half and low for a half. Keeps X and Y.
+tape_pulse
+        lda tape_half_low,x
+        sta $dc06
+        lda tape_half_high,x
+        sta $dc07
+        jsr tape_edge
+
+; Waits until timer B has stopped, starts it from its latch in one-shot mode and turns the write line over.
+tape_edge
+        lda #$01
+tape_edge_wait
+        bit $dc0f
+        bne tape_edge_wait
+        lda #$19
+        sta $dc0f
+        lda $01
+        eor #$08
+        sta $01
+        rts
+
+; A the byte: adds it to the checksum and writes its marker, a long pulse and a medium one, its bits from bit 0 up
+; and the bit that makes its 1 bits odd in number. It looks at the STOP key in the long pulse's second half.
+tape_byte
+        sta $bd
+        eor $a6
+        sta $a6
+        ldx #2
+        jsr tape_pulse
+        jsr tape_stop
+        ldx #1
+        jsr tape_pulse
+        lda #1
+        sta $9b
+        ldy #8
+tape_byte_bit
+        lsr $bd
+        jsr tape_bit
+        dey
+        bne tape_byte_bit
+        lsr $9b
+
+; Carry the bit: a 1 is a medium pulse then a short one and turns $9B's bit 0 over, a 0 a short one then a medium
+; one.
+tape_bit
+        ldx #0
+        bcc tape_bit_first
+        inx
+        inc $9b
+tape_bit_first
+        jsr tape_pulse
+        txa
+        eor #1
+        tax
+        jmp tape_pulse
+
+; Writes a block: A its leader in units of 256 short pulses, X the zero-page address of the pointer to its first
+; byte, $AE/$AF the address after its last byte, Y the spaces that follow the bytes. The block is the leader and two
+; copies, each a countdown, the bytes and the spaces, their checksum, a long pulse and 80 short ones. It looks at
+; the STOP key after every 256 pulses of the leader but the last, and in every byte. It changes $AC/$AD.
+tape_block
+        sta $ab
+        sty $be
+        txa
+        pha
+tape_block_group
+        ldy #0
+tape_block_short
+        ldx #0
+        jsr tape_pulse
+        dey
+        bne tape_block_short
+        dec $ab
+        beq tape_block_first
+        jsr tape_stop
+        bne tape_block_group
+tape_block_first
+        lda #$89
+tape_block_copy
+        sta $a5
+        pla
+        pha
+        tax
+        lda $00,x
+        sta $ac
+        lda $01,x
+        sta $ad
+tape_block_count
+        lda $a5
+        jsr tape_byte
+        dec $a5
+        lda $a5
+        and #$0f
+        bne tape_block_count
+        sta $a6
+tape_block_byte
+        lda $ac
+        cmp $ae
+        bne tape_block_more
+        lda $ad
+        cmp $af
+        beq tape_block_spaces
+tape_block_more
+        ldy #0
+        lda ($ac),y
+        jsr tape_byte
+        inc $ac
+        bne tape_block_byte
+        inc $ad
+        bne tape_block_byte
+tape_block_spaces
+        lda $be
+        sta $ab
+        beq tape_block_sum
+tape_block_space
+        lda #$20
+        jsr tape_byte
+        dec $ab
+        bne tape_block_space
+tape_block_sum
+        lda $a6
+        jsr tape_byte
+        ldx #2
+        jsr tape_pulse
+        ldy #80
+tape_block_gap
+        ldx #0
+        jsr tape_pulse
+        dey
+        bne tape_block_gap
+        lda #$09
+        bit $a5
+        bmi tape_block_copy
+        pla
+        rts
+
+; Reads the STOP key and returns with the zero flag clear while it is up. When it is down, the transfer ends as
+; tape_end says, and the routine that set $97 returns to its caller with carry set and A 0.
+tape_stop
+        jsr read_stop_row
+        jsr $ffe1
+        bne tape_stop_up
+        ldx $97
+        txs
+        jsr tape_end
+        lda #0
+        jmp io_error
+tape_stop_up
+        rts
+
+        .send
+
+        .section tape_text
+
+tape_words
+tape_record
+        .text "PRESS RECORD & PLAY ON TAPE"
+        .byte 0
+
+        .send
