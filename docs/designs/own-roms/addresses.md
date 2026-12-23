@@ -120,17 +120,17 @@ The row of `$BC44` says where the integer is. `FLOATS`, Microsoft's routine at t
 | `$AEF7` | `CHKCLS` | `JSR $AEF7` requires ")" | L ch5; B p232; used: Y | #97 | placed |
 | `$AEFD` | check and skip comma | `JSR $AEFD`; SYNTAX ERROR if no comma; L and B have `$AEFF` instead | G p.25-26; T p.63-65; used: G, T; in no map | #97 | placed |
 | `$AF08` | `SNERR` | `JMP $AF08` raises SYNTAX ERROR (Y, W) | L ch5; B p232; used: Y, W | #97 | placed |
-| `$B08B` | `PTRGET` | `JSR $B08B` finds or creates a variable (Y) | L ch5; B p233; used: Y | #97 | to place |
-| `$B1A5` | `N32768` | Data: constant -32768 (B: value 32768), read by a program; N lists `$B1A5: 32768` | L ch5; B p233; used: N | #97 | to place |
-| `$B1AA` | FAC1 to signed 16-bit (`ADRAY1` target) | `JSR $B1AA`: out A = high, Y = low, also `$64`/`$65` | L ch5; T p.64; used: N, T, L says programs may use it | #97 | to place |
-| `$B1BF` | `AYINT` | `JSR $B1BF`: `$64` = high, `$65` = low; ILLEGAL QUANTITY outside -32768..32767 | L ch5; T p.64; used: Y, T, X2 | #97 | to place |
-| `$B391` | `GIVAYF` | `JSR` or `JMP $B391`: A = high, Y = low, signed 16-bit into FAC1 | L ch5; B p233; used: Y, W, T, L says programs may use it, X2 | #97 | to place |
-| `$B79B` | `GETBYTC` | out X; does `jsr CHRGET` first (ADR-1011); call form not said | L ch5; B p233; used: L says programs may use it; ADR-1011: the `jsr CHRGET` before `GETBYT` stands here | #97 | to place |
-| `$B79E` | expression 0-255 into X | `JSR` after `JSR $AEFD` (T); out X, 0-255; TXTPTR at next comma | G p.25-26; T p.63-65; used: T, G; in no map; ADR-1011: `GETBYT`'s own address | #97 | to place |
-| `$B7B5` | `STRVAL` (X2) | `JSR` (S); string pointer low `$22`, high `$23`, A = length; result in FAC1 | S; X2 lib/nucleus.asm:49; used: S, X2; in no map | #97 | to place |
-| `$B7EB` | `GETNUM` | reads 16-bit value, comma, byte; out `$14`/`$15` and X; call form not said | L ch5; B p233; used: A, G | #97 | to place |
-| `$B7F7` | `GETADR` | `JSR GETADR` (A); FAC1 in; out `$14`/`$15`, A = high, Y = low; error if not 0..65535 | L ch5; B p234; used: W, A, G | #97 | to place |
-| `$B80D` | `PEEK` | entry of `PEEK` in S's function list; call form not said | L ch5; B p234; used: S | #97 | to place |
+| `$B08B` | `PTRGET` | `JSR $B08B` finds or creates the variable at TXTPTR; out A = low, Y = high of its value (Y) | L ch5; B p233; used: Y | #97 | placed |
+| `$B1A5` | `N32768` | Data: constant -32768 (B: value 32768), read by a program; N lists `$B1A5: 32768` | L ch5; B p233; used: N | #97 | placed |
+| `$B1AA` | FAC1 to signed 16-bit (`ADRAY1` target) | `JSR $B1AA`: out A = high, Y = low, also `$64`/`$65` | L ch5; T p.64; used: N, T, L says programs may use it | #97 | placed |
+| `$B1BF` | `AYINT` | `JSR $B1BF`: `$64` = high, `$65` = low; ILLEGAL QUANTITY outside -32768..32767 | L ch5; T p.64; used: Y, T, X2 | #97 | placed |
+| `$B391` | `GIVAYF` | `JSR` or `JMP $B391`: A = high, Y = low, signed 16-bit into FAC1 | L ch5; B p233; used: Y, W, T, L says programs may use it, X2 | #97 | placed |
+| `$B79B` | `GETBYTC` | out X; does `jsr CHRGET` first (ADR-1011); call form not said | L ch5; B p233; used: L says programs may use it; ADR-1011: the `jsr CHRGET` before `GETBYT` stands here | #97 | placed |
+| `$B79E` | expression 0-255 into X | `JSR` after `JSR $AEFD` (T); out X, 0-255; TXTPTR at next comma | G p.25-26; T p.63-65; used: T, G; in no map; ADR-1011: `GETBYT`'s own address | #97 | placed |
+| `$B7B5` | `STRVAL` (X2) | `JSR` (S); string pointer low `$22`, high `$23`, A = length; result in FAC1 | S; X2 lib/nucleus.asm:49; used: S, X2; in no map | #97 | placed |
+| `$B7EB` | `GETNUM` | `JSR GETNUM` (A) reads 16-bit value, comma, byte; out `$14`/`$15` and X | L ch5; B p233; used: A, G | #97 | placed |
+| `$B7F7` | `GETADR` | `JSR GETADR` (A); FAC1 in; out `$14`/`$15`, A = high, Y = low; error if not 0..65535 | L ch5; B p234; used: W, A, G | #97 | placed |
+| `$B80D` | `PEEK` | address in FAC1, `JSR`, the byte in FAC1, as S says of every function in its list | L ch5; B p234; used: S | #97 | placed |
 | `$B850` | `FSUB` | `JSR` (Y); A, Y point to the memory number (S: same pattern as `FADD`) | L ch5; B p234; used: Y, S | #94 | placed |
 | `$B853` | `FSUBT` | `jsr FSUBT` (X2); FAC2 - FAC1; registers not said | L ch5; B p234; used: X2 | #94 | placed |
 | `$B867` | `FADD` | `JSR` (Y, S); A = low, Y = high of the memory number; adds it to FAC1 | L ch5; used: Y, S | #94 | placed |
@@ -202,9 +202,9 @@ place it, `$BC44` and `$BC9B` lie among the routines of #94, `$E2EA` among the c
 | `$AD9E` | `FRMEVL` | `JSR $AD9E` ("get text in quotes"); T says to use it; any expression, type in $0D | L ch5; B p232; used: W, T | #97 | placed |
 | `$AE8D` | `EVAL`+7 (A) | `JMP EVAL+7`: the old evaluator | A; used: A; in no map; single source; A uses $AE8D, not $AE86 (L, `IEVAL` default) | #97 | placed |
 | `$AEFA` | `CHKOPN` | `JSR $AEFA` ("scan '('") | L ch5; used: Y; G and T use $AEFD (comma), a different address | #97 | placed |
-| `$B3A2` | unsigned byte in Y to FAC1 | T lists it as a routine to use; Y holds the byte | T p.64; used: T; in no map; single source (T's prose list) | #118 | to place |
-| `$B6A3` | `FRESTR` | `JSR $B6A3`; registers not said by the sources | L ch5; B p233; used: W | #118 | to place |
-| `$B7A1` | FAC1 to byte in X | T lists it as a routine to use; byte (0 to 255) comes back in X | T p.64; used: T; in no map; single source | #118 | to place |
+| `$B3A2` | unsigned byte in Y to FAC1 | T lists it as a routine to use; Y holds the byte | T p.64; used: T; in no map; single source (T's prose list) | #97 | placed |
+| `$B6A3` | `FRESTR` | `JSR $B6A3` after `JSR $AD9E`; out A = length, `$22`/`$23` = the text (W) | L ch5; B p233; used: W | #97 | placed |
+| `$B7A1` | FAC1 to byte in X | T lists it as a routine to use; byte (0 to 255) comes back in X | T p.64; used: T; in no map; single source | #97 | placed |
 | `$BC44` | integer in $62/$63 to FAC1 | T lists it as a routine to use; the integer is in $62/$63 | T p.64; used: T; in no map; single source; A and Y use $BC49, a different address | #94 | placed |
 | `$BC9B` | `QINT` | T lists it as a routine to use; FAC1 to a 4-byte signed integer in $62-$65 | L ch5; B p234; used: T; X2 defines it, no call found | #94 | placed |
 | `$E0F9` | BASIC's error-checked Kernal calls | `JMP $E0F9` ("send error"), twice, error code in A; inside the $E0F9-$E263 area | L ch7; B p235; used: W | #119 | to place |
@@ -222,8 +222,8 @@ program is shown using them.
 
 | Address | Name | What the records say | Source | Story | State |
 | --- | --- | --- | --- | --- | --- |
-| `$B1B2` | `INTIDX` | Stands 13 bytes before `AYINT` at `$B1BF`, as in the published ROM; the 8-byte routine of `$0003` ends just before it | ADR-1014 item 3; ADR-1011 | #97 | to place |
-| `$B248` | `FCERR` | The published address of `FCERR`: `$0311` and `$0312` hold it after the `$4C` at `$0310` | ADR-1014 item 5; B p196 | #97 | to place |
+| `$B1B2` | `INTIDX` | Stands 13 bytes before `AYINT` at `$B1BF`, as in the published ROM; the 8-byte routine of `$0003` ends just before it | ADR-1014 item 3; ADR-1011 | #97 | placed |
+| `$B248` | `FCERR` | The published address of `FCERR`: `$0311` and `$0312` hold it after the `$4C` at `$0310` | ADR-1014 item 5; B p196 | #97 | placed |
 | `$BFFD` | `jmp STOLD` | BASIC's ROM ends with `SQR` at `$BF71`, and `jmp STOLD` at `$BFFD` to `$BFFF` | ADR-1013 item 1; L names the jump | #95 | placed |
 | `$E000` | `STOLD` | The KERNAL's ROM begins with `STOLD`, so `kernal.rom` begins `$85 $56 $20` | ADR-1013 item 2 | #95 | placed |
 | `$E38B` | `IERROR` default | A stub with 9 bytes of room that leads to `IERROR`, `$0300`'s default | ADR-1011; ADR-1014 item 5; L p69 | #96 | placed |
@@ -250,7 +250,7 @@ vectors at `$FFFA` are in [Held by kernal.md](#held-by-kernalmd).
 | Vector | Name | Default | Source | Story | State |
 | --- | --- | --- | --- | --- | --- |
 | `$0003` | `ADRAY1` | `$B1AA`, an 8-byte routine that calls `AYINT` and returns the high byte in A and the low in Y | L pp8 and 105 | #97 | to place |
-| `$0005` | `ADRAY2` | `$B391` (`GIVAYF`) | L p8 | #97 | to place |
+| `$0005` | `ADRAY2` | `$B391` (`GIVAYF`) | L p8 | #97 | placed |
 | `$028F` | `KEYLOG` | `$EB48`; #93 writes the vector and #119 places the routine | L pp59 and 220 | #93 | placed |
 | `$0300` | `IERROR` | `$E38B`, a stub that leads to `IERROR` | L p69 | #96 | placed |
 | `$0302` | `IMAIN` | `$A483` | L pp68 to 70 | #96 | placed |
@@ -258,7 +258,7 @@ vectors at `$FFFA` are in [Held by kernal.md](#held-by-kernalmd).
 | `$0306` | `IQPLOP` | `$A71A` | L pp68 to 70 | #96 | placed |
 | `$0308` | `IGONE` | `$A7E4` | L pp68 to 70 | #96 | placed |
 | `$030A` | `IEVAL` | `$AE86` | L p70 | #97 | placed |
-| `$0310` | `USR` jump, `$0310` to `$0312` | `$B248` (`FCERR`) in `$0311` and `$0312`, after the `$4C` at `$0310` | B p196 | #97 | to place |
+| `$0310` | `USR` jump, `$0310` to `$0312` | `$B248` (`FCERR`) in `$0311` and `$0312`, after the `$4C` at `$0310` | B p196 | #97 | placed |
 | `$0314` | `CINV` (IRQ) | `$EA31` | L pp73 to 76; B p196 | #93 | placed |
 | `$0316` | `CBINV` (BRK) | `$FE66` | L pp73 to 76; B p196 | #93 | placed |
 | `$0318` | `NMINV` (NMI) | `$FE47` | L pp73 to 76; B p196 | #93 | placed |

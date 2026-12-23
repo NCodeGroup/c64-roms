@@ -3283,6 +3283,8 @@ DIMCON  jsr CHRGOT ;GET LAST CHARACTER.
 ; IN A VARIABLE NAME CAN CAUSE RECURSIVE CALLS TO "PTRGET" SO AT
 ; THAT POINT ALL VALUES MUST BE STORED ON THE STACK.
 ;
+; C64: PTRGET stands at its published address, $B08B. No code runs into the gap.
+        #anchor $b08b, $aa
 PTRGET  #LDXI 0 ;MAKE [ACCX]=0.
         jsr CHRGOT ;RETRIEVE LAST CHARACTER.
 PTRGT1  stx DIMFLG ;STORE FLAG AWAY.
@@ -3307,8 +3309,9 @@ EATEM   jsr CHRGET ;LOOK AT NEXT CHARACTER.
         bcs EATEM ;SKIP ALPHABETICS.
 NOSEC   #CMPI 36 ;IS IT A STRING?
         bne NOTSTR ;IF NOT, [VALTYP]=0.
-        #LDAI 255 ;SET [VALTYP]=255 (STRING !).
-        sta VALTYP
+; C64: VALTYP is 0 here, so DEC makes it 255, in two bytes fewer. From PTRGET to N32768 the code is two bytes too long
+; for its published addresses (ADR-1011).
+        dec VALTYP ;SET [VALTYP]=255 (STRING !).
 
         #BNEA TURNON ;ALWAYS GOES.
 NOTSTR  #CMPI 37 ;INTEGER VARIABLE?
@@ -3369,6 +3372,12 @@ NOTFNS  pla ;CHECK WHO'S CALLING.
         pha ;RESTORE IT.
         #CMPI ISVRET-1-(ISVRET-1)/256*256 ;IS EVAL CALLING?
         bne NOTEVL ;NO, CARRY ON.
+; C64: Microsoft's source tests the high byte too, but not in its Commodore configuration. Without it a program whose
+; own JSR PTRGET ends at an address with that low byte gets no new variable.
+        tsx
+        lda 258,x
+        #CMPI (ISVRET-1)/256
+        bne NOTEVL
 
 LDZR    #LDWDI ZERO ;SET UP PNTR TO SIMULATED ZERO.
         rts ;FOR STRINGS OR NUMERIC.
@@ -3411,18 +3420,12 @@ NOTEVE  #STWD HIGHDS ;PLACE TO STUFF IT.
         iny
         lda VARNAM+1
         #STADY LOWTR ;STORE NAME OF VARIABLE.
+; C64: a loop stores the value's five zeros, in eight bytes fewer, which the test of the high byte at NOTFNS takes.
         #LDAI 0
-        iny
+NEWZER  iny
         #STADY LOWTR
-        iny
-        #STADY LOWTR
-        iny
-        #STADY LOWTR
-        iny
-        #STADY LOWTR ;FOURTH ZERO FOR DEF FUNC.
-
-        iny
-        #STADY LOWTR
+        #CPYI 6
+        bne NEWZER
 FINPTR  lda LOWTR
         clc
         #ADCI 2
@@ -3444,6 +3447,15 @@ JSRGM   #STWD ARYPNT
         rts
 
 N32768  .byte 144,128,0,0 ;-32768.
+; C64: a fifth byte, as every number in memory has. Without it FCOMP reads the byte behind the constant, and -32768 is
+; out of AYINT's range.
+        .byte 0
+; C64: FACINT, at $B1AA, is the default of ADRAY1 (ADR-1014): a program calls it with a number in FAC1 and gets a signed
+; 16-bit integer, its high byte in A and its low in Y. INTIDX, AYINT and FCERR follow at $B1B2, $B1BF and $B248.
+FACINT  jsr AYINT
+        lda FACMO
+        ldy FACLO
+        rts
 
 ;
 ; INTIDX READS A FORMULA FROM THE CURRENT POSITION AND
@@ -3577,9 +3589,9 @@ GOTARY  #LDXI ERRDD ;PERHAPS A "RE-DIMENSION" ERROR
 ;
 NOTFDD  jsr FMAPTR ;FORM ARYPNT.
         jsr REASON
-        #LDAI 0
-        tay
-        sta CURTOL+1
+; C64: one byte fewer, which puts GIVAYF at its published address, $B391 (ADR-1011). A isn't read before it is set.
+        #LDYI 0
+        sty CURTOL+1
 
 
         #LDXI 5
@@ -3782,6 +3794,9 @@ GIVAYF  #LDXI 0
         #LDXI 144 ;SET EXPONENT TO 2^16.
         jmp FLOATS ;TURN IT TO A FLOATING PNT #.
 
+; C64: this gap puts SNGFLT, FRESTR, GTBYTC, GETBYT, CONINT and STRVAL at their published addresses, $B3A2, $B6A3,
+; $B79B, $B79E, $B7A1 and $B7B5. No code runs into it.
+        #anchor $b3a0, $aa
 POS     ldy PNTR ;GET POSITION. C64: the cursor column is the KERNAL's PNTR.
 SNGFLT  #LDAI 0
         #BEQA GIVAYF ;FLOAT IT.
@@ -4415,7 +4430,8 @@ CHRGO2  jmp CHRGOT ;SET CONDITION CODES ON TERMINATOR.
 ;
 VAL     jsr LEN1 ;DO SETUP. SET RESULT=NUMERIC.
         #JEQ ZEROFC ;ZERO THE FAC ON A NULL STRING
-        #LDXY TXTPTR
+; C64: STRVAL names $B7B5, where a program enters with the text's address in INDEX1 and its length in A.
+STRVAL  #LDXY TXTPTR
         #STXY STRNG2 ;SAVE FOR LATER.
         ldx INDEX1
         stx TXTPTR
@@ -4430,7 +4446,9 @@ VAL2    stx INDEX2+1
         #LDYI 0
         #LDADY INDEX2 ;PRESERVE CHARACTER.
         pha
-        #LDAI 0 ;SET A TERMINATOR.
+; C64: Y is 0 here. One byte fewer puts GETNUM, GETADR and PEEK at their published addresses, $B7EB, $B7F7 and $B80D
+; (ADR-1011).
+        tya ;SET A TERMINATOR.
         #STADY INDEX2
         jsr CHRGOT ;GET CHARACTER PNT'D TO AND SET FLAGS.
         jsr FIN
