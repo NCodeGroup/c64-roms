@@ -31,7 +31,7 @@ Commodore ROM listing or disassembly into these files ([provenance](../own-roms.
 | `$A004` | `$A00B` | `basic/basic.asm` | `.text "NCODEBAS"`, the ROM's name ([ADR-1003](../../decisions/1003-the-roms-print-ncode-groups-name.md)) |
 | `$A00C` | `$A434` | `basic/basic.asm` | From `STMDSP`, the statement table, to `REASON`, then `$AA` up to the anchor |
 | `$A435` | `$A7E0` | `basic/basic.asm` | From `OMERR`, an anchor, through `ERROR`, the main loop and `LIST` to `NEWSTT` |
-| `$A7E1` | `$B84F` | `basic/basic.asm` | From `GONE`, an anchor, to `FADDH`, then `$AA` up to the anchor |
+| `$A7E1` | `$B84F` | `basic/basic.asm` | From `GONE`, an anchor, to `FADDH`, which ends at the next anchor |
 | `$B850` | `$BDDC` | `basic/basic.asm` | From `FSUB`, an anchor, to `LINPRT` |
 | `$BDDD` | `$BF51` | `basic/basic.asm` | From `FOUT`, an anchor, to the end of its powers of ten, at `TIMEND` |
 | `$BF52` | `$BF61` | `basic/basic.asm` | `ERRCLR`, which `ERROR` calls, and `LINOUT`, which `LINPRT` calls |
@@ -65,6 +65,21 @@ into the other three gaps, so they hold `nop`: four bytes before `TYPERR` at `$A
 one before `GONE` at `$A7E1`. Two stretches there are shortened: `ERROR` to `READY` by `ERRCLR`, behind `TIMEND`, which
 [Errors](#errors) describes, and `IMAIN` to `ICRNCH` by `INLIN`'s call of `CQINCH`, which goes there itself and not
 through Microsoft's `INCHR`, a routine of that one call.
+
+`PRINT`, `GET`, the evaluation of expressions, the search for a variable and the routines that read a program's
+parameters and convert numbers, from `PRINT` at `$AAA0` to `PEEK` at `$B80D`, stand at theirs by six anchors, each in
+front of a routine or a constant that no code runs into, so their gaps hold `$AA`: 7 bytes before `STRDON`, 12 before
+`STROUT`, 2 before `NEXT`, 3 before `PIVAL`, 25 before `PTRGET` and 2 before `POS`. Three stretches are shortened, by
+four bytes in all: `PTRGET` to `N32768` by two, where `DEC` makes `VALTYP` 255; `AYINT` to `GIVAYF` by one, where
+`NOTFDD` clears `CURTOL + 1` with Y; and `GETBYT` to `GETNUM` by one, where `VAL` takes its terminating 0 from Y.
+`PTRGET` makes no variable for BASIC's own search for a value, which it tells by its caller's address: `NOTFNS` tests
+both bytes of it, as Microsoft's source does outside its Commodore configuration, so a program can call `$B08B` from
+any address, and a loop that stores a new variable's five zeros makes room for the test.
+
+Three labels name places where a program enters a routine behind its start: `GETSTA` in `GET`, `EVALCH` in `EVAL` and
+`STRVAL` in `VAL`. `FACINT`, at `$B1AA` between `N32768` and `INTIDX`, is this project's own: it calls `AYINT` and
+returns the integer's high byte in A and its low byte in Y, as the default of `ADRAY1` does
+([ADR-1014](../../decisions/1014-every-vector-takes-its-published-default-and-028f-gets-a-vector-that-leads-to-eb48.md)).
 
 Bytes `$BF52/$BF53` of the BASIC ROM and `$E4B9/$E4BA` of the KERNAL ROM must not both be `$4F $52`: vc64web reads
 that as another maker's ROM. `tools/roms-build.mjs` fails on it.
@@ -162,6 +177,8 @@ carry on return: set, with A not 0, is `ERROR` with X = A; set with A 0 is the s
   gives them four, so each has a 0 behind it. The numbers of `RND(1)` then follow the published sequence:
   `RND(-8008/10371)` sets a seed from which each `RND(1)` is `.166823086`
   ([C64-Wiki's page on `RND`](https://www.c64-wiki.com/wiki/RND)).
+- **`N32768`**, the -32768 that `AYINT` compares with, has a fifth byte, a 0, for the same reason: `-32768` is then an
+  integer, so `A%=-32768`, `NOT -32768` and `-32768 AND 255` work.
 - **`TI`, `TI$`, `ST`** read the KERNAL's clock and status, through `CQTIMR` and `CQSTAT`.
 - **`CLR`, `NEW` and `RUN`** close every file with `CLALL` (`$FFE7`), as Microsoft's code does through `CQCALL`.
 - **The STOP key:** `ISCNTC` is a routine of its own, placed right before `STOP`: `jsr $FFE1`, then on into `STOP`
@@ -218,7 +235,7 @@ In `roms/kernal/basic_init.asm`.
 - **`basic_error`**, at `$E38B`: the default of `$0300`, which [Errors](#errors) describes.
 - **`basic_vectors`**: copy the six addresses `basic_error`, `IMAIN`, `ICRNCH`, `IQPLOP`, `IGONE`, `IEVAL` to `$0300`.
 - **`basic_ram`**, which does what Microsoft's `INIT` did to RAM: store `$4C` at `JMPER` and at `USRPOK`, and
-  `FCERR`'s address after `USRPOK`; `AYINT`'s address at `ADRAY1` and `GIVAYF`'s at `ADRAY2`. Copy `INITAT`'s bytes
+  `FCERR`'s address after `USRPOK`; `FACINT`'s address at `ADRAY1` and `GIVAYF`'s at `ADRAY2`. Copy `INITAT`'s bytes
   to `CHRGET` with the `MOVCHG` loop: the routine and `RND`'s seed, the five bytes 128, 79, 199, 82 and 88, of which
   Microsoft's loop leaves the last one out. Store `STRSIZ` at `FOUR6`; 0 at `BITS`,
   `CHANNL`, `LASTPT + 1` and `STKEND`, the end of the stack, where `FNDFOR` stops; 1 at `BUF - 3` and `BUF - 4`;
