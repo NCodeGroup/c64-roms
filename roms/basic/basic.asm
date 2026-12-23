@@ -61,7 +61,7 @@ CQCLOS = basic_close
 CQOIN = basic_chkin ;OPEN CHANNEL FOR INPUT
 CQOOUT = basic_chkout ;FILL FOR COMMO.
 CQCCHN = 65484
-CQINCH = basic_chrin ;INCHR'S CALL TO GET A CHARACTER
+CQINCH = basic_chrin ;INLIN'S CALL TO GET A CHARACTER
 OUTCH = basic_chrout
 CQLOAD = basic_load
 CQSAVE = basic_save
@@ -1372,23 +1372,14 @@ REARTS  rts
 
 ; PAGE
 ; SUBTTL	ERROR HANDLER, READY, TERMINAL INPUT, COMPACTIFY, NEW, REINIT.
+; C64: ERROR, READY and the main loop up to CRUNCH stand at their published addresses
+; (docs/designs/own-roms/addresses.md). OMERR's two bytes run into ERROR, so the anchor is in front of them.
+        #anchor $a435, $aa
 OMERR   #LDXI ERROM
-; C64: vector $0300 takes ERROR; IERROR is the routine it holds at first.
+; C64: vector $0300 takes ERROR and leads through basic_error, in roms/kernal/basic_init.asm, to IERROR.
 ERROR   jmp ($0300)
 IERROR
-; C64: X is an error number; with bit 7 set there is no message. CLRCHN restores the default channels, X is kept, and
-; the message comes from the table, whose first address is at ERRTAB, for X = 1.
-        txa
-        bmi READY
-        txa
-        pha
-        jsr $ffcc
-        pla
-        tax
-        #LDAI 0
-        sta CHANNL
-        jsr CRDO ;OUTPUT CRLF.
-        jsr OUTQST ;PRINT A QUESTION MARK
+; C64: X is an error number: the message comes from the table, whose first address is at ERRTAB, for X = 1.
         txa
         asl a
         tax
@@ -1396,6 +1387,11 @@ IERROR
         sta INDEX1
         lda ERRTAB-1,x
         sta INDEX1+1
+; C64: a program that put the address of a message of its own in INDEX1 goes on here, at $A447, 16 bytes behind ERROR.
+; ERRCLR, behind TIMEND, restores the default channels (ADR-1024, an error's message is looked up before $A447).
+ERRTXT  jsr ERRCLR
+        jsr CRDO ;OUTPUT CRLF.
+        jsr OUTQST ;PRINT A QUESTION MARK
         #LDYI 0
 ERRMSG  lda (INDEX1),y
         pha
@@ -1404,6 +1400,8 @@ ERRMSG  lda (INDEX1),y
         iny
         pla
         bpl ERRMSG
+; C64: a program that has printed a message of its own goes on here, at $A462.
+        #anchor $a462, $ea
 TYPERR  jsr STKINI ;RESET THE STACK AND FLAGS.
         #LDWDI ERR ;GET PNTR TO " ERROR".
 ERRFIN  jsr STROUT ;OUTPUT IT.
@@ -1421,10 +1419,12 @@ READY
 		;OR GO TO INIT IF INIT ERROR.
 
         jsr STROUT ;NO INIT ERRORS POSSIBLE.
-; C64: vector $0302 takes MAIN; IMAIN is the routine it holds at first.
+; C64: vector $0302 takes MAIN; IMAIN is the routine it holds at first. READY runs into the anchor's one byte, a nop.
+        #anchor $a480, $ea
 MAIN    jmp ($0302)
 IMAIN   jsr INLIN ;GET A LINE FROM TERMINAL.
-        #STXY TXTPTR
+; C64: the label names the place where a program that left a line in BUF goes on, with the address BUF-1 in X and Y.
+IMAIN3  #STXY TXTPTR
         jsr CHRGET
         tax ;SET ZERO FLAG BASED ON [A]
 				;THIS DISTINGUISHES ":" AND 0
@@ -1552,7 +1552,8 @@ LNKRTS  rts
 
 
 INLIN   #LDXI 0
-INLINC  jsr INCHR ;GET A CHARACTER.
+; C64: INLINC calls CQINCH itself: INCHR, whose one call this was, is gone, so CRUNCH stands at its published address.
+INLINC  jsr CQINCH ;GET A CHARACTER.
 
         #CMPI 13 ;CARRIAGE RETURN?
         beq FININ1 ;YES, FINISH UP.
@@ -1569,18 +1570,6 @@ GOODCH
         jmp ERROR
 		;CYCLE ALWAYS.
 FININ1  jmp FININL ;GO TO FININL FAR, FAR AWAY.
-INCHR
-
-        jsr CQINCH ;FOR COMMODORE.
-
-	;1E5A FOR MOS TECH.
-
-	;GET A CHARACTER FROM SIMULATOR
-
-
-
-; C64: the ^W output-suppress check is gone: INCHR returns what CQINCH gives.
-INCRTS  rts ;END OF INCHR.
 
 ;
 ; ALL "RESERVED" WORDS ARE TRANSLATED INTO SINGLE
@@ -1978,10 +1967,13 @@ DIRCON
         sta TXTPTR
         bcc GONE
         inc TXTPTR+1
-; C64: vector $0308 takes GONE; IGONE is the routine it holds at first.
+; C64: vector $0308 takes GONE; IGONE is the routine it holds at first, at its published address. NEWSTT runs into the
+; anchor's one byte, a nop, only when TXTPTR crosses a page.
+        #anchor $a7e1, $ea
 GONE    jmp ($0308)
 IGONE   jsr CHRGET ;GET THE STATEMENT TYPE.
-        jsr GONE3
+; C64: the label names the place where a program that has fetched the statement's first character goes on.
+IGONE3  jsr GONE3
         jmp NEWSTT
 GONE3   beq ISCRTS ;IF TERMINATOR, TRY AGAIN.
 				;NO NEED TO SET UP CARRY SINCE IT WILL
@@ -5644,6 +5636,13 @@ FDCEND
         .byte 0
         .byte 60
 TIMEND
+
+; C64: what IERROR does to the channels, here because the published distance from ERROR to READY has no room for it
+; (ADR-1011, a routine starts at its published address): CLRCHN restores the default ones.
+ERRCLR  jsr $ffcc
+        #LDAI 0
+        sta CHANNL
+        rts
 
 ; C64: LINPRT's call of FOUT, here because the published distance from LINPRT to FOUT has no room for it (ADR-1011, a
 ; routine starts at its published address). A line number prints with no space before it: skip the space FOUT puts

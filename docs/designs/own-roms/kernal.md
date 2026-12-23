@@ -26,7 +26,8 @@ and what vc64web knows the KERNAL by.
 | `$E1D4` | `$E263` | `kernal/basic_params.asm` | `basic_params`, the parameters of `LOAD` and `SAVE` ([basic.md](basic.md#io-statements)); free from `$E21D` |
 | `$E264` | `$E37A` | `basic/trig.asm` | The ported BASIC from `COS` to the end of `ATN`'s constants |
 | `$E37B` | `$E37D` | `kernal/basic_init.asm` | `jmp basic_warm` |
-| `$E37E` | `$E393` | | Free |
+| `$E37E` | `$E38A` | | Free |
+| `$E38B` | `$E393` | `kernal/basic_init.asm` | `basic_error`, the default of `$0300`, [basic.md](basic.md#errors) |
 | `$E394` | `$E543` | `kernal/basic_init.asm` | `jmp basic_cold`, then BASIC's start-up, [basic.md](basic.md#start-up) |
 | `$E544` | `$E565` | `kernal/screen.asm` | `jmp clear_screen` |
 | `$E566` | `$E715` | `kernal/screen.asm` | `control_home`, then the cursor's pointers, opening a row, clearing, `PLOT`, `SCREEN` and `screen_init` |

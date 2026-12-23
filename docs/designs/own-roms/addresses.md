@@ -70,9 +70,9 @@ The rows cite these decision records by their numbers, some with an item:
 
 ## The 87 Addresses Programs Use
 
-The 86 addresses a permitted source shows a program using, and `$FD15`, `RESTOR`'s own address. 52 are placed: the 31
-of #94, `$B850` to `$BF11`, the 12 of #95, `$BF71` to `$E30E`, and `$A002`, `$E544`, `$E566`, `$E716`, `$EA31`, `$EA7E`,
-`$EA81`, `$FCE2` and `$FD15`. #96 places 13 and #97 22.
+The 86 addresses a permitted source shows a program using, and `$FD15`, `RESTOR`'s own address. 65 are placed: the 31
+of #94, `$B850` to `$BF11`, the 12 of #95, `$BF71` to `$E30E`, the 13 of #96, `$A437` to `$A7E4`, and `$A002`, `$E544`,
+`$E566`, `$E716`, `$EA31`, `$EA7E`, `$EA81`, `$FCE2` and `$FD15`. #97 places 22.
 
 The pages behind #94's rows were read as images on 2026-12-22: N pages 32 and 34, S pages 254, 255, 258, 261 and 262,
 and T page 64. The calls of `$BC49` rest on the scanned text of A and Y, and those of `$B853` and `$BC39` on X2's
@@ -83,25 +83,32 @@ Those behind #95's rows were read as images on 2026-12-22 too: S pages 254, 255 
 26 and 135. G's `MSAVE`, page 135, is called as `SYS 16384,"name",device,1,start,finish+1` and shows the calls around
 `$E1D4`.
 
+Those behind #96's rows were read as images on 2026-12-23: A pages 203, 204, 206 and 207, W pages 13 and 65, and Y page
+66. A's page 198 rests on its scanned text, and so does G's page 86, whose "Old" uses `$A533` and `$A65E`. At
+`$A447`, A's listing holds the high byte of the message's address in A, which its text doesn't ask for. At `$A462`, Y's
+messages, such as `?ARRAY NOT FOUND`, don't hold the word `ERROR`, which BASIC prints before the line. A program enters
+`$A65E` as `CLR` does, with the zero flag set at the statement's end; with the flag clear, as at the end of "Old", it
+returns at once.
+
 The row of `$BC44` says where the integer is. `FLOATS`, Microsoft's routine at that address
 (`roms/basic/basic.asm`), also takes the number's exponent in X, so a program sets X to `$90` for the 16-bit integer.
 
 | Address | Name | How a program calls it | Source | Story | State |
 | --- | --- | --- | --- | --- | --- |
 | `$A002` | warm start vector | `jmp ($A002)` through the word at the address (X3 `lib/sys/sys.asm:173`) | L ch5; used: X3 | holds now | placed |
-| `$A437` | `ERROR` | `JMP $A437` with X = error number (Y, T); A reaches it only as `ERROR+16` (`$A447`) | L ch5; B p231; used: Y, T, A | #96 | to place |
-| `$A447` | `ERROR+16` (A) | Set `$22`/`$23` to own message (last letter has bit 7 set), then `JMP ERROR+16`; enters inside `ERROR`, nothing else set up | A; used: A; in no map; single source | #96 | to place |
-| `$A462` | print "IN" (Y listing comment) | After own message printed (`JSR $AB1E`, A = low, Y = high), `JMP $A462`; enters mid-routine | in no map; used: Y; single source | #96 | to place |
-| `$A474` | `READY` | `JMP $A474` (W) | L ch5; B p231; used: W | #96 | to place |
-| `$A483` | `IMAIN` default | Target stored in vector `$0302`; A has it as an equate only, W POKEs 131,164 into `$0300`; no JSR or JMP seen | A (+L for the vector defaults); used: A, W | #96 | to place |
-| `$A486` | "EXEC IT" entry (W) | Zero-terminated line at `$0200`, X = `$FF`, Y = `$01`, `JMP $A486`; `$0302` set to own label for the return | in no map; used: W; single source | #96 | to place |
-| `$A57C` | `ICRNCH` default (`CRNCH` in A) | `JSR` it to tokenise the line at `$0200` (A) | A (+L for the vector defaults); used: A | #96 | to place |
-| `$A659` | routine called before `$A7AE` (W) | Program in memory after LOAD, no registers set: `JSR $A659`, `JMP $A7AE`; enters mid-routine | in no map; used: W; single source | #96 | to place |
-| `$A6EF` | `PRIT4` (A) | `JMP PRIT4` in a `$0306` hook after the last keyword letter: A = letter, `$49` = saved index (inferred) | A; used: A; in no map; single source | #96 | to place |
-| `$A6F3` | `PLOOP` (A) | `JMP PLOOP` from `PRINT1` in a `$0306` hook for a non-token: A = character, Y = line index as LIST left it (inferred) | A; used: A; in no map; single source | #96 | to place |
-| `$A71A` | `IQPLOP` default | `JMP` to it from a `$0306` hook to use the old detokeniser (A calls it `QPLOP`) | A (+L for the vector defaults); used: A | #96 | to place |
-| `$A7AE` | `NEWSTT` | `JMP $A7AE` after a statement (A, W); W prose misprints decimal 42946 | L ch5; used: W, A | #96 | to place |
-| `$A7E4` | `GONE` | Not said by the sources (`$0308` default); A ends its hook with `JMP GONE+3` (`$A7E7`) instead | L ch5; used: A; B has execute-statement at `$A7ED` | #96 | to place |
+| `$A437` | `ERROR` | `JMP $A437` with X = error number (Y, T); A reaches it only as `ERROR+16` (`$A447`) | L ch5; B p231; used: Y, T, A | #96 | placed |
+| `$A447` | `ERROR+16` (A) | Set `$22`/`$23` to own message (last letter has bit 7 set), then `JMP ERROR+16`; enters inside `ERROR`, nothing else set up | A; used: A; in no map; single source | #96 | placed |
+| `$A462` | print "IN" (Y listing comment) | After own message printed (`JSR $AB1E`, A = low, Y = high), `JMP $A462`; enters mid-routine | in no map; used: Y; single source | #96 | placed |
+| `$A474` | `READY` | `JMP $A474` (W) | L ch5; B p231; used: W | #96 | placed |
+| `$A483` | `IMAIN` default | Target stored in vector `$0302`; A has it as an equate only, W POKEs 131,164 into `$0300`; no JSR or JMP seen | A (+L for the vector defaults); used: A, W | #96 | placed |
+| `$A486` | "EXEC IT" entry (W) | Zero-terminated line at `$0200`, X = `$FF`, Y = `$01`, `JMP $A486`; `$0302` set to own label for the return | in no map; used: W; single source | #96 | placed |
+| `$A57C` | `ICRNCH` default (`CRNCH` in A) | `JSR` it to tokenise the line at `$0200` (A) | A (+L for the vector defaults); used: A | #96 | placed |
+| `$A659` | routine called before `$A7AE` (W) | Program in memory after LOAD, no registers set: `JSR $A659`, `JMP $A7AE`; enters mid-routine | in no map; used: W; single source | #96 | placed |
+| `$A6EF` | `PRIT4` (A) | `JMP PRIT4` in a `$0306` hook after the last keyword letter: A = letter, `$49` = saved index (inferred) | A; used: A; in no map; single source | #96 | placed |
+| `$A6F3` | `PLOOP` (A) | `JMP PLOOP` from `PRINT1` in a `$0306` hook for a non-token: A = character, Y = line index as LIST left it (inferred) | A; used: A; in no map; single source | #96 | placed |
+| `$A71A` | `IQPLOP` default | `JMP` to it from a `$0306` hook to use the old detokeniser (A calls it `QPLOP`) | A (+L for the vector defaults); used: A | #96 | placed |
+| `$A7AE` | `NEWSTT` | `JMP $A7AE` after a statement (A, W); W prose misprints decimal 42946 | L ch5; used: W, A | #96 | placed |
+| `$A7E4` | `GONE` | Not said by the sources (`$0308` default); A ends its hook with `JMP GONE+3` (`$A7E7`) instead | L ch5; used: A; B has execute-statement at `$A7ED` | #96 | placed |
 | `$AAA0` | `PRINT` | `JSR` CHRGET (`$0073`) first, then `JMP $AAA0` (T) | L ch5; B p232; used: T | #97 | to place |
 | `$AB1E` | `STROUT` | `JSR $AB1E`, A = low, Y = high of the zero-terminated string | L ch5; B p232; used: Y, W, S | #97 | to place |
 | `$AB47` | `OUTDO` (A) | `JSR OUTDO`, character in A; Y kept; A's loop relies on Z clear on return | A; used: A; in no map; single source | #97 | to place |
@@ -179,17 +186,18 @@ The row of `$BC44` says where the integer is. `FLOATS`, Microsoft's routine at t
 ## The 21 Further Addresses
 
 The same sources use 21 more addresses, which item 3 of ADR-1010 takes. The record counts 15 of them, `$A09E` among
-them, for one story, #118, and #118 places 11: the built `RESLST` already stands at `$A09E`, so no story has to
-place it, `$BC44` and `$BC9B` lie among the routines of #94 and `$E2EA` among the constants of #95, and stand at their
-addresses with them. The 11 come after #97, and #119 places the other six, whose region ADR-1015 fixes.
+them, for one story, #118, and #118 places seven: the built `RESLST` already stands at `$A09E`, so no story has to
+place it, `$BC44` and `$BC9B` lie among the routines of #94, `$E2EA` among the constants of #95 and `$A533`, `$A579`,
+`$A65E` and `$A7E7` among the routines of #96, and stand at their addresses with them. The seven come after #97, and
+#119 places the other six, whose region ADR-1015 fixes.
 
 | Address | Name | How a program calls it | Source | Story | State |
 | --- | --- | --- | --- | --- | --- |
 | `$A09E` | `RESLST` | not called: a program builds a pointer to it (64word, L pp. 59-61) | L ch5; B p231; used: L (64word) | holds now | placed |
-| `$A533` | `LINKPRG` | `JSR $A533`, then reads the link pointer in $22/$23 | L ch5; B p231; used: G | #118 | to place |
-| `$A579` | `CRUNCH` | `JSR $A579` ("crunch line") | L ch5; B p231; used: W | #118 | to place |
-| `$A65E` | `CLEAR` | `JMP $A65E` | L ch5; B p231; used: G | #118 | to place |
-| `$A7E7` | `GONE`+3 (A) | `JMP GONE+3`: the old dispatcher after `CHRGOT` | A; used: A; in no map; single source; A uses $A7E7, not $A7E4 (L, `IGONE` default) | #118 | to place |
+| `$A533` | `LINKPRG` | `JSR $A533`, then reads the link pointer in $22/$23 | L ch5; B p231; used: G | #96 | placed |
+| `$A579` | `CRUNCH` | `JSR $A579` ("crunch line") | L ch5; B p231; used: W | #96 | placed |
+| `$A65E` | `CLEAR` | `JMP $A65E` | L ch5; B p231; used: G | #96 | placed |
+| `$A7E7` | `GONE`+3 (A) | `JMP GONE+3`: the old dispatcher after `CHRGOT` | A; used: A; in no map; single source; A uses $A7E7, not $A7E4 (L, `IGONE` default) | #96 | placed |
 | `$AB7E` | `GET` entry (W) | `JMP $AB7E` ("perform BASIC GET") | not in either map ($AB7B is `GET`); used: W; single source | #118 | to place |
 | `$AD9E` | `FRMEVL` | `JSR $AD9E` ("get text in quotes"); T says to use it; any expression, type in $0D | L ch5; B p232; used: W, T | #118 | to place |
 | `$AE8D` | `EVAL`+7 (A) | `JMP EVAL+7`: the old evaluator | A; used: A; in no map; single source; A uses $AE8D, not $AE86 (L, `IEVAL` default) | #118 | to place |
@@ -218,7 +226,7 @@ program is shown using them.
 | `$B248` | `FCERR` | The published address of `FCERR`: `$0311` and `$0312` hold it after the `$4C` at `$0310` | ADR-1014 item 5; B p196 | #97 | to place |
 | `$BFFD` | `jmp STOLD` | BASIC's ROM ends with `SQR` at `$BF71`, and `jmp STOLD` at `$BFFD` to `$BFFF` | ADR-1013 item 1; L names the jump | #95 | placed |
 | `$E000` | `STOLD` | The KERNAL's ROM begins with `STOLD`, so `kernal.rom` begins `$85 $56 $20` | ADR-1013 item 2 | #95 | placed |
-| `$E38B` | `IERROR` default | A stub with 9 bytes of room that leads to `IERROR`, `$0300`'s default | ADR-1011; ADR-1014 item 5; L p69 | #96 | to place |
+| `$E38B` | `IERROR` default | A stub with 9 bytes of room that leads to `IERROR`, `$0300`'s default | ADR-1011; ADR-1014 item 5; L p69 | #96 | placed |
 | `$EB48` | `KEYLOG` default | Reads `$028D`, picks a decode table and stores its address in `$F5/$F6`; the scan decodes through `jmp ($028F)` | ADR-1014 item 2; L pp59 and 220; used: L (64word) | #119 | to place |
 | `$EB81` | first decode table | 65 bytes; the second table is at `$EBC2` | ADR-1015 item 5 | #119 | to place |
 | `$F13E` | `GETIN` | The default of `$032A`; a routine, or a stub that leads to it, stands here | ADR-1014 item 1; ADR-1015 | #93 | placed |
@@ -244,11 +252,11 @@ vectors at `$FFFA` are in [Held by kernal.md](#held-by-kernalmd).
 | `$0003` | `ADRAY1` | `$B1AA`, an 8-byte routine that calls `AYINT` and returns the high byte in A and the low in Y | L pp8 and 105 | #97 | to place |
 | `$0005` | `ADRAY2` | `$B391` (`GIVAYF`) | L p8 | #97 | to place |
 | `$028F` | `KEYLOG` | `$EB48`; #93 writes the vector and #119 places the routine | L pp59 and 220 | #93 | placed |
-| `$0300` | `IERROR` | `$E38B`, a stub that leads to `IERROR` | L p69 | #96 | to place |
-| `$0302` | `IMAIN` | `$A483` | L pp68 to 70 | #96 | to place |
-| `$0304` | `ICRNCH` | `$A57C` | L pp68 to 70 | #96 | to place |
-| `$0306` | `IQPLOP` | `$A71A` | L pp68 to 70 | #96 | to place |
-| `$0308` | `IGONE` | `$A7E4` | L pp68 to 70 | #96 | to place |
+| `$0300` | `IERROR` | `$E38B`, a stub that leads to `IERROR` | L p69 | #96 | placed |
+| `$0302` | `IMAIN` | `$A483` | L pp68 to 70 | #96 | placed |
+| `$0304` | `ICRNCH` | `$A57C` | L pp68 to 70 | #96 | placed |
+| `$0306` | `IQPLOP` | `$A71A` | L pp68 to 70 | #96 | placed |
+| `$0308` | `IGONE` | `$A7E4` | L pp68 to 70 | #96 | placed |
 | `$030A` | `IEVAL` | `$AE86` | L p70 | #97 | to place |
 | `$0310` | `USR` jump, `$0310` to `$0312` | `$B248` (`FCERR`) in `$0311` and `$0312`, after the `$4C` at `$0310` | B p196 | #97 | to place |
 | `$0314` | `CINV` (IRQ) | `$EA31` | L pp73 to 76; B p196 | #93 | placed |

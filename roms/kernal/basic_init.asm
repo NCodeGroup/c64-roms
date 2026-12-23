@@ -6,6 +6,15 @@
 #anchor $e37b
         jmp basic_warm
 
+; The default of $0300, with X the number of an error: bit 7 set is no error, and READY follows with no message.
+#anchor $e38b
+basic_error
+        txa
+        bmi error_none
+        jmp IERROR
+error_none
+        jmp READY
+
 #anchor $e394
         jmp basic_cold
 
@@ -20,7 +29,7 @@ basic_cold
         jsr SCRTCH
         jmp READY
 
-; The six addresses of BASIC's routines go to $0300.
+; The addresses of basic_error and of five of BASIC's routines go to $0300.
 basic_vectors
         ldx #basic_vectors_end - basic_vector_table - 1
 vectors_copy
@@ -31,7 +40,7 @@ vectors_copy
         rts
 
 basic_vector_table
-        .word IERROR, IMAIN, ICRNCH, IQPLOP, IGONE, IEVAL
+        .word basic_error, IMAIN, ICRNCH, IQPLOP, IGONE, IEVAL
 basic_vectors_end
 
 ; What Microsoft's INIT did to RAM.

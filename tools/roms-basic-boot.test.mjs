@@ -38,7 +38,7 @@ for (const ntsc of [false, true]) {
   test(`${name}: the six vectors hold their routines and $0310 is a JMP`, () => {
     const m = booted({ ntsc });
     const { ram } = m.c64;
-    const names = ['IERROR', 'IMAIN', 'ICRNCH', 'IQPLOP', 'IGONE', 'IEVAL'];
+    const names = ['basic_error', 'IMAIN', 'ICRNCH', 'IQPLOP', 'IGONE', 'IEVAL'];
     names.forEach((routine, index) => {
       assert.equal(ram[0x0300 + index * 2] | (ram[0x0301 + index * 2] << 8), label(routine), routine);
     });

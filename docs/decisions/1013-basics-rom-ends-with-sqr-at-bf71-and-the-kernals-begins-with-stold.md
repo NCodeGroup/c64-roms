@@ -1,6 +1,6 @@
 # 1013. BASIC's ROM ends with `SQR` at `$BF71` and a jump to `STOLD`, and the KERNAL's ROM begins with `STOLD`
 
-- **Status:** Accepted
+- **Status:** Accepted (amended by 1024)
 - **Date:** 2026-12-22
 - **Deciders:** The maintainers
 - **Amends:** 1001
