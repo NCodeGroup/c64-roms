@@ -35,7 +35,7 @@ anchor stands, so its range includes the free bytes before it. The ROM's first t
 | `$E394` | `$E543` | `kernal/basic_init.asm` | `jmp basic_cold`, then BASIC's start-up, [basic.md](basic.md#start-up) |
 | `$E544` | `$E565` | `kernal/screen.asm` | `jmp clear_screen` |
 | `$E566` | `$E715` | `kernal/screen.asm` | `control_home`, then the cursor's pointers, opening a row, clearing, `PLOT`, `SCREEN` and `screen_init` |
-| `$E716` | `$EA30` | `kernal/screen.asm` | `print_screen`, then the control bytes, the cursor's moves and scrolling |
+| `$E716` | `$EA30` | `kernal/screen.asm`, `kernal/irq.asm` | `print_screen`, then the control bytes, the cursor's moves and scrolling, and from `$E9E5` `irq_deck`, the interrupt's part for [the deck's motor](#interrupts) |
 | `$EA31` | `$EA7D` | `kernal/irq.asm` | The interrupt handler's body |
 | `$EA7E` | `$EA80` | `kernal/irq.asm` | `irq_release`: `lda $DC0D`, and on into `$EA81` |
 | `$EA81` | `$EA86` | `kernal/irq.asm` | `pla`, `tay`, `pla`, `tax`, `pla`, `rti` |
@@ -116,6 +116,7 @@ locations. It uses none of the locations that map leaves to programs: `$02`, `$F
 | `$BB/$BC` | | The file name's address |
 | `$BD` | | The tape: the byte on its way |
 | `$BE` | | The tape: how many spaces follow a block's bytes |
+| `$C0` | | The deck's motor: at 0 [the interrupt](#interrupts) runs it while a key of the deck is down; any other value leaves it to a program |
 | `$C1/$C2`, `$C3/$C4` | | `SAVE`'s start address; `LOAD`'s target address |
 | `$C5` | | The key number of the last scan, 64 for none |
 | `$C6` | | How many characters are in the keyboard buffer |
@@ -184,13 +185,21 @@ cycles: an emulator starts typing after 2,700,000.
 
 - **`irq_entry`** `$FF48`: push A, X and Y, in that order. Read the pushed status at `$0104,x` after `tsx`: with
   its bit 4 set, jump through `($0316)`; otherwise through `($0314)`.
-- **The handler** `$EA31`: `udtim`; the cursor (below); `scan_keyboard`; jump to `$EA7E`. It calls nothing below
-  `$E000`: programs switch BASIC's ROM out.
+- **The handler** `$EA31`: `udtim`; the cursor (below); the deck's motor (below); `scan_keyboard`; jump to `$EA7E`. It
+  calls nothing below `$E000`: programs switch BASIC's ROM out.
 - **`$EA7E`** reads `$DC0D` to release the interrupt and goes on into `$EA81`: a program that hooks `$0314` and
   handles the interrupt itself ends by jumping here.
 - **The cursor**: when `$CC` is 0, count `$CD` down; at 0 set it to 20 and flip the character at the cursor
   between itself and itself with bit 7 flipped, keeping the original in `$CE` and the phase in `$CF`, and its
   colour between `$0287` and `$0286`.
+- **The deck's motor**: with no key of the tape deck down, bit 4 of `$01` at 1, set bit 5, which stops the motor, and
+  `$C0` = 0. With a key down and `$C0` 0, clear bit 5, which runs the motor, so PLAY, F.FWD and REWIND turn the tape.
+  With a key down and `$C0` not 0, change neither: a program that writes such a value while a key is down switches the
+  motor itself.
+  [ADR-1025](../../decisions/1025-the-interrupt-runs-the-decks-motor-while-a-key-is-down.md), by which the interrupt
+  runs the motor while a key is down, names the sources. With no key down and the motor off the handler does this
+  itself, in 13 cycles, because [BASIC's speed](timings.md#basics-speed) leaves an interrupt few more; otherwise it
+  calls `irq_deck`.
 - **`$EA81`** restores Y, X and A and returns: programs that hook `$0314` end by jumping here or to `$EA31`.
 - **NMI** `$FE43`: `sei`, `jmp ($0318)`. **`nmi_default`**, behind `$FE47`: push A, X and Y; read `$DD0D`; if
   `$8004`-`$8008` hold `$C3 $C2 $CD $38 $30`, jump through `($8002)`; call `read_stop_row` and `STOP`; when STOP
@@ -466,7 +475,7 @@ which keeps pieces of `$EDDA` to `$F6BB` for the tape, puts them: at `$EDDA`, an
 | Lease | From | To | Bytes | Of | Holds |
 | --- | --- | --- | --- | --- | --- |
 | `tape_file` | `$EDDA` | `$EEA2` | 201 | 270 | `tape_save`, the end-of-tape header's bytes and `tape_message` |
-| `tape_motor` | `$F55B` | `$F59F` | 69 | 90 | `tape_key`, `tape_start` and `tape_end` |
+| `tape_motor` | `$F55B` | `$F5A1` | 71 | 90 | `tape_key`, `tape_start` and `tape_end` |
 | `tape_line` | `$F7DB` | `$F8C7` | 237 | 420 | `tape_pulse`, `tape_edge`, `tape_byte`, `tape_bit`, `tape_block` and `tape_stop` |
 | `tape_text` | `$FEE8` | `$FF03` | 28 | 70 | The words `PRESS RECORD & PLAY ON TAPE` |
 
@@ -511,11 +520,14 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   `tape_byte` in every byte, in its long pulse's second half. With the key down: the stack pointer from `$97`,
   `tape_end`, and error 0 through `io_error`, so `SAVE` returns with carry set and A 0, and BASIC prints `BREAK`.
 - **`tape_start`** begins a transfer: interrupts off; `$D011` with bit 4 clear, which blanks the screen, and bit 7
-  clear; `$7F` to `$DC0D`, which masks CIA 1's interrupts; `$08` to `$DC0F`, timer B stopped in one-shot mode; bit 3
-  of `$01` clear, the write line low, and bit 5 clear, the motor on.
+  clear; `$7F` to `$DC0D`, which masks CIA 1's interrupts, and to `$C0`; `$08` to `$DC0F`, timer B stopped in one-shot
+  mode; bit 3 of `$01` clear, the write line low, and bit 5 clear, the motor on. The motor may run already, since the
+  interrupt starts it once the key that `tape_key` waits for is down.
 - **`tape_end`** ends one: bit 5 of `$01` set and bit 3 clear; `$D011` with bit 4 set and bit 7 clear; 0 to `$DC0F`;
   a read of `$DC0D`, which clears what built up; `$81` to `$DC0D`, timer A's interrupt; interrupts on. Timer A runs
-  on through the transfer with its interrupt masked, so the clock stands still for it and counts on afterwards.
+  on through the transfer with its interrupt masked, so the clock stands still for it and counts on afterwards. The
+  motor stays off while the deck's key is still down, because `$C0` isn't 0, and once the key is up
+  [the interrupt](#interrupts) makes `$C0` 0, so the next key runs the motor.
 
 ## The Clock and the STOP Key
 
