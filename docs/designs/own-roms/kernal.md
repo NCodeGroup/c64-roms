@@ -13,17 +13,21 @@ Numbers with `$` are hexadecimal. "Status" is `$90`.
 `basic.rom` (`$A000`-`$BFFF`) and `kernal.rom` (`$E000`-`$FFFF`) out of it. KERNAL labels are lower case with
 underscores; the ported BASIC's are upper case; 64tass is run case-sensitive, so they never meet.
 
-`roms/c64.asm` includes the files below in this order. An anchor is an address programs or an emulator rely on, and
-one, `$EF24`, is there for the serial bus's timing: `#anchor $e544` fails the build when the code before it runs past
-the address, and fills the gap up to it with `$FF`, or with the byte a second operand gives, as BASIC's anchors do. Each
-file places its own anchors, so `roms/c64.asm` holds only the macro and the includes. A row ends where the next anchor
-stands, so its range includes the free bytes before it. The ROM's first three bytes, `$85 $56 $20`, are `STOLD`'s code
-and what vc64web knows the KERNAL by.
+`roms/c64.asm` includes the files below in this order. An anchor is an address programs or an emulator rely on, but for
+four: `$EF24` is there for the serial bus's timing, `$E1C8` and `$F5BD` put the code that runs on into such an address
+right before it, and `$ECB7` ends the keyboard's region. `#anchor $e544` fails the build when the code before it runs
+past the address, and fills the gap up to it with `$FF`, or with the byte a second operand gives, as BASIC's anchors do.
+Each file places its own anchors, so `roms/c64.asm` holds only the macro and the includes. A row ends where the next
+anchor stands, so its range includes the free bytes before it. The ROM's first three bytes, `$85 $56 $20`, are
+`STOLD`'s code and what vc64web knows the KERNAL by.
 
 | From | To | File | Holds |
 | --- | --- | --- | --- |
-| `$E000` | `$E1D3` | `basic/tail.asm` | The ported BASIC from `STOLD` to `RND`, [basic.md](basic.md#layout); free from `$E0F0` |
-| `$E1D4` | `$E263` | `kernal/basic_params.asm` | `basic_params`, the parameters of `LOAD` and `SAVE` ([basic.md](basic.md#io-statements)); free from `$E21D` |
+| `$E000` | `$E0F8` | `basic/tail.asm` | The ported BASIC from `STOLD` to `RND`, [basic.md](basic.md#layout); free from `$E0F0` |
+| `$E0F9` | `$E1C0` | `kernal/basic_calls.asm` | `basic_io_error`, then BASIC's calls of the KERNAL, `SYS` and `OPEN` ([basic.md](basic.md#io-statements)) |
+| `$E1C1` | `$E1C7` | `kernal/basic_calls.asm` | `open_go`, the end of `OPEN` |
+| `$E1C8` | `$E1D3` | `kernal/basic_calls.asm` | `basic_close`, and `close_go` at `$E1CC` |
+| `$E1D4` | `$E263` | `kernal/basic_params.asm` | `basic_params`, the parameters of `LOAD` and `SAVE`, then `SAVE`; free from `$E232` |
 | `$E264` | `$E37A` | `basic/trig.asm` | The ported BASIC from `COS` to the end of `ATN`'s constants |
 | `$E37B` | `$E37D` | `kernal/basic_init.asm` | `jmp basic_warm` |
 | `$E37E` | `$E38A` | | Free |
@@ -35,7 +39,12 @@ and what vc64web knows the KERNAL by.
 | `$EA31` | `$EA7D` | `kernal/irq.asm` | The interrupt handler's body |
 | `$EA7E` | `$EA80` | `kernal/irq.asm` | `irq_release`: `lda $DC0D`, and on into `$EA81` |
 | `$EA81` | `$EA86` | `kernal/irq.asm` | `pla`, `tay`, `pla`, `tax`, `pla`, `rti` |
-| `$EA87` | `$EF23` | `kernal/keyboard.asm`, `kernal/editor.asm` | `jmp scan_keyboard`, then the keyboard and line input |
+| `$EA87` | `$EADF` | `kernal/keyboard.asm` | `scan_keyboard`, which reads [the keyboard](#the-keyboard) |
+| `$EAE0` | `$EB47` | `kernal/keyboard.asm` | `scan_decode`, which puts a key's character in the buffer |
+| `$EB48` | `$EB80` | `kernal/keyboard.asm` | `scan_setup`, the default of `$028F` |
+| `$EB81` | `$EBC1` | `kernal/keyboard.asm` | The plain [key table](#key-tables) |
+| `$EBC2` | `$ECB6` | `kernal/keyboard.asm` | The shifted, the C= and the control table, their addresses and `scan_down` |
+| `$ECB7` | `$EF23` | `kernal/editor.asm` | Line input |
 | `$EF24` | `$F13D` | `kernal/serial.asm` | The serial bus |
 | `$F13E` | `$F156` | `kernal/channel.asm` | `getin` |
 | `$F157` | `$F1C9` | `kernal/channel.asm` | `chrin`, then `clrchn` |
@@ -46,10 +55,11 @@ and what vc64web knows the KERNAL by.
 | `$F32F` | `$F332` | `kernal/channel.asm` | `clall`, and on into `$F333` |
 | `$F333` | `$F349` | `kernal/channel.asm` | `jmp clrchn` |
 | `$F34A` | `$F4A4` | `kernal/channel.asm`, `kernal/loadsave.asm` | `open`, then `load_entry`, `save_entry` and what `LOAD` and `SAVE` share |
-| `$F4A5` | `$F5EC` | `kernal/loadsave.asm` | `load` |
+| `$F4A5` | `$F5BC` | `kernal/loadsave.asm` | `load` |
+| `$F5BD` | `$F5EC` | `kernal/loadsave.asm` | `ls_print_name`, and `ls_name` at `$F5C1`, which print the file name |
 | `$F5ED` | `$F6BB` | `kernal/loadsave.asm` | `save`, then the messages |
 | `$F6BC` | `$F6EC` | `kernal/time.asm` | `read_stop_row`, then the clock |
-| `$F6ED` | `$FCE1` | `kernal/time.asm`, `kernal/basic_io.asm`, `kernal/pool.asm` | `jmp stop_default`, then BASIC's I/O statements ([basic.md](basic.md#io-statements)), the small routines (`setlfs`, `setnam`, `readst`, `setmsg`, `settmo`, `memtop`, `membot`, `iobase`) and whatever a fuller region hands on |
+| `$F6ED` | `$FCE1` | `kernal/time.asm`, `kernal/basic_io.asm`, `kernal/pool.asm` | `jmp stop_default`, then BASIC's `LOAD` and `VERIFY` ([basic.md](basic.md#io-statements)), the small routines (`setlfs`, `setnam`, `readst`, `setmsg`, `settmo`, `memtop`, `membot`, `iobase`) and whatever a fuller region hands on |
 | `$FCE2` | `$FD14` | `kernal/init.asm` | `jmp reset`, then reset |
 | `$FD15` | `$FE42` | `kernal/init.asm` | `RESTOR`, then `IOINIT`, `set_timer`, `RAMTAS`, `VECTOR` and the vectors' defaults |
 | `$FE43` | `$FE46` | `kernal/nmi.asm` | `sei`, `jmp ($0318)` |
@@ -120,6 +130,7 @@ locations. It uses none of the locations that map leaves to programs: `$02`, `$F
 | `$D8` | | How many inserted characters are still open |
 | `$D9`-`$F1` | | One byte per screen row: bit 7 set when the row begins a logical line |
 | `$F3/$F4` | | The colour RAM address of the first row of the cursor's logical line |
+| `$F5/$F6` | | The address of the [key table](#key-tables) the scan decodes with |
 | `$0259`-`$0262`, `$0263`-`$026C`, `$026D`-`$0276` | | The open files' logical numbers, devices and secondary addresses |
 | `$0277`-`$0280` | | The keyboard buffer |
 | `$0281/$0282`, `$0283/$0284` | | The bottom and the top of memory: `$0800` and `$A000` |
@@ -131,7 +142,7 @@ locations. It uses none of the locations that map leaves to programs: `$02`, `$F
 | `$028A` | | Key repeat: 0 repeats space, the cursor keys and INST/DEL; `$80` every key; `$40` none |
 | `$028B`, `$028C` | | The repeat's countdowns: 6 scans, then 4 between repeats, once 16 have passed |
 | `$028D`, `$028E` | | SHIFT (1), C= (2) and CTRL (4) in this scan, and in the last |
-| `$028F/$0290` | | The keyboard's decode vector, `$EB48`; the scan doesn't read it, and [#119](https://github.com/NCodeGroup/c64-roms/issues/119) has it do so |
+| `$028F/$0290` | | The keyboard's decode vector, `$EB48`, which the scan jumps through |
 | `$0291` | | Bit 7 set stops SHIFT with C= from switching the character set |
 | `$02A6` | | 1 on a PAL machine, 0 on NTSC |
 | `$0314`-`$0333` | | [The vectors](#vectors) |
@@ -204,16 +215,18 @@ Eight columns on CIA 1 port A, eight rows on port B. A key's number is `column *
 | **Column 6** | £ | * | ; | HOME | right SHIFT | = | ↑ | / |
 | **Column 7** | 1 | ← | CTRL | 2 | SPACE | C= | Q | STOP |
 
-`scan_keyboard`, behind `$EA87` and `SCNKEY` `$FF9F`, runs 60 times a second from the interrupt:
+`scan_keyboard`, at `$EA87` and behind `SCNKEY` `$FF9F`, runs 60 times a second from the interrupt:
 
 1. Write 0 to `$DC00`. If `$DC01` reads `$FF`, no key is down: `$CB` = 64, `$028D` = 0, `$028E` = 0, go to
    step 7.
 2. For each column, write its bit as 0 and the others as 1 to `$DC00` and read `$DC01` until two reads agree. For
    each row bit that is 0: keys 15 and 52 set bit 0 of the new `$028D`, key 61 bit 1, key 58 bit 2; any other key
-   becomes `$CB`, the last one found winning.
+   becomes `$CB`, the last one found winning. Then jump through `($028F)`, whose default is `scan_setup`, `$EB48`:
+   steps 3 and 4.
 3. When `$028D` is 3 and `$028E` was not, and bit 7 of `$0291` is clear, flip bit 1 of `$D018`. Set `$028E`.
 4. Pick the table: [control](#key-tables) when bit 2 is set, else C= when bit 1 is, else shifted when bit 0 is,
-   else plain. The character is the table's byte for `$CB`; `$FF` means none.
+   else plain. Store its address in `$F5/$F6` and jump to `scan_decode`, `$EAE0`: the rest of the scan. The character
+   is the byte for `$CB` in the table at `($F5)`; `$FF` means none.
 5. A key that is the same as `$C5` repeats only if `$028A` lets it: count `$028C` down while it isn't 0. On every
    scan after the one that brings it to 0, count `$028B` down, and put the character in the buffer each time
    `$028B` reaches 0, setting it to 4. A key that differs from `$C5` goes into the buffer at once and sets `$028C`
@@ -225,10 +238,16 @@ Eight columns on CIA 1 port A, eight rows on port B. A key's number is `column *
 7. `$C5` = `$CB`, and `$DC00` = `$7F`: the STOP key's column stays selected, which `read_stop_row` and the
    joysticks rely on.
 
+A program that decodes keys itself points `$028F` at its routine, which finds the key in `$CB` and SHIFT, C= and CTRL in
+`$028D`. It ends with a jump to `$EB48`, for the KERNAL's tables, or stores a table's address in `$F5/$F6` and ends with
+a jump to `$EAE0`. Neither needs anything in the registers. Sheldon Leemon's *Mapping the Commodore 64* (COMPUTE! Books,
+1984) describes the vector and both routines on pages 59 and 220, the switch of the character set in `$EB48` included.
+A routine that skips `$EB48` skips that switch too.
+
 ### Key tables
 
-Each table has 65 bytes, indexed by key number, the last `$FF`. In all four, key 15 and key 52 are `$FF` (SHIFT),
-key 58 `$FF` (CTRL) and key 61 `$FF` (C=).
+Each table has 65 bytes, indexed by key number, the last `$FF`. The plain one is at `$EB81` and the shifted one at
+`$EBC2`. In all four, key 15 and key 52 are `$FF` (SHIFT), key 58 `$FF` (CTRL) and key 61 `$FF` (C=).
 
 - **Plain:** DEL `$14`, RETURN `$0D`, CRSR right `$1D`, F7 `$88`, F1 `$85`, F3 `$86`, F5 `$87`, CRSR down `$11`,
   HOME `$13`, STOP `$03`, SPACE `$20`, £ `$5C`, ↑ `$5E`, ← `$5F`; every other key its ASCII character, letters in
@@ -414,6 +433,8 @@ one that stops inside it.
   `STOP` checked as for `LOAD`; `UNLSN`; close with `$E1`.
 - **Messages**, printed only while bit 7 of `$9D` is set, each beginning on a new line: `SEARCHING FOR <name>`,
   `LOADING`, `VERIFYING`, `SAVING <name>`. Each is a `$0D` and the words: nothing after them.
+- **`$F5C1`** prints the file name `SETNAM` set on the screen, whatever `$9D` holds, for a program that has printed a
+  message of its own.
 
 ## The Clock and the STOP Key
 

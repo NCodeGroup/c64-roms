@@ -195,6 +195,11 @@ rest stand at their addresses with the routines and constants they lie among, `$
 `$E2EA` with those of #95, `$A533`, `$A579`, `$A65E` and `$A7E7` with those of #96, and `$AB7E`, `$AD9E`, `$AE8D`,
 `$AEFA`, `$B3A2`, `$B6A3` and `$B7A1` with those of #97. #119 places the other six, whose region ADR-1015 fixes.
 
+The pages behind #119's rows were read as images on 2026-12-23: W pages 63, 64, 65 and 67, and L pages 60, 61 and 220.
+W prints its own `READING` or `WRITING` through `$AB1E` before it jumps to `$F5C1`, in a program as in direct mode, so
+the name is printed whatever the KERNAL's message flag `$9D` holds. Before `$E1CC` it has the file's number in A and in
+`$49`; the ROMs read A.
+
 | Address | Name | How a program calls it | Source | Story | State |
 | --- | --- | --- | --- | --- | --- |
 | `$A09E` | `RESLST` | not called: a program builds a pointer to it (64word, L pp. 59-61) | L ch5; B p231; used: L (64word) | holds now | placed |
@@ -285,8 +290,9 @@ vectors at `$FFFA` are in [Held by kernal.md](#held-by-kernalmd).
 [kernal.md](kernal.md#layout) holds the addresses that its anchors fix, and each stays whichever group an address
 belongs to: `$E37B`, `$E394`, `$E544`, `$EA31`, `$EA81`, `$EA87`, `$F6BC`, `$F6ED`, `$FCE2`, `$FE43`, `$FE47`,
 `$FE66`, `$FEBC`, `$FF48`, `$FF5B` and `$FF80`. Its other anchors have their rows above, but for `$EF24`, which serves
-the serial bus's timing and which no program relies on. [The jump table](kernal.md#the-jump-table) keeps its entries
-from `$FF81` to `$FFF5`, and the hardware vectors at `$FFFA`, `$FFFC` and `$FFFE` hold `$FE43`, `$FCE2` and `$FF48`.
+the serial bus's timing, and `$E1C8`, `$ECB7` and `$F5BD`, which place the code beside them; no program relies on these.
+[The jump table](kernal.md#the-jump-table) keeps its entries from `$FF81` to `$FFF5`, and the hardware vectors at
+`$FFFA`, `$FFFC` and `$FFFE` hold `$FE43`, `$FCE2` and `$FF48`.
 [basic.md](basic.md#layout) holds BASIC's cold and warm start vectors at `$A000` to `$A003`.
 
 ## Addresses No Group Holds
