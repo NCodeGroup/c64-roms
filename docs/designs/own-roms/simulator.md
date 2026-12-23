@@ -270,12 +270,14 @@ the encoder writes one of them and the decoder reads them all.
   the last byte, 16 characters of name and spaces.
 - `encodeProgram({ name, start, bytes, type, leader, blockLeader, gap })` gives the header's block, then the bytes as
   one block of any length. `LEADER` and `BLOCK_LEADER`, 27,136 and 6,656 short pulses, are the `$6A00` and `$1A00` of
-  Simon's guide and SID Preservation, where ADR-1005 estimates 28,000 and 5,600; `GAP`, 60, is the wiki's, where the
-  other two have 78 to 80.
+  Simon's guide and SID Preservation. `GAP`, 60, is the wiki's, where the other two have 79 or 80, counted, as `GAP`
+  is, from the pulse after the long one.
+  [ADR-1023](../../decisions/1023-save-writes-a-gap-after-each-copy-and-leaders-of-27136-and-6656-pulses.md) gives
+  `SAVE` the same leaders and a gap of 80.
 - `decodeTape(pulses)` gives each copy as `{ leader, second, payload, checksum, parity, ended }`: the short pulses
   before it, whether its countdown starts at `$09`, whether its checksum holds, its bytes with a wrong parity bit, and
   whether a long and a short pulse, the end-of-data marker, follow. It passes over every pulse outside a copy, so any
-  gap, a silence and ADR-1005's layout, where the second copy follows the first's marker, read too.
+  gap, a silence and a second copy straight after the first's marker read too.
 - `decodePrograms(pulses)` gives `{ type, start, end, name, bytes }` for each header of type 1 or 3, with `bytes` the
   next block's payload, or `null`. A block's payload is that of its first copy whose checksum and parity hold and
   whose length is the block's, 192 bytes for a header and `end - start` for a program: a copy cut short at a bad pulse
@@ -392,10 +394,10 @@ The rig is checked by tests of its own, on code and small ROMs the tests write, 
   instruction, with the registers and the memory before and after it and the cycles it takes;
 - `tools/c64sim-c64.test.mjs`, `tools/c64sim-drive.test.mjs` and `tools/c64sim-machine.test.mjs` run the memory
   map, the chips, the bus between the two machines and the helpers;
-- `tools/c64sim-tape-format.test.mjs` decodes what the encoder writes, a damaged copy, a tape that runs fast or slow and
-  the other descriptions' layouts; `tools/c64sim-tape-deck.test.mjs` runs the deck alone and under two programs that
-  time a tape's pulses and write some; `tools/c64sim-rs232-peer.test.mjs` runs the peer alone and against CIA 2's
-  registers; in both files, the tests that use a C64 run on PAL and NTSC;
+- `tools/c64sim-tape-format.test.mjs` decodes what the encoder writes, the layout ADR-1023 gives `SAVE`, a damaged copy,
+  a tape that runs fast or slow and the other descriptions' layouts; `tools/c64sim-tape-deck.test.mjs` runs the deck
+  alone and under two programs that time a tape's pulses and write some; `tools/c64sim-rs232-peer.test.mjs` runs the
+  peer alone and against CIA 2's registers; in both files, the tests that use a C64 run on PAL and NTSC;
 - `tools/c64sim-floats.test.mjs` checks the bytes of BASIC's numbers, and calls the built BASIC's arithmetic with them;
 - `tools/c64sim-drive.test.mjs` also writes: a program on the drive's CPU writes a sector that decodes to the same
   bytes, a protected disk stays as it was, and a write longer than the track goes on over its start;
