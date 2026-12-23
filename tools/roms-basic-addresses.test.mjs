@@ -1,8 +1,8 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: MIT
 
-// Calls BASIC's arithmetic and functions and reads its constants at their published addresses, by number and not by label, as a
-// program does (docs/designs/own-roms/addresses.md and ADR-1010), on a PAL and an NTSC machine.
+// Calls BASIC's arithmetic and functions and reads its constants at their published addresses, by number and not by
+// label, as a program does (docs/designs/own-roms/addresses.md and ADR-1010), on a PAL and an NTSC machine.
 
 import assert from 'node:assert/strict';
 import {
