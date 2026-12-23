@@ -34,7 +34,7 @@ test('a typed line ends with RETURN and gives its signs by code', () => {
   assert.equal(keyboardLine('SAVE"A B",1'), 'save\\x22a b\\x22\\x2c1\\x0d');
 });
 
-test('VICE gets the ROMs of one folder for each ROM it loads, and a drive only with a disk', () => {
+test('VICE gets the ROMs of one folder for the C64 and its drive, and a drive only with a disk', () => {
   const options = { ntsc: false, roms: 'roms' };
   const alone = viceArguments(options, 6510);
   for (const [name, file] of [['-kernal', 'kernal'], ['-basic', 'basic'], ['-chargen', 'chargen'],

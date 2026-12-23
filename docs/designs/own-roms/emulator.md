@@ -21,8 +21,8 @@ that needs real hardware is a person's). `./build/test.ps1` and CI run none of i
 ## Running a Check
 
 `tools/vice.mjs` starts a C64, waits for `READY.`, takes its steps in order and prints what they show. The comment at
-its top lists the options and the steps. It exits 1 when a step fails or a text doesn't appear within two minutes, and
-then prints the screen. It ends the `x64sc` it started and no other.
+its top lists the options and the steps. It exits 1 when a step fails, and prints the screen too when what a `wait` or
+`ready` step waits for doesn't come within two minutes. It ends the `x64sc` it started and no other.
 
 A program saved on a tape and the deck's motor after it, which takes about 10 seconds:
 
