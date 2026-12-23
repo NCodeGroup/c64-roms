@@ -2,11 +2,10 @@
 ; SPDX-License-Identifier: MIT
 ; The keyboard: docs/designs/own-roms/kernal.md, sections "The Keyboard" and "Key tables".
 
+; Reads the keyboard matrix once, as the annex's seven steps say; the registers are not kept. The scan decodes a key
+; through the vector $028F, whose default is scan_setup. Its only zero-page pointer is $F5/$F6, the decode table's
+; address, which no other routine uses: the interrupt handler calls the scan.
 #anchor $ea87
-        jmp scan_keyboard
-
-; Reads the keyboard matrix once, as the annex's seven steps say. It uses no zero-page work pointer, because the
-; interrupt handler calls it; the registers are not kept.
 scan_keyboard
         lda #0                  ; step 1: all columns on
         sta $dc00
@@ -37,16 +36,8 @@ scan_read
         ldy #8
 scan_row
         lsr a
-        bcs scan_up            ; bit 1: the key is up
-        cpx #15
-        beq scan_shift
-        cpx #52
-        beq scan_shift
-        cpx #61
-        beq scan_cbm
-        cpx #58
-        beq scan_ctrl
-        stx $cb                 ; the last key found wins
+        bcs scan_up             ; bit 1: the key is up
+        jsr scan_down
 scan_up
         inx
         dey
@@ -56,74 +47,18 @@ scan_up
         rol a                   ; the next column
         cpx #64
         bne scan_column
-        jmp scan_modifiers
+        jmp ($028f)
 
-scan_shift
-        pha
-        lda $028d
-        ora #1
-        sta $028d
-        pla
-        jmp scan_up
-
-scan_cbm
-        pha
-        lda $028d
-        ora #2
-        sta $028d
-        pla
-        jmp scan_up
-
-scan_ctrl
-        pha
-        lda $028d
-        ora #4
-        sta $028d
-        pla
-        jmp scan_up
-
-scan_modifiers
-        lda $028d               ; step 3: SHIFT with C= switches the character set once per press
-        cmp #3
-        bne scan_flag_done
-        cmp $028e
-        beq scan_flag_done
-        bit $0291
-        bmi scan_flag_done
-        lda $d018
-        eor #2
-        sta $d018
-scan_flag_done
-        lda $028d
-        sta $028e
-
-        ldy $cb                 ; step 4: the table
-        lda $028d
-        and #4
-        beq scan_not_ctrl
-        lda scan_control,y
-        jmp scan_char
-scan_not_ctrl
-        lda $028d
-        and #2
-        beq scan_not_cbm
-        lda scan_cbm_table,y
-        jmp scan_char
-scan_not_cbm
-        lda $028d
-        and #1
-        beq scan_plain_key
-        lda scan_shifted,y
-        jmp scan_char
-scan_plain_key
-        lda scan_plain,y
-
-scan_char
+; Decodes key $CB with the table at $F5/$F6 and puts its character in the keyboard buffer: a program on ($028F) that
+; has set the pointer goes on here. It needs nothing in the registers.
+#anchor $eae0
+scan_decode
+        ldy $cb                 ; step 4: the character
+        lda ($f5),y
         cmp #$ff                ; no character
         beq scan_done
         tax
-        lda $cb                 ; step 5
-        cmp $c5
+        cpy $c5                 ; step 5
         bne scan_new
         lda $028a               ; the same key: $80 repeats every key, $40 none
         bmi scan_may_repeat
@@ -136,12 +71,12 @@ scan_repeaters_loop
         beq scan_may_repeat
         dey
         bpl scan_repeaters_loop
-        jmp scan_done
+        bmi scan_done           ; always taken
 scan_may_repeat
         lda $028c               ; the first repeat: 16 scans here, then 6 at scan_rate
         beq scan_rate
         dec $028c
-        jmp scan_done           ; the scan that brings it to 0 doesn't count $028b too
+        jmp scan_done           ; the scan that brings it to 0 doesn't count $028B too
 scan_rate
         dec $028b
         bne scan_done
@@ -171,9 +106,40 @@ scan_done
 scan_repeaters
         .byte $20, $1d, $9d, $11, $91, $14, $94
 
+; The default of $028F: switches the character set for SHIFT with C=, puts the address of the table for $028D in
+; $F5/$F6 and goes on at scan_decode. It needs nothing in the registers.
+#anchor $eb48
+scan_setup
+        lda $028d               ; step 3: SHIFT with C= switches the character set once per press
+        cmp #3
+        bne scan_flag_done
+        cmp $028e
+        beq scan_flag_done
+        bit $0291
+        bmi scan_flag_done
+        lda $d018
+        eor #2
+        sta $d018
+scan_flag_done
+        ldx #0                  ; step 4: the table, X the number of $028D's highest bit, from 1, or 0 for none
+        lda $028d
+        sta $028e
+        beq scan_table_found
+scan_table_next
+        inx
+        lsr a
+        bne scan_table_next
+scan_table_found
+        lda scan_tables_low,x
+        sta $f5
+        lda scan_tables_high,x
+        sta $f6
+        jmp scan_decode
+
 ; The four tables, 65 bytes each, indexed by key number (column * 8 + row); key 64 is the last, $ff. One line per
 ; column: DEL RETURN CRSR-right F7 F1 F3 F5 CRSR-down / 3 W A 4 Z S E SHIFT / 5 R D 6 C F T X / 7 Y G 8 B H U V /
 ; 9 I J 0 M K O N / + P L - . : @ , / pound * ; HOME SHIFT = up-arrow / then 1 left-arrow CTRL 2 SPACE C= Q STOP.
+#anchor $eb81
 scan_plain
         .byte $14, $0d, $1d, $88, $85, $86, $87, $11
         .byte $33, $57, $41, $34, $5a, $53, $45, $ff
@@ -187,6 +153,7 @@ scan_plain
 scan_plain_end
         .cerror scan_plain_end - scan_plain != 65, "the plain key table is not 65 bytes"
 
+#anchor $ebc2
 scan_shifted
         .byte $94, $8d, $9d, $8c, $89, $8a, $8b, $91
         .byte $23, $d7, $c1, $24, $da, $d3, $c5, $ff
@@ -225,3 +192,36 @@ scan_control
         .byte $ff
 scan_control_end
         .cerror scan_control_end - scan_control != 65, "the control key table is not 65 bytes"
+
+; The tables' addresses, in the order of the bits of $028D: none, SHIFT, C= and CTRL.
+scan_tables_low
+        .byte <scan_plain, <scan_shifted, <scan_cbm_table, <scan_control
+scan_tables_high
+        .byte >scan_plain, >scan_shifted, >scan_cbm_table, >scan_control
+
+; X the number of a key that is down: SHIFT, C= and CTRL set their bit of $028D, and any other key becomes $CB, the
+; last one found winning. Keeps A, X and Y.
+scan_down
+        pha
+        lda #1
+        cpx #15
+        beq scan_modifier
+        cpx #52
+        beq scan_modifier
+        asl a
+        cpx #61
+        beq scan_modifier
+        asl a
+        cpx #58
+        beq scan_modifier
+        stx $cb
+        pla
+        rts
+scan_modifier
+        ora $028d
+        sta $028d
+        pla
+        rts
+
+; The region ends here: kernal/editor.asm follows.
+#anchor $ecb7

@@ -183,3 +183,85 @@ for (const [name, ntsc] of MACHINES) {
     });
   }
 }
+
+// The A key's number, and a program's own handler for ($028F) at $C000: it counts in $C100, takes the table at $EBC2
+// whatever $028D holds and goes on at $EAE0.
+const KEY_A = 10;
+const HANDLER = [0xee, 0x00, 0xc1, 0xa9, 0xc2, 0x85, 0xf5, 0xa9, 0xeb, 0x85, 0xf6, 0x4c, 0xe0, 0xea];
+
+// A machine with interrupts off and an empty keyboard buffer, so only the test's own scans run.
+function scanReady(ntsc) {
+  const m = kernalReady({ ntsc });
+  m.c64.cpu.i = true;
+  m.c64.ram[0xc6] = 0;
+  return m;
+}
+
+const typed = ({ c64: { ram } }) => [...ram.subarray(0x0277, 0x0277 + ram[0xc6])];
+
+for (const [name, ntsc] of MACHINES) {
+  test(`${name}: $EB48 points $F5 to the table for $028D and enters the key of $CB`, () => {
+    const m = scanReady(ntsc);
+    const { ram } = m.c64;
+    for (const [flags, character, table] of [
+      [0, 0x41, 0xeb81], [1, 0xc1, 0xebc2], [2, 0xb0], [4, 0x01], [5, 0x01], [6, 0x01], [7, 0x01],
+    ]) {
+      ram[0xcb] = KEY_A;
+      ram[0xc5] = 64;
+      ram[0xc6] = 0;
+      ram[0x028d] = flags;
+      m.call(0xeb48);
+      assert.deepEqual(typed(m), [character], `$028D = ${flags}`);
+      if (table) assert.equal(word(ram, 0xf5), table);
+      assert.deepEqual([ram[0x028e], ram[0xc5]], [flags, KEY_A]);
+    }
+  });
+
+  test(`${name}: $EAE0 enters the key of $CB from the table at ($F5), and nothing for $FF`, () => {
+    const m = scanReady(ntsc);
+    const { ram } = m.c64;
+    ram.fill(0xff, 0xc200, 0xc241);
+    ram[0xc200 + KEY_A] = 0x2a;
+    ram.set([0x00, 0xc2], 0xf5);
+    for (const [key, entered] of [[KEY_A, [0x2a]], [KEY_A + 1, []]]) {
+      ram[0xc5] = 64;
+      ram[0xc6] = 0;
+      ram[0xcb] = key;
+      m.call(0xeae0, { a: 0x55, x: 0x66, y: 0x77 });
+      assert.deepEqual(typed(m), entered);
+      assert.equal(ram[0xc5], key);
+    }
+  });
+
+  test(`${name}: the tables at $EB81 and $EBC2 have 65 bytes that end with $FF`, () => {
+    const { c64 } = scanReady(ntsc);
+    const table = (address) => Array.from({ length: 65 }, (_, key) => c64.read(address + key));
+    for (const [address, a] of [[0xeb81, 0x41], [0xebc2, 0xc1]]) {
+      const bytes = table(address);
+      assert.deepEqual([bytes[KEY_A], bytes[1] & 0x7f, bytes[64]], [a, 0x0d, 0xff]);
+    }
+  });
+
+  test(`${name}: SCNKEY goes through ($028F), and a handler there takes over the decoding`, () => {
+    const m = scanReady(ntsc);
+    const { keys, ram, vic } = m.c64;
+    ram.set(HANDLER, 0xc000);
+    ram[0xc100] = 0;
+    ram.set([0x00, 0xc0], 0x028f);
+    m.call(0xff9f);
+    assert.equal(ram[0xc100], 0, 'no key is down');
+    keys.add(KEY_A);
+    m.call(0xff9f);
+    assert.deepEqual([ram[0xc100], ...typed(m)], [1, 0xc1]);
+    // SHIFT with C=: $EB48 switches the character set, and this handler doesn't go through it.
+    keys.clear();
+    keys.add(15);
+    keys.add(61);
+    const set = vic[0x18];
+    m.call(0xff9f);
+    assert.deepEqual([ram[0xc100], ram[0x028d], vic[0x18]], [2, 3, set]);
+    ram.set([0x48, 0xeb], 0x028f);
+    m.call(0xff9f);
+    assert.equal(vic[0x18], set ^ 2);
+  });
+}
