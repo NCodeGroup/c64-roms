@@ -31,8 +31,9 @@ a person's.
    lands the plan for what its Review checklist asks before the merge.
 3. **`tools/vice.mjs` runs it,** as `docs/designs/own-roms/emulator.md` says. When `x64sc` is missing, a session in the
    cloud installs it, and one on a person's own machine names the install command and asks first.
-4. **Every ROM VICE loads is this repository's own.** A ROM file that came with VICE is never opened, and VICE, which is
-   under the GPL, is run and never read, copied or vendored.
+4. **Every ROM the machine runs is this repository's own.** `tools/vice.mjs` names each one for the C64 and its drive.
+   A VICE that brings other ROMs may load them as it starts, where nothing runs them, and a session never opens one.
+   VICE, which is under the GPL, is run and never read, copied or vendored.
 5. **The result is recorded where the check was asked for,** in the issue, the pull request or the design, with VICE's
    version and the steps that ran, and it says that an emulator gave it.
 6. **The automated tests need no emulator.** `./build/test.ps1` and CI run none. Whether a CI job of its own should is

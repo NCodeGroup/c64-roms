@@ -13,8 +13,9 @@ that needs real hardware is a person's). `./build/test.ps1` and CI run none of i
   without a screen. On 2026-12-23 the command installed VICE 3.9 on Ubuntu 26.04 and 3.7.1 on Ubuntu 24.04, each in a
   fresh container, and `SAVE` to a tape worked on both. `tools/vice.mjs` runs on Linux alone.
 - **This repository's ROMs.** Ubuntu's package holds no ROM: its `README.Debian` says so, and none is among its files.
-  VICE from elsewhere may bring Commodore's, which nobody opens. `tools/vice.mjs` names a ROM of `artifacts/roms/` for
-  each one VICE loads, so run `./build/build.ps1` first.
+  `tools/vice.mjs` names a ROM of `artifacts/roms/` for each one the C64 and its drive run, so run `./build/build.ps1`
+  first. VICE from elsewhere may bring Commodore's, and as it starts it loads those of other drives and of printers,
+  which nothing that the tool starts runs. Nobody opens them.
 - **No code of VICE's.** It is under the GPL: it is run, never read, copied or vendored.
 
 ## Running a Check
@@ -36,8 +37,8 @@ A program loaded from a disk image, such as one `tools/d64-write.mjs` writes, in
 node tools/vice.mjs --disk sample.d64 'type LOAD"SAMPLE",8' 'wait LOADING' ready 'type LIST' ready screen
 ```
 
-- **The screen.** `wait` finds a text anywhere on the screen, one that was there before too, so wait for a text that
-  only the step before it prints, or use `ready`.
+- **The screen.** `wait` finds a text, in capitals or not, anywhere on the screen, one that was there before too, so
+  wait for a text that only the step before it prints, or use `ready`.
 - **Memory.** `monitor m c0 c0` prints a byte, `monitor > c0 01` writes one, and every other command of VICE's monitor
   works the same way. The C64 stands still while the monitor answers and runs on with the next step that waits.
 - **Speed.** The C64 runs as fast as it can. Put `warp off` before a step whose result depends on how long it runs, such
