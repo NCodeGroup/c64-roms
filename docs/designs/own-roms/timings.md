@@ -35,27 +35,27 @@ aren't all the same, it gives the most frequent one, then the lowest and the hig
 | Cursor blink, jiffies a change | 20 | [Mapping](#sources), location 205, pages 39-40 | 20 | matches |
 | Held key, jiffies to its first repeat | 22 | [Mapping](#sources), location 652, page 58 | 22 | matches |
 | Held key, jiffies between later repeats | 4 | [Mapping](#sources), location 651, page 58 | 4 | matches |
-| Interrupt with no key down, cycles, PAL | - | none found | 180 (180 to 235) | no published figure |
-| Interrupt with no key down, cycles, NTSC | - | none found | 180 (173 to 235) | no published figure |
-| Interrupt with SPACE held, cycles | - | none found | 1409 (1402 to 1466) | no published figure |
+| Interrupt with no key down, cycles, PAL | - | none found | 193 (193 to 248) | no published figure |
+| Interrupt with no key down, cycles, NTSC | - | none found | 193 (186 to 248) | no published figure |
+| Interrupt with SPACE held, cycles | - | none found | 1422 (1415 to 1479) | no published figure |
 | `LOAD` of 8 blocks, seconds, PAL | 7 | [COMPUTE!](#sources) | 6.60 | matches |
-| `LOAD` of 8 blocks, seconds, NTSC | 7 | [COMPUTE!](#sources) | 6.35 | matches |
+| `LOAD` of 8 blocks, seconds, NTSC | 7 | [COMPUTE!](#sources) | 6.36 | matches |
 | `LOAD` of 31 blocks, seconds, PAL | 21 | [COMPUTE!](#sources) | 22.58 | matches |
 | `LOAD` of 31 blocks, seconds, NTSC | 21 | [COMPUTE!](#sources) | 21.75 | matches |
 | `LOAD` of 122 blocks, seconds, PAL | 75 | [COMPUTE!](#sources) | 86.09 | differs: accepted, [ADR-1008](../../decisions/1008-the-roms-keep-their-fast-start-and-their-own-load-speed.md) |
-| `LOAD` of 122 blocks, seconds, NTSC | 75 | [COMPUTE!](#sources) | 82.93 | matches |
+| `LOAD` of 122 blocks, seconds, NTSC | 75 | [COMPUTE!](#sources) | 82.94 | matches |
 | `LOAD` of 8 blocks, jiffies `TI` loses, PAL | - | [C64-Wiki](#sources): "a small number", no count | 65 | no published figure |
 | `LOAD` of 8 blocks, jiffies `TI` loses, NTSC | - | [C64-Wiki](#sources): "a small number", no count | 63 | no published figure |
-| Creative Computing benchmark, seconds | 1:53 | [Creative Computing](#sources), page 6 | 124.58 PAL, 120.95 NTSC | matches |
+| Creative Computing benchmark, seconds | 1:53 | [Creative Computing](#sources), page 6 | 124.69 PAL, 121.05 NTSC | matches |
 | Delay loop of 10,000 passes, seconds | `000011` | [Programmer's Reference Guide](#sources), page 89 | 11.38 PAL, 11.05 NTSC | matches |
 | PCW benchmark 1, seconds | 1.2 | [Wikipedia](#sources) | 1.36 PAL, 1.32 NTSC | no verdict: uncited |
-| PCW benchmark 2, seconds | 9.3 | [Wikipedia](#sources) | 9.58 PAL, 9.30 NTSC | no verdict: uncited |
-| PCW benchmark 3, seconds | 17.6 | [Wikipedia](#sources) | 18.10 PAL, 17.58 NTSC | no verdict: uncited |
-| PCW benchmark 4, seconds | 19.5 | [Wikipedia](#sources) | 20.06 PAL, 19.48 NTSC | no verdict: uncited |
-| PCW benchmark 5, seconds | 21.0 | [Wikipedia](#sources) | 22.07 PAL, 21.43 NTSC | no verdict: uncited |
-| PCW benchmark 6, seconds | 29.5 | [Wikipedia](#sources) | 32.67 PAL, 31.72 NTSC | no verdict: uncited |
-| PCW benchmark 7, seconds | 47.5 | [Wikipedia](#sources) | 51.08 PAL, 49.59 NTSC | no verdict: uncited |
-| PCW benchmark 8, seconds | 119.3 | [Wikipedia](#sources) | 115.68 PAL, 112.31 NTSC | no verdict: uncited |
+| PCW benchmark 2, seconds | 9.3 | [Wikipedia](#sources) | 9.59 PAL, 9.31 NTSC | no verdict: uncited |
+| PCW benchmark 3, seconds | 17.6 | [Wikipedia](#sources) | 18.12 PAL, 17.59 NTSC | no verdict: uncited |
+| PCW benchmark 4, seconds | 19.5 | [Wikipedia](#sources) | 20.08 PAL, 19.49 NTSC | no verdict: uncited |
+| PCW benchmark 5, seconds | 21.0 | [Wikipedia](#sources) | 22.09 PAL, 21.44 NTSC | no verdict: uncited |
+| PCW benchmark 6, seconds | 29.5 | [Wikipedia](#sources) | 32.70 PAL, 31.74 NTSC | no verdict: uncited |
+| PCW benchmark 7, seconds | 47.5 | [Wikipedia](#sources) | 51.12 PAL, 49.63 NTSC | no verdict: uncited |
+| PCW benchmark 8, seconds | 119.3 | [Wikipedia](#sources) | 115.78 PAL, 112.40 NTSC | no verdict: uncited |
 
 `tools/timings.test.mjs` holds the latch, the clock and the blink to their figures on both machines, `LOAD` to
 [its limits](#load), and the Creative Computing benchmark and the delay loop to 10% of theirs.
@@ -91,8 +91,8 @@ Every row starts from a machine whose `READY.` has just shown after a reset. Onl
 ### BASIC's Speed
 
 This section's measured figures were taken on 2026-12-23 on the test machine, and change with the ROMs' code.
-`node tools/timings.mjs` gives the times of the programs as they are listed, and the percentages over a figure, the 0.27
-seconds and the 35 cycles are worked out from those times. The tool doesn't print the other two kinds: the 649 jiffies
+`node tools/timings.mjs` gives the times of the programs as they are listed, and the percentages over a figure, the 0.16
+seconds and the 21 cycles are worked out from those times. The tool doesn't print the other two kinds: the 650 jiffies
 are the delay loop's time, taken the same way, with its spaces removed, and the shares of the benchmark's time are from
 a profile, which counted the cycles spent in each part while the program ran.
 
@@ -100,7 +100,7 @@ a profile, which counted the cycles spent in each part while the program ran.
 words after a `REM`, and the three corrections to *Personal Computer World*'s listings below. The spaces and the line
 numbers stay, because BASIC reads each space whenever it passes one and, in these programs, whose line numbers are all
 below 256, looks for the line of a `THEN` or a `GOSUB` from the program's start. The delay loop shows how much a space
-is: it passes the space before `NEXT` 10,000 times, and without the program's spaces it takes 649 jiffies on NTSC, not
+is: it passes the space before `NEXT` 10,000 times, and without the program's spaces it takes 650 jiffies on NTSC, not
 663, and prints `000010`.
 
 The listings of *Personal Computer World* are corrected in three places. Benchmark 1 counts to 1000, not to the 100 the
@@ -116,7 +116,7 @@ KERNAL's interrupt. That loop is Microsoft's, unchanged, and the program prints 
 forum gives for a C64. No shorter interrupt would bring the time to 1:53, and BASIC stays Microsoft's code, so the
 ROMs keep it.
 
-On PAL the benchmark is 0.27 seconds below the rule's limit of 124.85, so a change that makes each interrupt about 35
+On PAL the benchmark is 0.16 seconds below the rule's limit of 124.85, so a change that makes each interrupt about 21
 cycles longer fails its test.
 
 ### The clock
