@@ -70,9 +70,9 @@ The rows cite these decision records by their numbers, some with an item:
 
 ## The 87 Addresses Programs Use
 
-The 86 addresses a permitted source shows a program using, and `$FD15`, `RESTOR`'s own address. 65 are placed: the 31
-of #94, `$B850` to `$BF11`, the 12 of #95, `$BF71` to `$E30E`, the 13 of #96, `$A437` to `$A7E4`, and `$A002`, `$E544`,
-`$E566`, `$E716`, `$EA31`, `$EA7E`, `$EA81`, `$FCE2` and `$FD15`. #97 places 22.
+The 86 addresses a permitted source shows a program using, and `$FD15`, `RESTOR`'s own address. All 87 are placed: the
+31 of #94, `$B850` to `$BF11`, the 12 of #95, `$BF71` to `$E30E`, the 13 of #96, `$A437` to `$A7E4`, the 22 of #97,
+`$AAA0` to `$B80D`, and `$A002`, `$E544`, `$E566`, `$E716`, `$EA31`, `$EA7E`, `$EA81`, `$FCE2` and `$FD15`.
 
 The pages behind #94's rows were read as images on 2026-12-22: N pages 32 and 34, S pages 254, 255, 258, 261 and 262,
 and T page 64. The calls of `$BC49` rest on the scanned text of A and Y, and those of `$B853` and `$BC39` on X2's
@@ -89,6 +89,10 @@ Those behind #96's rows were read as images on 2026-12-23: A pages 203, 204, 206
 messages, such as `?ARRAY NOT FOUND`, don't hold the word `ERROR`, which BASIC prints before the line. A program enters
 `$A65E` as `CLR` does, with the zero flag set at the statement's end; with the flag clear, as at the end of "Old", it
 returns at once.
+
+Those behind #97's rows were read as images on 2026-12-23: A pages 200, 204, 205 and 206, G page 26, N pages 32 and
+34, S pages 177, 248, 255 and 260, T pages 63 and 64, W pages 9, 62 and 65, and Y pages 60, 65 and 66. `$B79B` rests on
+L and on ADR-1011. `$B1AA` and `$B1BF` take -32768 to 32767, both ends included, as T says.
 
 The row of `$BC44` says where the integer is. `FLOATS`, Microsoft's routine at that address
 (`roms/basic/basic.asm`), also takes the number's exponent in X, so a program sets X to `$90` for the 16-bit integer.
@@ -186,10 +190,10 @@ The row of `$BC44` says where the integer is. `FLOATS`, Microsoft's routine at t
 ## The 21 Further Addresses
 
 The same sources use 21 more addresses, which item 3 of ADR-1010 takes. The record counts 15 of them, `$A09E` among
-them, for one story, #118, and #118 places seven: the built `RESLST` already stands at `$A09E`, so no story has to
-place it, `$BC44` and `$BC9B` lie among the routines of #94, `$E2EA` among the constants of #95 and `$A533`, `$A579`,
-`$A65E` and `$A7E7` among the routines of #96, and stand at their addresses with them. The seven come after #97, and
-#119 places the other six, whose region ADR-1015 fixes.
+them, for one story, #118, and none of them needs work of its own: the built `RESLST` already stands at `$A09E`, and the
+rest stand at their addresses with the routines and constants they lie among, `$BC44` and `$BC9B` with those of #94,
+`$E2EA` with those of #95, `$A533`, `$A579`, `$A65E` and `$A7E7` with those of #96, and `$AB7E`, `$AD9E`, `$AE8D`,
+`$AEFA`, `$B3A2`, `$B6A3` and `$B7A1` with those of #97. #119 places the other six, whose region ADR-1015 fixes.
 
 | Address | Name | How a program calls it | Source | Story | State |
 | --- | --- | --- | --- | --- | --- |
