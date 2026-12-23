@@ -52,9 +52,9 @@ basic_ram
         sta USRPOK+1
         lda #>FCERR
         sta USRPOK+2
-        lda #<AYINT
+        lda #<FACINT
         sta ADRAY1
-        lda #>AYINT
+        lda #>FACINT
         sta ADRAY1+1
         lda #<GIVAYF
         sta ADRAY2

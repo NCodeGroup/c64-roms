@@ -141,7 +141,7 @@ export const ADDRESSES = [
 // The vectors and the default each holds. Where the default is an address of ADDRESSES, the label is that row's, and
 // `label` is null; the other defaults carry their label here. $0310 is a jump, whose address follows the $4C.
 export const VECTORS = [
-  { address: 0x0003, name: 'ADRAY1', default: 0xb1aa, label: null, story: '#97', placed: false },
+  { address: 0x0003, name: 'ADRAY1', default: 0xb1aa, label: null, story: '#97', placed: true },
   { address: 0x0005, name: 'ADRAY2', default: 0xb391, label: null, story: '#97', placed: true },
   { address: 0x028f, name: 'KEYLOG', default: 0xeb48, label: null, story: '#93', placed: true },
   { address: 0x0300, name: 'IERROR', default: 0xe38b, label: null, story: '#96', placed: true },

@@ -249,7 +249,7 @@ vectors at `$FFFA` are in [Held by kernal.md](#held-by-kernalmd).
 
 | Vector | Name | Default | Source | Story | State |
 | --- | --- | --- | --- | --- | --- |
-| `$0003` | `ADRAY1` | `$B1AA`, an 8-byte routine that calls `AYINT` and returns the high byte in A and the low in Y | L pp8 and 105 | #97 | to place |
+| `$0003` | `ADRAY1` | `$B1AA`, an 8-byte routine that calls `AYINT` and returns the high byte in A and the low in Y | L pp8 and 105 | #97 | placed |
 | `$0005` | `ADRAY2` | `$B391` (`GIVAYF`) | L p8 | #97 | placed |
 | `$028F` | `KEYLOG` | `$EB48`; #93 writes the vector and #119 places the routine | L pp59 and 220 | #93 | placed |
 | `$0300` | `IERROR` | `$E38B`, a stub that leads to `IERROR` | L p69 | #96 | placed |
