@@ -169,9 +169,13 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
   holds the clock and the cursor's blink to theirs, `LOAD` to the limits of
   [ADR-1008](../decisions/1008-the-roms-keep-their-fast-start-and-their-own-load-speed.md), and BASIC's speed to the two
   published times of whole programs that name their source.
-- **A real emulator.** Nothing in this repository runs one, so `./build/test.ps1` needs no browser. A person tries
-  the built ROMs in vc64web before a change to them lands, as [README.md](../../README.md) says, and a project
-  that ships the ROMs plays its own programs on them in its own tests.
+- **An emulator.** `./build/test.ps1` runs none, so it needs neither a browser nor VICE. A question that the test
+  machine can't answer, such as whether a tape that `SAVE` writes reads back on another model of the deck, is put to
+  VICE by an agent with `tools/vice.mjs`, as [emulator.md](own-roms/emulator.md) says, and the result is recorded where
+  it was asked for
+  ([ADR-1026](../decisions/1026-a-check-an-emulator-can-answer-is-an-agents-work-on-vice.md), by which only a check that
+  needs real hardware is a person's). A plan whose ROM change needs such a check before it lands says so in its Review
+  checklist. A project that ships the ROMs plays its own programs on them in its own tests.
 
 ## Security Analysis
 
@@ -208,9 +212,9 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
 - **D4.** Compatibility is with the interface, in phases. Phase 1 fixes the addresses the emulator, C64 Tank Wars and
   everyday programs use: the jump table, the vectors, the interrupt's exits, the start addresses. Later phases move
   further routines to their published addresses and match timings.
-- **D5.** The ROMs are tested on a machine of the project's own in Node.js, and tried on a real emulator by a
-  person. Options: test only in a browser; vendor an emulator for tests. A small machine keeps the tests in
-  `./build/test.ps1`, fast and without a browser.
+- **D5.** The ROMs are tested on a machine of the project's own in Node.js, and checked on VICE, an emulator, by an
+  agent where that machine can't answer. Options: test only in a browser; vendor an emulator for tests; leave the check
+  to a person. A small machine keeps the tests in `./build/test.ps1`, fast and without a browser.
 - **D6.** Each release attaches the four ROMs, their notices and `SHA256SUMS`, and a project that ships them pins
   each file by its SHA-256. Options: commit the built ROMs, which could differ from their sources.
 - **D7.** The drive's ROM reads only: C64 Tank Wars loads and never saves. Writing is phase 4, and four records
@@ -223,7 +227,8 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
   `artifacts/release/`.
 
 The decisions are recorded in
-[ADR-1001](../decisions/1001-the-roms-are-built-from-this-repository-and-released-as-checksummed-files.md). D7's
+[ADR-1001](../decisions/1001-the-roms-are-built-from-this-repository-and-released-as-checksummed-files.md), and D5's
+check on VICE in [ADR-1026](../decisions/1026-a-check-an-emulator-can-answer-is-an-agents-work-on-vice.md). D7's
 writing is recorded in
 [ADR-1018](../decisions/1018-the-drive-encodes-a-sector-before-it-writes-it-and-reads-every-write-back.md), a
 sector's write,
@@ -291,9 +296,10 @@ before it too.
 - Pascuals-BASIC, <https://github.com/Pascual-Candel-Palazon/Pascuals-BASIC>, and Pascual_DOS-1541, MIT.
 - The MEGA65 project's Open ROMs: <https://github.com/MEGA65/open-roms>, LGPL-3.0.
 - vc64web: <https://github.com/vc64web/virtualc64web>, GPL-3.0.
+- VICE: <https://vice-emu.sourceforge.io/>, under the GPL.
 - The annexes: [basic.md](own-roms/basic.md), [kernal.md](own-roms/kernal.md), [iec.md](own-roms/iec.md),
   [dos1541.md](own-roms/dos1541.md), [chargen.md](own-roms/chargen.md), [simulator.md](own-roms/simulator.md),
-  [timings.md](own-roms/timings.md), [addresses.md](own-roms/addresses.md).
+  [emulator.md](own-roms/emulator.md), [timings.md](own-roms/timings.md), [addresses.md](own-roms/addresses.md).
 - The [1541 disk format](http://unusedino.de/ec64/technical/formats/d64.html) and the
   [64tass manual](https://tass64.sourceforge.net/).
 - The published manuals plans cite for what the KERNAL, the serial bus and the 1541's DOS do, by title, year and
