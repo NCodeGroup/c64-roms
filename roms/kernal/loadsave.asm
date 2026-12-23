@@ -211,9 +211,15 @@ tape_motor_lease
         .cerror * - tape_motor_lease > 90, "tape_motor passes its lease of 90 bytes"
         .cerror * > $f5c1, "tape_motor passes $F5C1"
 
-; The save: vector $0332, with the start address in $C1/$C2 and the end in $AE/$AF set by save_entry.
+; The save: vector $0332, with the start address in $C1/$C2 and the end in $AE/$AF set by save_entry. Device 1 is the
+; tape: tape_save, in kernal/tape.asm, takes it before any check, so its name may be empty.
 #anchor $f5ed
 save
+        lda $ba
+        cmp #1
+        bne ls_save_bus
+        jmp tape_save
+ls_save_bus
         jsr ls_check
         bcc ls_save_ok
         jmp io_error
