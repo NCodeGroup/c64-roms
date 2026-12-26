@@ -1,0 +1,6 @@
+# The step of code-review-pin.yml that never runs has `if: false` on purpose: the runner loads its action before the job's
+# first step, so actionlint's constant-condition message is expected for that file alone.
+paths:
+  "**/code-review-pin.yml":
+    ignore:
+      - 'constant expression "false" in condition'
