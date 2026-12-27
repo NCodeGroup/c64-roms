@@ -48,8 +48,8 @@ error messages
             supplied |?SINTAX  ERROR
 ```
 
-- A key is in braces, as listings write it: `{return}`, `{left}`, `{pi}`. What follows a `{return}` is typed ahead, as
-  the answer to an `INPUT` or a `GET`.
+- A key is in braces, as listings write it: `{return}`, `{left}`, `{pi}`. What follows a `{return}` is typed ahead: a
+  further line, or the answer to an `INPUT` or a `GET`.
 - `{rvon}` and `{rvof}` stand around reversed characters, and a character that ASCII lacks is its screen code, such as
   `{$1C}` for the pound sign.
 - "did not come back to wait for a key" means that the program ran on or stopped the machine. The report doesn't say

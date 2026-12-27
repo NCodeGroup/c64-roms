@@ -42,8 +42,9 @@ const SCREEN = 0x0400;
 const ROWS = 25;
 const COLUMNS = 40;
 
-// In cycles: how long READY. may take after a reset, how often the screen is looked at until then, the five jiffies
-// BASIC gets to begin its wait for a key behind READY., and how long a typed line may run, a minute of the C64's time.
+// In cycles: how long READY. may take after a reset, how often the screen is looked at until then, the tenth of a
+// second BASIC gets to begin its wait for a key behind READY., and how long a typed line may run, a minute of the
+// C64's time.
 const START_LIMIT = 10_000_000;
 const START_LOOK = 20_000;
 const START_SETTLE = 100_000;

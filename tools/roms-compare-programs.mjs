@@ -26,7 +26,7 @@ export const DISK = {
 /**
  * The programs. `lines` are a program's numbered lines, typed first. Then each of `typed` is typed on a cleared screen,
  * with a RETURN behind it, and the screen it leaves is compared. A key in braces is one of KEYS: what follows a
- * {return} is typed ahead, as the answer to an INPUT or a GET.
+ * {return} is typed ahead: a further line, or the answer to an INPUT or a GET.
  */
 export const PROGRAMS = [
   {
