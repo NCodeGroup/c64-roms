@@ -138,9 +138,9 @@ for (const ntsc of [false, true]) {
     assertTaken(m, 'the warm start');
   });
 
-  // docs/designs/own-roms/basic.md, "Errors": a break and a typed LOAD print READY. without the vector. LOAD
-  // prints it before it goes on, so the machine runs on first. The next typed line's end calls the hook, so the vector
-  // still leads to it.
+  // docs/designs/own-roms/basic.md, "Errors": a break and a typed LOAD print READY. without the vector. LOAD prints it
+  // before it goes on, so the machine runs on first. The next typed line's end calls the hook, so the vector still
+  // leads to it.
   const assertPassedBy = (m, what) => {
     m.run(20000);
     assert.equal(m.c64.ram[0xfb], 0, `$0300 is taken at ${what}`);
