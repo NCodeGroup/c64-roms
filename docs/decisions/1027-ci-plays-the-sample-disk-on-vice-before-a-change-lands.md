@@ -18,11 +18,10 @@
   waits for doesn't come.
 - The default branch's ruleset requires four checks: `build-and-test`, `Markdown checks`, `Dependency review` and
   `Code review pin` (read on 2026-12-27). A merge queue waits for the required checks and for no other.
-- `build-and-test` builds the ROMs on `ubuntu-latest`. On 2026-12-26 that was Ubuntu 26.04, and the job took three and a
-  half minutes. `tag-release.yml` runs the same workflow on a commit before it tags it.
-- Ubuntu 26.04 offers VICE 3.9 in its multiverse component, as a package without ROMs. On 2026-12-27, in a container of
-  it with four processors, installing VICE took about 20 seconds, and playing the disk as below took 22 to 25 seconds
-  for both machines: all 28 runs one after another passed, and all 48 runs with six at once.
+- `build-and-test` builds the ROMs on `ubuntu-latest`. `tag-release.yml` runs the same workflow on a commit before it
+  tags it.
+- Ubuntu 26.04 offers VICE 3.9 in its multiverse component, as a package without ROMs (read on 2026-12-27). Installing
+  it and playing the disk as below, for both machines, take well under a minute.
 
 ## Decision
 
@@ -56,8 +55,8 @@ and tested here, where it says that nothing here plays a program in a real emula
   that picks ROMs, and it gives no monitor to read the screen by, as ADR-1026 found. Rejected.
 - **A job of its own.** A merge queue doesn't wait for it until a person adds it to the ruleset, and it would build the
   ROMs again. Rejected.
-- **Only when `roms/` changes.** The tools that build the ROMs and the sample disk matter as much, and the steps took
-  under a minute in the container above. Rejected.
+- **Only when `roms/` changes.** The tools that build the ROMs and the sample disk matter as much, and the steps take
+  well under a minute. Rejected.
 - **One pinned version of the package,** as of 64tass. An Ubuntu release offers one version, so the pin would fail the
   job when `ubuntu-latest` moves to the next, and VICE changes no byte that ships. Rejected.
 - **A test in `./build/test.ps1`.** Every machine that runs the tests would need VICE, and `tools/vice.mjs` runs on
