@@ -18,7 +18,8 @@ import { romTest as test } from './test-needs.mjs';
 // serves ATN, the cycles the drive gets to make its status text, the cycles a byte takes from the talker's "ready to
 // send" on, with room, the cycles the drive takes to send a byte's eight bits from its own "ready to send" on, with
 // room, the cycles from the turnaround's end to the first byte of a status, with room, the cycles the drive gets to
-// open a file, and the cycles it gets to read a block of one.
+// open a file, the cycles it gets to read a block of one, and the cycles it gets to run a command that reads the disk
+// from its top to its end.
 const LIMIT = 1000;
 const LEAVES = 500;
 const MAKES = 100000;
@@ -27,6 +28,7 @@ const SENDS = 1900;
 const PREPARES = 1300;
 const OPENS = 5000000;
 const READS = 400000;
+const WORKS = 1500000;
 const STILL_LOW = 'the drive is still in the byte 1000 cycles after ATN went low';
 const STILL_HIGH = 'the drive is still in the byte 1000 cycles after ATN went high';
 const GAVE_UP = new Error('the controller gave up on the byte');
@@ -83,10 +85,10 @@ function controller(disk = null) {
     assert.equal(bus.dataLow, true, 'the drive answers ATN');
   };
 
-  // "A Byte", steps 1 to 3, as the talker: ready to send, the drive ready for data, then CLK.
-  const begin = () => {
+  // "A Byte", steps 1 to 3, as the talker: ready to send, the drive ready for data within `limit` cycles, then CLK.
+  const begin = (limit = LIMIT) => {
     bus.c64Clk = false;
-    assert.notEqual(until(() => !bus.dataLow), null, 'the drive is ready for data');
+    assert.notEqual(until(() => !bus.dataLow, limit), null, 'the drive is ready for data');
     run(60);
     bus.c64Clk = true;
   };
@@ -103,9 +105,9 @@ function controller(disk = null) {
     }
   };
 
-  // Steps 1 to 7: a whole byte that is not the last, which the drive accepts.
-  const send = (byte) => {
-    begin();
+  // Steps 1 to 7: a whole byte that is not the last, which the drive accepts. `limit` is begin's.
+  const send = (byte, limit = LIMIT) => {
+    begin(limit);
     bits(byte);
     assert.notEqual(until(() => bus.driveData), null, 'the drive accepts the byte');
     run(100);
@@ -173,21 +175,33 @@ function controller(disk = null) {
   };
 
   // LISTEN, the open of channel 2 with `name` and UNLISTEN: the drive reads the file's first block and is back in its
-  // main loop.
-  const open = (name) => {
+  // main loop. It is ready for each byte of the name within `limit` cycles.
+  const open = (name, limit = LIMIT) => {
     attention();
     send(0x28);
     send(0xf2);
     bus.c64Atn = false;
     run(LIMIT);
     assert.equal(bus.driveData, true, 'the drive listens');
-    for (const letter of name) send(letter.charCodeAt(0));
+    for (const letter of name) send(letter.charCodeAt(0), limit);
     attention();
     send(0x3f);
     bus.c64Atn = false;
     bus.c64Clk = false;
     bus.c64Data = false;
     assert.notEqual(until(() => drive.cpu.pc === main, OPENS), null, 'the drive opens the file');
+  };
+
+  // LISTEN and channel 15, the bytes of `text`, for each of which the drive is ready within `limit` cycles, and
+  // UNLISTEN, which leaves the command as the drive's pending work. It ends with the bus released.
+  const command = (text, limit = LIMIT) => {
+    listen();
+    for (const letter of text) send(letter.charCodeAt(0), limit);
+    attention();
+    send(0x3f);
+    bus.c64Atn = false;
+    bus.c64Clk = false;
+    bus.c64Data = false;
   };
 
   // ATN pulled and released before the drive's next instruction: CA1 is flagged, and ATN is high when the drive looks.
@@ -202,8 +216,8 @@ function controller(disk = null) {
   const at = (name) => drive.cpu.pc === dosLabel(name);
 
   return {
-    bus, after, run, until, attention, begin, bits, listen, talk, ready, take, receive, status, atna, setStatus, open,
-    pulse, at,
+    bus, after, run, until, attention, begin, bits, send, listen, talk, ready, take, receive, status, atna, setStatus,
+    open, command, pulse, at,
   };
 }
 
@@ -504,11 +518,12 @@ function filling(fill) {
 
 // The cycles into a filling at which a test pulls ATN, when the drive is ready to send `whole` cycles into it: every
 // 7th of the first 420, where the interrupt goes on, every 2999th from there, and every 7th of the 420 before and
-// the 210 after "ready to send", where the interrupt goes off and the drive looks at ATN again.
-function moments(whole) {
+// the 210 after "ready to send", where the interrupt goes off and the drive looks at ATN again. For a command, `whole`
+// is the cycles until the drive is idle in its main loop, and `step` takes the place of 2999.
+function moments(whole, step = 2999) {
   const at = [];
   for (let cycles = 0; cycles < 420; cycles += 7) at.push(cycles);
-  for (let cycles = 420; cycles < whole - 420; cycles += 2999) at.push(cycles);
+  for (let cycles = 420; cycles < whole - 420; cycles += step) at.push(cycles);
   for (let cycles = whole - 420; cycles < whole + 210; cycles += 7) at.push(cycles);
   return at;
 }
@@ -610,5 +625,43 @@ test('a talker that pulls CLK up to 276 cycles after the drive releases DATA sen
     }
     c.bits(0x49);
     assert.notEqual(c.until(() => c.bus.driveData), null, `${at}: the drive accepts the byte`);
+  }
+});
+
+// The command I, which reads the BAM, as the drive's pending work ("The pending command" in dos1541.md): ATN drops it,
+// it starts again from its top, and the drive holds the bus where the C64 asks for what needs the command whole.
+// A disk it reads and a drive with no disk, each with the first two characters of the status the whole command leaves.
+const ENDS = [[DISK, '00'], [null, '74']];
+
+test('ATN low at any time of the command I: the drive serves ATN, then sends the status of the whole command', () => {
+  for (const [disk, status] of ENDS) {
+    const from = `into the command I that ends with status ${status}`;
+    const first = controller(disk);
+    first.command('I');
+    const whole = first.until(() => first.at('main_idle'), WORKS);
+    assert.notEqual(whole, null, `the drive runs the command I, which ends with status ${status}`);
+    for (const cycles of moments(whole, 29989)) {
+      const c = controller(disk);
+      c.command('I');
+      interrupted(c, cycles, () => c.run(WORKS));
+      served(c.until(() => c.atna()), from, cycles);
+      c.run(LIMIT);
+      c.talk();
+      assert.notEqual(c.until(() => !c.bus.clkLow, WORKS), null, `the command ends, ATN ${cycles} cycles ${from}`);
+      assert.equal(String.fromCharCode(c.receive(), c.receive()), status, `ATN ${cycles} cycles ${from}`);
+    }
+  }
+});
+
+test('ATN low for an instant during the command I: the command goes on', () => {
+  for (let cycles = 0; cycles < 990000; cycles += 89989) {
+    const c = controller(DISK);
+    c.command('I');
+    c.after(cycles, () => c.pulse());
+    const ends = c.until(() => c.at('atn_drop') || c.at('main_idle'), WORKS);
+    assert.notEqual(ends, null, `the command ends, ATN ${cycles} cycles into it`);
+    assert.equal(c.at('main_idle'), true, `the drive doesn't drop the command, ATN ${cycles} cycles into it`);
+    c.attention();
+    assert.equal(c.status(), '00', `ATN ${cycles} cycles into the command`);
   }
 });
