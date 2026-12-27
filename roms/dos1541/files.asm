@@ -64,6 +64,26 @@ close_channel
 close_done
         rts
 
+; Frees each slot a close marked (serve_byte in bus.asm) and takes the marks off, with the interrupts off. With no
+; slot marked, as at the end of nearly every command, it ends before its loop: ATN waits through a command's end.
+close_kept
+        lda slot_closing
+        ora slot_closing+1
+        ora slot_closing+2
+        beq close_kept_done
+        ldx #2
+close_kept_loop
+        lda slot_closing,x
+        beq close_kept_next
+        lda #0
+        sta slot_closing,x
+        sta slot_state,x
+close_kept_next
+        dex
+        bpl close_kept_loop
+close_kept_done
+        rts
+
 ; Opens `channel` with the name in cmd_buf, cmd_len bytes of it: the ten steps of the annex's "Opening", in order.
 open_channel
         lda cmd_len
