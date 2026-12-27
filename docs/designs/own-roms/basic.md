@@ -68,7 +68,7 @@ through Microsoft's `INCHR`, a routine of that one call.
 
 `PRINT`, `GET`, the evaluation of expressions, the search for a variable and the routines that read a program's
 parameters and convert numbers, from `PRINT` at `$AAA0` to `PEEK` at `$B80D`, stand at theirs by six anchors, each in
-front of a routine or a constant that no code runs into, so their gaps hold `$AA`: 7 bytes before `STRDON`, 12 before
+front of a routine or a constant that no code runs into, so their gaps hold `$AA`: 7 bytes before `STRDON`, 9 before
 `STROUT`, 2 before `NEXT`, 3 before `PIVAL`, 25 before `PTRGET` and 2 before `POS`. Three stretches are shortened, by
 four bytes in all: `PTRGET` to `N32768` by two, where `DEC` makes `VALTYP` 255; `AYINT` to `GIVAYF` by one, where
 `NOTFDD` clears `CURTOL + 1` with Y; and `GETBYT` to `GETNUM` by one, where `VAL` takes its terminating 0 from Y.
@@ -166,7 +166,12 @@ carry on return: set, with A not 0, is `ERROR` with X = A; set with A 0 is the s
   `PRINT` that ended its line the cursor is on an empty row, which stays blank above `READY.`; after an error
   message, `BREAK` or a listing, the cursor is still on their last row, and `READY.` is on the next one.
 - **Line numbers** (`LINPRT`: `LIST`, ` IN ` and the banner) print with no space before them.
-- **A typed line** is not followed by a second new line: the screen has already moved down.
+- **A typed line** ends with the new line `FININL` prints, as in Microsoft's code, and only while `CHANNL` is 0: the
+  KERNAL's [line input](kernal.md#line-input) prints none on the screen. With another number in `CHANNL` the next text
+  follows on the row that was typed on: behind the answer to an `INPUT#` from the keyboard
+  ([COMPUTE!, issue 32, "Perfect Commodore INPUTs"](https://www.atarimagazines.com/compute/issue32/102_1_PERFECT_COMMODORE_INPUTS.php))
+  or to an `INPUT` after `POKE 19,1`, and behind a line typed while `CMD` sends the output to a file on the screen. So
+  after `OPEN 4,3:CMD 4`, the line `PRINT#4:CLOSE 4:PRINT ST` shows ` 0` on the row below it.
 - **`INLIN`** stops with `ERRLS` when a line passes `BUFLEN` characters.
 - **`INPUT`** answered with RETURN alone leaves its variables as they are, and the program goes on. Microsoft's code ends
   the program there, as the PET does; the
