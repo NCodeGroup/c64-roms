@@ -161,11 +161,12 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
   runs only when `needsTass()` or `needsRoms()` returns `false`, so `node --test tools/*.test.mjs` passes where
   `findTass()` finds no 64tass, skipping each such test with the reason unless the ROMs a `romTest` reads are in
   `artifacts/roms/`, while CI, which installs 64tass and sets `CI` to `true`, runs every test.
-- **BASIC V2's published behaviour.** `tools/basic-conformance.mjs` holds a case for each keyword, operator and known
-  fault, each with the published description its expected rows come from, and `tools/roms-basic-conformance.test.mjs` runs
-  them and fails for a keyword without a case. `tools/roms-basic-abbreviations.test.mjs` types every published
-  abbreviation, `tools/roms-basic-keys.test.mjs` answers `INPUT` and presses STOP, and `tools/roms-kernal-editor.test.mjs`
-  types into the screen editor.
+- **BASIC V2's published behaviour.** `tools/basic-conformance.mjs` holds a case for each keyword and operator, and for
+  known faults, each with the published description its expected rows come from, and
+  `tools/roms-basic-conformance.test.mjs` runs them and fails for a keyword without a case.
+  `tools/roms-basic-abbreviations.test.mjs` types every published abbreviation and lists shifted letters behind `REM`,
+  `tools/roms-basic-keys.test.mjs` answers `INPUT` and presses STOP, and `tools/roms-kernal-editor.test.mjs` types into
+  the screen editor.
 - **Published addresses.** `tools/addresses.mjs` holds the addresses of [addresses.md](own-roms/addresses.md) as data,
   and `tools/addresses.test.mjs` fails when the two differ, when a placed address or vector isn't where its row says,
   or when a row still `to place` has its label at its address, or its default in its vector.
@@ -319,11 +320,11 @@ before it too.
   Works", COMPUTE! issue 38 (July 1983), pages 178-184, <https://archive.org/details/1983-07-compute-magazine>. The
   pages are those printed in the copies at these addresses.
 - The published descriptions the tests of BASIC V2 and the screen editor cite, each test with its own page. The
-  Programmer's Reference Guide named above: the vocabulary of BASIC, and the screen editor's keys on pages 72 to 75. The
-  Commodore 64 User's Guide, <https://archive.org/details/commodore-64-user-guide>. Sheldon Leemon, *Mapping the
-  Commodore 64 & 64C* (COMPUTE! Publications),
+  Programmer's Reference Guide named above: the vocabulary of BASIC, and the screen editor's keys on pages 72 to 75.
+  Sheldon Leemon, *Mapping the Commodore 64 & 64C* (COMPUTE! Publications),
   <https://archive.org/stream/Compute_s_Mapping_the_64_and_64C/Compute_s_Mapping_the_64_and_64C_djvu.txt>. C64-Wiki,
-  <https://www.c64-wiki.com/wiki/BASIC>, and its page for each keyword. Wikipedia, "Commodore BASIC",
+  <https://www.c64-wiki.com/wiki/BASIC>, and its page for each keyword, and its German page on `GET`,
+  <https://www.c64-wiki.de/wiki/GET>. Wikipedia, "Commodore BASIC",
   <https://en.wikipedia.org/wiki/Commodore_BASIC>, and "PETSCII", <https://en.wikipedia.org/wiki/PETSCII>. COMPUTE!,
   issue 67 (December 1985), "Refurbish Your 64",
   <https://www.atarimagazines.com/compute/issue67/333_1_Refurbish_Your_64.php>.
