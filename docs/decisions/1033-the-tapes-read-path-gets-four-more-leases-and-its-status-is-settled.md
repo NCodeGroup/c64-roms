@@ -149,6 +149,11 @@ as items 5 to 8 say.
 - #166 has the 61 bytes below `$EF24`, and the free bytes behind the serial bus, for the hold-off's calls.
 - A block whose first copy's countdown can't be read is not found, though its second copy is sound: item 3 of ADR-1005
   starts a block only at a first copy's countdown.
+- Nothing but STOP bounds the search for a second copy's countdown. After a first copy that is given up at a byte, the
+  search runs through the rest of that copy, where the bytes `$09` down to `$01` in a row read as the countdown. When
+  the second copy's own countdown can't be read, the search takes a later block's second copy for it, though item 3 of
+  ADR-1005 reads a second copy only right after a first copy that failed. [#162][issue-162], which builds the read of a
+  block, has both cases to settle.
 - A read of a tape that gives no pulse leaves the screen blank and the clock stopped until STOP is pressed, and STOP
   ends it within about a fifteenth of a second.
 - A program that tests `ST` after it loads another one finds 0 from tape and 64 from disk.
