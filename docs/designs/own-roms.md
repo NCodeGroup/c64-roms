@@ -158,11 +158,13 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
 - **ROM tests.** `tools/roms-*.test.mjs` run the ROMs on it: the KERNAL's routines by call, BASIC by typing programs and
   reading the screen, and the drive by loading from a sample disk the tests build, on a PAL and an NTSC machine, and the
   drive's side of the serial bus on the drive alone, with the test as the controller that pulls the lines.
-  `./build/test.ps1` runs them all. A test that runs 64tass or reads the built ROMs is declared with `tassTest` or
-  `romTest` from `tools/test-needs.mjs` in place of `node:test`'s `test`, and its file's top-level code that does either
-  runs only when `needsTass()` or `needsRoms()` returns `false`, so `node --test tools/*.test.mjs` passes where
-  `findTass()` finds no 64tass, skipping each such test with the reason unless the ROMs a `romTest` reads are in
-  `artifacts/roms/`, while CI, which installs 64tass and sets `CI` to `true`, runs every test.
+  `tools/roms-kernal-serial-timing.test.mjs` holds the KERNAL's side to the published
+  [serial bus timing](own-roms/iec.md#the-published-timings). `./build/test.ps1` runs them all. A test that runs 64tass
+  or reads the built ROMs is declared with `tassTest` or `romTest` from `tools/test-needs.mjs` in place of `node:test`'s
+  `test`, and its file's top-level code that does either runs only when `needsTass()` or `needsRoms()` returns `false`,
+  so `node --test tools/*.test.mjs` passes where `findTass()` finds no 64tass, skipping each such test with the reason
+  unless the ROMs a `romTest` reads are in `artifacts/roms/`, while CI, which installs 64tass and sets `CI` to `true`,
+  runs every test.
 - **BASIC V2's published behaviour.** `tools/basic-conformance.mjs` holds a case for each keyword and operator, and for
   known faults, each with the published description its expected rows come from, and
   `tools/roms-basic-conformance.test.mjs` runs them and fails for a keyword without a case.
