@@ -24,7 +24,9 @@ moment the C64 pulls ATN, a drive whose ATNA is 0 pulls DATA without running any
 Read a line twice until two reads agree before trusting it, on both sides: a line can change between the two halves of a
 read. A look at one line alone, as in step 4 of [a byte](#a-byte), needs one read: one bit can't be half read. So does
 the KERNAL's look at a bit of a byte: the read that sees CLK high also has DATA, which the talker set 20 µs or more
-before.
+before. So does the drive's look for the end of the C64's answer to the last byte, which has ATN and DATA in one read:
+each is a bit of its own, and an ATN that goes low right after that read is seen by the drive's look at ATN in the
+byte's first bit.
 
 ## Roles and Commands
 
