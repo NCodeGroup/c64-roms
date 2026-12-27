@@ -162,7 +162,7 @@ scan_shifted
         .byte $29, $c9, $ca, $30, $cd, $cb, $cf, $ce
         .byte $db, $d0, $cc, $dd, $3e, $5b, $ba, $3c
         .byte $a9, $c0, $5d, $93, $ff, $3d, $de, $3f
-        .byte $21, $5f, $ff, $22, $a0, $ff, $d1, $ff
+        .byte $21, $5f, $ff, $22, $a0, $ff, $d1, $83
         .byte $ff
 scan_shifted_end
         .cerror scan_shifted_end - scan_shifted != 65, "the shifted key table is not 65 bytes"

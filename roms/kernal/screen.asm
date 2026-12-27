@@ -6,6 +6,20 @@
 clear_entry
         jmp clear_screen
 
+; SHIFT with RUN/STOP, for line_input: puts LOAD, RETURN, RUN and RETURN in the keyboard buffer and returns the first of
+; them in A, as buffer_take does. The caller has interrupts off.
+run_key
+        ldx #9
+        stx $c6
+run_key_next
+        lda run_keys - 1,x
+        sta $0276,x
+        dex
+        bne run_key_next
+        jmp buffer_take
+run_keys
+        .text "LOAD", 13, "RUN", 13
+
 ; The cursor to row 0, column 0; it goes on into cursor_pointers.
 #anchor $e566
 control_home
@@ -24,35 +38,38 @@ cursor_first
         lda #39
         sta $d5
         cpx #24
-        bcs cursor_rows
+        bcs row_pointers
         lda $da,x
-        bmi cursor_rows
+        bmi row_pointers
         lda #79
         sta $d5
-cursor_rows
-        lda #0
-        sta $d1
-        lda #4
-        sta $d2
+
+; Points $D1/$D2 at row X of the screen, whose page is in $0288, and $F3/$F4 at the row's colours. It keeps X and Y and
+; uses $D7. Interrupts are off while the pointers change, because the interrupt handler blinks the cursor through them.
+row_pointers
         txa
-        beq cursor_pointers_set
-cursor_pointers_add
-        lda $d1
-        clc
-        adc #40
+        asl a
+        asl a
+        stx $d7
+        adc $d7                 ; 5 times the row, at most 120
+        asl a
+        asl a                   ; 20 times, its bit 8 in the carry
+        rol $d7
+        asl a
+        rol $d7                 ; 40 times: A is the low byte, and $D7's bits 0 and 1 are the high one
+        php
+        sei
         sta $d1
-        bcc cursor_pointers_next
-        inc $d2
-cursor_pointers_next
-        dex
-        bne cursor_pointers_add
-cursor_pointers_set
-        lda $d1
         sta $f3
-        lda $d2
-        clc
-        adc #$d4
+        lda $d7
+        and #3
+        ora #$d8
         sta $f4
+        and #3
+        clc
+        adc $0288
+        sta $d2
+        plp
         rts
 
 ; Makes the one-row logical line the cursor is on two rows: the rows below move down one, or the screen scrolls on the
@@ -64,8 +81,6 @@ extend_line
         jsr scroll_up
         jmp extend_join
 extend_open
-        ldx $d6
-        inx
         jsr open_row
 extend_join
         ldx $d6
@@ -73,132 +88,90 @@ extend_join
         sta $da,x
         rts
 
-; Opens a blank row at row X, 1 to 24: rows X to 23 move down one with their colours and $D9 bytes, the last row
-; falling off. $AC-$AF are its pointers.
+; Opens a blank row below the cursor's: the rows under it move down one with their colours and $D9 bytes, the last row
+; falling off.
 open_row
-        stx $ac
-        ldy #23
-open_bits
-        cpy $ac
-        bcc open_bits_end
-        lda $d9,y
-        sta $da,y
-        dey
-        bpl open_bits
-open_bits_end
-        lda #24
-        sec
-        sbc $ac
-        tax
-        lda #$98
-        sta $ac
-        lda #$07
-        sta $ad
-        lda #$c0
-        sta $ae
-        lda #$07
-        sta $af
-        cpx #0
-        beq open_blank
+        ldx #24
 open_loop
-        jsr open_copy
-        lda $ad
-        clc
-        adc #$d4
-        sta $ad
-        lda $af
-        clc
-        adc #$d4
-        sta $af
-        jsr open_copy
-        lda $ad
-        sec
-        sbc #$d4
-        sta $ad
-        lda $af
-        sec
-        sbc #$d4
-        sta $af
-        lda $ac
-        sec
-        sbc #40
-        sta $ac
-        bcs open_src
-        dec $ad
-open_src
-        lda $ae
-        sec
-        sbc #40
-        sta $ae
-        bcs open_dst
-        dec $af
-open_dst
+        txa
+        tay
+        dex
+        cpx $d6
+        beq open_blank
+        lda $d9,x
+        sta $da,x
+        jsr copy_row
         dex
         bne open_loop
 open_blank
+        inx
+
+; Fills row X with spaces and its colours with $0286. It keeps X.
+blank_row
+        jsr row_pointers
         ldy #39
+blank_cell
         lda #$20
-open_blank_text
-        sta ($ae),y
-        dey
-        bpl open_blank_text
-        lda $af
-        clc
-        adc #$d4
-        sta $af
-        ldy #39
+        sta ($d1),y
         lda $0286
-open_blank_colour
-        sta ($ae),y
+        sta ($f3),y
         dey
-        bpl open_blank_colour
+        bpl blank_cell
         rts
 
-; Copies one row of 40 bytes from ($AC) to ($AE).
-open_copy
+; Copies row X, its characters and its colours, to row Y, and returns with X that row. $AC-$AF are its pointers, and it
+; puts back what they held: SAVE has its end address in them while its message scrolls the screen.
+copy_row
+        lda $ac
+        pha
+        lda $ad
+        pha
+        lda $ae
+        pha
+        lda $af
+        pha
+        tya
+        pha
+        jsr row_pointers
+        lda $d1
+        sta $ac
+        lda $d2
+        sta $ad
+        lda $f3
+        sta $ae
+        lda $f4
+        sta $af
+        pla
+        tax
+        jsr row_pointers
         ldy #39
-open_copy_byte
+copy_cell
         lda ($ac),y
-        sta ($ae),y
+        sta ($d1),y
+        lda ($ae),y
+        sta ($f3),y
         dey
-        bpl open_copy_byte
+        bpl copy_cell
+        pla
+        sta $af
+        pla
+        sta $ae
+        pla
+        sta $ad
+        pla
+        sta $ac
         rts
 
 ; Fills the screen with spaces and colour RAM with $0286, sets bit 7 of every $D9 byte and homes the cursor.
 clear_screen
-        ldx #0
-clear_fill
-        lda #$20
-        sta $0400,x
-        sta $04f0,x
-        sta $05e0,x
-        sta $06d0,x
-        lda $0286
-        sta $d800,x
-        sta $d8f0,x
-        sta $d9e0,x
-        sta $dad0,x
-        inx
-        cpx #240
-        bne clear_fill
-        ldx #39
-clear_last
-        lda #$20
-        sta $07c0,x
-        lda $0286
-        sta $dbc0,x
-        dex
-        bpl clear_last
         ldx #24
+clear_row
+        jsr blank_row
         lda #$80
-clear_bits
         sta $d9,x
         dex
-        bpl clear_bits
-        lda #0
-        sta $d3
-        sta $d6
-        jmp cursor_pointers
+        bpl clear_row
+        jmp control_home
 
 ; With carry set X = row and Y = column; with carry clear they set the cursor.
 plot
@@ -342,19 +315,26 @@ print_grow
 print_done
         rts
 
-; A control byte acts outside quote mode and insert; $0D and $8D always act, $14 also in quote mode, and the rest print
-; as reversed characters.
+; A control byte acts outside quote mode and insert; $0D and $8D always act, $14 also in quote mode, $94 also in insert
+; without quote mode, and the rest print as reversed characters.
 control_gate
         lda $d7
         and #$7f
         cmp #$0d
         beq control_byte
         lda $d8
-        bne control_shown
+        bne control_inserting
         lda $d4
         beq control_byte
         lda $d7
         cmp #$14
+        beq control_byte
+        bne control_shown
+control_inserting
+        lda $d4
+        bne control_shown
+        lda $d7
+        cmp #$94
         beq control_byte
 control_shown
         lda $d7
@@ -434,7 +414,7 @@ control_upper
         rts
 
 control_reverse
-        lda #1
+        lda #$12
         sta $c7
         rts
 
@@ -619,43 +599,22 @@ move_down_row
         inc $d6
         jmp cursor_pointers
 
-; Copies 240 bytes from a higher address to a lower one, going up.
-copy_up .macro
-        ldx #0
--       lda \2,x
-        sta \1,x
-        inx
-        cpx #240
-        bne -
-        .endm
-
 ; Moves every row up one with its colours and its $D9 byte, blanks the bottom row and takes the cursor's row up.
 scroll_once
-        #copy_up $0400, $0428
-        #copy_up $04f0, $0518
-        #copy_up $05e0, $0608
-        #copy_up $06d0, $06f8
-        #copy_up $d800, $d828
-        #copy_up $d8f0, $d918
-        #copy_up $d9e0, $da08
-        #copy_up $dad0, $daf8
-        ldx #39
-scroll_blank
-        lda #$20
-        sta $07c0,x
-        lda $0286
-        sta $dbc0,x
-        dex
-        bpl scroll_blank
         ldx #0
-scroll_bits
+scroll_copy
         lda $da,x
         sta $d9,x
+        txa
+        tay
+        inx
+        jsr copy_row
         inx
         cpx #24
-        bne scroll_bits
+        bne scroll_copy
         lda #$80
         sta $f1
+        jsr blank_row
         lda $c9
         bmi scroll_row
         dec $c9
@@ -666,11 +625,23 @@ scroll_row
 scroll_end
         rts
 
-; Scrolls once, and once more when the new top row continues a logical line.
+; Scrolls once, and once more when the new top row continues a logical line. While the CTRL key is down it then waits
+; 0.33 seconds, so a listing goes by slowly.
 scroll_up
         jsr scroll_once
         lda $d9
-        bmi scroll_up_end
+        bmi scroll_hold
         jsr scroll_once
+scroll_hold
+        lda $028d
+        and #4
+        beq scroll_up_end
+        ldx #0
+        ldy #0
+scroll_wait
+        dex
+        bne scroll_wait
+        dey
+        bne scroll_wait
 scroll_up_end
         rts

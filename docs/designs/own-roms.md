@@ -1,6 +1,6 @@
 # Design: C64 ROMs
 
-- **Status:** In progress (phase 1 of 6)
+- **Status:** In progress (phases 1 and 2 of 6 are built)
 - **Date:** 2026-12-06
 - **Issue:** none yet
 - **Authors:** NCode Group
@@ -161,6 +161,12 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
   runs only when `needsTass()` or `needsRoms()` returns `false`, so `node --test tools/*.test.mjs` passes where
   `findTass()` finds no 64tass, skipping each such test with the reason unless the ROMs a `romTest` reads are in
   `artifacts/roms/`, while CI, which installs 64tass and sets `CI` to `true`, runs every test.
+- **BASIC V2's published behaviour.** `tools/basic-conformance.mjs` holds a case for each keyword and operator, and for
+  known faults, each with the published description its expected rows come from, and
+  `tools/roms-basic-conformance.test.mjs` runs them and fails for a keyword without a case.
+  `tools/roms-basic-abbreviations.test.mjs` types every published abbreviation and lists shifted letters behind `REM`,
+  `tools/roms-basic-keys.test.mjs` answers `INPUT` and presses STOP, and `tools/roms-kernal-editor.test.mjs` types into
+  the screen editor.
 - **Published addresses.** `tools/addresses.mjs` holds the addresses of [addresses.md](own-roms/addresses.md) as data,
   and `tools/addresses.test.mjs` fails when the two differ, when a placed address or vector isn't where its row says,
   or when a row still `to place` has its label at its address, or its default in its vector.
@@ -260,7 +266,8 @@ ATN during a write.
 
 ## Rollout and Phases
 
-Phase 1 is built: the test machine, the four ROMs, the build tool and the release's files. Each phase below is a
+Phases 1 and 2 are built: the test machine, the four ROMs, the build tool, the release's files, and the tests that hold
+BASIC V2 to its published descriptions. Each phase below is a
 release; its epic is filed when the phase before it lands, except phase 4's,
 [#13](https://github.com/NCodeGroup/c64-roms/issues/13), which is filed beside the work of phases 2 and 3,
 [#11](https://github.com/NCodeGroup/c64-roms/issues/11) and
@@ -273,7 +280,7 @@ before it too.
    statements, functions, errors and number formats, and of the disk, on PAL and NTSC.
 2. **BASIC V2, statement by statement.** A test for every statement, function, operator and error, for the
    screen editor's keys and modes, and for each known fault and undocumented feature of BASIC V2, one by one, from
-   published descriptions.
+   published descriptions ([Verification](#verification)).
 3. **Published addresses.** BASIC's and the KERNAL's documented entry points, such as the arithmetic routines
    machine-code programs call, sit at their published addresses, and every vector's default is the published one.
    [addresses.md](own-roms/addresses.md) lists each address and the story that places it; the epic is
@@ -316,6 +323,15 @@ before it too.
   page 365; DEVICE NOT PRESENT among the error messages, page 400. Jim Butterfield, "How The VIC/64 Serial Bus
   Works", COMPUTE! issue 38 (July 1983), pages 178-184, <https://archive.org/details/1983-07-compute-magazine>. The
   pages are those printed in the copies at these addresses.
+- The published descriptions the tests of BASIC V2 and the screen editor cite, each test with its own page. The
+  Programmer's Reference Guide named above: the vocabulary of BASIC, and the screen editor's keys on pages 72 to 75.
+  Sheldon Leemon, *Mapping the Commodore 64 & 64C* (COMPUTE! Publications),
+  <https://archive.org/stream/Compute_s_Mapping_the_64_and_64C/Compute_s_Mapping_the_64_and_64C_djvu.txt>. C64-Wiki,
+  <https://www.c64-wiki.com/wiki/BASIC>, and its page for each keyword, and its German page on `GET`,
+  <https://www.c64-wiki.de/wiki/GET>. Wikipedia, "Commodore BASIC",
+  <https://en.wikipedia.org/wiki/Commodore_BASIC>, and "PETSCII", <https://en.wikipedia.org/wiki/PETSCII>. COMPUTE!,
+  issue 67 (December 1985), "Refurbish Your 64",
+  <https://www.atarimagazines.com/compute/issue67/333_1_Refurbish_Your_64.php>.
 - The published documents the annexes cite for the 1541's hardware. The 1540/1541 Service Manual (Commodore, November
   1985, part number 314002-01),
   <https://archive.org/details/Service_Manual_1540-1541_Disk_Drive_1985-11_Commodore_PN-314002-01>: "The Serial

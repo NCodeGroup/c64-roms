@@ -44,6 +44,16 @@ params_pull
 params_done
         rts
 
+; Turns the KERNAL's messages off when a program runs LOAD, SAVE or VERIFY.
+basic_quiet
+        ldx CURLIN+1
+        inx
+        beq basic_quiet_end
+        lda #0
+        sta $9d
+basic_quiet_end
+        rts
+
 ; SAVE: the program from TXTTAB to VARTAB.
 basic_save
         jsr basic_quiet

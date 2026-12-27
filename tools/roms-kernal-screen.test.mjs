@@ -192,6 +192,7 @@ test('a call of $E544 clears the screen', () => {
 test('screen_init sets the keyboard settings, the VIC-II and the colours', () => {
   const { m, ram, c64, colour } = setup();
   ram.fill(0, 0x0286, 0x0292);
+  ram[0x0288] = 0x04; // the screen's page, which RAMTAS sets
   ram[0xcc] = 0;
   m.call(label('screen_init'));
   assert.deepEqual([ram[0x0286], ram[0x0289], ram[0x028a], ram[0x028b], ram[0x028c], ram[0x0291]], [14, 10, 0, 6, 16, 0]);

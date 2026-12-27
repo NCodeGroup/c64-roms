@@ -14,7 +14,7 @@ Numbers with `$` are hexadecimal. "Status" is `$90`.
 underscores; the ported BASIC's are upper case; 64tass is run case-sensitive, so they never meet.
 
 `roms/c64.asm` includes the files below in this order. An anchor is an address programs or an emulator rely on, but for
-four: `$EF24` is there for the serial bus's timing, `$E1C8` and `$F5BD` put the code that runs on into such an address
+four: `$EF24` is there for the serial bus's timing, `$E1C7` and `$F5BD` put the code that runs on into such an address
 right before it, and `$ECB7` ends the keyboard's region. `#anchor $e544` fails the build when the code before it runs
 past the address, and fills the gap up to it with `$FF`, or with the byte a second operand gives, as BASIC's anchors do.
 Each file places its own anchors, so `roms/c64.asm` holds only the macro and the includes. A row ends where the next
@@ -25,17 +25,17 @@ anchor stands, so its range includes the free bytes before it. The ROM's first t
 | --- | --- | --- | --- |
 | `$E000` | `$E0F8` | `basic/tail.asm` | The ported BASIC from `STOLD` to `RND`, [basic.md](basic.md#layout); free from `$E0F0` |
 | `$E0F9` | `$E1C0` | `kernal/basic_calls.asm` | `basic_io_error`, then BASIC's calls of the KERNAL, `SYS` and `OPEN` ([basic.md](basic.md#io-statements)) |
-| `$E1C1` | `$E1C7` | `kernal/basic_calls.asm` | `open_go`, the end of `OPEN` |
-| `$E1C8` | `$E1D3` | `kernal/basic_calls.asm` | `basic_close`, and `close_go` at `$E1CC` |
-| `$E1D4` | `$E263` | `kernal/basic_params.asm` | `basic_params`, the parameters of `LOAD` and `SAVE`, then `SAVE`; free from `$E232` |
+| `$E1C1` | `$E1C6` | `kernal/basic_calls.asm` | `open_go`, the end of `OPEN` |
+| `$E1C7` | `$E1D3` | `kernal/basic_calls.asm` | `basic_close`, and `close_go` at `$E1CC` |
+| `$E1D4` | `$E263` | `kernal/basic_params.asm` | `basic_params`, the parameters of `LOAD` and `SAVE`, then `basic_quiet` and `SAVE`; free from `$E23C` |
 | `$E264` | `$E37A` | `basic/trig.asm` | The ported BASIC from `COS` to the end of `ATN`'s constants |
 | `$E37B` | `$E37D` | `kernal/basic_init.asm` | `jmp basic_warm` |
 | `$E37E` | `$E38A` | | Free |
 | `$E38B` | `$E393` | `kernal/basic_init.asm` | `basic_error`, the default of `$0300`, [basic.md](basic.md#errors) |
 | `$E394` | `$E543` | `kernal/basic_init.asm` | `jmp basic_cold`, then BASIC's start-up, [basic.md](basic.md#start-up) |
-| `$E544` | `$E565` | `kernal/screen.asm` | `jmp clear_screen` |
-| `$E566` | `$E715` | `kernal/screen.asm` | `control_home`, then the cursor's pointers, opening a row, clearing, `PLOT`, `SCREEN` and `screen_init` |
-| `$E716` | `$EA30` | `kernal/screen.asm`, `kernal/irq.asm` | `print_screen`, then the control bytes, the cursor's moves and scrolling, and from `$E9E5` `irq_deck`, the interrupt's part for [the deck's motor](#interrupts) |
+| `$E544` | `$E565` | `kernal/screen.asm` | `jmp clear_screen`, then `run_key`, which types `LOAD` and `RUN` for [SHIFT with RUN/STOP](#line-input) |
+| `$E566` | `$E715` | `kernal/screen.asm` | `control_home`, then the cursor's pointers and a row's, opening, blanking and copying a row, clearing, `PLOT`, `SCREEN` and `screen_init`; free from `$E6AD` |
+| `$E716` | `$EA30` | `kernal/screen.asm`, `kernal/irq.asm` | `print_screen`, then the control bytes, the cursor's moves and scrolling, and from `$E993` `irq_deck`, the interrupt's part for [the deck's motor](#interrupts); free from `$E9AD` |
 | `$EA31` | `$EA7D` | `kernal/irq.asm` | The interrupt handler's body |
 | `$EA7E` | `$EA80` | `kernal/irq.asm` | `irq_release`: `lda $DC0D`, and on into `$EA81` |
 | `$EA81` | `$EA86` | `kernal/irq.asm` | `pla`, `tay`, `pla`, `tax`, `pla`, `rti` |
@@ -120,7 +120,7 @@ locations. It uses none of the locations that map leaves to programs: `$02`, `$F
 | `$C1/$C2`, `$C3/$C4` | | `SAVE`'s start address; `LOAD`'s target address |
 | `$C5` | | The key number of the last scan, 64 for none |
 | `$C6` | | How many characters are in the keyboard buffer |
-| `$C7` | | Not 0 while reverse printing is on |
+| `$C7` | | Not 0 while reverse printing is on: `$12` turns it on and is what it holds |
 | `$C8` | | The column after the last one line input returns |
 | `$C9`, `$CA` | | The row and column where line input began |
 | `$CB` | | The key number of this scan, 64 for none |
@@ -134,7 +134,7 @@ locations. It uses none of the locations that map leaves to programs: `$02`, `$F
 | `$D4` | | Not 0 in quote mode |
 | `$D5` | | The logical line's last column: 39 or 79 |
 | `$D6` | | The screen row the cursor is on, 0 to 24: the line's second row when `$D3` is 40 or more |
-| `$D7` | | The byte `print_screen` is printing |
+| `$D7` | | The byte `print_screen` is printing, then a work byte for a row's pointers |
 | `$D8` | | How many inserted characters are still open |
 | `$D9`-`$F1` | | One byte per screen row: bit 7 set when the row begins a logical line |
 | `$F3/$F4` | | The colour RAM address of the first row of the cursor's logical line |
@@ -145,7 +145,7 @@ locations. It uses none of the locations that map leaves to programs: `$02`, `$F
 | `$0285` | | The serial time-out flag `SETTMO` sets |
 | `$0286` | | The colour of what is printed: 14 at start |
 | `$0287` | | The colour under the cursor |
-| `$0288` | | The screen's page: `$04` |
+| `$0288` | | The screen's page: `$04` after a reset, and a program may store another |
 | `$0289` | | The keyboard buffer's size: 10 |
 | `$028A` | | Key repeat: 0 repeats space, the cursor keys and INST/DEL; `$80` every key; `$40` none |
 | `$028B`, `$028C` | | The repeat's countdowns: 6 scans, then 4 between repeats, once 16 have passed |
@@ -270,7 +270,7 @@ Each table has 65 bytes, indexed by key number, the last `$FF`. The plain one is
   HOME `$13`, STOP `$03`, SPACE `$20`, £ `$5C`, ↑ `$5E`, ← `$5F`; every other key its ASCII character, letters in
   upper case (`$41`-`$5A`).
 - **Shifted:** INST `$94`, shifted RETURN `$8D`, CRSR left `$9D`, F8 `$8C`, F2 `$89`, F4 `$8A`, F6 `$8B`, CRSR up
-  `$91`, CLR `$93`, RUN `$FF`, shifted SPACE `$A0`; letters `$C1`-`$DA`; digits 1 to 9 `$21`-`$29`, 0 `$30`;
+  `$91`, CLR `$93`, RUN `$83`, shifted SPACE `$A0`; letters `$C1`-`$DA`; digits 1 to 9 `$21`-`$29`, 0 `$30`;
   `+` `$DB`, `-` `$DD`, `.` `$3E`, `:` `$5B`, `@` `$BA`, `,` `$3C`, £ `$A9`, `*` `$C0`, `;` `$5D`, `=` `$3D`,
   ↑ `$DE`, `/` `$3F`, ← `$5F`.
 - **C=:** as shifted for the keys of column 0, HOME, `=`, ↑, `/`, `.`, `:`, `;`, `,`, ← and SPACE; digits 1 to 8
@@ -282,9 +282,14 @@ Each table has 65 bytes, indexed by key number, the last `$FF`. The plain one is
 
 ## The Screen
 
-40 columns by 25 rows at `$0400`, colours at `$D800`. A logical line is one row or two: `$D9 + row` has bit 7 set
-on the row that begins one. `print_screen`, at `$E716`, prints the byte in A at the cursor, keeps A, X and Y, and
-returns with carry clear. `control_home`, at `$E566`, homes the cursor.
+40 columns by 25 rows at the page in `$0288`, `$0400` after a reset, colours at `$D800`. A program that stores another
+page there moves what the editor prints, scrolls, clears and reads, as
+[*Mapping the Commodore 64 & 64C*](https://archive.org/stream/Compute_s_Mapping_the_64_and_64C/Compute_s_Mapping_the_64_and_64C_djvu.txt)
+says (locations 648 and 58826); the VIC-II shows the page `$D018` and CIA 2 select.
+
+A logical line is one row or two: `$D9 + row` has bit 7 set on the row that begins one.
+`print_screen`, at `$E716`, prints the byte in A at the cursor, keeps A, X and Y, and returns with carry clear.
+`control_home`, at `$E566`, homes the cursor.
 
 **Printable bytes** become screen codes: `$20`-`$3F` unchanged; `$40`-`$5F` minus `$40`; `$60`-`$7F` minus `$20`;
 `$A0`-`$BF` minus `$40`; `$C0`-`$FE` minus `$80`; `$FF` is `$5E`. With `$C7` not 0, bit 7 is set. The code goes to
@@ -300,7 +305,9 @@ right never does. RETURN on that new line returns it alone, so a typed line of 8
 left, which goes back to its column 79, and then RETURN.
 
 **Control bytes** act when `$D4` and `$D8` are both 0. In quote mode only `$0D`, `$8D` and `$14` act; while `$D8`
-is not 0 only `$0D` and `$8D` do. A control byte that doesn't act prints as a reversed character: `$00`-`$1F` as
+is not 0 only `$0D` and `$8D` do, and `$94` when `$D4` is 0, so pressing INST three times opens three places, and DEL
+in one of them prints. The [*Commodore 64 Programmer's Reference Guide*](https://archive.org/details/c64-programmer-ref)
+describes both modes on pages 72 to 75. A control byte that doesn't act prints as a reversed character: `$00`-`$1F` as
 screen code byte plus `$80`, `$80`-`$9F` as byte plus `$40`.
 
 | Byte | Does |
@@ -311,7 +318,7 @@ screen code byte plus `$80`, `$80`-`$9F` as byte plus `$40`.
 | `$0E`, `$8E` | Sets, clears bit 1 of `$D018`: lower case, upper case |
 | `$11`, `$91` | Cursor down, up one screen row, keeping its column on the screen, so within a two-row line `$D3` changes by 40; down from the bottom row scrolls; up from the top row does nothing |
 | `$1D`, `$9D` | Cursor right, left; right from its line's last column goes to the start of the next row, scrolling from the bottom row; left from column 0 goes to the last column of the logical line above, and does nothing at home |
-| `$12`, `$92` | `$C7` = 1, `$C7` = 0 |
+| `$12`, `$92` | `$C7` = `$12`, `$C7` = 0 |
 | `$13` | Home: row 0, column 0 |
 | `$93` | Clears the screen and homes |
 | `$14` | Delete: moves left and pulls the rest of the logical line left one, a space entering at its end; at the start of a logical line it only moves left |
@@ -321,6 +328,10 @@ screen code byte plus `$80`, `$80`-`$9F` as byte plus `$40`.
 **Scrolling** moves every row up one, with its colours and its `$D9` byte, and blanks the bottom row; when the new
 top row doesn't begin a logical line, it scrolls once more. The cursor's row goes up with it, and so does `$C9`,
 the row where line input began: 1 less each time, unless its bit 7 is set, as it is once that row has left the top.
+While the CTRL key is down, bit 2 of `$028D`, the editor then waits a third of a second, so a listing goes by slowly:
+the Programmer's Reference Guide says at `LIST`, page 58, that CTRL slows it down. The guide gives no time, so the
+third of a second is this ROM's own. `copy_row`, which scrolling and opening a row use, puts `$AC`-`$AF` back as they
+were: `SAVE` has its addresses there while its message scrolls the screen.
 
 **Clearing** fills the screen with `$20`, colour RAM with `$0286`, sets bit 7 of every `$D9` byte and homes.
 
@@ -337,6 +348,9 @@ pointers follow. Every routine that moves the cursor leaves `$D1/$D2`, `$F3/$F4`
    blinks, until `$C6` is not 0. Then, with interrupts off: `$CC` = 1; when `$CF` is not 0, the cursor's reversed
    phase is undone, the character in `$CE` going back to the cursor's place with the colour in `$0287`, and
    `$CF` = 0; and the first character leaves the buffer, the rest moving down. Interrupts go on again.
+   Character `$83`, which SHIFT with RUN/STOP enters, puts `LOAD`, `$0D`, `RUN` and `$0D` in the buffer in place of all
+   it held, and the first of them is taken: the key types `LOAD` and `RUN`
+   ([C64-Wiki](https://www.c64-wiki.com/wiki/RUN/STOP)).
 2. Any character but `$0D` is printed with `print_screen`; wait for the next key as in step 1.
 3. On `$0D`: find the last column of the cursor's logical line that isn't a space; `$C8` is the column after it,
    0 on an empty line. When the line's first row is row `$C9`, reading starts at column `$CA`: what was on the

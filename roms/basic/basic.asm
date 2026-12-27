@@ -2590,8 +2590,10 @@ BUFFUL
 
         lda CHANNL ;BLANK LINE MEANS GET ANOTHER.
         bne GETAGN ;IF NOT TERMINAL.
-        clc ;MAKE SURE DONT PRINT BREAK
-        jmp STPEND ;NO, STOP.
+; C64: RETURN alone leaves the variables as they are and goes on with the next statement; Microsoft's code ends the
+; program. No code runs into the byte behind the jump, which keeps READ and what follows it in their places.
+        jmp DATA
+        .byte $aa
 QINLIN
 
         lda CHANNL
