@@ -9,10 +9,11 @@
 ; Each of the eight routines a program calls begins with rs_hold and ends with rs_release, of kernal/rs232.asm, which
 ; hold off CIA 2's NMIs while RS-232 uses them (ADR-1006): they stand before the bus's first edge and behind its last.
 ; A branch taken across a page costs a cycle more, and the figures below count none. With this code no branch crosses
-; a page while listen stands from $EEF9 to $EF02; a change of the code's length moves that range (ADR-1022), and the
-; anchor stays behind the 270 bytes of tape_file's lease.
-        .cerror tape_file_lease + 270 > $eefe, "the serial bus starts inside tape_file's lease of 270 bytes"
-#anchor $eefe
+; a page while listen stands from $EF09 to $EF0E; a change of the code's length moves that range (ADR-1022).
+; line_ended stands between tape_file and the anchor, so tape_file has room for 248 of its lease's 270 bytes. The draft
+; of the tape's read path fills 242 of them (ADR-1033).
+        .cerror tape_file_lease + 242 + (* - line_ended) > $ef0e, "tape_file has room for fewer than 242 bytes"
+#anchor $ef0e
 
 ; A the device: LISTEN. The command byte goes out under ATN, which stays low for SECOND. It clears status bits 0 and
 ; 7: bit 6, the end of the last read, bit 1, its read time-out, and bit 4, a VERIFY's difference, stay for LOAD's close.

@@ -14,7 +14,7 @@ Numbers with `$` are hexadecimal. "Status" is `$90`.
 underscores; the ported BASIC's are upper case; 64tass is run case-sensitive, so they never meet.
 
 `roms/c64.asm` includes the files below in this order. An anchor is an address programs or an emulator rely on, but for
-four: `$EEFE` is there for the serial bus's timing, `$F5BD` puts the code that runs on into such an address right before
+four: `$EF0E` is there for the serial bus's timing, `$F5BD` puts the code that runs on into such an address right before
 it, `$E386` puts `basic_ready` right before `$E38B`, and `$ECB7` ends the keyboard's region. `#anchor $e544` fails the
 build when the code before it runs past the address, and fills the gap up to it with `$FF`, or with the byte a second
 operand gives, as BASIC's anchors do. Each file places its own anchors, so `roms/c64.asm` holds only the macro and the
@@ -45,8 +45,8 @@ bytes, `$85 $56 $20`, are `STOLD`'s code and what vc64web knows the KERNAL by.
 | `$EB48` | `$EB80` | `kernal/keyboard.asm` | `scan_setup`, the default of `$028F` |
 | `$EB81` | `$EBC1` | `kernal/keyboard.asm` | The plain [key table](#key-tables) |
 | `$EBC2` | `$ECB6` | `kernal/keyboard.asm` | The shifted, the C= and the control table, their addresses and `scan_down` |
-| `$ECB7` | `$EEFD` | `kernal/editor.asm`, `kernal/tape.asm` | Line input, from `$EDD9` the tape's lease `tape_file` ([The Tape](#the-tape)), and behind it `line_ended`, the end of a line |
-| `$EEFE` | `$F13D` | `kernal/serial.asm` | The serial bus |
+| `$ECB7` | `$EF0D` | `kernal/editor.asm`, `kernal/tape.asm` | Line input, from `$EDD9` the tape's lease `tape_file` ([The Tape](#the-tape)), and behind it `line_ended`, the end of a line |
+| `$EF0E` | `$F13D` | `kernal/serial.asm` | The serial bus |
 | `$F13E` | `$F156` | `kernal/channel.asm` | `getin` |
 | `$F157` | `$F1C9` | `kernal/channel.asm` | `chrin`, then `clrchn` |
 | `$F1CA` | `$F20D` | `kernal/channel.asm` | `chrout` |
@@ -80,14 +80,17 @@ region's last file into `kernal/pool.asm`, until the region fits. When `kernal/p
 step stops and escalates. From `$F13E` to `$F6BB` the regions are short, and a routine with no published address moves
 to another of them that has room before it moves to the pool.
 
-`listen` stands at `$EEFE` because a branch taken across a page costs a cycle more, and the figures of
+`listen` stands at `$EF0E` because a branch taken across a page costs a cycle more, and the figures of
 [iec.md](iec.md#the-c64-listening) count none: no branch of `kernal/serial.asm` crosses a page while its first byte is
-at `$EEF9` to `$EF02`, and a test in `tools/roms-kernal-serial.test.mjs` fails when one does.
+at `$EF09` to `$EF0E`, and a test in `tools/roms-kernal-serial.test.mjs` fails when one does.
 A change of that file's length moves the range, and
 [ADR-1022](../../decisions/1022-the-serial-bus-stands-before-the-channels-and-rs-channel-moves-to-fragment-b.md),
 which puts the serial bus before the channels and has the anchor move with the code, also says which pieces of `$EDD9`
-to `$F6BB` are kept for the tape and RS-232. A `.cerror` before the anchor fails the build when it stands inside the
-270 bytes of `tape_file`'s lease.
+to `$F6BB` are kept for the tape and RS-232. `line_ended` stands between `tape_file` and the anchor, so `tape_file` has
+room for 248 of its lease's 270 bytes.
+[ADR-1033](../../decisions/1033-the-tapes-read-path-gets-four-more-leases-and-its-status-is-settled.md), which gives the
+tape's read path its leases, has a draft of it fill 242 of them, and has a story take the bytes its build gives where
+they differ from the record's. A `.cerror` before the anchor fails the build when the room is less than 242 bytes.
 
 ## Memory Locations
 
