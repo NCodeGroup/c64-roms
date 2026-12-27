@@ -15,7 +15,8 @@
   machine, so `ACPTR` sees each CLK level of such a talker only when 19 cycles hold a whole look and the way to it.
 - [ADR-1016](1016-acptr-counts-255-looks-at-each-bit-and-ends-a-lost-byte-in-a-read-time-out.md) has a look read `$DD00`
   until two reads agree, which takes 19 cycles with 4 between the reads. It lists one read a look, 13 cycles, among its
-  options, and leaves the length of a look to issue #80.
+  options, and leaves the length of a look to issue
+  [#80](https://github.com/NCodeGroup/c64-roms/issues/80).
 - The waits for CLK low before the first bit look every 33 cycles, and after the EOI answer the first look comes 22
   cycles after DATA's release.
 - With these looks, on 2026-12-27, a talker with 60 µs of Ts and of Tv had 99 of 1,512 bytes misread on PAL with the
