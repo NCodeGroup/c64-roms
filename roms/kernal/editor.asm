@@ -229,14 +229,14 @@ line_ended_stay
         bne line_ended_read
         lda $d6
         cmp $c9
-        beq line_ended_last     ; the place where input began: nothing was read
+        beq line_ended_last     ; the place where input began: nothing was typed
 line_ended_read
         dey
         lda ($d1),y
         cmp #$20
         bne line_ended_step
-        tya                     ; a space: nothing was typed
-        bne line_ended_last     ; a prompt that ends with a space
+        tya                     ; a space before the cursor: nothing was typed
+        bne line_ended_last     ; so the cursor stays where it is
         sty $d3                 ; an empty line: back to its first column
         beq line_ended_last
 line_ended_step
