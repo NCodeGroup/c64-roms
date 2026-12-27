@@ -168,6 +168,12 @@ carry on return: set, with A not 0, is `ERROR` with X = A; set with A 0 is the s
 - **Line numbers** (`LINPRT`: `LIST`, ` IN ` and the banner) print with no space before them.
 - **A typed line** is not followed by a second new line: the screen has already moved down.
 - **`INLIN`** stops with `ERRLS` when a line passes `BUFLEN` characters.
+- **`INPUT`** answered with RETURN alone leaves its variables as they are, and the program goes on. Microsoft's code ends
+  the program there, as the PET does; the
+  [*Commodore 64 Programmer's Reference Guide*](https://archive.org/details/c64-programmer-ref), page 54, and
+  [C64-Wiki's page on `INPUT`](https://www.c64-wiki.com/wiki/INPUT) give what a C64 does. `BUFFUL` jumps to `DATA`, which
+  skips to the end of the statement, in place of `STPEND`. A row of `??`, for the items that are missing, takes RETURN
+  alone as an empty item.
 - **`PEEK`** reads any address: it has no check like the one that keeps the PET's BASIC from reading its ROM.
 - **`WAIT 6502,n`** is an ordinary `WAIT`. Microsoft's source hides a message there, for the PET alone: neither its
   routine nor its ten bytes is in the ROMs, which leaves `FADD` and `ATN` their published distances
@@ -224,8 +230,10 @@ The statements:
     keep `VARTAB`, call `STXTPT`, `LNKPRG`, the `RESTORE` statement's routine and `STKINI`, and go on at `NEWSTT`:
     the loaded program runs from its start with the variables kept.
 - **`OPEN file [, device [, secondary [, "name"]]]`**: defaults device 1, secondary 0, an empty name, handed
-  over through `SETNAM` and `SETLFS` in the same way; then `open_go`, which calls `$FFC0`. **`CLOSE file`**: `close_go`,
-  which calls `$FFC3`.
+  over through `SETNAM` and `SETLFS` in the same way; then `open_go`, which calls `$FFC0`. **`CLOSE`** takes
+  the same parameters and uses the file number alone, as
+  [C64-Wiki's page on `CLOSE`](https://www.c64-wiki.com/wiki/CLOSE) says, so `CLOSE 1,8,15` closes file 1; then
+  `close_go`, which calls `$FFC3`. `open_params` reads the parameters for both.
 
 Direct mode is `CURLIN + 1` equal to `$FF`. `READY` sets the KERNAL's message flag `$9D` to `$80`; `LOAD`, `SAVE`
 and `VERIFY` set it to 0 first when a program runs them, so only a typed command prints `SEARCHING` and the like.
@@ -234,7 +242,9 @@ and `VERIFY` set it to 0 first when a program runs them, so only a typed command
 `basic_chkin`, `basic_chkout`, `basic_chrin`, `basic_chrout` and `basic_getin` each call the routine and return when the
 carry is clear. With the carry set they go to `basic_io_error`: A not 0 is `ERROR` with X = A; A 0 sets the carry and
 jumps to `STOP`, as the STOP key does. `basic_chkin` and `basic_chkout` return with X as it came, the file number, which
-BASIC stores in `CHANNL` after the call: the KERNAL's `CHKIN` and `CHKOUT` change X.
+BASIC stores in `CHANNL` after the call: the KERNAL's `CHKIN` and `CHKOUT` change X. `basic_chkout` returns with A as it
+came too, the character behind the comma of `CMD` and `PRINT#`, with which both go on into `PRINT`: so `PRINT#3,;` and
+`CMD 3,TAB(5)` work.
 
 ## Start-up
 
@@ -292,3 +302,22 @@ them. A Commodore 64 owner's posted run shows the same figures, and C64-Wiki's p
   digit, 9, put back it reads `3.14159266`, and no digit put back gives `3.14159265`.
 - [C64-Wiki's page on π](https://www.c64-wiki.com/wiki/Pi) gives `PRINT π` as `3.14159265`, and the C64's π as
   `$82490FDAA1`, one unit below `$82490FDAA2`, the nearest to π.
+
+`tools/basic-conformance.mjs` holds a case for each keyword and each known fault, with the published description it comes
+from, and `tools/roms-basic-conformance.test.mjs` runs them all. The faults, each from
+[C64-Wiki's page on BASIC](https://www.c64-wiki.com/wiki/BASIC) unless it says otherwise:
+
+- [The multiply bug](https://www.c64-wiki.com/wiki/Multiply_bug): with `X=1+255/2^31`, `X*1-X` isn't 0 and `1*X-X` is
+  another number.
+- `COS(X)` and `COS(-X)` differ in their last bits, and `7^2` is 49.0000001.
+- `POS("")` and `IF A$+A$ THEN` leave a string on the string stack, and the third one stops the program with
+  `?FORMULA TOO COMPLEX`; `IF A$ THEN` looks at the last number worked out.
+- `PRINT ""+-1` ends the program with no message, and so does
+  [`GOTO` with a line number](https://www.c64-wiki.com/wiki/GOTO) that begins with 35072 to 35327 and has a digit more.
+- `INPUT` with a prompt longer than a row of the screen takes the prompt for a part of the answer
+  ([COMPUTE!, issue 67, "Refurbish Your 64"](https://www.atarimagazines.com/compute/issue67/333_1_Refurbish_Your_64.php)).
+- `LIST` shows shifted letters behind `REM` as [keywords](https://www.c64-wiki.com/wiki/REM), and stops with a syntax
+  error at a shifted L ([Wikipedia, "Commodore BASIC"](https://en.wikipedia.org/wiki/Commodore_BASIC)).
+- `GET` of a letter into a number ends the program with `?SYNTAX  ERROR`, which names no line because Microsoft's code
+  makes it look like an error of direct mode. [C64-Wiki's German page on `GET`](https://www.c64-wiki.de/wiki/GET) gives
+  the message so; its [English page](https://www.c64-wiki.com/wiki/GET) adds a line number.
