@@ -78,9 +78,15 @@ Run from the repository root in PowerShell 7.6 or later:
 | Build | `./build/build.ps1` |
 | Test | `./build/test.ps1` |
 | Print the ROMs' timings beside the published ones | `node tools/timings.mjs` |
+| Print where the ROMs differ from ROMs you have | `node tools/roms-compare.mjs --kernal <file> --basic <file>` |
 
 The build writes the ROMs to `artifacts/roms/` and a release's files to `artifacts/release/`. The tests run the
 built ROMs on a test machine in Node.js, `tools/c64sim/`, so build first.
+
+If you have Commodore's ROMs, `tools/roms-compare.mjs` types the same programs on them and on these, on your own
+machine, and prints the rows of the screen that differ. It stores nothing of your files, and its report holds only what
+the programs printed, so you can share it: [docs/designs/own-roms/comparison.md](docs/designs/own-roms/comparison.md)
+says how.
 
 ### Install 64tass
 
