@@ -21,7 +21,8 @@ the contracts it offers. Every document in `docs/` has a line here.
   [iec.md](designs/own-roms/iec.md), the serial bus, [dos1541.md](designs/own-roms/dos1541.md),
   [chargen.md](designs/own-roms/chargen.md), [simulator.md](designs/own-roms/simulator.md), the test machine,
   [emulator.md](designs/own-roms/emulator.md), checks on VICE, [timings.md](designs/own-roms/timings.md), the timing
-  figures, and [addresses.md](designs/own-roms/addresses.md), the published addresses and where each goes.
+  figures, [comparison.md](designs/own-roms/comparison.md), how a person compares the ROMs with their own, and
+  [addresses.md](designs/own-roms/addresses.md), the published addresses and where each goes.
 - [replies.md](replies.md): the standard replies to people outside the project, for declining an issue, closing a pull
   request and answering a claim, which the maintainers post word for word.
 
