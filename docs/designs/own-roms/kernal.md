@@ -526,8 +526,9 @@ fixes what `SAVE` writes around a block's copies. `LOAD`, `VERIFY` and `OPEN` on
 The code is `roms/kernal/tape.asm`, in four sections. Each is a lease of
 [ADR-1004](../../decisions/1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md), which
 shares the KERNAL's free bytes out between the tape and RS-232: the file whose code ends the lease's region places the
-section with `.dsection`, and a `.cerror` behind it fails the build when the section passes its lease. `tape_file`
-and `tape_motor` stand where
+section with `.dsection`, and a `.cerror` behind it fails the build when the section passes its lease. The labels
+`<lease>_lease` before the section and `<lease>_end` behind it are what `tools/roms-kernal-leases.test.mjs` holds the
+tables of leases here and under [RS-232](#rs-232) to. `tape_file` and `tape_motor` stand where
 [ADR-1022](../../decisions/1022-the-serial-bus-stands-before-the-channels-and-rs-channel-moves-to-fragment-b.md),
 which keeps pieces up to `$F6BB` for the tape, puts them: behind line input, and behind `load`, before `$F5C1`.
 
