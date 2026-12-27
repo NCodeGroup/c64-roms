@@ -699,7 +699,9 @@ test('an open while the command I is pending: the open waits, and its status is 
   }
 });
 
-// `blip` is ATN high for an instant after the LISTEN, which the drive doesn't see: CA1 is flagged while it serves ATN.
+// A close with ATN held low from its byte to the UNLISTEN, which the C64's KERNAL never does: the next test sends it as
+// the KERNAL does. `blip` is ATN high for an instant after the LISTEN, which the drive doesn't see: CA1 is flagged
+// while it serves ATN.
 test('a close while the command I is pending: the UNLISTEN after it waits until the command is whole', () => {
   for (const blip of [false, true]) {
     const c = controller(DISK);
@@ -727,6 +729,47 @@ test('a close while the command I is pending: the UNLISTEN after it waits until 
     c.run(LIMIT);
     c.bus.c64Data = false;
     assert.equal(c.until(() => c.bus.clkLow), null, 'the channel is closed: the drive sends nothing');
+  }
+});
+
+// A close as the C64's KERNAL sends it (`close` in roms/kernal/channel.asm): LISTEN and the close's byte under ATN,
+// then ATN high with CLK held, as SECOND leaves it, and ATN low again for UNLISTEN. The KERNAL's own instructions put
+// 1236 cycles between the two (`second` and `unlsn` in roms/kernal/serial.asm), and an interrupt or a bad line more:
+// 1356 on the PAL test machine. The other two long gaps end deep in the command and after its end. The short gaps,
+// each cycle up to 47, are a faster controller's: they fall around the drive's own clearing of CA1's flag, so the
+// command either runs on under ATN, and the UNLISTEN waits for it, or is dropped.
+const KERNAL_GAPS = [1236, 1356, 100000, 1200000];
+const SHORT_GAPS = Array.from({ length: 48 }, (_, gap) => gap);
+
+test('a close as the KERNAL sends it while the command I is pending: the channel closes when the command ends', () => {
+  for (const gap of [...KERNAL_GAPS, ...SHORT_GAPS]) {
+    const at = `ATN low for UNLISTEN ${gap} cycles after the close's byte let it go`;
+    const kernal = gap >= KERNAL_GAPS[0];
+    const c = controller(DISK);
+    c.open('TWO');
+    c.command('I');
+    c.run(3000);
+    c.attention();
+    c.send(0x28);
+    c.send(0xe2);
+    c.bus.c64Atn = false;
+    c.run(gap);
+    assert.equal(c.bus.driveData, true, `the drive holds DATA as the listener, ${at}`);
+    c.bus.c64Atn = true;
+    if (kernal) served(c.until(() => c.at('serve_atn')), 'after the byte of a close let ATN go', gap);
+    c.attention();
+    c.send(0x3f, kernal ? LIMIT : WORKS);
+    c.bus.c64Atn = false;
+    c.bus.c64Clk = false;
+    c.bus.c64Data = false;
+    assert.notEqual(c.until(() => c.at('main_idle'), WORKS), null, `the command ends, ${at}`);
+    c.attention();
+    c.talk(2);
+    c.run(LIMIT);
+    c.bus.c64Data = false;
+    assert.equal(c.until(() => c.bus.clkLow), null, `the channel is closed: the drive sends nothing, ${at}`);
+    c.attention();
+    assert.equal(c.status(), '00', `the status of the whole command, ${at}`);
   }
 });
 
