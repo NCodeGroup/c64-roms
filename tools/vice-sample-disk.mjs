@@ -17,9 +17,10 @@ import { sampleDisk } from './c64sim/sample-disk.mjs';
 
 /**
  * The steps of tools/vice.mjs that play the disk. A `wait` for a text that a typed line brings comes right after it,
- * before any `ready`, since a slow computer may not have typed the line yet. The rows are what the listings in
- * tools/fixtures/ print by BASIC V2's published rules. The rows with RND's and FRE's numbers aren't among them, since
- * no published figure fixes those.
+ * before any `ready`, since a slow computer may not have typed the line yet. The directory's rows are those of the disk
+ * that tools/c64sim/sample-disk.mjs writes, and the programs' rows are what the listings in tools/fixtures/ print by
+ * BASIC V2's published rules. The rows with RND's and FRE's numbers aren't among them, since no published figure fixes
+ * those.
  */
 export const STEPS = [
   'type LOAD"$",8',

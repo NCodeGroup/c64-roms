@@ -61,9 +61,10 @@ breaks this can't land). The tool plays the [sample disk](simulator.md#machine),
 directory, `MENU` as the disk's first program, `SAMPLE` and `SAMPLE BASIC`. It takes about 25 seconds, prints the steps
 and the last screen, and exits 1 when a step fails on either machine.
 
-Its `STEPS` hold the rows the programs print, worked out from the listings in `tools/fixtures/` by BASIC V2's published
-rules, so a change to a listing changes them too. The rows with `RND`'s and `FRE`'s numbers aren't compared. To see a
-failure from CI on a machine with VICE, run `./build/build.ps1` and then the tool.
+Its `STEPS` hold the directory's rows, those of the disk that `tools/c64sim/sample-disk.mjs` writes, and the rows the
+programs print, worked out from the listings in `tools/fixtures/` by BASIC V2's published rules, so a change to a
+listing changes them too. The rows with `RND`'s and `FRE`'s numbers aren't compared. To see a failure from CI on a
+machine with VICE, run `./build/build.ps1` and then the tool.
 
 ## The Tape
 

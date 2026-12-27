@@ -33,9 +33,9 @@ machine, so a change that breaks that can't land.
    condition and no `continue-on-error`.
 2. **`tools/vice-sample-disk.mjs` plays the disk** through `tools/vice.mjs`: it lists the directory, loads and runs
    `MENU` as the disk's first program and takes its first entry, and loads and runs `SAMPLE` and `SAMPLE BASIC`. It
-   compares rows of the screen with what the listings in `tools/fixtures/` print by BASIC V2's published rules, and
-   leaves out the rows whose numbers `RND` and `FRE` give, which no published figure fixes. A plan that changes a
-   listing changes the tool's `STEPS` with it.
+   compares rows of the screen with the directory of the disk that `tools/c64sim/sample-disk.mjs` writes and with what
+   the listings in `tools/fixtures/` print by BASIC V2's published rules, and leaves out the rows whose numbers `RND`
+   and `FRE` give, which no published figure fixes. A plan that changes a listing changes the tool's `STEPS` with it.
 3. **VICE comes from Ubuntu's archive,** whose signatures `apt-get` checks. `node tools/vice.mjs --install` installs the
    version that the runner's Ubuntu offers, and the job's log names it.
    [ADR-0008](project-template/0008-external-inputs-are-pinned-and-kept-current.md), by which every external input is
