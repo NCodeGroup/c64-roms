@@ -11,10 +11,12 @@ import { kernalReady, label } from './c64sim/rig.mjs';
 import { romTest as test } from './test-needs.mjs';
 
 const SECOND = 0xff93;
+const TKSA = 0xff96;
 const ACPTR = 0xffa5;
 const CIOUT = 0xffa8;
 const UNLSN = 0xffae;
 const LISTEN = 0xffb1;
+const TALK = 0xffb4;
 const STATUS = 0x90;
 
 const MACHINES = [
@@ -34,6 +36,8 @@ const LIMITS = {
   TYE: [200, Infinity],
   TEI: [60, Infinity],
   TF: [0, 1000],
+  TR: [20, Infinity],
+  TTK: [20, 100],
 };
 
 // The shortest and the longest of the talker's times in cycles with the screen off, as iec.md gives them, so a change
@@ -41,6 +45,7 @@ const LIMITS = {
 // calling program's.
 const TALKER_CYCLES = { TNE: [114, 136], TRY: [12, 18], TS: [112, 171], TV: [127, 127] };
 const LEAST_BETWEEN = 270;
+const LEAST_RELEASE = 182;
 
 // A machine after start-up with interrupts on, the screen on or off, and `patch`, a list of addresses and bytes,
 // written into its KERNAL.
@@ -114,6 +119,7 @@ function talk(kind, screen, patch = []) {
       bus.driveData = false;
       state = 'off';
     }
+    if (!bus.atnLow && atn) add('TR', now - accepted);
     atn = bus.atnLow;
     if (state === 'attention' && bus.c64Clk) state = 'between';
     if (state === 'between' && !bus.c64Clk) {
@@ -260,12 +266,13 @@ for (const kind of MACHINES) {
 
     test(`serial bus timing, ${where}: the KERNAL talks within the table's limits`, () => {
       const { times, wrong } = talk(kind, screen);
-      assert.deepEqual(Object.keys(times).sort(), ['TBB', 'TNE', 'TRY', 'TS', 'TV']);
+      assert.deepEqual(Object.keys(times).sort(), ['TBB', 'TNE', 'TR', 'TRY', 'TS', 'TV']);
       assert.deepEqual(outside(times, kind), []);
       assert.deepEqual(wrong.slice(0, 4), [], `${wrong.length} transfers received wrongly`);
       if (!screen) {
         for (const [name, cycles] of Object.entries(TALKER_CYCLES)) assert.deepEqual(times[name], cycles, name);
         assert.equal(times.TBB[0], LEAST_BETWEEN, 'TBB');
+        assert.equal(times.TR[0], LEAST_RELEASE, 'TR');
       }
     });
 
@@ -283,6 +290,63 @@ for (const kind of MACHINES) {
       }
     });
   }
+}
+
+// Has the KERNAL ask a device to talk, once for each phase of the beam, and returns the shortest and the longest time
+// from its release of ATN to its release of CLK, in cycles, and how often it found no talker. The device accepts the
+// two command bytes at once, and takes the talker's role 80 cycles after CLK is high.
+function turnaround(kind, screen) {
+  const m = machine(kind, screen);
+  const { c64 } = m;
+  const { bus } = c64;
+  const { times, add } = recorder();
+  let phase = 0;
+  let atn = false;
+  let clk = false;
+  let edges = 0;
+  let from = null;
+  let due = null;
+  watch(c64, (now) => {
+    if (bus.atnLow && !atn) {
+      [bus.driveClk, bus.driveData, edges] = [false, true, 0];
+    } else if (!bus.atnLow && atn) {
+      from = now;
+    } else if (atn && !bus.c64Clk && clk) {
+      if (edges === 0) bus.driveData = false;
+    } else if (atn && bus.c64Clk && !clk && !bus.driveData) {
+      // The CLK pull before the first bit, then one after each bit.
+      edges += 1;
+      if (edges === 9) {
+        [bus.driveData, edges] = [true, 0];
+        placeBeam(c64, phase, 192);
+      }
+    }
+    if (from !== null && !bus.c64Clk) {
+      add('TTK', now - from);
+      [from, due] = [null, now + 80];
+    }
+    if (due !== null && now >= due) [bus.driveClk, bus.driveData, due] = [true, false, null];
+    atn = bus.atnLow;
+    clk = bus.c64Clk;
+  });
+  let missing = 0;
+  for (; phase < 8 * c64.lineCycles; phase += 1) {
+    m.call(TALK, { a: 8 });
+    m.call(TKSA, { a: 0x6f });
+    if (c64.ram[STATUS] !== 0) missing += 1;
+  }
+  return { times, missing };
+}
+
+for (const kind of MACHINES) {
+  test(`serial bus timing, ${kind.name}: the KERNAL turns the talker and the listener around within the limits`, () => {
+    for (const screen of [true, false]) {
+      const { times, missing } = turnaround(kind, screen);
+      assert.deepEqual(times, { TTK: [22, screen ? 62 : 22] }, `cycles, the screen ${screen ? 'on' : 'off'}`);
+      assert.deepEqual(outside(times, kind), []);
+      assert.equal(missing, 0, 'turnarounds without a talker');
+    }
+  });
 }
 
 // The address of the first `bytes` in the 48 bytes of the KERNAL from the label `name` on.
