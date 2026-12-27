@@ -68,8 +68,8 @@ through Microsoft's `INCHR`, a routine of that one call.
 
 `PRINT`, `GET`, the evaluation of expressions, the search for a variable and the routines that read a program's
 parameters and convert numbers, from `PRINT` at `$AAA0` to `PEEK` at `$B80D`, stand at theirs by six anchors, each in
-front of a routine or a constant that no code runs into, so their gaps hold `$AA`: 7 bytes before `STRDON`, 9 before
-`STROUT`, 2 before `NEXT`, 3 before `PIVAL`, 25 before `PTRGET` and 2 before `POS`. Three stretches are shortened, by
+front of a routine or a constant that no code runs into, so their gaps hold `$AA`: 7 bytes before `STRDON`, 6 before
+`STROUT`, 2 before `NEXT`, 3 before `PIVAL`, 10 before `PTRGET` and 2 before `POS`. Three stretches are shortened, by
 four bytes in all: `PTRGET` to `N32768` by two, where `DEC` makes `VALTYP` 255; `AYINT` to `GIVAYF` by one, where
 `NOTFDD` clears `CURTOL + 1` with Y; and `GETBYT` to `GETNUM` by one, where `VAL` takes its terminating 0 from Y.
 `PTRGET` makes no variable for BASIC's own search for a value, which it tells by its caller's address: `NOTFNS` tests
@@ -180,7 +180,10 @@ carry on return: set, with A not 0, is `ERROR` with X = A; set with A 0 is the s
   [*Commodore 64 Programmer's Reference Guide*](https://archive.org/details/c64-programmer-ref), page 54, and
   [C64-Wiki's page on `INPUT`](https://www.c64-wiki.com/wiki/INPUT) give what a C64 does. `BUFFUL` jumps to `DATA`, which
   skips to the end of the statement, in place of `STPEND`. A row of `??`, for the items that are missing, takes RETURN
-  alone as an empty item.
+  alone as an empty item. Where no `? ` stands on the cursor's row, as when it ends the row before, the KERNAL's
+  [line input](kernal.md#line-input) returns one space for the empty row. `FININL` takes it away while `CHANNL` is 0,
+  through `INPBLK`, so the variables stay as they are there too. After `POKE 19,1` the space stays, and an empty row
+  gives `INPUT` a null string or 0, as it gives `INPUT#`: the ROM's own choice.
 - **`INPUT#`** from the keyboard, answered with RETURN alone, gives a null string or 0 when the cursor began on an empty
   row, and waits for another line when it began behind a prompt:
   [COMPUTE!, issue 32, "Perfect Commodore INPUTs"](https://www.atarimagazines.com/compute/issue32/102_1_PERFECT_COMMODORE_INPUTS.php)

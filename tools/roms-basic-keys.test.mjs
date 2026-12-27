@@ -51,6 +51,9 @@ function finished(m) {
 const INPUTS = [
   [SOURCES.guide, 'RETURN alone leaves the number as it is', ['10 A=5:INPUT A:PRINT A;"X"'], [''], ['?', ' 5 X']],
   [SOURCES.input, 'RETURN alone leaves the string as it is', ['10 A$="Q":INPUT A$:PRINT A$;"X"'], [''], ['?', 'QX']],
+  [SOURCES.input, 'RETURN alone leaves the string as it is when the question mark ends the row', [
+    '10 A$="Q":PRINT SPC(38);:INPUT A$:PRINT A$;"X"',
+  ], [''], ['                                      ?', 'QX']],
   [SOURCES.input, 'RETURN alone leaves every variable of the list as it is', [
     '10 A=5:B$="Q":INPUT "BOTH";A,B$:PRINT A;B$',
   ], [''], ['BOTH?', ' 5 Q']],
