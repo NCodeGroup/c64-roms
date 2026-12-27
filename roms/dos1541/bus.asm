@@ -317,12 +317,15 @@ serve_count
 
 ; About to talk: once the C64 has released CLK, CLK held for 200 us, then a look at ATN, then the pending command, whole
 ; before the first byte while CLK stays held, then the channel's bytes. Until the C64 releases CLK it is the talker and
-; the drive holds DATA; ATN going low ends that wait.
+; the drive holds DATA by its own output, with ATNA clear; ATN going low ends that wait.
 serve_talk
+        lda #$02
+        sta $1800
+serve_talk_wait
         jsr bus_read
         bmi serve_talk_end
         and #$04
-        bne serve_talk
+        bne serve_talk_wait
         lda #$08
         sta $1800
         lda #38

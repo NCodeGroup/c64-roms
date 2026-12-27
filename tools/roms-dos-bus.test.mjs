@@ -649,7 +649,7 @@ const TABLE = {
 // The shortest and the longest of each time in cycles on this machine, as dos1541.md gives them, so a change of the
 // ROM shows even where the table leaves it room.
 const COUNTS = {
-  TDC: [30, 122],
+  TDC: [30, 128],
   TDA: [334, 706],
   TNE: [105, 128],
   TRY: [23, 30],
@@ -795,6 +795,8 @@ test('serial bus timing: the drive pulls CLK for the turnaround only once the C6
     c.bus.c64Atn = false;
     const pulled = c.until(() => c.bus.driveClk, 5000);
     assert.equal(pulled, null, `the drive leaves CLK alone while the C64 holds it, phase ${phase}`);
+    assert.equal(c.atna(), false, `ATNA is clear while the drive waits for CLK, phase ${phase}`);
+    assert.equal(c.bus.driveData, true, `the drive holds DATA while it waits for CLK, phase ${phase}`);
     c.bus.c64Atn = true;
     c.bus.c64Data = false;
     served(c.until(() => c.atna()), 'into a turnaround whose CLK the C64 holds', phase);
