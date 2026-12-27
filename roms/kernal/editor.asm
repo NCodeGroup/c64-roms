@@ -209,7 +209,8 @@ tape_file_lease
 ; The end of a line, $0D in A, which it returns. A line from the screen, device 3, moves the cursor to the next row, and
 ; so does a typed one while the output goes to another device. A line typed while the output is the screen leaves the
 ; cursor on its row, one column past its last character, and the program that reads the line prints the new line. The
-; cursor stays where the reading ended when nothing was typed: behind a space, or at the place where input began.
+; cursor moves no further when nothing was typed: it stays at the place where input began or behind a prompt's last
+; space, and on an empty line it goes back to the first column.
 line_ended
         ldx $99
         bne line_ended_print
@@ -224,16 +225,20 @@ line_ended_stay
         stx $d4
         stx $d8
         ldy $d3
+        cpy $ca
+        bne line_ended_read
+        lda $d6
+        cmp $c9
+        beq line_ended_last     ; the place where input began: nothing was read
+line_ended_read
         dey
         lda ($d1),y
         cmp #$20
-        beq line_ended_last     ; an empty line, or a prompt that ends with a space
-        iny
-        cpy $ca
         bne line_ended_step
-        lda $d6
-        cmp $c9
-        beq line_ended_last     ; the place where input began
+        tya                     ; a space: nothing was typed
+        bne line_ended_last     ; a prompt that ends with a space
+        sty $d3                 ; an empty line: back to its first column
+        beq line_ended_last
 line_ended_step
         jsr step_right
 line_ended_last

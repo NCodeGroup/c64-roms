@@ -100,6 +100,9 @@ const INPUTS = [
   [SOURCES.perfect, 'RETURN alone on an empty row gives INPUT# the number 0', [
     '10 A=5:OPEN 1,0:INPUT#1,A:PRINT:PRINT A:CLOSE 1',
   ], [''], [' 0']],
+  [SOURCES.perfect, 'a second RETURN alone on an empty row gives a null string too', [
+    '10 A$="Q":B$="Q":OPEN 1,0:INPUT#1,A$:INPUT#1,B$:PRINT:PRINT "<"A$B$">"',
+  ], ['', ''], ['<>']],
   [SOURCES.perfect, 'INPUT# ignores RETURN alone behind a prompt', [
     '10 OPEN 1,0:PRINT "ENTER DATA?";:INPUT#1,A$:PRINT:PRINT A$:CLOSE 1',
   ], ['', 'HI'], ['ENTER DATA?HI', 'HI']],

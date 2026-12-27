@@ -164,7 +164,9 @@ test('with a prompt printed first and only RETURN typed the first CHRIN returns 
 test('RETURN alone on an empty row returns a space and $0D', () => {
   const m = setup();
   assert.deepEqual(readLine(m, '\r'), [0x20, CR]);
-  assert.deepEqual(cursor(m), [0, 1]);
+  assert.deepEqual(cursor(m), [0, 0]);
+  assert.deepEqual(readLine(m, '\r'), [0x20, CR]);
+  assert.deepEqual(cursor(m), [0, 0]);
 });
 
 test('a line of 45 characters typed over two rows returns whole', () => {
