@@ -142,10 +142,11 @@ open_pull1
 open_params_end
         rts
 
-; OPEN.
+; OPEN: once the file is open, open_memory in roms/kernal/basic_io.asm has BASIC's memory follow an open on device 2.
 basic_open
         jsr open_params
-        jmp open_go
+        jsr open_go
+        jmp open_memory
 
 ; An error of OPEN or CLOSE.
 file_error
@@ -158,14 +159,13 @@ open_go
         bcs file_error
         rts
 
-; CLOSE: it reads the parameters OPEN has, and uses the file number alone. It runs on into close_go.
-        #anchor $e1c7
+; CLOSE: close_memory in roms/kernal/basic_io.asm reads the parameters OPEN has, uses the file number alone and calls
+; close_go.
 basic_close
-        jsr open_params
-        lda $b8
+        jmp close_memory
 
 ; Closes the file whose number is in A, for CLOSE and for a program that calls here.
-        .cerror * != $e1cc, "close_go is not at $E1CC"
+        #anchor $e1cc
 close_go
         jsr $ffc3
         bcs file_error

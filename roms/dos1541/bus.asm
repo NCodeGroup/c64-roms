@@ -419,12 +419,21 @@ serve_secondary
         lda channel
         cmp #15
         beq serve_ret
-; A close is taken as work once the pending command is whole, which runs here with DATA held as the close's byte left
-; it. CA1's flag is cleared first: with ATN low it is the flag of an ATN that is being served.
+; A close is kept until the pending command is whole: the slot of its channel is marked, and the command's end frees
+; each marked slot (close_kept in files.asm). The command runs here with DATA held as the close's byte left it, after
+; CA1's flag is cleared: with ATN low it is the flag of an ATN that is being served, so ATN pulled again before the
+; clearing waits for the command's end. ATN going low after it drops the command here as anywhere: the C64's CLOSE lets
+; ATN go after this byte and pulls it again for UNLISTEN. The mark stays, so the channel is closed wherever the command
+; then ends. With no command pending the slot is freed here.
+        jsr find_slot
+        bcs serve_close
+        lda #1
+        sta slot_closing,x
+serve_close
         lda #$02
         sta $180d
         jsr work
-        jmp close_channel
+        jmp close_kept
 serve_open
         lda #1
         sta opening

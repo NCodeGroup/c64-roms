@@ -26,6 +26,8 @@ const SAVE = 0xffd8;
 const STATUS = 0x90;
 const FILES = 0x98;
 const OUTPUT = 0x9a;
+const ENABL = 0x02a1;
+const RS_LAST = 0x02a5;
 const NAME = 0xc100;
 const CALLER = 0xc000;
 
@@ -37,8 +39,8 @@ const CALLER = 0xc000;
 // With readyAfter it lets that many cycles pass, outside ATN, before it releases DATA for a byte.
 // When ATN goes high and it is neither the listener nor the talker, as after commands for another device, it lets go
 // of DATA and CLK leaveAfter cycles later and stays off the bus until ATN is low again.
-function setup({ present = true, readyAfter = 0, leaveAfter = 0 } = {}) {
-  const m = kernalReady();
+function setup({ present = true, readyAfter = 0, leaveAfter = 0, ntsc = false } = {}) {
+  const m = kernalReady({ ntsc });
   const { c64 } = m;
   c64.cpu.i = false;
   const { bus } = c64;
@@ -523,3 +525,86 @@ test('no branch of the serial bus crosses a page', () => {
   assert.ok(branches > 0);
   assert.deepEqual(crossing, []);
 });
+
+// Records what the C64 does from here on: the cycle of each NMI it takes, each read and write of $DD00 with its cycle
+// and CIA 2's mask at that moment, and how often it reads or writes $DD0D.
+function watch(c64) {
+  const seen = { nmis: [], port: [], icr: 0 };
+  const { cpu } = c64;
+  const interrupt = cpu.interrupt.bind(cpu);
+  cpu.interrupt = (vector, brk) => {
+    if (vector === 0xfffa) seen.nmis.push(c64.cycles);
+    interrupt(vector, brk);
+  };
+  const note = (address) => {
+    if (address === 0xdd00) seen.port.push({ at: c64.cycles, mask: c64.cia2.mask });
+    if (address === 0xdd0d) seen.icr += 1;
+  };
+  const { read, write } = cpu;
+  cpu.read = (address) => {
+    note(address);
+    return read(address);
+  };
+  cpu.write = (address, value) => {
+    note(address);
+    write(address, value);
+  };
+  return seen;
+}
+
+// The eight routines with a device 8 that answers, and three that find no device: each routine and its A.
+const WITH_DEVICE = [
+  [LISTEN, 8], [SECOND, 0xf0], [CIOUT, 0x41], [CIOUT, 0x42], [UNLSN, 0], [TALK, 8], [TKSA, 0x6f], [ACPTR, 0],
+  [UNTLK, 0],
+];
+const WITHOUT_DEVICE = [[LISTEN, 8], [SECOND, 0xf0], [TALK, 8]];
+
+for (const ntsc of [false, true]) {
+  const machine = ntsc ? 'NTSC' : 'PAL';
+
+  // CIA 2's timer A runs 500 cycles a round with its interrupt on and its bit in ENABL, as while RS-232 sends.
+  test(`the hold-off keeps CIA 2's NMIs out of each serial bus routine, and they go on after it (${machine})`, () => {
+    for (const present of [true, false]) {
+      const { m } = setup({ present, ntsc });
+      const { c64 } = m;
+      c64.ram[ENABL] = 0x01;
+      c64.write(0xdd04, 0xf4);
+      c64.write(0xdd05, 0x01);
+      c64.write(0xdd0e, 0x01);
+      c64.write(0xdd0d, 0x81);
+      const seen = watch(c64);
+      let used = 0;
+      for (const [routine, a] of present ? WITH_DEVICE : WITHOUT_DEVICE) {
+        const name = `$${routine.toString(16)}`;
+        const taken = seen.nmis.length;
+        m.idle(2000);
+        assert.ok(seen.nmis.length > taken, `${name}: NMIs before it`);
+        const first = seen.port.length;
+        c64.ram[RS_LAST] = 0x80;
+        m.call(routine, { a });
+        const port = seen.port.slice(first);
+        if (port.length > 0) used += 1;
+        const inside = seen.nmis.filter((at) => port.length > 0 && at >= port[0].at && at <= port.at(-1).at);
+        assert.deepEqual(inside, [], `${name}: NMIs between its uses of $DD00`);
+        assert.deepEqual(port.filter((use) => use.mask !== 0), [], `${name}: $DD00 used with CIA 2 unmasked`);
+        assert.deepEqual([c64.cia2.mask, c64.ram[RS_LAST]], [0x01, 0], name);
+      }
+      assert.equal(used, present ? 8 : 3);
+      const taken = seen.nmis.length;
+      m.idle(2000);
+      assert.ok(seen.nmis.length > taken, 'NMIs after the last routine');
+    }
+  });
+
+  test(`with ENABL 0 the serial bus routines leave CIA 2's interrupts as a program set them (${machine})`, () => {
+    for (const present of [true, false]) {
+      const { m } = setup({ present, ntsc });
+      const { c64 } = m;
+      c64.write(0xdd0d, 0x82);
+      const seen = watch(c64);
+      for (const [routine, a] of present ? WITH_DEVICE : WITHOUT_DEVICE) m.call(routine, { a });
+      assert.ok(seen.port.length > 0);
+      assert.deepEqual([seen.icr, c64.cia2.mask], [0, 0x02]);
+    }
+  });
+}

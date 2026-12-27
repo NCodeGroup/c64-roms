@@ -1738,7 +1738,9 @@ CLEARC  #LDWD MEMSIZ ;FREE UP STRING SPACE.
         #STWD FRETOP
 
         jsr CQCALL ;CLOSE ALL OPEN FILES.
-        #LDWD VARTAB ;LIBERATE THE
+; C64: OPEN on device 2 clears the variables from CLEARV on, with FRETOP set and no file closed: open_memory, in
+; roms/kernal/basic_io.asm (ADR-1006).
+CLEARV  #LDWD VARTAB ;LIBERATE THE
         #STWD ARYTAB ;VARIABLES AND
         #STWD STREND ;ARRAYS.
 FLOAD   jsr RESTOR ;RESTORE DATA.
@@ -2395,13 +2397,16 @@ LINCHK  jsr STRPRT ;PRINT THE NUMBER.
         #BNEA NEWCHR ;ALWAYS GOES.
 
 
-FININL  #LDAI 0
+FININL
+; C64: the KERNAL's line input gives an empty row one space, which only a channel's INPUT takes as a line.
+        jsr INPBLK
+        #LDAI 0
         sta BUF,x
         #LDXYI BUF-1
 		;SETUP POINTER.
 
-; C64: the screen has already moved down for the typed line, so no second new line follows it.
-        rts
+        lda CHANNL ;NO CRDO IF NOT TERMINAL.
+        bne PRTRTS
 CRDO
 
 
@@ -3121,7 +3126,9 @@ QSTATV
         bne GOMOVF
         #CPYI 84
         bne GOMOVF
-        lda CQSTAT
+; C64: ST is what the KERNAL's READST returns, which is RS-232's status while that channel was the last I/O used
+; (ADR-1006).
+        jsr $ffb7
         jmp FLOAT
 GOMOVF
 
@@ -3280,6 +3287,16 @@ DIM1    jsr PTRGT1
 DIMCON  jsr CHRGOT ;GET LAST CHARACTER.
         bne DIM3
         rts
+; C64: called by FININL with X = the line's length. While CHANNL is 0, a line of one space, which the KERNAL's line
+; input gives only for an empty row, is taken as empty: X becomes 0. A is not kept.
+INPBLK  cpx #1
+        bne INPBLR
+        lda BUF
+        eor #32
+        ora CHANNL
+        bne INPBLR
+        tax
+INPBLR  rts
 ;
 ; ROUTINE TO READ THE VARIABLE NAME AT THE CURRENT TEXT POSITION
 ; AND  PUT A POINTER TO ITS VALUE IN VARPNT. [TXTPTR]

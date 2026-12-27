@@ -14,19 +14,19 @@ Numbers with `$` are hexadecimal. "Status" is `$90`.
 underscores; the ported BASIC's are upper case; 64tass is run case-sensitive, so they never meet.
 
 `roms/c64.asm` includes the files below in this order. An anchor is an address programs or an emulator rely on, but for
-five: `$EF24` is there for the serial bus's timing, `$E1C7` and `$F5BD` put the code that runs on into such an address
-right before it, `$E386` puts `basic_ready` right before `$E38B`, and `$ECB7` ends the keyboard's region.
-`#anchor $e544` fails the build when the code before it runs past the address, and fills the gap up to it with `$FF`, or
-with the byte a second operand gives, as BASIC's anchors do. Each file places its own anchors, so `roms/c64.asm` holds
-only the macro and the includes. A row ends where the next anchor stands, so its range includes the free bytes before
-it. The ROM's first three bytes, `$85 $56 $20`, are `STOLD`'s code and what vc64web knows the KERNAL by.
+four: `$EF0E` is there for the serial bus's timing, `$F5BD` puts the code that runs on into such an address right before
+it, `$E386` puts `basic_ready` right before `$E38B`, and `$ECB7` ends the keyboard's region. `#anchor $e544` fails the
+build when the code before it runs past the address, and fills the gap up to it with `$FF`, or with the byte a second
+operand gives, as BASIC's anchors do. Each file places its own anchors, so `roms/c64.asm` holds only the macro and the
+includes. A row ends where the next anchor stands, so its range includes the free bytes before it. The ROM's first three
+bytes, `$85 $56 $20`, are `STOLD`'s code and what vc64web knows the KERNAL by.
 
 | From | To | File | Holds |
 | --- | --- | --- | --- |
 | `$E000` | `$E0F8` | `basic/tail.asm` | The ported BASIC from `STOLD` to `RND`, [basic.md](basic.md#layout); free from `$E0F0` |
 | `$E0F9` | `$E1C0` | `kernal/basic_calls.asm` | `basic_io_error`, then BASIC's calls of the KERNAL, `SYS` and `OPEN` ([basic.md](basic.md#io-statements)) |
-| `$E1C1` | `$E1C6` | `kernal/basic_calls.asm` | `open_go`, the end of `OPEN` |
-| `$E1C7` | `$E1D3` | `kernal/basic_calls.asm` | `basic_close`, and `close_go` at `$E1CC` |
+| `$E1C1` | `$E1CB` | `kernal/basic_calls.asm` | `open_go`, then `basic_close` |
+| `$E1CC` | `$E1D3` | `kernal/basic_calls.asm` | `close_go` |
 | `$E1D4` | `$E263` | `kernal/basic_params.asm` | `basic_params`, the parameters of `LOAD` and `SAVE`, then `basic_quiet` and `SAVE`; free from `$E23C` |
 | `$E264` | `$E37A` | `basic/trig.asm` | The ported BASIC from `COS` to the end of `ATN`'s constants |
 | `$E37B` | `$E37D` | `kernal/basic_init.asm` | `jmp basic_warm` |
@@ -45,8 +45,8 @@ it. The ROM's first three bytes, `$85 $56 $20`, are `STOLD`'s code and what vc64
 | `$EB48` | `$EB80` | `kernal/keyboard.asm` | `scan_setup`, the default of `$028F` |
 | `$EB81` | `$EBC1` | `kernal/keyboard.asm` | The plain [key table](#key-tables) |
 | `$EBC2` | `$ECB6` | `kernal/keyboard.asm` | The shifted, the C= and the control table, their addresses and `scan_down` |
-| `$ECB7` | `$EF23` | `kernal/editor.asm`, `kernal/tape.asm` | Line input, and from `$EDDA` the tape's lease `tape_file` ([The Tape](#the-tape)) |
-| `$EF24` | `$F13D` | `kernal/serial.asm` | The serial bus |
+| `$ECB7` | `$EF0D` | `kernal/editor.asm`, `kernal/tape.asm` | Line input, from `$EDD9` the tape's lease `tape_file` ([The Tape](#the-tape)), and behind it `line_ended`, the end of a line |
+| `$EF0E` | `$F13D` | `kernal/serial.asm` | The serial bus |
 | `$F13E` | `$F156` | `kernal/channel.asm` | `getin` |
 | `$F157` | `$F1C9` | `kernal/channel.asm` | `chrin`, then `clrchn` |
 | `$F1CA` | `$F20D` | `kernal/channel.asm` | `chrout` |
@@ -60,12 +60,12 @@ it. The ROM's first three bytes, `$85 $56 $20`, are `STOLD`'s code and what vc64
 | `$F5BD` | `$F5EC` | `kernal/loadsave.asm` | `ls_print_name`, and `ls_name` at `$F5C1`, which print the file name |
 | `$F5ED` | `$F6BB` | `kernal/loadsave.asm` | `save`, then the messages |
 | `$F6BC` | `$F6EC` | `kernal/time.asm` | `read_stop_row`, then the clock |
-| `$F6ED` | `$FCE1` | `kernal/time.asm`, `kernal/basic_io.asm`, `kernal/pool.asm`, `kernal/tape.asm` | `jmp stop_default`, then BASIC's `LOAD` and `VERIFY` ([basic.md](basic.md#io-statements)), the small routines (`setlfs`, `setnam`, `readst`, `setmsg`, `settmo`, `memtop`, `membot`, `iobase`), whatever a fuller region hands on, and from `$F7DB` the tape's lease `tape_line` |
+| `$F6ED` | `$FCE1` | `kernal/time.asm`, `kernal/basic_io.asm`, `kernal/pool.asm`, `kernal/tape.asm`, `kernal/rs232.asm` | `jmp stop_default`, then BASIC's `LOAD` and `VERIFY` and what `OPEN` and `CLOSE` do for BASIC's memory ([basic.md](basic.md#io-statements)), the small routines (`setlfs`, `setnam`, `setmsg`, `settmo`, `memtop`, `membot`, `iobase`), whatever a fuller region hands on, from `$F81E` the tape's lease `tape_line`, and behind it RS-232's lease `rs_channel` ([RS-232](#rs-232)) |
 | `$FCE2` | `$FD14` | `kernal/init.asm` | `jmp reset`, then reset |
 | `$FD15` | `$FE42` | `kernal/init.asm` | `RESTOR`, then `IOINIT`, `set_timer`, `RAMTAS`, `VECTOR` and the vectors' defaults |
 | `$FE43` | `$FE46` | `kernal/nmi.asm` | `sei`, `jmp ($0318)` |
 | `$FE47` | `$FE65` | `kernal/nmi.asm` | `jmp nmi_default` |
-| `$FE66` | `$FEBB` | `kernal/nmi.asm` | `warm_start` |
+| `$FE66` | `$FEBB` | `kernal/nmi.asm`, `kernal/rs232.asm` | `warm_start`, and from `$FE73` RS-232's lease `rs_tables` ([RS-232](#rs-232)) |
 | `$FEBC` | `$FEC1` | `kernal/nmi.asm` | `pla`, `tay`, `pla`, `tax`, `pla`, `rti` |
 | `$FEC2` | `$FF47` | `kernal/nmi.asm`, `kernal/tape.asm` | `nmi_default`'s body, and from `$FEE8` the tape's lease `tape_text` |
 | `$FF48` | `$FF5A` | `kernal/table.asm` | `irq_entry` |
@@ -80,12 +80,17 @@ region's last file into `kernal/pool.asm`, until the region fits. When `kernal/p
 step stops and escalates. From `$F13E` to `$F6BB` the regions are short, and a routine with no published address moves
 to another of them that has room before it moves to the pool.
 
-`listen` stands at `$EF24` because a branch taken across a page costs a cycle more, and the figures of
+`listen` stands at `$EF0E` because a branch taken across a page costs a cycle more, and the figures of
 [iec.md](iec.md#the-c64-listening) count none: no branch of `kernal/serial.asm` crosses a page while its first byte is
-at `$EF1F` to `$EF28`, and a test in `tools/roms-kernal-serial.test.mjs` fails when one does.
+at `$EF09` to `$EF0E`, and a test in `tools/roms-kernal-serial.test.mjs` fails when one does.
 A change of that file's length moves the range, and
 [ADR-1022](../../decisions/1022-the-serial-bus-stands-before-the-channels-and-rs-channel-moves-to-fragment-b.md),
-which puts the serial bus there, also says which pieces of `$EDDA` to `$F6BB` are kept for the tape and RS-232.
+which puts the serial bus before the channels and has the anchor move with the code, also says which pieces of `$EDD9`
+to `$F6BB` are kept for the tape and RS-232. `line_ended` stands between `tape_file` and the anchor, so `tape_file` has
+room for 248 of its lease's 270 bytes.
+[ADR-1033](../../decisions/1033-the-tapes-read-path-gets-four-more-leases-and-its-status-is-settled.md), which gives the
+tape's read path its leases, has a draft of it fill 242 of them, and has a story take the bytes its build gives where
+they differ from the record's. A `.cerror` before the anchor fails the build when the room is less than 242 bytes.
 
 ## Memory Locations
 
@@ -153,6 +158,9 @@ locations. It uses none of the locations that map leaves to programs: `$02`, `$F
 | `$028D`, `$028E` | | SHIFT (1), C= (2) and CTRL (4) in this scan, and in the last |
 | `$028F/$0290` | | The keyboard's decode vector, `$EB48`, which the scan jumps through |
 | `$0291` | | Bit 7 set stops SHIFT with C= from switching the character set |
+| `$0297` | `RSSTAT` | [RS-232](#rs-232)'s status |
+| `$02A1` | `ENABL` | The CIA 2 interrupts RS-232 uses, as the mask `rs_release` writes: 0 while it uses none |
+| `$02A5` | | Not 0 while the RS-232 channel was the last I/O used |
 | `$02A6` | | 1 on a PAL machine, 0 on NTSC |
 | `$0314`-`$0333` | | [The vectors](#vectors) |
 | `$033C`-`$03FB` | | The tape's buffer: `SAVE` builds a header's first 21 bytes in it |
@@ -164,10 +172,11 @@ If `$8004`-`$8008` hold `$C3 $C2 $CD $38 $30`, jump through `($8000)`. Otherwise
 and `CINT`, enable interrupts and jump through `($A000)`. From reset to BASIC's `READY.` takes under 2,000,000
 cycles: an emulator starts typing after 2,700,000.
 
-- **`IOINIT`** `$FF84`: both CIAs: interrupt masks off (`$7F` to `$DC0D` and `$DD0D`), timers stopped. CIA 1:
-  `$DC02` = `$FF`, `$DC03` = `$00`, `$DC00` = `$7F`. CIA 2: `$DD02` = `$3F`, `$DD03` = `$00`, `$DD00` = `$07`. The
-  CPU port: `$01` = `$E7`, then `$00` = `$2F`. `$D418` = 0. Then `set_timer`: CIA 1 timer A's latch to `$4025` when
-  `$02A6` is 1 and `$4295` when it is 0, `$DC0D` = `$81`, `$DC0E` = `$11`: 60 interrupts a second on either machine.
+- **`IOINIT`** `$FF84`: both CIAs: interrupt masks off (`$7F` to `$DC0D` and `$DD0D`), timers stopped, and `$02A1`,
+  [RS-232](#rs-232)'s `ENABL`, = 0. CIA 1: `$DC02` = `$FF`, `$DC03` = `$00`, `$DC00` = `$7F`. CIA 2: `$DD02` = `$3F`,
+  `$DD03` = `$00`, `$DD00` = `$07`. The CPU port: `$01` = `$E7`, then `$00` = `$2F`. `$D418` = 0. Then `set_timer`:
+  CIA 1 timer A's latch to `$4025` when `$02A6` is 1 and `$4295` when it is 0, `$DC0D` = `$81`, `$DC0E` = `$11`: 60
+  interrupts a second on either machine.
 - **`RAMTAS`** `$FF87`: clear `$0002`-`$0101` and `$0200`-`$03FF`. Find the first page from `$0400` whose first
   byte doesn't keep `$55` and then `$AA`, restoring each byte tried: its address is the top of memory, `$A000` on a
   C64. Set `$0281/$0282` to `$0800`, `$0288` to `$04` and `$B2/$B3` to `$033C`. It leaves `$02A6` alone: save it
@@ -354,12 +363,12 @@ pointers follow. Every routine that moves the cursor leaves `$D1/$D2`, `$F3/$F4`
    ([C64-Wiki](https://www.c64-wiki.com/wiki/RUN/STOP)).
 2. Any character but `$0D` is printed with `print_screen`; wait for the next key as in step 1.
 3. On `$0D`: find the last column of the cursor's logical line that isn't a space; `$C8` is the column after it,
-   0 on an empty line. When the line's first row is row `$C9`, reading starts at column `$CA`: what was on the
+   1 on an empty line. When the line's first row is row `$C9`, reading starts at column `$CA`: what was on the
    line before the input began, such as a prompt, is left out, and a line with nothing from that column on
    returns only `$0D`. Otherwise it starts at column 0: a line the cursor was moved to is returned whole, and so
    is a prompt that ends on its line's second row, with the input after it. The cursor goes to that column:
    `$D3`, and `$D6` for the row that column is on. `$D0` = 1 and `$D4` = 0; `$CC` stays 1.
-4. While `$D0` is not 0: when `$D3` is not less than `$C8`, set `$D0` to 0, print `$0D` and return `$0D`.
+4. While `$D0` is not 0: when `$D3` is not less than `$C8`, set `$D0` to 0 and return `$0D`, the end of the line.
    Otherwise read the screen code at the cursor, move the cursor one column right in its line, `$D6` going to the
    line's second row at column 40, and return the code's byte: codes `$00`-`$1F` plus `$40`; `$20`-`$3F`
    unchanged; `$40`-`$5F` plus `$80`, except `$5E`, which is `$FF`; `$60`-`$7F` plus `$40`. Bit 7 of the code is
@@ -368,8 +377,40 @@ pointers follow. Every routine that moves the cursor leaves `$D1/$D2`, `$F3/$F4`
 
 A call that finds `$D0` not 0 goes straight to step 4.
 
+An empty line read from its first column is one space and `$0D`, from the keyboard and from device 3, so that BASIC's
+`INPUT#` takes it as an item ([basic.md](basic.md#statements-and-functions-that-differ) has the sources). Read from a
+later column, such as behind a prompt, it is only `$0D`.
+
+At the end of a typed line the cursor stays on the line's row while the output device, `$9A`, is the screen, and the
+program that reads the line prints the `$0D` that moves it down. BASIC does while `CHANNL` is 0
+([basic.md](basic.md#statements-and-functions-that-differ)), and so does the C library of cc65, "because editor
+didn't" ([its `read`](https://github.com/cc65/cc65/blob/master/libsrc/cbm/read.s)). RETURN ends reverse printing, quote
+mode and insert all the same: `$C7`, `$D4` and `$D8` become 0.
+
+The cursor stands one column past the line's last character, so one space separates what was typed from what is printed
+next. The last example of the German C64-Wiki's
+[page on `INPUT#`](https://www.c64-wiki.de/wiki/INPUT%28Raute%29) shows it: 47 characters are typed for an `INPUT#`
+from the keyboard, `PRINT` shows the 43 before the comma, and the screen's second row is
+`ABC,DEF 01234567890123456789012345678901`, which is 40 characters with the space. For that example the page's text
+says only that the output follows directly, for want of a new line, and of lines read from the screen it says that the
+cursor is put one position past the logical line's end. COMPUTE!, issue 32, and cc65's library name the row and no
+column.
+
+No published description found gives the column in three cases, which are the ROM's own choice:
+
+- Behind a prompt answered with RETURN alone the cursor stays at the place where input began, `$C9` and `$CA`, or behind
+  the prompt's last space.
+- On an empty row it goes back to the first column, so another RETURN alone there is read the same way.
+- It never leaves the logical line: when the text ends on the line's last column or on the one before, the cursor stands
+  on the last column, so one `$0D` moves it down one row.
+
+While the output goes to another device, a program's `$0D` goes there too, so the editor prints one on the screen: no
+published description settles that case either, and this is the ROM's own choice.
+
 `CHRIN` from the screen, device 3: when `$D0` is 0, `$C8` is found as in step 3 and `$D0` = 1 and `$D4` = 0, the
-cursor staying where it is; then step 4, so it returns the line from the cursor's place to its end, then `$0D`.
+cursor staying where it is; then step 4, so it returns the line from the cursor's place to its end, then `$0D`, which
+it prints: after each line the cursor is on the next one
+([C64-Wiki's page on `INPUT#`](https://www.c64-wiki.com/wiki/INPUT%28hash%29)).
 `GETIN` from the keyboard returns 0 when `$C6` is 0; otherwise, with interrupts off, the first character leaves
 the buffer, the rest moving down, and it returns that character. It prints nothing and leaves the cursor alone.
 
@@ -396,9 +437,9 @@ Devices: 0 the keyboard, 3 the screen, 4 and above the serial bus. Devices 1 and
 error 5, but for `SAVE` on device 1, which writes the program on [the tape](#the-tape).
 
 - **`SETLFS`** `$FFBA`: A to `$B8`, X to `$BA`, Y to `$B9`. **`SETNAM`** `$FFBD`: A to `$B7`, X and Y to
-  `$BB/$BC`. **`READST`** `$FFB7`: A = `$90`. **`SETMSG`** `$FF90`: A to `$9D`. **`SETTMO`** `$FFA2`: A to `$0285`.
-  **`MEMTOP`** `$FF99` and **`MEMBOT`** `$FF9C`: with carry set, X and Y = `$0283/$0284` or `$0281/$0282`; with
-  carry clear, the other way.
+  `$BB/$BC`. **`READST`** `$FFB7`: A = `$90`, or [RS-232](#rs-232)'s status while that channel was the last I/O used.
+  **`SETMSG`** `$FF90`: A to `$9D`. **`SETTMO`** `$FFA2`: A to `$0285`. **`MEMTOP`** `$FF99` and **`MEMBOT`**
+  `$FF9C`: with carry set, X and Y = `$0283/$0284` or `$0281/$0282`; with carry clear, the other way.
 - **`open`** `$FFC0`, the file `SETLFS` and `SETNAM` set: logical number 0 is error 6; a number already open,
   error 2; ten open, error 1; device 1 or 2, error 5, checked in that order, and none of them adds a file. Add the
   file after the last one and add 1 to `$98`: number, device, and secondary address with its bits 5 and 6 set.
@@ -429,7 +470,8 @@ can send the last with EOI. Of these routines only `TALK` and `LISTEN` clear the
 has gone out. `TALK` sets the status to 0: a new read begins, and `chrin` reads the bus only while the status is 0, so a
 file left open reads again after its last byte, as a program that reads the drive's command channel after each command
 does. `LISTEN` clears bits 0 and 7 and keeps bit 6, a read time-out's bit 1 and `VERIFY`'s bit 4, which `LOAD` leaves
-after its close. `open`, `LOAD` and `SAVE` set the status to 0 first.
+after its close. `open`, `LOAD` and `SAVE` set the status to 0 first. Each of the eight calls `rs_hold` first and
+`rs_release` last, which hold off CIA 2's interrupts while [RS-232](#rs-232) uses them.
 
 Four of them report a device that isn't there with status bit 7: `LISTEN` and `TALK` when no device answers ATN,
 `SECOND` when no device stays as the listener once ATN is released, and `TKSA` when none takes the talker's role.
@@ -485,13 +527,13 @@ shares the KERNAL's free bytes out between the tape and RS-232: the file whose c
 section with `.dsection`, and a `.cerror` behind it fails the build when the section passes its lease. `tape_file`
 and `tape_motor` stand where
 [ADR-1022](../../decisions/1022-the-serial-bus-stands-before-the-channels-and-rs-channel-moves-to-fragment-b.md),
-which keeps pieces of `$EDDA` to `$F6BB` for the tape, puts them: at `$EDDA`, and behind `load`, before `$F5C1`.
+which keeps pieces of `$EDD9` to `$F6BB` for the tape, puts them: behind line input, and behind `load`, before `$F5C1`.
 
 | Lease | From | To | Bytes | Of | Holds |
 | --- | --- | --- | --- | --- | --- |
-| `tape_file` | `$EDDA` | `$EEA2` | 201 | 270 | `tape_save`, the end-of-tape header's bytes and `tape_message` |
+| `tape_file` | `$EDD9` | `$EEA1` | 201 | 270 | `tape_save`, the end-of-tape header's bytes and `tape_message` |
 | `tape_motor` | `$F55B` | `$F5A1` | 71 | 90 | `tape_key`, `tape_start` and `tape_end` |
-| `tape_line` | `$F7DB` | `$F8C7` | 237 | 420 | `tape_pulse`, `tape_edge`, `tape_byte`, `tape_bit`, `tape_block` and `tape_stop` |
+| `tape_line` | `$F81E` | `$F90A` | 237 | 420 | `tape_pulse`, `tape_edge`, `tape_byte`, `tape_bit`, `tape_block` and `tape_stop` |
 | `tape_text` | `$FEE8` | `$FF03` | 28 | 70 | The words `PRESS RECORD & PLAY ON TAPE` |
 
 The work bytes are the ones the published memory map gives the tape (C64-Wiki,
@@ -568,6 +610,44 @@ emulator file formats](https://vice-emu.sourceforge.io/vice_17.html), "The raw t
 - **The motor.** With no program running, PLAY, F.FWD and REWIND each move the tape, and it stops when the key goes up.
   With F.FWD down, 1 in `$C0` and bit 5 of `$01` set, the tape runs down and stands still until `$C0` is 0 again. After
   `SAVE`, with RECORD still down, the motor is off and `$C0` is `$7F`, and once the key is up it is 0.
+
+## RS-232
+
+Device 2 is the RS-232 channel on the user port, which runs from CIA 2's NMIs as
+[ADR-1006](../../decisions/1006-rs-232-runs-from-cia-2s-nmi-with-eight-standard-rates-and-a-three-line-handshake.md)
+says. `OPEN`, `LOAD` and `SAVE` on device 2 give error 5, and this is what the rest of the KERNAL keeps ready for the
+channel:
+
+- **The hold-off.** An NMI inside a serial bus routine would stretch its timing, so each of `LISTEN`, `TALK`,
+  `SECOND`, `TKSA`, `CIOUT`, `ACPTR`, `UNLSN` and `UNTLK` calls `rs_hold` first and `rs_release` last. `rs_hold`
+  writes `$7F` to `$DD0D`, which masks every interrupt of CIA 2. `rs_release` reads `$DD0D`, which drops the
+  interrupts that built up, and writes `$80` ORed with `ENABL`, `$02A1`, to it. While `ENABL` is 0 neither touches
+  CIA 2, so a program's own CIA 2 interrupts are left alone, and `IOINIT` sets `ENABL` to 0. Both keep A, X, Y and
+  the carry.
+- **The status.** While `$02A5` is not 0, `READST` returns RSSTAT, `$0297`, and sets it to 0; otherwise it returns
+  `$90`. `$02A5` says that the RS-232 channel was the last I/O used: `rs_hold` sets it to 0, so every serial bus call
+  does, `clrchn` leaves it alone, and no routine sets it while `OPEN` on device 2 gives error 5. The byte is the
+  project's choice: the published memory map (C64-Wiki, [Page 2](https://www.c64-wiki.com/wiki/Page_2)) gives it to
+  the screen's scrolling as a temporary index, which this KERNAL's screen does not use.
+- **BASIC's memory.** ADR-1006 has the channel's `OPEN` and `CLOSE` move the top of memory for its buffers, and
+  BASIC's two statements follow such a move ([basic.md](basic.md#io-statements)), in 70 bytes of
+  `kernal/basic_io.asm` where that record estimates 60.
+- **On an emulator.** On VICE 3.7.1, on 2026-12-27, with CIA 2's timer A set to 500 cycles and its interrupt on,
+  `LOAD"$",8` loads the sample disk's directory on a PAL and an NTSC machine while `ENABL` is 1, and ends in
+  `?FILE NOT FOUND  ERROR` on a PAL machine while it is 0, where nothing holds the NMIs off
+  ([emulator.md](emulator.md)).
+
+The code is `roms/kernal/rs232.asm`, in sections that are leases of
+[ADR-1004](../../decisions/1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md), which
+shares the KERNAL's free bytes out between the tape and RS-232, placed as [the tape's](#the-tape) are:
+
+| Lease | From | To | Bytes | Of | Holds |
+| --- | --- | --- | --- | --- | --- |
+| `rs_channel` | `$F90B` | `$F91D` | 19 | 280 | `readst` |
+| `rs_tables` | `$FE73` | `$FE91` | 31 | 58 | `rs_release` and `rs_hold` |
+
+`rs_tables` has its lease's 50 bytes and the 8 that ADR-1006 adds for the pair's test of `ENABL`. The pair takes 31
+bytes where the two records estimate 26, since `rs_hold` also sets `$02A5`.
 
 ## The Clock and the STOP Key
 

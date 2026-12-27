@@ -42,10 +42,10 @@ aren't all the same, it gives the most frequent one, then the lowest and the hig
 | Interrupt with no key down, cycles, PAL | - | none found | 193 (193 to 248) | no published figure |
 | Interrupt with no key down, cycles, NTSC | - | none found | 193 (186 to 248) | no published figure |
 | Interrupt with SPACE held, cycles | - | none found | 1422 (1415 to 1479) | no published figure |
-| `LOAD` of 8 blocks, seconds, PAL | 7 | [COMPUTE!](#sources) | 6.59 | matches |
+| `LOAD` of 8 blocks, seconds, PAL | 7 | [COMPUTE!](#sources) | 6.60 | matches |
 | `LOAD` of 8 blocks, seconds, NTSC | 7 | [COMPUTE!](#sources) | 6.35 | matches |
 | `LOAD` of 31 blocks, seconds, PAL | 21 | [COMPUTE!](#sources) | 22.57 | matches |
-| `LOAD` of 31 blocks, seconds, NTSC | 21 | [COMPUTE!](#sources) | 21.74 | matches |
+| `LOAD` of 31 blocks, seconds, NTSC | 21 | [COMPUTE!](#sources) | 21.75 | matches |
 | `LOAD` of 122 blocks, seconds, PAL | 75 | [COMPUTE!](#sources) | 86.09 | differs: accepted, [ADR-1008](../../decisions/1008-the-roms-keep-their-fast-start-and-their-own-load-speed.md) |
 | `LOAD` of 122 blocks, seconds, NTSC | 75 | [COMPUTE!](#sources) | 82.93 | matches |
 | `LOAD` of 8 blocks, jiffies `TI` loses, PAL | - | [C64-Wiki](#sources): "a small number", no count | 66 | no published figure |

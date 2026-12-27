@@ -46,7 +46,7 @@ restor_copy
         sta $0290
         rts
 
-; Both CIAs, the CPU port and the sound chip's volume, then the timer.
+; Both CIAs, RS-232's ENABL, the CPU port and the sound chip's volume, then the timer.
 ioinit
         lda #$7f
         sta $dc0d
@@ -56,6 +56,7 @@ ioinit
         sta $dc0f
         sta $dd0e
         sta $dd0f
+        sta $02a1
         lda #$ff
         sta $dc02
         lda #$00

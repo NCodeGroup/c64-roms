@@ -74,7 +74,7 @@ Between bytes the talker pulls CLK and the listener pulls DATA.
    sends, has DATA pulled by its own hardware and can't tell the listener's answer from it: a controller that pulls ATN
    before the talker has seen DATA low leaves the byte unaccepted for the talker, which sends it again when it is asked
    to talk. The drive's ROM here sees an accept that ATN follows 20 cycles or more later, as dos1541.md says there too,
-   and the KERNAL pulls ATN 75 cycles or more after one.
+   and the KERNAL pulls ATN 124 cycles or more after one.
 7. The talker waits at least 100 µs before the next byte.
 
 The C64's CPU stops for 40 cycles at a time while the screen is on. So the KERNAL reads a bit from a talker that holds
@@ -110,20 +110,21 @@ drive doesn't work with yet, which [#224](https://github.com/NCodeGroup/c64-roms
   `tools/roms-dos-bus.test.mjs` hold. While it fills a channel's buffer from the disk, ATN interrupts it, as
   [dos1541.md](dos1541.md#the-interrupt) says: it serves ATN within 500 cycles there too, and the stream goes on at the
   byte it was at. While it runs a command, ATN interrupts it the same way: the command starts again from its top once
-  ATN is served, and where the C64 then asks for what needs the command whole, the drive holds DATA as a listener or
-  CLK as a talker until it is, as [dos1541.md](dos1541.md#the-pending-command) says. While it reads the disk for an
-  open, it serves ATN only when that ends, up to about 1,150,000 cycles later on the test machine; the hardware pulls
-  DATA meanwhile, so the C64 waits for "ready for data", as [a byte](#a-byte) says. When the byte is not for it
-  (another device's number, or a secondary address while it is not addressed), it stops pulling DATA within 1000 µs of
-  ATN going high and stays off the bus until ATN is pulled again: the drive's ROM here takes under 100 cycles, which
-  the test "after commands for another device the drive lets go of DATA within 100 cycles of ATN high" in
-  `tools/roms-dos-status.test.mjs` holds. A device told to listen keeps DATA low, without a gap, from ATN going high
-  until the talker is ready to send.
-- **After LISTEN** and its secondary address, the C64 releases ATN, keeps CLK low, waits 1000 µs and reads DATA.
-  The listener still pulls it, and every other device has let go. If DATA is high, no device took the listener's
-  role: the status gets bit 7, "device not present", and the C64 releases CLK. Otherwise the C64 sends bytes as the
-  talker. A device that takes longer than 1000 µs to let go hides a missing listener from this look. A byte sent
-  with no listener ends in a write time-out, status bit 0.
+  ATN is served, and where the C64 then asks for what needs the command whole, the drive holds DATA as a listener or CLK
+  as a talker until it is, as [dos1541.md](dos1541.md#the-pending-command) says. A close that comes meanwhile is kept,
+  and its channel is closed when the command ends. While it reads the disk for an open, it serves ATN only when that
+  ends, up to about 1,150,000 cycles later on the test machine; the hardware pulls DATA meanwhile, so the C64 waits for
+  "ready for data", as [a byte](#a-byte) says. When the byte is not for it (another device's number, or a secondary
+  address while it is not addressed), it stops pulling DATA within 1000 µs of ATN going high and stays off the bus until
+  ATN is pulled again: the drive's ROM here takes under 100 cycles, which the test "after commands for another device
+  the drive lets go of DATA within 100 cycles of ATN high" in `tools/roms-dos-status.test.mjs` holds. A device told to
+  listen keeps DATA low, without a gap, from ATN going high until the talker is ready to send.
+- **After LISTEN** and its secondary address, the C64 releases ATN, keeps CLK low, waits 1000 µs and reads DATA. The
+  listener still pulls it, and every other device has let go. If DATA is high, no device took the listener's role: the
+  status gets bit 7, "device not present", and the C64 releases CLK. Otherwise the C64 sends bytes as the talker. A
+  CLOSE has none to send: the KERNAL here pulls ATN again for UNLISTEN right after that look, and
+  [dos1541.md](dos1541.md#the-pending-command) counts the cycles. A device that takes longer than 1000 µs to let go
+  hides a missing listener from this look. A byte sent with no listener ends in a write time-out, status bit 0.
 - **After UNLISTEN or UNTALK**, the C64 releases ATN, then CLK and DATA, after 100 µs.
 
 ## The Turnaround
@@ -212,7 +213,7 @@ times, the shortest and the longest in cycles on the [test machine](simulator.md
 | Talking: from DATA high, "ready for data", to the CLK pull | Tne | - | 40 | 200 | 114 to 136 | 114 to 176 |
 | Talking: from a bit's set-up to CLK high | Ts | 20 | 70 | - | 112 to 171 | 112 to 211 |
 | Talking: CLK high, the bit valid | Tv | 20 | 20 | - | 127 | 127 to 167 |
-| Talking: from the listener's accept to CLK high for the next byte | Tbb | 100 | - | - | 221 or more | 221 or more |
+| Talking: from the listener's accept to CLK high for the next byte | Tbb | 100 | - | - | 270 or more | 270 or more |
 | Talking: from the end of the EOI answer to the CLK pull | Try | 0 | 30 | 60 | 12 to 18 | 12 to 58 |
 | Listening: from DATA high to the EOI answer | Tye | 200 | 250 | - | 369 | 369 to 409 |
 | Listening: the EOI answer's hold | Tei | 60 | - | - | 102 | 102 to 142 |
@@ -228,7 +229,7 @@ the time Jim Butterfield's article, another of the references, gives on page 180
 `tools/roms-kernal-serial-timing.test.mjs` holds the KERNAL to the table on a PAL and an NTSC machine, with the screen
 on and off and the stop at every cycle of a byte, and with the screen off to the counts above. It also shortens or
 lengthens each delay: Tne, Try, Tye and Tei then leave the table and the test sees it, while Ts, Tv and Tbb stay inside
-with the shortest delay there is, 42, 42 and 116 cycles, so there the counts are what holds the delay.
+with the shortest delay there is, 42, 42 and 165 cycles, so there the counts are what holds the delay.
 
 The same tests have the KERNAL read a talker that keeps to the limits: Tne of 0 and of 200 µs, Try of 0 and of 60 µs,
 Tbb of 100 µs, and bits as short as the table's note 4 lets an external device send them. The note's text asks 60 µs at
@@ -253,7 +254,8 @@ talker: the KERNAL changes no line for 182 cycles after an accept.
 
 ## Status
 
-The KERNAL keeps the bus's status in `$90`, which `READST` returns and BASIC's `ST` reads:
+The KERNAL keeps the bus's status in `$90`, which `READST` returns and BASIC's `ST` reads, unless the RS-232 channel
+was the last I/O used ([kernal.md](kernal.md#rs-232)):
 
 | Bit | Value | Meaning |
 | --- | --- | --- |
