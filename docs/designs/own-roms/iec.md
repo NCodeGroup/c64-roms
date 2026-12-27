@@ -73,8 +73,8 @@ Between bytes the talker pulls CLK and the listener pulls DATA.
    [dos1541.md](dos1541.md#sending-a-byte) says. Once ATN is low, a talker with ATNA clear, as the drive has while it
    sends, has DATA pulled by its own hardware and can't tell the listener's answer from it: a controller that pulls ATN
    before the talker has seen DATA low leaves the byte unaccepted for the talker, which sends it again when it is asked
-   to talk. The drive's ROM here sees an accept that ATN follows 20 cycles or more later, as dos1541.md says there too,
-   and the KERNAL pulls ATN 124 cycles or more after one.
+   to talk. The drive's ROM here sees an accept that ATN follows 20 cycles or more later, and the KERNAL pulls ATN later
+   than that, as dos1541.md says and counts there too.
 7. The talker waits at least 100 µs before the next byte.
 
 The C64's CPU stops for 40 cycles at a time while the screen is on. So the KERNAL reads a bit from a talker that holds
@@ -226,10 +226,10 @@ times, the shortest and the longest in cycles on the [test machine](simulator.md
 
 Ts runs from the later of the CLK pull before the bit and DATA's last change: 112 cycles for a bit that changes DATA,
 more for one that leaves it. The longest screen-on times are those of a stop of 40 cycles, the test machine's. Both
-columns were counted on 2026-12-27, PAL and NTSC, as what `talk` and `read` in
-`tools/roms-kernal-serial-timing.test.mjs` return for the talkers of its tests, Tf rounded outwards to whole cycles, and
-they change with the KERNAL's code. Try is the time Jim Butterfield's article, another of the references, gives on page
-180: the listener releases DATA, and "within 60 microseconds" the talker pulls CLK.
+columns were counted on 2026-12-27, PAL and NTSC, as what `talk`, `read` and `turnaround` in
+`tools/roms-kernal-serial-timing.test.mjs` return in its tests, Tf rounded outwards to whole cycles, and they change
+with the KERNAL's code. Try is the time Jim Butterfield's article, another of the references, gives on page 180: the
+listener releases DATA, and "within 60 microseconds" the talker pulls CLK.
 
 `tools/roms-kernal-serial-timing.test.mjs` holds the KERNAL to the table on a PAL and an NTSC machine, with the screen
 on and off and the stop at every cycle of a byte, and with the screen off to the counts above. It also shortens or
@@ -249,13 +249,15 @@ KERNAL reads a talker whose Ts is 20 µs with the screen off alone.
 
 The table's other rows are the other side's, or ask nothing of the KERNAL that a row above doesn't. Of the other side's,
 the KERNAL waits without limit for Th, "ready for data", 1138 cycles for Tat, a device's answer to ATN, and 1240 cycles
-or more for Tf, the listener's accept, where the table allows 1000 µs for each of the last two. Tdc and Tda, a device's
-answer in [the turnaround](#the-turnaround) and its hold, are the talker's to be, and
-[dos1541.md](dos1541.md#the-published-timings) gives the drive's. Tfr, from the last byte's accept to the release of the
-lines, is no shorter than Tbb where the KERNAL talks, since CLK stays low until its next byte, and where it listens DATA
-stays low until the talker releases CLK or a command's ATN comes, 124 cycles or more after the accept, as
-[dos1541.md](dos1541.md#sending-a-byte) says. The figure draws no Tpr, "byte-acknowledge", which note 4 gives to the
-talker: the KERNAL changes no line for 182 cycles after an accept.
+or more for Tf, the listener's accept, where the table allows 1000 µs for each of the last two. Those two were counted
+on 2026-12-27 from the KERNAL's instructions in `roms/kernal/serial.asm`, and they change with its code: the 1138 are
+the wait of `iec_delay` that `iec_command` makes with 225, and the 1240 the 40 looks of `iec_send_taken`, 31 cycles
+apart. The screen's stops add to them. Tdc and Tda, a device's answer in [the turnaround](#the-turnaround) and its hold,
+are the talker's to be, and [dos1541.md](dos1541.md#the-published-timings) gives the drive's. Tfr, from the last byte's
+accept to the release of the lines, is no shorter than Tbb where the KERNAL talks, since CLK stays low until its next
+byte, and where it listens DATA stays low until the talker releases CLK or a command's ATN comes, 124 cycles or more
+after the accept, as [dos1541.md](dos1541.md#sending-a-byte) says. The figure draws no Tpr, "byte-acknowledge", which
+note 4 gives to the talker: the KERNAL changes no line for 182 cycles after an accept.
 
 ## Status
 
