@@ -392,4 +392,13 @@ ships in no release.
   byte each time eight bits are counted, byte-ready comes from that count, sync occurs only while reading, and a
   write-protected disk lets no current through the head. Michael Steil, "Visualizing Commodore 1541 Disk Contents – Part
   2: Errors", pagetable.com, <https://www.pagetable.com/?p=1356>: the bits where a write begins are unstable when read.
+- The published documents that [ADR-1038](../decisions/1038-the-homing-ends-on-phase-0-and-the-test-machines-head-follows-the-phase.md), by
+  which the homing ends on phase 0, cites for the 1541's stepper. Richard Immers and Gerald G. Neufeld, *Inside
+  Commodore DOS* (Datamost, 1984), <https://www.pagetable.com/docs/Inside%20Commodore%20DOS.pdf>, of which only the
+  prose is read, never its analysis of Commodore's ROM: the stop of track 1, chapter 3; the stepper's bits, page 194;
+  the phase of each track, page 195. Michael G. Peltier, *Commodore 1541 Troubleshooting & Repair Guide* (Howard W.
+  Sams, 1985),
+  <https://archive.org/stream/Commodore_1541_Troubleshooting_and_Repair_Guide/Commodore_1541_Troubleshooting_and_Repair_Guide_djvu.txt>:
+  the track No. 1 stop, page 18; the track select circuit, page 24. Wikipedia, "Stepper motor",
+  <https://en.wikipedia.org/wiki/Stepper_motor>: a stepper's torque repeats every four steps.
 - C64 Tank Wars: <https://github.com/NCodeGroup/c64-tank-wars>.
