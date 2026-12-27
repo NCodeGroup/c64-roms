@@ -639,9 +639,11 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   look 8 cycles. A timer that reads `$FFFF` has run out, 65,536 cycles after the last edge, and stands: the routine
   calls `tape_stop` and waits on, and the pulse that ends such a wait is long, as item 7 of ADR-1033 says. An edge that
   comes in the same look as the timer's end is not seen, and the next edge ends the long pulse.
-- **Between two pulses** the code has to be back at its wait before the next edge. On the test machine its busiest
-  stretch is about 140 cycles inside a copy and 200 from a failed first copy's last pulse to the search for the second,
-  and a short pulse is 320 cycles on a tape that runs 11 percent fast.
+- **Between two pulses** the code has to be back at its wait before the next edge. Counted on the test machine on
+  2026-12-27, PAL and NTSC, from the look at `tape_read_wait` that sees an edge to the next look, the longest stretch is
+  179 cycles inside a copy, in a read that compares, and 238 between the copies, behind a first copy whose checksum is
+  wrong. An edge is seen up to 6 cycles late, so 244 cycles are taken at most, and a short pulse is 320 cycles on a tape
+  that runs 11 percent fast. The two counts change with the reader's code.
 - **Between two blocks** a caller may take its time. Pulses that pass unread leave nothing behind but FLAG1's bit in
   `$DC0D`, which the next read takes for a short pulse, and that read finds the block when it begins 16 short pulses or
   more before the countdown. `SAVE`'s shorter leader is 6,656 pulses, so after a block read from its second copy a
