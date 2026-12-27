@@ -335,6 +335,99 @@ tape_stop
 tape_stop_up
         rts
 
+; Waits for the read line's next falling edge, FLAG1 of CIA 1, and returns in X the pulse that it ends: 0 short,
+; 1 medium, 2 long. A look at the line takes 7 cycles. Timer B times the pulse from $FFFF and stands for 17 cycles
+; while it is read, with no branch among them: a count of 423 cycles or fewer is a short pulse, one of 586 or fewer a
+; medium one. A timer that reads $FFFF has run out, 65,536 cycles after the last edge: the STOP key is looked at, and
+; the pulse that ends the wait is long. It changes A, X and Y.
+tape_read_pulse
+        ldy #0
+tape_read_look
+        lda #$12
+tape_read_wait
+        bit $dc0d
+        beq tape_read_wait
+        .cerror (>tape_read_wait) != (>*), "tape_read_wait crosses a page, so a look at the read line takes 8 cycles"
+        lda #$08
+        sta $dc0f
+        ldx $dc07
+        lda $dc06
+        pha
+        lda #$19
+        sta $dc0f
+        pla
+        cpx #$ff
+        bne tape_read_edge
+        cmp #$ff
+        bne tape_read_edge
+        jsr tape_stop
+        ldy #2
+        bne tape_read_look
+tape_read_edge
+        cpy #0
+        bne tape_read_long
+        cpx #$fe
+        beq tape_read_fe
+        bcs tape_read_short
+        cpx #$fd
+        bne tape_read_long
+        cmp #$b5
+        bcs tape_read_medium
+tape_read_long
+        ldx #2
+        rts
+tape_read_fe
+        cmp #$58
+        bcs tape_read_short
+tape_read_medium
+        ldx #1
+        rts
+tape_read_short
+        ldx #0
+        rts
+
+; Reads a byte: its marker, a long pulse and a medium one, then eight bits from bit 0 up and the parity bit, each a
+; short and a medium pulse, the short one first for a 0. Returns with carry clear and the byte in A, or with carry set
+; when the pulses are no byte or the parity bit is wrong. tape_read_marked reads a byte whose long pulse the caller has
+; read. It looks at the STOP key once, and changes A, X, Y, $9B, $A3, $A4 and $BD.
+tape_read_byte
+        jsr tape_read_pulse
+        cpx #2
+        bne tape_read_bad
+tape_read_marked
+        jsr tape_read_pulse
+        dex
+        bne tape_read_bad
+        jsr tape_stop
+        lda #1
+        sta $9b
+        lda #9
+        sta $a3
+tape_read_bit
+        jsr tape_read_pulse
+        stx $a4
+        jsr tape_read_pulse
+        txa
+        eor $a4
+        cmp #1
+        bne tape_read_bad
+        lsr $a4
+        bcc tape_read_zero
+        inc $9b
+tape_read_zero
+        dec $a3
+        beq tape_read_parity
+        ror $bd
+        jmp tape_read_bit
+tape_read_parity
+        lda $9b
+        lsr a
+        lda $bd
+        rts
+tape_read_bad
+        sec
+        rts
+
         .send
 
         .section tape_text
