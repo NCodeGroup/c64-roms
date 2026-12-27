@@ -94,8 +94,9 @@ sys_back
         sta $030f
         rts
 
-; OPEN: the file number, then device, secondary address and name, each handed over as it is read.
-basic_open
+; The parameters of OPEN and CLOSE: the file number, then device, secondary address and name, each handed over as it is
+; read.
+open_params
         lda #0
         jsr $ffbd
         jsr GETBYT
@@ -127,18 +128,23 @@ basic_open
         pla
         jsr $ffba
         jsr CHRGOT
-        beq open_go
+        beq open_params_end
         jsr CHKCOM
         jsr FRMEVL
         jsr FRESTR
         ldx INDEX
         ldy INDEX+1
-        jsr $ffbd
-        jmp open_go
+        jmp $ffbd
 open_pull2
         pla
 open_pull1
         pla
+open_params_end
+        rts
+
+; OPEN.
+basic_open
+        jsr open_params
         jmp open_go
 
 ; An error of OPEN or CLOSE.
@@ -152,11 +158,11 @@ open_go
         bcs file_error
         rts
 
-; CLOSE: the file number.
-        #anchor $e1c8
+; CLOSE: it reads the parameters OPEN has, and uses the file number alone. It runs on into close_go.
+        #anchor $e1c7
 basic_close
-        jsr GETBYT
-        txa
+        jsr open_params
+        lda $b8
 
 ; Closes the file whose number is in A, for CLOSE and for a program that calls here.
         .cerror * != $e1cc, "close_go is not at $E1CC"
