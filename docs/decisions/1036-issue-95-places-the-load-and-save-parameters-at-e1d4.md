@@ -33,7 +33,8 @@
 
 1. **"#119 places them" in item 2 of ADR-1015 leaves out `basic_params`.** The item's order, sizes and addresses
    stay, and so do the six addresses that its item 7 gives #119.
-2. **The 303 bytes leave `basic_io.asm` in two parts:** 73 with #95 and 230 with #119. The totals of ADR-1015 and
+2. **The 303 bytes leave `basic_io.asm` in two parts:** 73 with #95 and 230 with #119. So in item 4 of ADR-1022,
+   fragment B has 987 bytes until #95 moves its 73, then 1,060 until #119 moves its 230. The totals of ADR-1015 and
    ADR-1022 stay.
 3. **`$E1D4` has one story, #95,** in `addresses.md` and in `tools/addresses.mjs`.
 
