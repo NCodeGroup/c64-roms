@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-27
 - **Deciders:** The maintainers
+- **Amends:** 1029
 
 ## Context
 
@@ -95,6 +96,10 @@ sectors that are taken and hold no file, and a validate removes both.
     that writes by item 4 or 5. An open for a channel that writes closes it the same way first.
 14. **The status.** A sector's write and a close that succeed leave the status as it is, so the error 72 of a byte
     still shows after the close.
+15. **What this changes of ADR-1029.** `I` keeps its form, and frees every channel by item 12. Of item 6 of that
+    record, a command makes every check, and reads what its checks need, before its first write: `S` reads each
+    file's chain after it has erased that file's entry, by item 7, and `C` reads its sources as it copies, by
+    item 9.
 
 ## Options considered
 
@@ -138,6 +143,9 @@ sectors that are taken and hold no file, and a validate removes both.
   close that ends after the first of its two writes to the directory leaves the name with the file written, and
   beside it an entry of the same name that isn't closed, until a validate: an open that finds that one first is
   error 60.
+- A replace that ends before its close leaves such an entry too. Another replace of the name is then error 63, and
+  when that entry stands before the old file's in the directory, a read of the name is error 60, as it is while the
+  replace runs. The old file is whole on the disk, and a validate removes the entry that isn't closed.
 - While a channel writes a file or appends to one, its entry isn't closed, so ADR-1029 passes over it in a scratch
   and gives a rename or a copy of it error 60.
 - `SAVE` to a disk that fills sends on: each byte gives error 72 and is dropped, and the close leaves a shorter
