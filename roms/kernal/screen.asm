@@ -6,6 +6,20 @@
 clear_entry
         jmp clear_screen
 
+; SHIFT with RUN/STOP, for line_input: puts LOAD, RETURN, RUN and RETURN in the keyboard buffer and returns the first of
+; them in A, as buffer_take does. The caller has interrupts off.
+run_key
+        ldx #9
+        stx $c6
+run_key_next
+        lda run_keys - 1,x
+        sta $0276,x
+        dex
+        bne run_key_next
+        jmp buffer_take
+run_keys
+        .text "LOAD", 13, "RUN", 13
+
 ; The cursor to row 0, column 0; it goes on into cursor_pointers.
 #anchor $e566
 control_home

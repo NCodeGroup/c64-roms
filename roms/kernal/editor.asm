@@ -34,6 +34,10 @@ line_wait_key
         sta $cf
 line_take
         jsr buffer_take
+        cmp #$83                ; SHIFT with RUN/STOP types LOAD and RUN
+        bne line_key
+        jsr run_key
+line_key
         cli
         cmp #$0d
         beq line_return
@@ -63,6 +67,7 @@ line_start
         iny
 line_row
         sty $d6
+line_begin
         lda #1
         sta $d0
         lda #0
@@ -74,11 +79,7 @@ screen_input
         lda $d0
         bne line_read
         jsr line_end
-        lda #1
-        sta $d0
-        lda #0
-        sta $d4
-        jmp line_read
+        jmp line_begin
 
 ; Sets $C8 to the column after the last one of the cursor's logical line that isn't a space, 0 on an empty line.
 line_end
