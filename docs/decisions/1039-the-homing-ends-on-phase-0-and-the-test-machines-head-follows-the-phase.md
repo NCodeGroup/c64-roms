@@ -67,7 +67,7 @@ track's own.
 - A read that ATN leaves anywhere in a seek or a homing is made again from track 1. `tools/roms-dos-sector.test.mjs`
   leaves one with each of the four phases.
 - The first read after a reset takes two half steps more, 8 ms: on the test machine the first `I` with no disk takes
-  1,012,672 cycles, 8,129 more.
+  1,012,683 cycles, 8,130 more.
 - On the test machine a ROM whose homing ends on another phase reads nothing, where VICE lets the 90 half steps pass.
 - The phase of track 1 rests on one published table and on VICE. A check on a real 1541 is a person's.
 
