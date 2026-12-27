@@ -1,9 +1,10 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: MIT
 
-// Tests, on the files' text, the step of .github/workflows/ci.yml that lints every workflow and the pin it runs:
-// actionlint runs in the build-and-test job the merge gate requires, before the build, from the Go module in
-// .github/actionlint/, which names it in a tool directive at one exact version that Dependabot moves.
+// Tests, on the files' text, two parts of .github/workflows/ci.yml's build-and-test job, which the merge gate requires.
+// The step that lints every workflow, and the pin it runs: actionlint runs before the build, from the Go module in
+// .github/actionlint/, which names it in a tool directive at one exact version that Dependabot moves. The steps that
+// play the sample disk on VICE after the tests (ADR-1027), which release-roms.yml, the release's build, doesn't have.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -56,6 +57,22 @@ test('Dependabot moves the actionlint pin after the three-day cooldown', () => {
   ];
   assert.ok(dependabot.includes(`\n${entry.join('\n')}\n`));
   assert.equal(dependabot.split('package-ecosystem: gomod').length, 2);
+});
+
+test('the job plays the sample disk on VICE after the tests, whatever changed', () => {
+  const steps = [
+    '      - name: Install VICE',
+    '        run: node tools/vice.mjs --install',
+    '      - name: Play the sample disk on VICE',
+    '        run: node tools/vice-sample-disk.mjs',
+  ];
+  assert.ok(job.includes(`\n${steps.join('\n')}\n`));
+  assert.ok(job.indexOf('./build/test.ps1') < job.indexOf(steps[0]));
+  assert.doesNotMatch(job, /continue-on-error|^ +(- )?if:/m);
+});
+
+test("the release's build neither installs nor runs VICE", () => {
+  assert.doesNotMatch(read('.github/workflows/release-roms.yml'), /tools\/vice|x64sc/);
 });
 
 test('the lint runs before the build, in a job whose token only reads', () => {

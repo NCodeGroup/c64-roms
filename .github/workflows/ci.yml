@@ -64,6 +64,13 @@ jobs:
       - name: Test
         run: |
           ./build/test.ps1
+      # The sample disk on the ROMs just built, as a PAL and an NTSC machine in VICE, an emulator (the project's
+      # ADR-1027). The steps stand in this job because the merge gate requires it, so ROMs that don't play the disk
+      # there can't land. VICE comes from Ubuntu's archive, and nothing of it is kept.
+      - name: Install VICE
+        run: node tools/vice.mjs --install
+      - name: Play the sample disk on VICE
+        run: node tools/vice-sample-disk.mjs
 
   # Checks every Markdown file Git tracks outside a vendor/ folder, whose copies keep their source's links: each
   # relative link and heading anchor points to something that exists. The merge gate requires this job (the template's
