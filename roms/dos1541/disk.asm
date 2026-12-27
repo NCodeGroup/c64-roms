@@ -290,7 +290,7 @@ read_spinning
 ; The head: out to track 1 when its place is unknown, then to the track, two half tracks for each. The head rests
 ; where the stepper's phase is its half track's own, 0 on track 1, so behind the 90 half steps that bring the head
 ; against the stop the homing goes on until the phase is 0: with any other the steps inwards end a track short or
-; between two tracks (ADR-1038).
+; between two tracks (ADR-1039).
 read_position
         lda head_track
         bne read_seek

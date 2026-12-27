@@ -166,7 +166,7 @@ or `null` for no disk, and `writeProtected` whether the disk's write-protect tab
   and after 90 half steps outwards it is on track 1 with that track's phase only when the last phase is 0. `reset()`
   leaves the head where it is. The phases are those *Inside Commodore DOS* prints for a 1541's tracks, and five
   homings end where VICE's do:
-  [ADR-1038](../../decisions/1038-the-homing-ends-on-phase-0-and-the-test-machines-head-follows-the-phase.md), by which the
+  [ADR-1039](../../decisions/1039-the-homing-ends-on-phase-0-and-the-test-machines-head-follows-the-phase.md), by which the
   homing ends on phase 0 and this head follows the phase, has both, and says what no published document does: where
   the head goes for the opposite phase and against a stop. An odd `halfTrack` is between tracks and reads nothing, and
   so does one above 68 (track 35).

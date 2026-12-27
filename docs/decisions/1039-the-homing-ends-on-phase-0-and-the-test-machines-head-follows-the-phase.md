@@ -1,4 +1,4 @@
-# 1038. The homing ends on phase 0, and the test machine's head follows the phase
+# 1039. The homing ends on phase 0, and the test machine's head follows the phase
 
 - **Status:** Accepted
 - **Date:** 2026-12-27
