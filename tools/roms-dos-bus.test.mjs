@@ -1010,6 +1010,9 @@ test("from a close's byte to its UNLISTEN the KERNAL takes the first two of KERN
   for (const figure of designFigures('dos1541.md', /for UNLISTEN, (\d+) cycles later or more/g)) {
     assert.equal(KERNAL_GAPS[0], figure, "the KERNAL's cycles, then dos1541.md's");
   }
+  for (const figure of designFigures('dos1541.md', /bad lines add up to (\d+) cycles/g)) {
+    assert.equal(KERNAL_GAPS[1] - KERNAL_GAPS[0], figure, "the bad lines' cycles, then dos1541.md's");
+  }
 });
 
 test('a close as the KERNAL sends it while the command I is pending: the channel closes when the command ends', () => {
