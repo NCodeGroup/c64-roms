@@ -15,8 +15,8 @@
 //   --dos1541 <file>  the 1541's ROM for that machine's drive, 16384 bytes; this repository's without it
 //   --ntsc            NTSC machines; PAL without it
 
-import { readFileSync, realpathSync } from 'node:fs';
-import { isAbsolute, join, relative, sep } from 'node:path';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { tokenize } from './basic-tokenize.mjs';
 import { loadRoms, Machine } from './c64sim/machine.mjs';
@@ -70,12 +70,22 @@ export function parseArguments(argv) {
   return options;
 }
 
+// Whether `path` lies in `folder`, by the identity of the folders above it, so that two names of one folder, such as
+// two cases of it on a file system that ignores case, count as one.
+function liesIn(path, folder) {
+  const { dev, ino } = statSync(folder, { bigint: true });
+  for (let at = path; ; at = dirname(at)) {
+    const entry = statSync(at, { bigint: true });
+    if (entry.dev === dev && entry.ino === ino) return true;
+    if (dirname(at) === at) return false;
+  }
+}
+
 /** The bytes of a supplied ROM, which must have its slot's size and lie outside the repository's folder. */
 export function readRom(slot, file, root = ROOT) {
   const [option, { size }] = Object.entries(ROM_OPTIONS).find(([, entry]) => entry.slot === slot);
   const path = realpathSync(file);
-  const inside = relative(realpathSync(root), path);
-  if (inside !== '..' && !inside.startsWith(`..${sep}`) && !isAbsolute(inside)) {
+  if (liesIn(path, root)) {
     throw new Error(`${file} is inside this repository: keep it elsewhere, so that no commit takes it in.`);
   }
   const bytes = readFileSync(path);
