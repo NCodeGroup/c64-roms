@@ -304,13 +304,14 @@ serve_get
         lda #26
         jsr set_error
         jmp serve_get
+; cmd_buf takes CMD_MAX + 1 bytes, and cmd_len counts up to CMD_MAX + 2, which stands for every count above it too.
 serve_store
         ldx cmd_len
-        cpx #41
+        cpx #CMD_MAX + 1
         bcs serve_count
         sta cmd_buf,x
 serve_count
-        cpx #42
+        cpx #CMD_MAX + 2
         bcs serve_get
         inc cmd_len
         jmp serve_get
@@ -360,13 +361,21 @@ serve_byte
         lda #1
         sta run
 ; A command is pending from its UNLISTEN on, whatever the bytes after it under this ATN do to the channel: its length
-; is kept in a variable of its own, and cmd_len starts again.
+; is kept in a variable of its own, and cmd_len starts again. One $0D at its end is no part of it, so a command of that
+; byte alone leaves none pending. A count of CMD_MAX + 2 is too long whatever the command ends with.
         lda channel
         cmp #15
         bne serve_ret
-        lda cmd_len
+        ldx cmd_len
         beq serve_ret
-        sta pending
+        cpx #CMD_MAX + 2
+        bcs serve_pend
+        lda cmd_buf-1,x
+        cmp #$0d
+        bne serve_pend
+        dex
+serve_pend
+        stx pending
         lda #0
         sta cmd_len
 serve_ret
