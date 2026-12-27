@@ -22,8 +22,9 @@
 - A reader that takes any nine bytes that count down for a countdown has the first fault at a block's start too: a
   search that begins inside a copy takes `$89` down to `$81` among its bytes for a block. A table of bytes that counts
   down can hold both runs.
-- A draft of the read path, run on the test machine on 2026-12-27, shows both cases. It fails a block whose second copy
-  is sound, and it returns a later block's bytes with no error.
+- Each of the two cases left to [#162][issue-162] gives a wrong result. In the first, the read takes a block's own bytes
+  for the second copy's countdown and fails a block whose second copy is sound. In the second, it returns a later
+  block's bytes with no error.
 - In the format of ADR-1005 a bit is a short and a medium pulse, in either order, and a byte begins with a long and a
   medium one. So the pulses of a block's bytes hold at most two short pulses in a row, and a longer run of them is a
   leader or a gap. ADR-1023 gives a leader 27,136 or 6,656 short pulses and the gap behind a copy 60 to 80.
@@ -47,8 +48,8 @@ leader.
 
 ## Options considered
 
-- **Any nine bytes that count down are a countdown,** as the draft has it. A block that holds such bytes is misread when
-  its first copy fails before them, and a search that begins inside a copy takes them for a block. Rejected.
+- **Any nine bytes that count down are a countdown.** A block that holds such bytes is misread when its first copy fails
+  before them, and a search that begins inside a copy takes them for a block. Rejected.
 - **Pass the rest of a failed copy by its length,** and look for the second countdown behind it. The reader would count
   the bytes of a copy it can't read, and one lost pulse puts the count off. Rejected.
 - **Two short pulses in a row,** the most a block's bytes hold, as the floor. One wrong pulse in a byte makes three. 16
