@@ -1839,7 +1839,8 @@ PLOOP1  iny
         stx LOWTR
         sta LOWTR+1
         bne LIST4 ;BRANCH IF SOMETHING TO LIST.
-GRODY   jmp READY
+; C64: a listing ends through vector $0300, which basic_ready, in roms/kernal/basic_init.asm, takes.
+GRODY   jmp basic_ready
 				;IS IT A TOKEN?
 ; C64: vector $0306 takes QPLOP; IQPLOP is the routine it holds at first.
 QPLOP   jmp ($0306)
@@ -2039,7 +2040,8 @@ ENDCON  #LDWDI BRKTXT
 ; C64: no suppress-output flag to clear here.
         bcc GORDY ;CARRY CLEAR SO DON'T PRINT "BREAK".
         jmp ERRFIN
-GORDY   jmp READY ;TYPE "READY".
+; C64: a program ends through vector $0300, which basic_ready, in roms/kernal/basic_init.asm, takes.
+GORDY   jmp basic_ready ;TYPE "READY".
 
 
 CONT    bne CONTRT ;MAKE SURE THERE IS A TERMINATOR.
