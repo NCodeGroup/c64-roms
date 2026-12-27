@@ -262,8 +262,8 @@ test('ACPTR gives a bit 255 looks at the port, then returns 13 with status bits 
       return read(address);
     };
     const result = m.call(ACPTR, { x: 3, y: 4 }, 20000);
-    // Two reads see CLK low after "ready for data", then each of the bit's 255 looks reads the port twice.
-    assert.equal(reads, 2 + 2 * 255, `a talker that stops ${stops}: reads of the port`);
+    // One read sees CLK low after "ready for data", then each of the bit's 255 looks reads the port once.
+    assert.equal(reads, 1 + 255, `a talker that stops ${stops}: reads of the port`);
     assert.deepEqual([result.a, result.x, result.y], [13, 3, 4], `a talker that stops ${stops}`);
     assert.equal(c64.ram[STATUS], 0x42, `a talker that stops ${stops}: the status`);
     assert.equal(bus.c64Data, false, `a talker that stops ${stops}: DATA`);
@@ -411,19 +411,19 @@ test('iec_delay takes 5 cycles for each unit of A plus 13, from the jsr to the n
 });
 
 // ACPTR's wait for CLK low before it takes a byte for the last one, as "The C64 Listening" in iec.md says, in the
-// CPU's own cycles, without those the VIC-II takes: the cycles from its release of DATA to the first of its 10 looks
+// CPU's own cycles, without those the VIC-II takes: the cycles from its release of DATA to the first of its 30 looks
 // at the port, the cycles from that look to giving up (iec_clk_low_none), the cycles from giving up to its pull of
-// DATA, the cycles it holds DATA, and the cycles from its next release of DATA to the first of the 10 looks that
+// DATA, the cycles it holds DATA, and the cycles from its next release of DATA to the first of the 30 looks that
 // follow; then the last cycle after the first release at which a CLK pull is still seen, on this machine, where an
 // instruction sees the port as it stood when the instruction began.
 const FIRST_LOOK = 14;
 const EOI_LOOKS = 329;
 const EOI_ANSWER = 26;
 const EOI_HOLD = 102;
-const NEXT_LOOK = 22;
-const SEES_CLK = 321;
+const NEXT_LOOK = 12;
+const SEES_CLK = 333;
 
-test('the last byte: 10 looks for CLK low in 329 cycles, then DATA pulled 26 cycles later and held 102', () => {
+test('the last byte: 30 looks for CLK low in 329 cycles, then DATA pulled 26 cycles later and held 102', () => {
   // The device has nothing to send: ACPTR answers EOI, looks again and ends in the read time-out.
   const { m, bus } = setup();
   const { c64 } = m;
@@ -448,7 +448,7 @@ test('the last byte: 10 looks for CLK low in 329 cycles, then DATA pulled 26 cyc
     return added;
   };
   m.call(ACPTR);
-  const looks = (first) => Array.from({ length: 10 }, (_, n) => ['look', first + 33 * n]);
+  const looks = (first) => Array.from({ length: 30 }, (_, n) => ['look', first + 11 * n]);
   assert.deepEqual(marks, [
     ...looks(FIRST_LOOK),
     ['none', FIRST_LOOK + EOI_LOOKS],
@@ -461,7 +461,7 @@ test('the last byte: 10 looks for CLK low in 329 cycles, then DATA pulled 26 cyc
   assert.equal(c64.ram[STATUS], 0x42);
 });
 
-test('CLK pulled up to 321 cycles after ACPTR releases DATA: the byte is not the last; from 322 on: the last', () => {
+test('CLK pulled up to 333 cycles after ACPTR releases DATA: the byte is not the last; from 334 on: the last', () => {
   // The talker pulls CLK and, 600 cycles after the release, when an EOI answer is over, sends $49: for each bit it
   // sets DATA, releases CLK 70 cycles later and pulls it again after 80 more.
   for (let cycles = 0; cycles <= SEES_CLK + 24; cycles += 1) {
