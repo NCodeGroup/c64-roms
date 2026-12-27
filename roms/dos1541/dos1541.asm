@@ -3,7 +3,8 @@
 ; The 1541's DOS, written from the annexes alone: docs/designs/own-roms/dos1541.md, sections "Hardware", "The ROM's
 ; Start", "The command channel" and "The Main Loop", and docs/designs/own-roms/iec.md. Reset, the main loop, the
 ; command channel and the status text are here; everything that touches the serial bus after reset is in bus.asm and
-; the reading of a sector in disk.asm, and the directory, files and channels in files.asm.
+; the reading of a sector in disk.asm, the directory, files and channels in files.asm, and the command N in
+; commands.asm.
 
         .cpu "6502"
 
@@ -232,6 +233,8 @@ command_check
         lda #0
         beq command_set
 command_not_i
+        cmp #$4e
+        beq command_new
         cpx #1
         beq command_syntax
         cmp #$55
@@ -254,8 +257,10 @@ command_end
         jmp close_kept
 command_reset
         jmp dos_reset
+command_new
+        jmp new_disk
 command_write
-        ldy #4
+        ldy #3
 command_loop
         cmp write_commands,y
         beq command_protect
@@ -266,9 +271,9 @@ command_protect
         lda #26
         bne command_set
 
-; The letters of the commands that write: N, S, R, C and V.
+; The letters of the other commands that write: S, R, C and V.
 write_commands
-        .text "NSRCV"
+        .text "SRCV"
 
 ; Makes the status text at text_buf: two digits, a comma, the message, a comma, the track, a comma, the sector and
 ; a 13. The status is then 0, and carry is clear. It looks at ATN between its parts: with ATN low it ends there with
@@ -409,6 +414,7 @@ messages_end
         .include "bus.asm"
         .include "disk.asm"
         .include "files.asm"
+        .include "commands.asm"
 
         .cerror * > $eaa0, "the DOS runs past its start at $EAA0"
         .fill $eaa0 - *, $ff
