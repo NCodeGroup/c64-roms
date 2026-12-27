@@ -18,6 +18,10 @@ text stands for. The report prints one of these:
 | no published figure | No source was found, so the value is only reported |
 | no verdict: uncited | The figure's source names no one who took it, so the figure is shown and judges nothing |
 
+A protocol's limit, such as the 1000 µs a listener on the serial bus has to accept a byte, is no figure to match and has
+no row here ([ADR-1031](../../decisions/1031-a-protocols-limit-binds-the-party-it-names-and-is-no-figure-to-match.md):
+it binds the party it names). [iec.md](iec.md#a-byte) says how the ROMs keep the bus's limits.
+
 ## Figures
 
 The measured values were taken on 2026-12-27. They change with the ROMs' code, the interrupt's lengths most of all:
