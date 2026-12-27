@@ -14,9 +14,10 @@
   the two parties. Its note 5 sets a minimum of its own, 80 µs for its 60, for an external device that listens.
 - Some of these limits are the other party's. A listener has at most 1000 µs to accept a byte, the row "Frame
   Handshake", and "If maximum time exceeded, frame error". The 1541 DOS here, as the talker, waits 1406 cycles for that
-  accept. It looks at the port every 21 cycles, and only its 49th look, 1014 cycles after its last CLK pull, is sure to
-  see an accept made 1000 cycles after that pull ([dos1541.md](../designs/own-roms/dos1541.md#sending-a-byte)). Judged
-  as a figure to match, 1000 µs would make that wait a miss.
+  accept. It looks at the port every 21 cycles, and its 49th look, 1014 cycles after its last CLK pull, is the first
+  that is sure to see an accept made 1000 cycles after that pull
+  ([dos1541.md](../designs/own-roms/dos1541.md#sending-a-byte)). Judged as a figure to match, 1000 µs would make that
+  wait a miss.
 - Some figures are typical values, which the ROMs' waits pass on purpose. A listener takes a byte for the last one after
   200 µs at least and 250 µs typically. The drive's ROM here counts 296 cycles and the KERNAL 329, so that a talker that
   is a little slow keeps its byte ([iec.md](../designs/own-roms/iec.md#the-c64-listening)). Both are more than 10% over
@@ -46,8 +47,9 @@ ADR-1007 for counted and timed figures, and its 10%, don't apply to it.
 5. **A figure that is no limit** stays under ADR-1007, also where a format or a protocol gives it, such as the 5 bytes
    of a sync mark that [ADR-1019](1019-a-format-writes-each-track-in-one-pass-and-reads-it-back.md) takes exactly.
 
-A test holds a limit of the serial bus, in `tools/roms-kernal-serial.test.mjs` for the KERNAL and in
-`tools/roms-dos-bus.test.mjs` for the drive, and iec.md and dos1541.md describe it. A limit gets no row in
+Tests hold the limits of the serial bus, such as those in `tools/roms-kernal-serial.test.mjs` for the KERNAL and in
+`tools/roms-dos-bus.test.mjs` and `tools/roms-dos-status.test.mjs` for the drive, and iec.md and dos1541.md describe
+them. A limit gets no row in
 [timings.md](../designs/own-roms/timings.md) and no verdict from `tools/timings.mjs`, whose verdicts are ADR-1007's. A
 time in µs is counted in cycles of the machine that takes it: the C64's clock on PAL or NTSC, and 1 MHz for a 1541,
 which the test machine runs at the C64's clock
