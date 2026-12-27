@@ -6,8 +6,9 @@
 #anchor $e37b
         jmp basic_warm
 
-; A program, a listing and the warm start end here: $0300 is taken with bit 7 of X set, so a program that hooks the
-; vector sees the end, and its default goes to READY. The carry stays as it came: clear at a program's end.
+; A program, a typed line, a listing and the warm start end here: $0300 is taken with bit 7 of X set, so a program that
+; hooks the vector sees the end, and its default goes to READY. The carry stays as it came: clear at a program's or a
+; typed line's end.
 #anchor $e386
 basic_ready
         ldx #$80

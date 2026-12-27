@@ -2040,7 +2040,7 @@ ENDCON  #LDWDI BRKTXT
 ; C64: no suppress-output flag to clear here.
         bcc GORDY ;CARRY CLEAR SO DON'T PRINT "BREAK".
         jmp ERRFIN
-; C64: a program ends through vector $0300, which basic_ready, in roms/kernal/basic_init.asm, takes.
+; C64: a program or a typed line ends through vector $0300, which basic_ready, in roms/kernal/basic_init.asm, takes.
 GORDY   jmp basic_ready ;TYPE "READY".
 
 
