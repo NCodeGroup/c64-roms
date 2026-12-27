@@ -25,8 +25,8 @@
 ROMs, and nothing else of the supplied ones.
 
 1. **What is recorded.** For each program that differs: its lines, which this repository holds, and for each line typed
-   the number of each row of the screen that differs, with the row's text from both sets. A program that doesn't come
-   back to wait for a key is recorded as that alone.
+   the number of each row of the screen that differs, with the row's text from both sets. A typed line that comes back
+   to wait for a key on one set alone is recorded as that alone, and no line typed behind it is compared.
 2. **What is never recorded.** No byte, size, checksum, file name or picture of a character of a supplied ROM, no
    address, register, trace or instruction, no error of the test machine, and no time or count of cycles, which measures
    the code. The character set isn't compared, because its glyphs are its bytes.
