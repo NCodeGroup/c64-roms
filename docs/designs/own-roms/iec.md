@@ -163,7 +163,7 @@ No published figure limits a bit: the table "Serial Bus Timing" on page 365 of t
 Guide, one of [the design's references](../own-roms.md#references), gives the talker's bit set-up and data valid times a
 minimum and a typical value, and no maximum. The 255 looks are this ROM's own figure, and
 [ADR-1016](../../decisions/1016-acptr-counts-255-looks-at-each-bit-and-ends-a-lost-byte-in-a-read-time-out.md) gives its
-reasons; [ADR-1029](../../decisions/1029-acptr-reads-the-port-once-a-look-so-it-sees-a-clk-of-60-us.md) makes a look one
+reasons; [ADR-1031](../../decisions/1031-acptr-reads-the-port-once-a-look-so-it-sees-a-clk-of-60-us.md) makes a look one
 read of the port. The test "RESTORE with the STOP key up while ACPTR reads a byte: the byte comes or a read time-out" in
 `tools/roms-dos-status.test.mjs` holds that `ACPTR` returns at each of the 480 places it takes the NMI at, with the byte
 or with the time-out, and "ACPTR gives a bit 255 looks at the port, then returns 13 with status bits 1 and 6 and DATA
