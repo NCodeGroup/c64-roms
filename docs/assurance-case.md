@@ -24,15 +24,16 @@ come from a release, or whose SHA-256 isn't the one that release's `SHA256SUMS` 
 
 ## Threat Model
 
-The trust boundary is the repository's default branch and the GitHub Actions runs that build from it: a change
-reaches the default branch only through a reviewed pull request, and a release is made only by
-`.github/workflows/release-roms.yml`, at a tag whose commit is on that branch. Inside it, the project trusts the
-people and agents who write the ROMs, Microsoft's repository at the pinned commit, the build tools, Node.js at the
-release `.node-version` names and 64tass at the version `tools/roms-build.mjs` pins, from Ubuntu's archive, from its
-source release or, on a Windows machine, from its Windows build, the last two of which `tools/tass-install.mjs` checks
-by their SHA-256, the actions, each pinned to a commit, and GitHub. Outside it are the emulators and machines the
-ROMs run on, and the programs and disks they load. The threats are those
-[the ROMs' design](designs/own-roms.md#security-analysis) lists.
+The trust boundary is the repository's default branch and the GitHub Actions runs that build from it: a change reaches
+the default branch only through a reviewed pull request, and a release is made only by
+`.github/workflows/release-roms.yml`, at a tag whose commit is on that branch. Inside it, the project trusts the people
+and agents who write the ROMs, Microsoft's repository at the pinned commit, the build tools, Node.js at the release
+`.node-version` names and 64tass at the version `tools/roms-build.mjs` pins, from Ubuntu's archive, from its source
+release or, on a Windows machine, from its Windows build, the last two of which `tools/tass-install.mjs` checks by their
+SHA-256, the actions, each pinned to a commit, and GitHub. CI's `build-and-test` job also runs VICE, an emulator, from
+Ubuntu's archive and at the version it offers, to play the sample disk on the ROMs: that job's token only reads, and no
+file of a release comes from it. Outside it are the emulators and machines the ROMs run on, and the programs and disks
+they load. The threats are those [the ROMs' design](designs/own-roms.md#security-analysis) lists.
 
 | Threat | In scope | Countered by |
 | --- | --- | --- |
@@ -72,10 +73,13 @@ ROMs run on, and the programs and disks they load. The threats are those
 ## Evidence
 
 - **Gate:** CI runs the project's commands on every pull request.
-- **Tests:** `./build/test.ps1` runs `tools/*.test.mjs`: the build tools, the test machine, the vendored files' pins
-  in `tools/vendor-ms-basic.test.mjs`, the release workflow's rules in `tools/release-workflow.test.mjs`,
+- **Tests:** `./build/test.ps1` runs `tools/*.test.mjs`: the build tools, the test machine, the vendored files' pins in
+  `tools/vendor-ms-basic.test.mjs`, the release workflow's rules in `tools/release-workflow.test.mjs`,
   `tools/release-publish.mjs` with a stand-in for `gh`, and the built ROMs on the test machine, as a PAL and an NTSC
-  machine. CI runs them on every pull request, and `release-roms.yml` at each version tag before it publishes.
+  machine. CI runs them on every pull request, and `release-roms.yml` at each version tag before it publishes. After the
+  tests, CI plays the sample disk on the built ROMs in VICE, an emulator the project didn't write
+  ([ADR-1027](decisions/1027-ci-plays-the-sample-disk-on-vice-before-a-change-lands.md), by which a change that breaks
+  that can't land).
 - **Releases:** each release attaches `SHA256SUMS`, which `sha256sum -c SHA256SUMS` checks, and can't change once
   published
   ([ADR-1001](decisions/1001-the-roms-are-built-from-this-repository-and-released-as-checksummed-files.md)).
@@ -104,7 +108,9 @@ ROMs run on, and the programs and disks they load. The threats are those
   proposes the updates, except for 64tass, which Dependabot doesn't track: `TASS` in `tools/roms-build.mjs` pins its
   version, Ubuntu's package of it, its source release's SHA-256 and its Windows build's SHA-256, the build refuses any
   other version, `tools/tass-install.mjs` installs that version, and `tools/dev-setup.test.mjs` keeps the dev
-  container's package the same. A new version moves there by hand, in a reviewed pull request.
+  container's package the same. A new version moves there by hand, in a reviewed pull request. VICE, which checks the
+  ROMs in CI and makes no file of a release, isn't pinned: it comes at the version the runner's Ubuntu offers
+  ([ADR-1027](decisions/1027-ci-plays-the-sample-disk-on-vice-before-a-change-lands.md)).
 - **Response:** [SECURITY.md](../SECURITY.md) defines private reporting, coordinated disclosure and credit.
 
 ## Security Reviews

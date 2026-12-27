@@ -171,10 +171,12 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
   holds the clock and the cursor's blink to theirs, `LOAD` to the limits of
   [ADR-1008](../decisions/1008-the-roms-keep-their-fast-start-and-their-own-load-speed.md), and BASIC's speed to the two
   published times of whole programs that name their source.
-- **An emulator.** `./build/test.ps1` runs none, so it needs neither a browser nor VICE. A question that the test
-  machine can't answer, such as whether a tape that `SAVE` writes reads back on another model of the deck, is put to
-  VICE by an agent with `tools/vice.mjs`, as [emulator.md](own-roms/emulator.md) says, and the result is recorded where
-  it was asked for
+- **An emulator.** `./build/test.ps1` runs none, so it needs neither a browser nor VICE. CI's `build-and-test` job plays
+  the sample disk on the ROMs in VICE after the tests, on a PAL and an NTSC machine, with `tools/vice-sample-disk.mjs`
+  ([ADR-1027](../decisions/1027-ci-plays-the-sample-disk-on-vice-before-a-change-lands.md), by which a change that
+  breaks that can't land). Any other question that the test machine can't answer, such as whether a tape that `SAVE`
+  writes reads back on another model of the deck, is put to VICE by an agent with `tools/vice.mjs`, as
+  [emulator.md](own-roms/emulator.md) says, and the result is recorded where it was asked for
   ([ADR-1026](../decisions/1026-a-check-an-emulator-can-answer-is-an-agents-work-on-vice.md), by which only a check that
   needs real hardware is a person's). A plan whose ROM change needs such a check before it lands says so in its Review
   checklist. A project that ships the ROMs plays its own programs on them in its own tests.
@@ -201,7 +203,7 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
 | --- | --- | --- | --- |
 | A region of the KERNAL outgrows its addresses | The build fails | 64tass names the region | Move routines to `kernal/pool.asm`, as [kernal.md](own-roms/kernal.md#layout) says |
 | A line of the port was translated wrongly | BASIC miscalculates or crashes | The BASIC tests' arithmetic and printing | Fix `roms/basic/`, and `tools/basic-port.mjs` with a test |
-| The drive's ROM works on the test machine and not in an emulator | A disk doesn't load there | A try in the emulator, or a report from a project that ships the ROMs | Make the test machine show the difference, then fix the ROM |
+| The drive's ROM works on the test machine and not in an emulator | A disk doesn't load there | CI's sample disk on VICE, or a report from a project that ships the ROMs | Make the test machine show the difference, then fix the ROM |
 | An emulator update stops recognising a ROM | The emulator refuses the file | A try in the emulator, or such a report | Change the ROM's first bytes to what the emulator reads |
 | A program behaves differently than on Commodore's ROMs | A game or tool fails | A report, or a later phase's tests | Add the case to the tests from published behaviour, then fix |
 | BASIC and the KERNAL hold `$4F $52` at the two addresses | vc64web treats the set as another maker's | `tools/roms-build.mjs` fails | Move a byte |
@@ -219,9 +221,10 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
 - **D4.** Compatibility is with the interface, in phases. Phase 1 fixes the addresses the emulator, C64 Tank Wars and
   everyday programs use: the jump table, the vectors, the interrupt's exits, the start addresses. Later phases move
   further routines to their published addresses and match timings.
-- **D5.** The ROMs are tested on a machine of the project's own in Node.js, and checked on VICE, an emulator, by an
-  agent where that machine can't answer. Options: test only in a browser; vendor an emulator for tests; leave the check
-  to a person. A small machine keeps the tests in `./build/test.ps1`, fast and without a browser.
+- **D5.** The ROMs are tested on a machine of the project's own in Node.js. CI also plays the sample disk on them in
+  VICE, an emulator, and an agent checks there what else that machine can't answer. Options: test only in a browser;
+  vendor an emulator for tests; leave the check to a person. A small machine keeps the tests in `./build/test.ps1`, fast
+  and without a browser.
 - **D6.** Each release attaches the four ROMs, their notices and `SHA256SUMS`, and a project that ships them pins
   each file by its SHA-256. Options: commit the built ROMs, which could differ from their sources.
 - **D7.** The drive's ROM reads only: C64 Tank Wars loads and never saves. Writing is phase 4, and four records
@@ -235,8 +238,9 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
 
 The decisions are recorded in
 [ADR-1001](../decisions/1001-the-roms-are-built-from-this-repository-and-released-as-checksummed-files.md), and D5's
-check on VICE in [ADR-1026](../decisions/1026-a-check-an-emulator-can-answer-is-an-agents-work-on-vice.md). D7's
-writing is recorded in
+check on VICE in [ADR-1026](../decisions/1026-a-check-an-emulator-can-answer-is-an-agents-work-on-vice.md) and
+[ADR-1027](../decisions/1027-ci-plays-the-sample-disk-on-vice-before-a-change-lands.md), CI's. D7's writing is
+recorded in
 [ADR-1018](../decisions/1018-the-drive-encodes-a-sector-before-it-writes-it-and-reads-every-write-back.md), a
 sector's write,
 [ADR-1019](../decisions/1019-a-format-writes-each-track-in-one-pass-and-reads-it-back.md), a

@@ -352,9 +352,9 @@ image or absent.
 - `loadRoms(names)` reads ROM images for tests: `loadRoms('c64-roms')` from `artifacts/roms/` (`kernal.rom`,
   `basic.rom`, `chargen.rom`, `dos1541.rom`). A missing file throws an error that says to run `./build/build.ps1`
   first.
-- `sampleDisk()`, in `sample-disk.mjs`, returns the `.d64` the tests load from: the three BASIC listings in
-  `tools/fixtures/`, tokenized by `tools/basic-tokenize.mjs` and written by `tools/d64-write.mjs` as `MENU`,
-  `SAMPLE` and `SAMPLE BASIC` on a disk named `SAMPLE DISK`.
+- `sampleDisk()`, in `sample-disk.mjs`, returns the `.d64` the tests load from and `tools/vice-sample-disk.mjs` plays
+  on VICE: the three BASIC listings in `tools/fixtures/`, tokenized by `tools/basic-tokenize.mjs` and written by
+  `tools/d64-write.mjs` as `MENU`, `SAMPLE` and `SAMPLE BASIC` on a disk named `SAMPLE DISK`.
 
 ### Timing a Long Program
 

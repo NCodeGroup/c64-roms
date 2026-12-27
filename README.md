@@ -65,7 +65,9 @@ size and first three bytes. [C64 Tank Wars](https://github.com/NCodeGroup/c64-ta
 written for, plays on them in vc64web.
 
 On Linux, `node tools/vice.mjs` runs the built ROMs on VICE's `x64sc` from the command line: it types lines, presses the
-tape deck's keys and prints the screen. [docs/designs/own-roms/emulator.md](docs/designs/own-roms/emulator.md) says how.
+tape deck's keys and prints the screen, and `node tools/vice.mjs --install` installs VICE on Ubuntu.
+`node tools/vice-sample-disk.mjs` plays the tests' sample disk on them there, as CI does before a change lands.
+[docs/designs/own-roms/emulator.md](docs/designs/own-roms/emulator.md) says how.
 
 ## Development
 

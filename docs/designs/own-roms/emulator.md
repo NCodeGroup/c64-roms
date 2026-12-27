@@ -4,14 +4,16 @@ An annex of [the ROMs' design](../own-roms.md). It says how a question that the 
 answer is put to VICE, an emulator with its own models of the C64's chips, the 1541 and the tape deck, whose program for
 the C64 is `x64sc`. Such a check is an agent's work
 ([ADR-1026](../../decisions/1026-a-check-an-emulator-can-answer-is-an-agents-work-on-vice.md), by which only a check
-that needs real hardware is a person's). `./build/test.ps1` and CI run none of it.
+that needs real hardware is a person's). CI plays the sample disk there [before a change lands](#in-ci), and
+`./build/test.ps1` runs none of it.
 
 ## What It Needs
 
-- **VICE.** `node tools/vice.mjs` prints where `x64sc` is and its version, or the command that installs it. That is
-  Ubuntu's `vice`, in its multiverse component, with `xvfb` and `xauth`, which give `x64sc` a display on a machine
-  without a screen. On 2026-12-23 the command installed VICE 3.9 on Ubuntu 26.04 and 3.7.1 on Ubuntu 24.04, each in a
-  fresh container, and `SAVE` to a tape worked on both. `tools/vice.mjs` runs on Linux alone.
+- **VICE.** `node tools/vice.mjs` prints where `x64sc` is and its version, or the command that installs it, which
+  `node tools/vice.mjs --install` runs where `x64sc` or `xvfb-run` is missing. That is Ubuntu's `vice`, in its
+  multiverse component, with `xvfb` and `xauth`, which give `x64sc` a display on a machine without a screen. On
+  2026-12-23 the command installed VICE 3.9 on Ubuntu 26.04 and 3.7.1 on Ubuntu 24.04, each in a fresh container, and
+  `SAVE` to a tape worked on both. `tools/vice.mjs` runs on Linux alone.
 - **This repository's ROMs.** Ubuntu's package holds no ROM: its `README.Debian` says so, and none is among its files.
   `tools/vice.mjs` names a ROM of `artifacts/roms/` for each one the C64 and its drive run, so run `./build/build.ps1`
   first. VICE from elsewhere may bring Commodore's, and as it starts it loads those of other drives and of printers,
@@ -21,8 +23,9 @@ that needs real hardware is a person's). `./build/test.ps1` and CI run none of i
 ## Running a Check
 
 `tools/vice.mjs` starts a C64, waits for `READY.`, takes its steps in order and prints what they show. The comment at
-its top lists the options and the steps. It exits 1 when a step fails, and prints the screen too when what a `wait` or
-`ready` step waits for doesn't come within two minutes. It ends the `x64sc` it started and no other.
+its top lists the options and the steps. It exits 1 when a step fails, and prints the screen too when a `row` step finds
+no such row, or what a `wait` or `ready` step waits for doesn't come within two minutes. It ends the `x64sc` it started
+and no other.
 
 A program saved on a tape and the deck's motor after it, which takes about 10 seconds:
 
@@ -38,11 +41,30 @@ node tools/vice.mjs --disk sample.d64 'type LOAD"SAMPLE",8' 'wait LOADING' ready
 ```
 
 - **The screen.** `wait` finds a text, in capitals or not, anywhere on the screen, one that was there before too, so
-  wait for a text that only the step before it prints, or use `ready`.
+  wait for a text that only the step before it prints, or use `ready`. `row` runs nothing and fails unless a row is its
+  text and nothing more, spaces at the row's start included.
+- **The keys.** After `type`, wait for a text that the line brings before `ready`: on a slow computer `ready` can find
+  BASIC waiting before the line is typed. `type` ends its line with RETURN. For one key alone, which `GET` takes, use
+  the monitor's own command, such as `'monitor keybuf 1'`, or `'monitor keybuf \x0d'` for RETURN.
 - **Memory.** `monitor m c0 c0` prints a byte, `monitor > c0 01` writes one, and every other command of VICE's monitor
   works the same way. The C64 stands still while the monitor answers and runs on with the next step that waits.
 - **Speed.** The C64 runs as fast as it can. Put `warp off` before a step whose result depends on how long it runs, such
   as how far a tape has come, because `run` counts this computer's milliseconds.
+
+## In CI
+
+The `build-and-test` job of `.github/workflows/ci.yml` installs VICE after the tests and runs
+`node tools/vice-sample-disk.mjs` on the ROMs it built, on every pull request, in the merge queue, on the default branch
+and before a version is tagged
+([ADR-1027](../../decisions/1027-ci-plays-the-sample-disk-on-vice-before-a-change-lands.md), by which a change that
+breaks this can't land). The tool plays the [sample disk](simulator.md#machine), once on PAL and once on NTSC: the
+directory, `MENU` as the disk's first program, `SAMPLE` and `SAMPLE BASIC`. It prints the steps and the last screen,
+and exits 1 when a step fails on either machine.
+
+Its `STEPS` hold the directory's rows, those of the disk that `tools/c64sim/sample-disk.mjs` writes, and the rows the
+programs print, worked out from the listings in `tools/fixtures/` by BASIC V2's published rules, so a change to a
+listing changes them too. The rows with `RND`'s and `FRE`'s numbers aren't compared. To see a failure from CI on a
+machine with VICE, run `./build/build.ps1` and then the tool.
 
 ## The Tape
 

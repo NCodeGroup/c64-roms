@@ -1,6 +1,6 @@
 # 1001. The ROMs are built from this repository and released as checksummed files
 
-- **Status:** Accepted (amended by 1013, 1026 and 1028)
+- **Status:** Accepted (amended by 1013, 1026, 1027 and 1028)
 - **Date:** 2026-12-07
 - **Deciders:** The maintainers
 - **Refines:** project-template ADR-0021, for this project's tools: Node.js with only its built-in modules, and
