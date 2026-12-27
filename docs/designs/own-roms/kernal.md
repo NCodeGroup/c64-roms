@@ -14,12 +14,12 @@ Numbers with `$` are hexadecimal. "Status" is `$90`.
 underscores; the ported BASIC's are upper case; 64tass is run case-sensitive, so they never meet.
 
 `roms/c64.asm` includes the files below in this order. An anchor is an address programs or an emulator rely on, but for
-four: `$EF24` is there for the serial bus's timing, `$E1C7` and `$F5BD` put the code that runs on into such an address
-right before it, and `$ECB7` ends the keyboard's region. `#anchor $e544` fails the build when the code before it runs
-past the address, and fills the gap up to it with `$FF`, or with the byte a second operand gives, as BASIC's anchors do.
-Each file places its own anchors, so `roms/c64.asm` holds only the macro and the includes. A row ends where the next
-anchor stands, so its range includes the free bytes before it. The ROM's first three bytes, `$85 $56 $20`, are
-`STOLD`'s code and what vc64web knows the KERNAL by.
+five: `$EF24` is there for the serial bus's timing, `$E1C7` and `$F5BD` put the code that runs on into such an address
+right before it, `$E386` puts `basic_ready` right before `$E38B`, and `$ECB7` ends the keyboard's region.
+`#anchor $e544` fails the build when the code before it runs past the address, and fills the gap up to it with `$FF`, or
+with the byte a second operand gives, as BASIC's anchors do. Each file places its own anchors, so `roms/c64.asm` holds
+only the macro and the includes. A row ends where the next anchor stands, so its range includes the free bytes before
+it. The ROM's first three bytes, `$85 $56 $20`, are `STOLD`'s code and what vc64web knows the KERNAL by.
 
 | From | To | File | Holds |
 | --- | --- | --- | --- |
@@ -30,7 +30,8 @@ anchor stands, so its range includes the free bytes before it. The ROM's first t
 | `$E1D4` | `$E263` | `kernal/basic_params.asm` | `basic_params`, the parameters of `LOAD` and `SAVE`, then `basic_quiet` and `SAVE`; free from `$E23C` |
 | `$E264` | `$E37A` | `basic/trig.asm` | The ported BASIC from `COS` to the end of `ATN`'s constants |
 | `$E37B` | `$E37D` | `kernal/basic_init.asm` | `jmp basic_warm` |
-| `$E37E` | `$E38A` | | Free |
+| `$E37E` | `$E385` | | Free |
+| `$E386` | `$E38A` | `kernal/basic_init.asm` | `basic_ready`, which takes `$0300` where a program, a typed line or a listing ends and at the warm start, [basic.md](basic.md#errors) |
 | `$E38B` | `$E393` | `kernal/basic_init.asm` | `basic_error`, the default of `$0300`, [basic.md](basic.md#errors) |
 | `$E394` | `$E543` | `kernal/basic_init.asm` | `jmp basic_cold`, then BASIC's start-up, [basic.md](basic.md#start-up) |
 | `$E544` | `$E565` | `kernal/screen.asm` | `jmp clear_screen`, then `run_key`, which types `LOAD` and `RUN` for [SHIFT with RUN/STOP](#line-input) |
