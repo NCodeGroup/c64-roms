@@ -158,15 +158,18 @@ status bit 1.
 The wait of step 1 needs no limit: the talker's CLK stays high until the C64 releases DATA, so nothing hides it, and
 interrupts are served until it comes. From step 2 on `ACPTR` keeps interrupts off so that it sees every bit, but the
 RESTORE key's NMI isn't masked. With the STOP key up the KERNAL's handler takes 128 cycles, and the drive's ROM here
-holds CLK high for about 100 cycles of a bit, so an NMI can hide a whole bit. `ACPTR` is then a bit behind: the talker
-has sent its eight bits and waits for the accept, and `ACPTR` waits for one more bit. The count of step 4 ends that
-byte. A look reads the port once and takes 13 cycles while CLK is low and 11 while it is high, so a bit's 255 looks take
-2805 to 3315 cycles, 2.8 to 3.4 ms on a PAL machine and 2.7 to 3.2 ms on an NTSC one, and longer where the screen stops
-the CPU. A talker gives up on its byte before the last one: the drive's ROM here 1406 cycles after its first look for
-the accept, as [dos1541.md](dos1541.md#sending-a-byte) says. So when `ACPTR` returns 13 the talker has let go of the
-bus. `ACPTR` leaves DATA released as well, since DATA low would accept a byte it didn't read: the talker counts the byte
-as not accepted and sends it again when it is next asked to talk. The status gets bit 6 beside bit 1, as in step 3, so a
-program that reads to the end of the file stops there.
+holds CLK high for 97 cycles of a bit, so an NMI can hide a whole bit. Both were counted on 2026-12-27 on the test
+machine, and they change with the ROMs' code: the 128 from `restoreKey()` between two instructions of a program to the
+program's next instruction, less the 40 cycles of the screen's stop when it falls in them, and the 97 at each bit of the
+status text's first byte, from the drive's write that releases CLK to the one that pulls it. `ACPTR` is then a bit
+behind: the talker has sent its eight bits and waits for the accept, and `ACPTR` waits for one more bit. The count of
+step 4 ends that byte. A look reads the port once and takes 13 cycles while CLK is low and 11 while it is high, so a
+bit's 255 looks take 2805 to 3315 cycles, 2.8 to 3.4 ms on a PAL machine and 2.7 to 3.2 ms on an NTSC one, and longer
+where the screen stops the CPU. A talker gives up on its byte before the last one: the drive's ROM here 1406 cycles
+after its first look for the accept, as [dos1541.md](dos1541.md#sending-a-byte) says. So when `ACPTR` returns 13 the
+talker has let go of the bus. `ACPTR` leaves DATA released as well, since DATA low would accept a byte it didn't read:
+the talker counts the byte as not accepted and sends it again when it is next asked to talk. The status gets bit 6
+beside bit 1, as in step 3, so a program that reads to the end of the file stops there.
 
 No published figure limits a bit: the table "Serial Bus Timing" on page 365 of the Commodore 64 Programmer's Reference
 Guide, one of [the design's references](../own-roms.md#references), gives the talker's bit set-up and data valid times a
@@ -217,9 +220,11 @@ and 0.978 µs on an NTSC one. The KERNAL's own times, the shortest and the longe
 | Listening: from the last bit's CLK pull to the accept | Tf | 0 | 20 | 1000 | 27 to 36 | 26 to 77 |
 
 Ts runs from the later of the CLK pull before the bit and DATA's last change: 112 cycles for a bit that changes DATA,
-more for one that leaves it. The longest screen-on times are those of a stop of 40 cycles, the test machine's. Try is
-the time Jim Butterfield's article, another of the references, gives on page 180: the listener releases DATA, and
-"within 60 microseconds" the talker pulls CLK.
+more for one that leaves it. The longest screen-on times are those of a stop of 40 cycles, the test machine's. Both
+columns were counted on 2026-12-27, PAL and NTSC, as what `talk` and `read` in
+`tools/roms-kernal-serial-timing.test.mjs` return for the talkers of its tests, Tf rounded outwards to whole cycles, and
+they change with the KERNAL's code. Try is the time Jim Butterfield's article, another of the references, gives on page
+180: the listener releases DATA, and "within 60 microseconds" the talker pulls CLK.
 
 `tools/roms-kernal-serial-timing.test.mjs` holds the KERNAL to the table on a PAL and an NTSC machine, with the screen
 on and off and the stop at every cycle of a byte, and with the screen off to the counts above. It also shortens or
@@ -241,7 +246,9 @@ The table's other rows are the other side's, or are defined in neither place: th
 Tf and Tbb alone, and the article gives no figure for Tr, Tpr, Ttk, Tdc, Tda and Tfr, so no test here holds the KERNAL
 to those. Of the other side's, the KERNAL waits without limit for Th, "ready for data", 1138 cycles for Tat, a device's
 answer to ATN, and 1240 cycles or more for Tf, the listener's accept, where the table allows 1000 µs for each of the
-last two.
+last two. Those two were counted on 2026-12-27 from the KERNAL's instructions in `roms/kernal/serial.asm`, and they
+change with its code: the 1138 are the wait of `iec_delay` that `iec_command` makes with 225, and the 1240 the 40 looks
+of `iec_send_taken`, 31 cycles apart. The screen's stops add to them.
 
 ## Status
 
