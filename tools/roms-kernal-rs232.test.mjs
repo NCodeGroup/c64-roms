@@ -49,3 +49,14 @@ for (const ntsc of [false, true]) {
     assert.deepEqual([c64.cia2.mask, c64.cia2.flags, nmis], [0x11, 0, 0]);
   });
 }
+
+for (const ntsc of [false, true]) {
+  test(`IOINIT sets ENABL to 0 and masks CIA 2 (${ntsc ? 'NTSC' : 'PAL'})`, () => {
+    const m = kernalReady({ ntsc });
+    const { c64 } = m;
+    c64.ram[ENABL] = 0x13;
+    c64.write(0xdd0d, 0x93);
+    m.call(0xff84);
+    assert.deepEqual([c64.ram[ENABL], c64.cia2.mask], [0, 0]);
+  });
+}
