@@ -167,28 +167,6 @@ line_out
         clc
         rts
 
-; Takes the first character out of the keyboard buffer, the rest moving down, and returns it in A. The caller has
-; interrupts off and the buffer not empty; X is kept.
-buffer_take
-        txa
-        pha
-        lda $0277
-        sta $ac
-        ldx #0
-buffer_shift
-        inx
-        cpx $c6
-        bcs buffer_done
-        lda $0277,x
-        sta $0276,x
-        jmp buffer_shift
-buffer_done
-        dec $c6
-        pla
-        tax
-        lda $ac
-        rts
-
 ; GETIN from the keyboard: 0 when the buffer is empty, otherwise its first character. It keeps X, Y and the interrupt
 ; flag.
 key_get
@@ -200,11 +178,6 @@ key_get
         plp
 key_get_end
         rts
-
-; The tape's file layer, the section tape_file of kernal/tape.asm: a lease of 270 bytes (ADR-1004), here by ADR-1022.
-tape_file_lease
-        .dsection tape_file
-        .cerror * - tape_file_lease > 270, "tape_file passes its lease of 270 bytes"
 
 ; The end of a line, $0D in A, which it returns. A line from the screen, device 3, moves the cursor to the next row, and
 ; so does a typed one while the output goes to another device. A line typed while the output is the screen leaves the
@@ -249,3 +222,10 @@ line_ended_last
 line_ended_end
         lda #$0d
         rts
+
+; The tape's file layer, the section tape_file of kernal/tape.asm: a lease of 270 bytes (ADR-1004), the last of this
+; region (ADR-1039). serial.asm, whose anchor ends the region, guards the lease's room.
+tape_file_lease
+        .dsection tape_file
+tape_file_end
+        .cerror * - tape_file_lease > 270, "tape_file passes its lease of 270 bytes"

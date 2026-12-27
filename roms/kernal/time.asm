@@ -11,6 +11,28 @@ read_stop_row
         sta $91
         rts
 
+; Takes the first character out of the keyboard buffer, the rest moving down, and returns it in A. The caller has
+; interrupts off and the buffer not empty; X is kept. The room behind read_stop_row holds it (ADR-1039).
+buffer_take
+        txa
+        pha
+        lda $0277
+        sta $ac
+        ldx #0
+buffer_shift
+        inx
+        cpx $c6
+        bcs buffer_done
+        lda $0277,x
+        sta $0276,x
+        jmp buffer_shift
+buffer_done
+        dec $c6
+        pla
+        tax
+        lda $ac
+        rts
+
 #anchor $f6ed
 stop_entry
         jmp stop_default
