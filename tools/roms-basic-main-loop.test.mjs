@@ -122,6 +122,14 @@ for (const ntsc of [false, true]) {
     });
   }
 
+  // Your Commodore 17, page 65: EXEC's routine takes a clear carry at a typed line's end too.
+  test(`${name}: $0300 is taken where a typed line ends, with bit 7 of X set and the carry clear`, () => {
+    const m = booted({ ntsc });
+    assert.deepEqual(direct(hooked(m), 'PRINT 5'), [' 5']);
+    assertTaken(m, "a typed line's end");
+    assert.equal(m.c64.ram[0xfd] & 0x01, 0);
+  });
+
   // Mapping the Commodore 64, page 211: the warm start jumps through $0300 to the routine that prints READY.
   test(`${name}: $0300 is taken by the warm start, with bit 7 of X set`, () => {
     // jmp ($A002)
