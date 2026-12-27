@@ -58,8 +58,8 @@ The `build-and-test` job of `.github/workflows/ci.yml` installs VICE after the t
 and before a version is tagged
 ([ADR-1027](../../decisions/1027-ci-plays-the-sample-disk-on-vice-before-a-change-lands.md), by which a change that
 breaks this can't land). The tool plays the [sample disk](simulator.md#machine), once on PAL and once on NTSC: the
-directory, `MENU` as the disk's first program, `SAMPLE` and `SAMPLE BASIC`. It takes about 25 seconds, prints the steps
-and the last screen, and exits 1 when a step fails on either machine.
+directory, `MENU` as the disk's first program, `SAMPLE` and `SAMPLE BASIC`. It prints the steps and the last screen,
+and exits 1 when a step fails on either machine.
 
 Its `STEPS` hold the directory's rows, those of the disk that `tools/c64sim/sample-disk.mjs` writes, and the rows the
 programs print, worked out from the listings in `tools/fixtures/` by BASIC V2's published rules, so a change to a
