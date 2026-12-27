@@ -1,6 +1,6 @@
 # 1002. Opus plans, and Fable plans the timing-critical stories through /plan-fable and /replan-fable
 
-- **Status:** Accepted
+- **Status:** Accepted (amended by 1037)
 - **Date:** 2026-12-18
 - **Deciders:** Marcin Polewski
 - **Amends:** 1000
