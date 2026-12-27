@@ -16,11 +16,10 @@ underscores; the ported BASIC's are upper case; 64tass is run case-sensitive, so
 `roms/c64.asm` includes the files below in this order. An anchor is an address programs or an emulator rely on, but for
 five: `$EF24` is there for the serial bus's timing, `$E1C7` and `$F5BD` put the code that runs on into such an address
 right before it, `$E386` puts `basic_ready` right before `$E38B`, and `$ECB7` ends the keyboard's region.
-`#anchor $e544` fails the build when the code before it runs
-past the address, and fills the gap up to it with `$FF`, or with the byte a second operand gives, as BASIC's anchors do.
-Each file places its own anchors, so `roms/c64.asm` holds only the macro and the includes. A row ends where the next
-anchor stands, so its range includes the free bytes before it. The ROM's first three bytes, `$85 $56 $20`, are
-`STOLD`'s code and what vc64web knows the KERNAL by.
+`#anchor $e544` fails the build when the code before it runs past the address, and fills the gap up to it with `$FF`, or
+with the byte a second operand gives, as BASIC's anchors do. Each file places its own anchors, so `roms/c64.asm` holds
+only the macro and the includes. A row ends where the next anchor stands, so its range includes the free bytes before
+it. The ROM's first three bytes, `$85 $56 $20`, are `STOLD`'s code and what vc64web knows the KERNAL by.
 
 | From | To | File | Holds |
 | --- | --- | --- | --- |
