@@ -8,7 +8,7 @@
 //
 // Usage:
 //   node tools/vice.mjs                              prints where x64sc is, or the command that installs it
-//   node tools/vice.mjs --install                    installs x64sc on Ubuntu where it is missing
+//   node tools/vice.mjs --install                    installs x64sc and its display on Ubuntu where either is missing
 //   node tools/vice.mjs [options] <step> [<step>...] starts the C64, waits for READY. and takes the steps in order
 //
 // Options:

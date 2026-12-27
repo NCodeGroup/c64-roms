@@ -10,10 +10,10 @@ that needs real hardware is a person's). CI plays the sample disk there [before 
 ## What It Needs
 
 - **VICE.** `node tools/vice.mjs` prints where `x64sc` is and its version, or the command that installs it, which
-  `node tools/vice.mjs --install` runs where `x64sc` is missing. That is Ubuntu's `vice`, in its multiverse component,
-  with `xvfb` and `xauth`, which give `x64sc` a display on a machine without a screen. On 2026-12-23 the command
-  installed VICE 3.9 on Ubuntu 26.04 and 3.7.1 on Ubuntu 24.04, each in a fresh container, and `SAVE` to a tape worked
-  on both. `tools/vice.mjs` runs on Linux alone.
+  `node tools/vice.mjs --install` runs where `x64sc` or `xvfb-run` is missing. That is Ubuntu's `vice`, in its
+  multiverse component, with `xvfb` and `xauth`, which give `x64sc` a display on a machine without a screen. On
+  2026-12-23 the command installed VICE 3.9 on Ubuntu 26.04 and 3.7.1 on Ubuntu 24.04, each in a fresh container, and
+  `SAVE` to a tape worked on both. `tools/vice.mjs` runs on Linux alone.
 - **This repository's ROMs.** Ubuntu's package holds no ROM: its `README.Debian` says so, and none is among its files.
   `tools/vice.mjs` names a ROM of `artifacts/roms/` for each one the C64 and its drive run, so run `./build/build.ps1`
   first. VICE from elsewhere may bring Commodore's, and as it starts it loads those of other drives and of printers,
@@ -23,8 +23,9 @@ that needs real hardware is a person's). CI plays the sample disk there [before 
 ## Running a Check
 
 `tools/vice.mjs` starts a C64, waits for `READY.`, takes its steps in order and prints what they show. The comment at
-its top lists the options and the steps. It exits 1 when a step fails, and prints the screen too when what a `wait` or
-`ready` step waits for doesn't come within two minutes. It ends the `x64sc` it started and no other.
+its top lists the options and the steps. It exits 1 when a step fails, and prints the screen too when a `row` step finds
+no such row, or what a `wait` or `ready` step waits for doesn't come within two minutes. It ends the `x64sc` it started
+and no other.
 
 A program saved on a tape and the deck's motor after it, which takes about 10 seconds:
 
