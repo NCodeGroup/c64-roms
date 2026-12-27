@@ -24,35 +24,38 @@ cursor_first
         lda #39
         sta $d5
         cpx #24
-        bcs cursor_rows
+        bcs row_pointers
         lda $da,x
-        bmi cursor_rows
+        bmi row_pointers
         lda #79
         sta $d5
-cursor_rows
-        lda #0
-        sta $d1
-        lda #4
-        sta $d2
+
+; Points $D1/$D2 at row X of the screen, whose page is in $0288, and $F3/$F4 at the row's colours. It keeps X and Y and
+; uses $D7. Interrupts are off while the pointers change, because the interrupt handler blinks the cursor through them.
+row_pointers
         txa
-        beq cursor_pointers_set
-cursor_pointers_add
-        lda $d1
-        clc
-        adc #40
+        asl a
+        asl a
+        stx $d7
+        adc $d7                 ; 5 times the row, at most 120
+        asl a
+        asl a                   ; 20 times, its bit 8 in the carry
+        rol $d7
+        asl a
+        rol $d7                 ; 40 times: A is the low byte, and $D7's bits 0 and 1 are the high one
+        php
+        sei
         sta $d1
-        bcc cursor_pointers_next
-        inc $d2
-cursor_pointers_next
-        dex
-        bne cursor_pointers_add
-cursor_pointers_set
-        lda $d1
         sta $f3
-        lda $d2
-        clc
-        adc #$d4
+        lda $d7
+        and #3
+        ora #$d8
         sta $f4
+        and #3
+        clc
+        adc $0288
+        sta $d2
+        plp
         rts
 
 ; Makes the one-row logical line the cursor is on two rows: the rows below move down one, or the screen scrolls on the
@@ -164,41 +167,29 @@ open_copy_byte
         bpl open_copy_byte
         rts
 
+; Fills row X with spaces and its colours with $0286. It keeps X.
+blank_row
+        jsr row_pointers
+        ldy #39
+blank_cell
+        lda #$20
+        sta ($d1),y
+        lda $0286
+        sta ($f3),y
+        dey
+        bpl blank_cell
+        rts
+
 ; Fills the screen with spaces and colour RAM with $0286, sets bit 7 of every $D9 byte and homes the cursor.
 clear_screen
-        ldx #0
-clear_fill
-        lda #$20
-        sta $0400,x
-        sta $04f0,x
-        sta $05e0,x
-        sta $06d0,x
-        lda $0286
-        sta $d800,x
-        sta $d8f0,x
-        sta $d9e0,x
-        sta $dad0,x
-        inx
-        cpx #240
-        bne clear_fill
-        ldx #39
-clear_last
-        lda #$20
-        sta $07c0,x
-        lda $0286
-        sta $dbc0,x
-        dex
-        bpl clear_last
         ldx #24
+clear_row
+        jsr blank_row
         lda #$80
-clear_bits
         sta $d9,x
         dex
-        bpl clear_bits
-        lda #0
-        sta $d3
-        sta $d6
-        jmp cursor_pointers
+        bpl clear_row
+        jmp control_home
 
 ; With carry set X = row and Y = column; with carry clear they set the cursor.
 plot
