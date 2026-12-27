@@ -4,6 +4,24 @@
 ; file whose code ends the lease's region places it with .dsection. $02A1 is ENABL, the CIA 2 interrupts the channel
 ; uses, which is 0 while it uses none; $02A5 is not 0 while the channel was the last I/O used.
 
+        .section rs_channel
+
+; READST: A is the status. While $02A5 is not 0 it is RSSTAT, $0297, which the call sets to 0; otherwise it is $90.
+readst
+        lda $02a5
+        bne readst_rs
+        lda $90
+        rts
+readst_rs
+        lda $0297
+        pha
+        lda #0
+        sta $0297
+        pla
+        rts
+
+        .send
+
         .section rs_tables
 
 ; The hold-off pair of ADR-1006: each routine of the serial bus calls rs_hold first and rs_release last, so no NMI of

@@ -60,3 +60,30 @@ for (const ntsc of [false, true]) {
     assert.deepEqual([c64.ram[ENABL], c64.cia2.mask], [0, 0]);
   });
 }
+
+for (const ntsc of [false, true]) {
+  const machine = ntsc ? 'NTSC' : 'PAL';
+
+  test(`READST gives RSSTAT once and then 0 while $02A5 is not 0, and $90 after a bus call (${machine})`, () => {
+    const m = kernalReady({ ntsc });
+    const { ram } = m.c64;
+    const RSSTAT = 0x0297;
+    ram[0x90] = 0x40;
+    ram[RSSTAT] = 0x8a;
+    ram[RS_LAST] = 0x80;
+    assert.equal(m.call(0xffb7).a, 0x8a);
+    assert.equal(m.call(0xffb7).a, 0);
+    assert.deepEqual([ram[RSSTAT], ram[0x90], ram[RS_LAST]], [0, 0x40, 0x80]);
+    // CLRCHN, with RS-232 as the input and the output device, leaves $02A5 as it is. CIOUT, which keeps its first
+    // byte back and so leaves the status alone, calls rs_hold, which sets $02A5 to 0.
+    ram[RSSTAT] = 0x08;
+    ram[0x99] = 2;
+    ram[0x9a] = 2;
+    m.call(0xffcc);
+    assert.deepEqual([ram[RS_LAST], ram[0x99], ram[0x9a]], [0x80, 0, 3]);
+    m.call(0xffa8, { a: 0x41 });
+    assert.equal(ram[RS_LAST], 0);
+    assert.equal(m.call(0xffb7).a, 0x40);
+    assert.deepEqual([ram[RSSTAT], ram[0x90]], [0x08, 0x40]);
+  });
+}
