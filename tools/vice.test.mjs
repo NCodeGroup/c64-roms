@@ -11,8 +11,8 @@ import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { encodeProgram } from './c64sim/tape-format.mjs';
 import {
-  checkFiles, endGroup, keyboardLine, makeTape, memoryBytes, missingPrograms, newTape, parseArguments, screenHolds,
-  screenRows, tapePulses, tapeReport, viceArguments,
+  checkFiles, checkRow, endGroup, INSTALL, installPrograms, keyboardLine, makeTape, memoryBytes, missingPrograms,
+  newTape, parseArguments, screenHolds, screenRows, tapePulses, tapeReport, viceArguments,
 } from './vice.mjs';
 
 test('the options and the steps are read in order', () => {
@@ -105,6 +105,26 @@ test("a screen's codes give 25 rows without the spaces at their ends", () => {
 test('a text is found on the screen whatever its case', () => {
   assert.equal(screenHolds(['', 'PRESS RECORD & PLAY ON TAPE'], 'press record'), true);
   assert.equal(screenHolds(['READY.'], 'LOADING'), false);
+});
+
+test('a row is checked whole, with the spaces before it, whatever its case', () => {
+  assert.deepEqual(parseArguments(['row  3']).steps, [{ name: 'row', value: ' 3' }]);
+  assert.throws(() => parseArguments(['row']), /is no option and no step/);
+  const rows = ['LOW 1  3', '', ' 3', 'READY.'];
+  checkRow(rows, ' 3');
+  checkRow(rows, 'ready.');
+  assert.throws(() => checkRow(rows, '3'), { message: 'No row is "3". The screen:\nLOW 1  3\n 3\nREADY.' });
+});
+
+test('--install stands alone, and runs the install command only where a program is missing', (t) => {
+  assert.throws(() => parseArguments(['--install', 'ready']), /"--install" is no option and no step/);
+  t.mock.method(console, 'log', () => {});
+  const run = t.mock.fn();
+  installPrograms([], run);
+  assert.equal(run.mock.callCount(), 0);
+  installPrograms(['x64sc'], run);
+  assert.equal(run.mock.callCount(), 1);
+  assert.deepEqual(run.mock.calls[0].arguments.slice(0, 2), ['sh', ['-c', INSTALL]]);
 });
 
 test('a disk image or a ROM that is missing is named', () => {

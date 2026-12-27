@@ -21,7 +21,7 @@ Once in each clone, run `git config core.hooksPath .githooks`. It turns on `.git
 | Build | `./build/build.ps1` |
 | Test | `./build/test.ps1` |
 
-CI runs the same commands on every pull request.
+CI runs the same commands on every pull request, and then plays the sample disk on the built ROMs in VICE, an emulator. With VICE installed, `node tools/vice-sample-disk.mjs` does the same here, as [docs/designs/own-roms/emulator.md](docs/designs/own-roms/emulator.md#in-ci) says.
 
 A test that runs 64tass or reads the built ROMs is declared with `tassTest` or `romTest` from `tools/test-needs.mjs`, so `node --test tools/*.test.mjs` passes where `findTass()` finds no 64tass, as the ROM tests bullet of [docs/designs/own-roms.md](docs/designs/own-roms.md#verification) says in full.
 

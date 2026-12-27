@@ -1,8 +1,9 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: MIT
 
-// The sample disk the tests of the test machine and of the drive's DOS read: a .d64 named SAMPLE DISK, id SD, whose
-// three programs are the BASIC V2 listings in tools/fixtures/, tokenized, in the order MENU, SAMPLE, SAMPLE BASIC.
+// The sample disk the tests of the test machine and of the drive's DOS read, and tools/vice-sample-disk.mjs plays on
+// VICE: a .d64 named SAMPLE DISK, id SD, whose three programs are the BASIC V2 listings in tools/fixtures/, tokenized,
+// in the order MENU, SAMPLE, SAMPLE BASIC.
 
 import { readFileSync } from 'node:fs';
 import { tokenize } from '../basic-tokenize.mjs';

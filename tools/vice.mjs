@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: MIT
 
 // Runs the built ROMs on VICE's x64sc, an emulator, for a check the test machine can't answer (ADR-1026), and prints
-// what the machine shows. docs/designs/own-roms/emulator.md says how. No test and no CI job runs x64sc, and the C64
-// and the drive it starts run no ROM but this repository's own.
+// what the machine shows. docs/designs/own-roms/emulator.md says how. ./build/test.ps1 runs no x64sc: CI does, through
+// tools/vice-sample-disk.mjs, which runs this tool (ADR-1027). The C64 and the drive it starts run no ROM but this
+// repository's own.
 //
 // Usage:
 //   node tools/vice.mjs                              prints where x64sc is, or the command that installs it
+//   node tools/vice.mjs --install                    installs x64sc and its display on Ubuntu where either is missing
 //   node tools/vice.mjs [options] <step> [<step>...] starts the C64, waits for READY. and takes the steps in order
 //
 // Options:
@@ -18,6 +20,7 @@
 // Steps, each one argument:
 //   type <line>      types the line and RETURN
 //   wait <text>      runs until a row of the screen holds the text
+//   row <text>       fails unless a row of the screen, as the screen step prints it, is the text and nothing more
 //   ready            runs until BASIC waits for a key
 //   deck <key>       play, record, rewind, forward or stop, a key of the tape deck
 //   run <ms>         runs for that many milliseconds of this computer's time
@@ -38,7 +41,9 @@ import { findOnPath } from './roms-build.mjs';
 export const INSTALL = 'sudo apt-get update && sudo apt-get install -y --no-install-recommends vice xvfb xauth';
 
 const DECK_KEYS = { stop: 0, play: 1, forward: 2, rewind: 3, record: 4 };
-const STEPS = { type: true, wait: true, ready: false, deck: true, run: true, warp: true, screen: false, monitor: true };
+const STEPS = {
+  type: true, wait: true, row: true, ready: false, deck: true, run: true, warp: true, screen: false, monitor: true,
+};
 const TAP_HEADER = 20;
 
 // x64sc attaches no TAP image without data, so a new one begins with short pulses, which belong to its first leader.
@@ -64,6 +69,13 @@ const POLL_MS = 150;
 /** The programs of `names` that aren't on PATH. */
 export function missingPrograms(env = process.env, names = ['x64sc', 'xvfb-run']) {
   return names.filter((name) => findOnPath([name], env) === null);
+}
+
+/** Installs x64sc and its display with INSTALL when a program is `missing`, and does nothing when none is. */
+export function installPrograms(missing = missingPrograms(), run = execFileSync) {
+  if (missing.length === 0) return;
+  console.log(`Running ${INSTALL}`);
+  run('sh', ['-c', INSTALL], { stdio: ['ignore', 'inherit', 'inherit'] });
 }
 
 /** The options and steps of a command line, or an error that names the first argument that is neither. */
@@ -185,6 +197,16 @@ export function screenRows(codes) {
 /** Whether a row of the screen holds the text. The screen's letters are capitals, so the text's case doesn't count. */
 export function screenHolds(rows, text) {
   return rows.some((row) => row.includes(text.toUpperCase()));
+}
+
+// The screen's rows that aren't blank, as lines.
+function shown(rows) {
+  return rows.filter((row) => row !== '').join('\n');
+}
+
+/** Throws, with the screen, unless a row of it is the text and nothing more. As in screenHolds, case doesn't count. */
+export function checkRow(rows, text) {
+  if (!rows.includes(text.toUpperCase())) throw new Error(`No row is "${text}". The screen:\n${shown(rows)}`);
 }
 
 /** Throws when the disk image or a ROM is missing: x64sc starts without a disk image it can't find. */
@@ -337,8 +359,7 @@ class Vice {
       if (await test()) return;
       await this.go(POLL_MS);
     }
-    const rows = (await this.screen()).filter((row) => row !== '');
-    throw new Error(`No ${what} within ${ms / 1000} seconds. The screen:\n${rows.join('\n')}`);
+    throw new Error(`No ${what} within ${ms / 1000} seconds. The screen:\n${shown(await this.screen())}`);
   }
 
   // What a step prints, or nothing.
@@ -349,6 +370,8 @@ class Vice {
         return this.go(TYPE_MS);
       case 'wait':
         return this.until(async () => screenHolds(await this.screen(), value), WAIT_MS, `"${value}"`);
+      case 'row':
+        return checkRow(await this.screen(), value);
       case 'ready':
         return this.until(async () => {
           const bytes = await this.memory(KEYS_WAITING, CURSOR_OFF - KEYS_WAITING + 1);
@@ -363,7 +386,7 @@ class Vice {
         await this.command(`warp ${value}`);
         return undefined;
       case 'screen':
-        return (await this.screen()).filter((row) => row !== '').join('\n');
+        return shown(await this.screen());
       default:
         return this.command(value);
     }
@@ -421,10 +444,13 @@ async function check(options) {
 }
 
 async function main(argv) {
-  const options = parseArguments(argv);
+  const install = argv.length === 1 && argv[0] === '--install';
+  const options = parseArguments(install ? [] : argv);
+  if (install) installPrograms();
   const missing = missingPrograms();
   if (missing.length > 0) {
-    throw new Error(`${missing.join(' and ')} not found on PATH. On Ubuntu: ${INSTALL}`);
+    throw new Error(`${missing.join(' and ')} not found on PATH. On Ubuntu, node tools/vice.mjs --install runs: `
+      + INSTALL);
   }
   if (options.steps.length === 0) {
     const version = execFileSync('x64sc', ['-version'], { encoding: 'utf8' }).trim();

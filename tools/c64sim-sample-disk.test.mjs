@@ -1,7 +1,8 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: MIT
 
-// Tests the sample disk (tools/c64sim/sample-disk.mjs) the tests of the test machine and of the drive's DOS read.
+// Tests the sample disk (tools/c64sim/sample-disk.mjs) the tests of the test machine and of the drive's DOS read, and
+// tools/vice-sample-disk.mjs plays on VICE.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
