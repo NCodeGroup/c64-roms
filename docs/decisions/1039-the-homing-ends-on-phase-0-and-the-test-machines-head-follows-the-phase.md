@@ -59,15 +59,15 @@ track's own.
   format homes on, has no header, and a head between two tracks reads none. Rejected.
 - **A track's two half steps with interrupts off,** so no read is left between them. ATN would wait 8 ms where the
   drive serves it within 500 cycles, and the homing after a reset would still end on phase 2. Rejected.
-- **The test machine as it is, and the check left to VICE.** The fault then shows only in a check an agent runs by
-  hand, at moments no test repeats. Rejected.
+- **The test machine as it is, and the check left to VICE.** A check an emulator can answer is an agent's work
+  ([ADR-1026](1026-a-check-an-emulator-can-answer-is-an-agents-work-on-vice.md)), so the fault then shows only in a
+  check an agent runs by hand, at moments no test repeats. Rejected.
 
 ## Consequences
 
 - A read that ATN leaves anywhere in a seek or a homing is made again from track 1. `tools/roms-dos-sector.test.mjs`
   leaves one with each of the four phases.
-- The first read after a reset takes two half steps more, 8 ms: on the test machine the first `I` with no disk takes
-  1,012,683 cycles, 8,130 more.
+- The first read after a reset takes two half steps more, 8 ms.
 - On the test machine a ROM whose homing ends on another phase reads nothing, where VICE lets the 90 half steps pass.
 - The phase of track 1 rests on one published table and on VICE. A check on a real 1541 is a person's.
 
