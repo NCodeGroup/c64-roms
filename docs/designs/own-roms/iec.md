@@ -248,7 +248,7 @@ or more for Tf, the listener's accept, where the table allows 1000 µs for each 
 answer in [the turnaround](#the-turnaround) and its hold, are the talker's to be, and
 [dos1541.md](dos1541.md#the-published-timings) gives the drive's. Tfr, from the last byte's accept to the release of the
 lines, is no shorter than Tbb where the KERNAL talks, since CLK stays low until its next byte, and where it listens DATA
-stays low until the talker releases CLK or a command's ATN comes, 75 cycles or more after the accept, as
+stays low until the talker releases CLK or a command's ATN comes, 124 cycles or more after the accept, as
 [dos1541.md](dos1541.md#sending-a-byte) says. The figure draws no Tpr, "byte-acknowledge", which note 4 gives to the
 talker: the KERNAL changes no line for 182 cycles after an accept.
 
