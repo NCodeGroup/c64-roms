@@ -143,13 +143,30 @@ test('read_sector answers error 20 for a sector the track does not have', () => 
   assert.equal(c64.drive.ram[dosLabel('status')], 20);
 });
 
-test('a read left between the two half steps of a track: the next read homes the head and reads the sector', () => {
-  const c64 = driveReady({ disk: image });
-  assert.equal(read(c64, 18, 0).carry, false);
-  leave(c64, 19, 0, (drive) => drive.halfTrack === 35);
-  assert.equal(read(c64, 19, 0).carry, false);
-  assert.equal(c64.drive.halfTrack, 36);
-  assert.deepEqual(c64.drive.ram.subarray(BUFFER, BUFFER + 256), sectorOf(19, 0));
+test("the homing ends on track 1 with phase 0, after a reset and from each phase a read is left with", () => {
+  // The read of `track` is taken to the end of its homing, which must leave the head on track 1 with that track's
+  // phase, and is then made.
+  const homed = (c64, track, when) => {
+    const { drive } = c64;
+    leave(c64, track, 0, () => drive.cpu.pc === dosLabel('read_seek'));
+    assert.equal(drive.read(0x1c00) & 3, 0, `${when}: the homing ends with phase 0`);
+    assert.equal(drive.halfTrack, 0, `${when}: the homing ends on track 1`);
+    assert.equal(read(c64, track, 0).carry, false, `${when}: the next read`);
+    assert.equal(drive.halfTrack, 2 * (track - 1), `${when}: the head stands on the track`);
+    assert.deepEqual(drive.ram.subarray(BUFFER, BUFFER + 256), sectorOf(track, 0), when);
+  };
+  homed(driveReady({ disk: image }), 18, 'after a reset');
+  // A read is left behind a track's first half step, inwards and outwards, and behind its second one before the ROM
+  // has the track again, on an odd track and on an even one: the stepper's phase is then 3, 1, 0 and 2.
+  for (const [track, halfTrack, phase] of [[19, 35, 3], [17, 33, 1], [19, 36, 0], [20, 38, 2]]) {
+    const c64 = driveReady({ disk: image });
+    const { drive } = c64;
+    assert.equal(read(c64, 18, 0).carry, false);
+    leave(c64, track, 0, () => drive.halfTrack === halfTrack);
+    assert.equal(drive.ram[dosLabel('head_track')], 0, `phase ${phase}: the head's track is unknown`);
+    assert.equal(drive.read(0x1c00) & 3, phase);
+    homed(c64, track, `a read left with phase ${phase}`);
+  }
 });
 
 test('a read left while the disk comes up to speed: the next read waits the 300 ms again', () => {
