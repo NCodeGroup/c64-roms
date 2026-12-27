@@ -578,43 +578,22 @@ move_down_row
         inc $d6
         jmp cursor_pointers
 
-; Copies 240 bytes from a higher address to a lower one, going up.
-copy_up .macro
-        ldx #0
--       lda \2,x
-        sta \1,x
-        inx
-        cpx #240
-        bne -
-        .endm
-
 ; Moves every row up one with its colours and its $D9 byte, blanks the bottom row and takes the cursor's row up.
 scroll_once
-        #copy_up $0400, $0428
-        #copy_up $04f0, $0518
-        #copy_up $05e0, $0608
-        #copy_up $06d0, $06f8
-        #copy_up $d800, $d828
-        #copy_up $d8f0, $d918
-        #copy_up $d9e0, $da08
-        #copy_up $dad0, $daf8
-        ldx #39
-scroll_blank
-        lda #$20
-        sta $07c0,x
-        lda $0286
-        sta $dbc0,x
-        dex
-        bpl scroll_blank
         ldx #0
-scroll_bits
+scroll_copy
         lda $da,x
         sta $d9,x
+        txa
+        tay
+        inx
+        jsr copy_row
         inx
         cpx #24
-        bne scroll_bits
+        bne scroll_copy
         lda #$80
         sta $f1
+        jsr blank_row
         lda $c9
         bmi scroll_row
         dec $c9

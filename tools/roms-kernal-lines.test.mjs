@@ -330,11 +330,12 @@ test('PLOT with carry set on a line second row returns the screen row and a colu
   assert.deepEqual([read.x, read.y], [1, 45]);
 });
 
-test('growing a line, scrolling and inserting leave $02 and $FB-$FE as they were', () => {
+test('growing a line, scrolling and inserting leave $02, $AC-$AF and $FB-$FE as they were', () => {
   const { print, plot, ram, mark } = setup();
   mark();
-  const spare = [0x02, 0xfb, 0xfc, 0xfd, 0xfe];
-  const values = [0x5a, 0xa5, 0x3c, 0xc3, 0x69];
+  // $AC-$AF hold the addresses of a SAVE while it prints its message.
+  const spare = [0x02, 0xac, 0xad, 0xae, 0xaf, 0xfb, 0xfc, 0xfd, 0xfe];
+  const values = [0x5a, 0x11, 0x22, 0x33, 0x44, 0xa5, 0x3c, 0xc3, 0x69];
   spare.forEach((addr, i) => { ram[addr] = values[i]; });
   const kept = () => spare.map((addr) => ram[addr]);
   plot(0, 0);
