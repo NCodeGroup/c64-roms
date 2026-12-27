@@ -184,8 +184,8 @@ carry on return: set, with A not 0, is `ERROR` with X = A; set with A 0 is the s
   [line input](kernal.md#line-input) returns one space for the empty row. `FININL` takes it away while `CHANNL` is 0,
   through `INPBLK`, so the variables stay as they are there too. After `POKE 19,1` the space stays, and an empty row
   gives `INPUT` a null string or 0, as it gives `INPUT#`: the ROM's own choice.
-- **`INPUT#`** from the keyboard, answered with RETURN alone, gives a null string or 0 when the cursor began on an empty
-  row, and waits for another line when it began behind a prompt:
+- **`INPUT#`** from the keyboard, answered with RETURN alone, gives a null string or 0 when the cursor began at the
+  start of an empty row, and waits for another line when it began behind a prompt:
   [COMPUTE!, issue 32, "Perfect Commodore INPUTs"](https://www.atarimagazines.com/compute/issue32/102_1_PERFECT_COMMODORE_INPUTS.php)
   tries both. *Mapping the Commodore 64 & 64C*, location 19, says only that RETURN alone is ignored, which is the second
   case. The code is Microsoft's: `GETAGN` reads another line while the buffer is empty. On an empty row it isn't: the

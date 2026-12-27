@@ -371,7 +371,7 @@ An empty line read from its first column is one space and `$0D`, from the keyboa
 `INPUT#` takes it as an item ([basic.md](basic.md#statements-and-functions-that-differ) has the sources). Read from a
 later column, such as behind a prompt, it is only `$0D`.
 
-At the end of a typed line the cursor stays behind the line while the output device, `$9A`, is the screen, and the
+At the end of a typed line the cursor stays on the line's row while the output device, `$9A`, is the screen, and the
 program that reads the line prints the `$0D` that moves it down. BASIC does while `CHANNL` is 0
 ([basic.md](basic.md#statements-and-functions-that-differ)), and so does the C library of cc65, "because editor
 didn't" ([its `read`](https://github.com/cc65/cc65/blob/master/libsrc/cbm/read.s)). RETURN ends reverse printing, quote
@@ -379,16 +379,18 @@ mode and insert all the same: `$C7`, `$D4` and `$D8` become 0.
 
 The cursor stands one column past the line's last character, so one space separates what was typed from what is printed
 next. The last example of the German C64-Wiki's
-[page on `INPUT#`](https://www.c64-wiki.de/wiki/INPUT%28Raute%29) shows it: `INPUT#` from the keyboard reads 47
-characters, `PRINT` shows them, and the screen's second row is `ABC,DEF 01234567890123456789012345678901`, which is 40
-characters with the space. The page's text says only that the output follows directly, for want of a new line, and
-COMPUTE!, issue 32, and cc65's library name the row and no column.
+[page on `INPUT#`](https://www.c64-wiki.de/wiki/INPUT%28Raute%29) shows it: 47 characters are typed for an `INPUT#`
+from the keyboard, `PRINT` shows the 43 before the comma, and the screen's second row is
+`ABC,DEF 01234567890123456789012345678901`, which is 40 characters with the space. For that example the page's text
+says only that the output follows directly, for want of a new line, and of lines read from the screen it says that the
+cursor is put one position past the logical line's end. COMPUTE!, issue 32, and cc65's library name the row and no
+column.
 
 No published description found gives the column in three cases, which are the ROM's own choice:
 
 - Behind a prompt answered with RETURN alone the cursor stays at the place where input began, `$C9` and `$CA`, or behind
   the prompt's last space.
-- On an empty row it stands at column 1, behind the one space the line is.
+- On an empty row it goes back to the first column, so another RETURN alone there is read the same way.
 - It never leaves the logical line: when the text ends on the line's last column or on the one before, the cursor stands
   on the last column, so one `$0D` moves it down one row.
 
