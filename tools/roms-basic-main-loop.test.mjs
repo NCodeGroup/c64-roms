@@ -6,7 +6,7 @@
 // tools/roms-basic-keyword.test.mjs enters LIST at $A6EF, $A6F3 and $A71A, and the statement loop at $A7E7.
 
 import assert from 'node:assert/strict';
-import { booted, direct, label, program } from './c64sim/rig.mjs';
+import { booted, direct, label, program, screenRows } from './c64sim/rig.mjs';
 import { sampleDisk } from './c64sim/sample-disk.mjs';
 import { romTest as test } from './test-needs.mjs';
 
@@ -86,13 +86,68 @@ for (const ntsc of [false, true]) {
     assert.deepEqual(program(m, ['10 PRINT "A"', '20 SYS 49152', '30 PRINT "B"']), ['A']);
   });
 
-  // Your Commodore 17, page 13, puts 131 and 164, $A483, in $0300 so that nothing happens there.
-  test(`${name}: $A483 in $0300 reads the next line and prints nothing for an error`, () => {
+  // A machine whose $0300 leads to a hook that counts its calls in $FB, keeps X in $FC and the status in $FD, and goes
+  // on at the vector's default.
+  const hooked = (m) => {
+    // inc $FB; stx $FC; php; pla; sta $FD; jmp $E38B
+    m.c64.ram.set([0xe6, 0xfb, 0x86, 0xfc, 0x08, 0x68, 0x85, 0xfd, ...jmp(0xe38b)], TEXT);
+    m.c64.ram.set([low(TEXT), high(TEXT)], 0x0300);
+    m.c64.ram.set([0, 0, 0], 0xfb);
+    return m;
+  };
+  // Fails unless the hook was called once, with bit 7 of X set, which tells it that there is no error.
+  const assertTaken = (m, what) => {
+    const [calls, x] = m.c64.ram.subarray(0xfb, 0xfd);
+    assert.deepEqual({ calls, bit7: x >> 7 }, { calls: 1, bit7: 1 }, `$0300 isn't taken at ${what}`);
+  };
+
+  for (const [line, listed] of [['LIST', ['10 PRINT "A"', '20 PRINT "B"']], ['LIST 10', ['10 PRINT "A"']]]) {
+    test(`${name}: $0300 is taken where ${line} ends, with bit 7 of X set`, () => {
+      const m = booted({ ntsc });
+      m.type('10 PRINT "A"\r20 PRINT "B"\r');
+      assert.deepEqual(direct(hooked(m), line), listed);
+      assertTaken(m, 'the end of a listing');
+    });
+  }
+
+  // Your Commodore 17, page 65: EXEC's routine at $0300 begins with bcc, to go on with its next command when a line has
+  // ended with no error.
+  for (const [last, printed] of [['20 PRINT "B"', ['A', 'B']], ['20 END', ['A']]]) {
+    test(`${name}: $0300 is taken where a program ends at ${last}, with bit 7 of X set and the carry clear`, () => {
+      const m = booted({ ntsc });
+      m.type(`10 PRINT "A"\r${last}\r`);
+      assert.deepEqual(direct(hooked(m), 'RUN'), printed);
+      assertTaken(m, "a program's end");
+      assert.equal(m.c64.ram[0xfd] & 0x01, 0);
+    });
+  }
+
+  // Mapping the Commodore 64, page 211: the warm start jumps through $0300 to the routine that prints READY.
+  test(`${name}: $0300 is taken by the warm start, with bit 7 of X set`, () => {
+    // jmp ($A002)
+    const m = withCode([0x6c, 0x02, 0xa0]);
+    assert.deepEqual(direct(hooked(m), 'SYS 49152'), []);
+    assertTaken(m, 'the warm start');
+  });
+
+  // Your Commodore 17, page 13: with 226 and 252, $FCE2, in $0300, LIST resets the system.
+  test(`${name}: $0300 is taken where LIST ends, so $FCE2 there resets the machine`, () => {
     const m = booted({ ntsc });
-    direct(m, 'POKE 768,131:POKE 769,164');
-    m.type('\x93NEXT\r');
-    assert.deepEqual(direct(m, 'PRINT 1/0:PRINT 5\rPRINT 6').slice(-1), [' 6']);
-    assert.ok(!m.screenText().includes('ERROR'), m.screenText());
+    assert.deepEqual(program(m, ['10 POKE768,226:POKE769,252', '20 STOP']), ['BREAK IN 20']);
+    const shown = direct(m, 'LIST').map((row) => row.trim());
+    assert.ok(shown.includes('**** NCODE BASIC V2 ****'), "$0300 isn't taken at the end of a listing");
+  });
+
+  // Your Commodore 17, page 13: with 131 and 164, $A483, in $0300, nothing seems to happen.
+  test(`${name}: $0300 is taken for an error and a line's end, so $A483 there prints nothing for either`, () => {
+    const m = booted({ ntsc });
+    m.type('POKE 768,131:POKE 769,164\r');
+    m.type('\x93NEXT\rPRINT 1/0:PRINT 5\rPRINT 6\r');
+    m.runUntil(() => screenRows(m).includes(' 6'), 3000000);
+    m.run(200000);
+    const shown = screenRows(m).filter((row) => row !== '');
+    assert.ok(!shown.includes('READY.'), "$0300 isn't taken at a line's end");
+    assert.deepEqual(shown, ['NEXT', 'PRINT 1/0:PRINT 5', 'PRINT 6', ' 6']);
   });
 
   // Your Commodore 17, page 65: the line ends with a 0, and $0302 leads back to the program.
