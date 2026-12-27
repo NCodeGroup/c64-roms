@@ -289,8 +289,8 @@ vectors at `$FFFA` are in [Held by kernal.md](#held-by-kernalmd).
 
 [kernal.md](kernal.md#layout) holds the addresses that its anchors fix, and each stays whichever group an address
 belongs to: `$E37B`, `$E394`, `$E544`, `$EA31`, `$EA81`, `$EA87`, `$F6BC`, `$F6ED`, `$FCE2`, `$FE43`, `$FE47`,
-`$FE66`, `$FEBC`, `$FF48`, `$FF5B` and `$FF80`. Its other anchors have their rows above, but for `$EF24`, which serves
-the serial bus's timing, and `$E1C7`, `$ECB7` and `$F5BD`, which place the code beside them; no program relies on these.
+`$FE66`, `$FEBC`, `$FF48`, `$FF5B` and `$FF80`. Its other anchors have their rows above, but for `$EEFE`, which serves
+the serial bus's timing, and `$ECB7` and `$F5BD`, which place the code beside them; no program relies on these.
 [The jump table](kernal.md#the-jump-table) keeps its entries from `$FF81` to `$FFF5`, and the hardware vectors at
 `$FFFA`, `$FFFC` and `$FFFE` hold `$FE43`, `$FCE2` and `$FF48`.
 [basic.md](basic.md#layout) holds BASIC's cold and warm start vectors at `$A000` to `$A003`.

@@ -186,7 +186,8 @@ cycles after ACPTR releases DATA: the byte is not the last; from 322 on: the las
 
 ## Status
 
-The KERNAL keeps the bus's status in `$90`, which `READST` returns and BASIC's `ST` reads:
+The KERNAL keeps the bus's status in `$90`, which `READST` returns and BASIC's `ST` reads, unless the RS-232 channel
+was the last I/O used ([kernal.md](kernal.md#rs-232)):
 
 | Bit | Value | Meaning |
 | --- | --- | --- |

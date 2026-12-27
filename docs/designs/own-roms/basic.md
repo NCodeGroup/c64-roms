@@ -185,7 +185,8 @@ carry on return: set, with A not 0, is `ERROR` with X = A; set with A 0 is the s
   ([C64-Wiki's page on `RND`](https://www.c64-wiki.com/wiki/RND)).
 - **`N32768`**, the -32768 that `AYINT` compares with, has a fifth byte, a 0, for the same reason: `-32768` is then an
   integer, so `A%=-32768`, `NOT -32768` and `-32768 AND 255` work.
-- **`TI`, `TI$`, `ST`** read the KERNAL's clock and status, through `CQTIMR` and `CQSTAT`.
+- **`TI` and `TI$`** read the KERNAL's clock, through `CQTIMR`. **`ST`** is what `READST` (`$FFB7`) returns: the
+  status in `$90`, or RS-232's while that channel was the last I/O used ([kernal.md](kernal.md#rs-232)).
 - **`CLR`, `NEW` and `RUN`** close every file with `CLALL` (`$FFE7`), as Microsoft's code does through `CQCALL`.
 - **The STOP key:** `ISCNTC` is a routine of its own, placed right before `STOP`: `jsr $FFE1`, then on into `STOP`
   with the KERNAL's flags, zero and carry both set while the key is down. The PET's KERNAL jumped into BASIC
@@ -234,6 +235,15 @@ The statements:
   the same parameters and uses the file number alone, as
   [C64-Wiki's page on `CLOSE`](https://www.c64-wiki.com/wiki/CLOSE) says, so `CLOSE 1,8,15` closes file 1; then
   `close_go`, which calls `$FFC3`. `open_params` reads the parameters for both.
+- **BASIC's memory after `OPEN` and `CLOSE`.** BASIC reads `MEMTOP` (`$FF99`) at its cold start alone, and
+  [ADR-1006](../../decisions/1006-rs-232-runs-from-cia-2s-nmi-with-eight-standard-rates-and-a-three-line-handshake.md),
+  which has RS-232's `OPEN` take two pages of buffers from the top of memory and its `CLOSE` give them back, has the
+  two statements follow. After an `OPEN` on device 2, `open_memory` in `roms/kernal/basic_io.asm` takes a `MEMTOP`
+  below `MEMSIZ` into `MEMSIZ`, and in either case sets `FRETOP` to `MEMSIZ` and goes on at `CLEARV`, which is
+  `CLEARC` behind its call of `CLALL`: it clears what `CLR` clears and closes no file. `CLOSE` runs `close_memory`
+  there: when `MEMSIZ` holds `MEMTOP` before the KERNAL's `CLOSE` and `MEMTOP` is higher after it, `MEMSIZ` takes the
+  new `MEMTOP`, so a `MEMSIZ` that a program lowered further with `POKE 55` and `56` stays. A program that calls
+  `open_go` or `close_go` itself gets neither.
 
 Direct mode is `CURLIN + 1` equal to `$FF`. `READY` sets the KERNAL's message flag `$9D` to `$80`; `LOAD`, `SAVE`
 and `VERIFY` set it to 0 first when a program runs them, so only a typed command prints `SEARCHING` and the like.
