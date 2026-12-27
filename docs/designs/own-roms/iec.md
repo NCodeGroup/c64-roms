@@ -110,12 +110,12 @@ step 6, however much later, and to work with a side that takes only its minimum.
   ATN is served, and where the C64 then asks for what needs the command whole, the drive holds DATA as a listener or CLK
   as a talker until it is, as [dos1541.md](dos1541.md#the-pending-command) says. A close that comes meanwhile is kept,
   and its channel is closed when the command ends. While it reads the disk for an open, it serves ATN only when that
-  ends, up to about 1,150,000 cycles later on the test machine; the hardware pulls DATA meanwhile, so the C64 waits for
-  "ready for data", as [a byte](#a-byte) says. When the byte is not for it (another device's number, or a secondary
-  address while it is not addressed), it stops pulling DATA within 1000 µs of ATN going high and stays off the bus until
-  ATN is pulled again: the drive's ROM here takes under 100 cycles, which the test "after commands for another device
-  the drive lets go of DATA within 100 cycles of ATN high" in `tools/roms-dos-status.test.mjs` holds. A device told to
-  listen keeps DATA low, without a gap, from ATN going high until the talker is ready to send.
+  ends, and [dos1541.md](dos1541.md#the-interrupt) counts the cycles; the hardware pulls DATA meanwhile, so the C64
+  waits for "ready for data", as [a byte](#a-byte) says. When the byte is not for it (another device's number, or a
+  secondary address while it is not addressed), it stops pulling DATA within 1000 µs of ATN going high and stays off the
+  bus until ATN is pulled again: the drive's ROM here takes under 100 cycles, which the test "after commands for another
+  device the drive lets go of DATA within 100 cycles of ATN high" in `tools/roms-dos-status.test.mjs` holds. A device
+  told to listen keeps DATA low, without a gap, from ATN going high until the talker is ready to send.
 - **After LISTEN** and its secondary address, the C64 releases ATN, keeps CLK low, waits 1000 µs and reads DATA. The
   listener still pulls it, and every other device has let go. If DATA is high, no device took the listener's role: the
   status gets bit 7, "device not present", and the C64 releases CLK. Otherwise the C64 sends bytes as the talker. A
