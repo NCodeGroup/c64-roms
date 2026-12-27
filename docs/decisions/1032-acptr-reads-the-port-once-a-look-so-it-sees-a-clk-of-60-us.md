@@ -45,7 +45,10 @@
    `$F124` to `$F13D`. No branch crosses a page while its first byte is at `$EF1F` to `$EF28`, so the anchor stays at
    `$EF24`. The other pieces, pins and leases of ADR-1022 stay.
 6. **With the screen on, `ACPTR` needs 60 µs of each level.** A CLK pull of 20 µs can lie inside one stop, where no
-   program sees it. With the screen off it reads a talker with 20 µs of Ts.
+   program sees it. With the screen off it reads a talker with 20 µs of Ts. ADR-1031, by which a protocol's limit
+   binds the party it names, has a ROM read a talker that takes only its minimum. Every talker the KERNAL hears is an
+   external device, and this record reads note 4 as that talker's minimum for Ts and for Tv: the note's text names Tv,
+   and the table marks it at Ts.
 
 ## Options considered
 
@@ -79,4 +82,6 @@ Each was read on 2026-12-27.
   the table "Serial Bus Timing", its drawing and its notes, page 365.
 - Jim Butterfield, "How The VIC/64 Serial Bus Works", *COMPUTE!* issue 38 (July 1983), page 180,
   <https://archive.org/details/1983-07-compute-magazine>.
+- [ADR-1031](1031-a-protocols-limit-binds-the-party-it-names-and-is-no-figure-to-match.md): A protocol's limit binds
+  the party it names and is no figure to match.
 - [Issue #80](https://github.com/NCodeGroup/c64-roms/issues/80).

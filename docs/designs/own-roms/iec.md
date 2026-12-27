@@ -87,8 +87,8 @@ A published minimum or maximum of the bus is a limit on the party that takes it,
 a protocol's limit binds the party it names). So each ROM is to keep the minimums and maximums of its own role, with no
 tolerance, to give up on the other side only after that side's maximum, such as the 200 µs of step 3 or the 1000 µs of
 step 6, however much later, and to work with a side that takes only its minimum. A typical value judges nothing.
-[Issue #80](https://github.com/NCodeGroup/c64-roms/issues/80) sets the KERNAL beside the whole table, and
-[issue #148](https://github.com/NCodeGroup/c64-roms/issues/148) the drive's ROM.
+[The published timings](#the-published-timings) set the KERNAL beside the whole table, and
+[issue #148](https://github.com/NCodeGroup/c64-roms/issues/148) sets the drive's ROM beside it.
 
 ## Under ATN
 
@@ -228,6 +228,10 @@ with the shortest delay there is, 42, 42 and 116 cycles, so there the counts are
 The same tests have the KERNAL read a talker that keeps to the limits: Tne of 0 and of 200 µs, Try of 0 and of 60 µs,
 Tbb of 100 µs, and bits as short as the table's note 4 lets an external device send them. The note's text asks 60 µs at
 least of Tv, and the table marks the note at Ts, not at Tv, so the KERNAL is held to 60 µs of each with the screen on.
+Every talker the KERNAL hears is an external device, so this design reads the note as that talker's minimum for Ts and
+for Tv: it is the minimum the KERNAL works with, as
+[ADR-1031](../../decisions/1031-a-protocols-limit-binds-the-party-it-names-and-is-no-figure-to-match.md) asks: a
+protocol's limit binds the party it names.
 The article gives the reason on the same page: the video chip "may interrupt the processor for 42 microseconds at a
 time". A CLK pull of 20 µs, the table's minimum for Ts, can fall inside such a stop, where no program sees it, so the
 KERNAL reads a talker whose Ts is 20 µs with the screen off alone.
