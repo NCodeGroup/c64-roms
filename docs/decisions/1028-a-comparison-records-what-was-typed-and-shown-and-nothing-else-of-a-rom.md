@@ -75,5 +75,7 @@ says.
 - [Issue #15](https://github.com/NCodeGroup/c64-roms/issues/15).
 - [The ROMs' design](../designs/own-roms.md), its [provenance rules](../designs/own-roms.md#provenance) and
   `docs/designs/own-roms/comparison.md`, which says how the tool is used.
-- [ADR-1001](1001-the-roms-are-built-from-this-repository-and-released-as-checksummed-files.md) and
-  [ADR-1007](1007-counted-timings-match-exactly-and-timed-ones-within-a-tenth.md), cited above.
+- [ADR-1001](1001-the-roms-are-built-from-this-repository-and-released-as-checksummed-files.md):
+  The ROMs are built from this repository and released as checksummed files.
+- [ADR-1007](1007-counted-timings-match-exactly-and-timed-ones-within-a-tenth.md):
+  Counted timings match exactly and timed ones within a tenth.
