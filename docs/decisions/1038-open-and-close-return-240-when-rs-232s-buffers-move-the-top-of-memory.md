@@ -44,8 +44,9 @@ ADR-1006 and has the published addresses do what that item gives BASIC's stateme
 
 1. **When 240 comes back.** From an `OPEN` that takes the 512 bytes, and from a `CLOSE` that gives them back. By the
    test of `$F8` in item 4 of ADR-1006, that is an `OPEN` on device 2 that finds `$F8` at 0, and a `CLOSE` of a file on
-   device 2 that finds it not 0. When the call returns, the file is in the file table or out of it, `RIBUF` and `ROBUF`
-   are set, and `MEMTOP` gives the moved top.
+   device 2 that finds it not 0. When the call returns, `MEMTOP` gives the moved top. After the `OPEN` the file is in
+   the file table, and `RIBUF` and `ROBUF` point at the two pages. After the `CLOSE` it is out of the table, and `$F8`
+   and `$FA` are 0.
 2. **When it doesn't.** A call that leaves the top of memory where it is returns with the carry clear: a second `OPEN`
    on device 2, which keeps the two pages, an `OPEN` after BASIC's `CLR` or `RUN`, which leave them in place, and the
    `CLOSE` of a second file on device 2. That is the project's reading of the PRG, whose words for 240 are a change of
