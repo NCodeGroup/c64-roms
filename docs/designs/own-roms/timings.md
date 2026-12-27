@@ -20,7 +20,7 @@ text stands for. The report prints one of these:
 
 ## Figures
 
-The measured values were taken on 2026-12-23. They change with the ROMs' code, the interrupt's lengths most of all:
+The measured values were taken on 2026-12-27. They change with the ROMs' code, the interrupt's lengths most of all:
 `node tools/timings.mjs` prints the current ones.
 
 Each row holds on both machines, unless it names one or gives a value for each. Where the measured values of a row
@@ -28,7 +28,7 @@ aren't all the same, it gives the most frequent one, then the lowest and the hig
 
 | Timing | Published | Source | Measured | Verdict |
 | --- | --- | --- | --- | --- |
-| Reset to `READY.`, seconds | about 2 | [After Life](#sources) | 0.07 | differs: faster by choice, [ADR-1008](../../decisions/1008-the-roms-keep-their-fast-start-and-their-own-load-speed.md) |
+| Reset to `READY.`, seconds | about 2 | [After Life](#sources) | 0.09 PAL, 0.08 NTSC | differs: faster by choice, [ADR-1008](../../decisions/1008-the-roms-keep-their-fast-start-and-their-own-load-speed.md) |
 | CIA 1 timer A's latch, NTSC | `$4295` | [Mapping](#sources), page 179 | `$4295` | matches |
 | CIA 1 timer A's latch, PAL | `$4025` | [worked out](#the-clock) from the PAL clock | `$4025` | matches |
 | Clock, jiffies a minute | 3600 | [Mapping](#sources), locations 160-162, page 30: 60 a second | 3600 | matches |
@@ -43,9 +43,9 @@ aren't all the same, it gives the most frequent one, then the lowest and the hig
 | `LOAD` of 31 blocks, seconds, PAL | 21 | [COMPUTE!](#sources) | 22.57 | matches |
 | `LOAD` of 31 blocks, seconds, NTSC | 21 | [COMPUTE!](#sources) | 21.74 | matches |
 | `LOAD` of 122 blocks, seconds, PAL | 75 | [COMPUTE!](#sources) | 86.09 | differs: accepted, [ADR-1008](../../decisions/1008-the-roms-keep-their-fast-start-and-their-own-load-speed.md) |
-| `LOAD` of 122 blocks, seconds, NTSC | 75 | [COMPUTE!](#sources) | 82.94 | matches |
-| `LOAD` of 8 blocks, jiffies `TI` loses, PAL | - | [C64-Wiki](#sources): "a small number", no count | 65 | no published figure |
-| `LOAD` of 8 blocks, jiffies `TI` loses, NTSC | - | [C64-Wiki](#sources): "a small number", no count | 63 | no published figure |
+| `LOAD` of 122 blocks, seconds, NTSC | 75 | [COMPUTE!](#sources) | 82.93 | matches |
+| `LOAD` of 8 blocks, jiffies `TI` loses, PAL | - | [C64-Wiki](#sources): "a small number", no count | 66 | no published figure |
+| `LOAD` of 8 blocks, jiffies `TI` loses, NTSC | - | [C64-Wiki](#sources): "a small number", no count | 62 | no published figure |
 | Creative Computing benchmark, seconds | 1:53 | [Creative Computing](#sources), page 6 | 124.69 PAL, 121.05 NTSC | matches |
 | Delay loop of 10,000 passes, seconds | `000011` | [Programmer's Reference Guide](#sources), page 89 | 11.38 PAL, 11.05 NTSC | matches |
 | PCW benchmark 1, seconds | 1.2 | [Wikipedia](#sources) | 1.36 PAL, 1.32 NTSC | no verdict: uncited |
