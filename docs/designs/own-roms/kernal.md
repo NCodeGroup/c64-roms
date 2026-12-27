@@ -353,7 +353,7 @@ pointers follow. Every routine that moves the cursor leaves `$D1/$D2`, `$F3/$F4`
    ([C64-Wiki](https://www.c64-wiki.com/wiki/RUN/STOP)).
 2. Any character but `$0D` is printed with `print_screen`; wait for the next key as in step 1.
 3. On `$0D`: find the last column of the cursor's logical line that isn't a space; `$C8` is the column after it,
-   0 on an empty line. When the line's first row is row `$C9`, reading starts at column `$CA`: what was on the
+   1 on an empty line. When the line's first row is row `$C9`, reading starts at column `$CA`: what was on the
    line before the input began, such as a prompt, is left out, and a line with nothing from that column on
    returns only `$0D`. Otherwise it starts at column 0: a line the cursor was moved to is returned whole, and so
    is a prompt that ends on its line's second row, with the input after it. The cursor goes to that column:
@@ -366,6 +366,10 @@ pointers follow. Every routine that moves the cursor leaves `$D1/$D2`, `$F3/$F4`
    `$80`-`$9F`, and `$80`-`$9F` for codes `$C0`-`$DF`. A `$22` flips `$D4`.
 
 A call that finds `$D0` not 0 goes straight to step 4.
+
+An empty line read from its first column is one space and `$0D`, from the keyboard and from device 3, so that BASIC's
+`INPUT#` takes it as an item ([basic.md](basic.md#statements-and-functions-that-differ) has the sources). Read from a
+later column, such as behind a prompt, it is only `$0D`.
 
 At the end of a typed line the cursor stays behind the line while the output device, `$9A`, is the screen, and the
 program that reads the line prints the `$0D` that moves it down. BASIC does while `CHANNL` is 0

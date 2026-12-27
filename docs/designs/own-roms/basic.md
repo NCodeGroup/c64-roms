@@ -180,6 +180,15 @@ carry on return: set, with A not 0, is `ERROR` with X = A; set with A 0 is the s
   [C64-Wiki's page on `INPUT`](https://www.c64-wiki.com/wiki/INPUT) give what a C64 does. `BUFFUL` jumps to `DATA`, which
   skips to the end of the statement, in place of `STPEND`. A row of `??`, for the items that are missing, takes RETURN
   alone as an empty item.
+- **`INPUT#`** from the keyboard, answered with RETURN alone, gives a null string or 0 when the cursor began on an empty
+  row, and waits for another line when it began behind a prompt:
+  [COMPUTE!, issue 32, "Perfect Commodore INPUTs"](https://www.atarimagazines.com/compute/issue32/102_1_PERFECT_COMMODORE_INPUTS.php)
+  tries both. *Mapping the Commodore 64 & 64C*, location 19, says only that RETURN alone is ignored, which is the second
+  case. The code is Microsoft's: `GETAGN` reads another line while the buffer is empty. On an empty row it isn't: the
+  KERNAL's [line input](kernal.md#line-input) returns one space, which `CHRGET` skips. No source names the space: it is
+  what makes Microsoft's code give both results. From a file on the screen, device 3, an empty row is an empty item in
+  the same way: the [*Commodore 64 Programmer's Reference Guide*](https://archive.org/details/c64-programmer-ref), page
+  55, has `INPUT#` read an entire logical line there and move to the next.
 - **`PEEK`** reads any address: it has no check like the one that keeps the PET's BASIC from reading its ROM.
 - **`WAIT 6502,n`** is an ordinary `WAIT`. Microsoft's source hides a message there, for the PET alone: neither its
   routine nor its ten bytes is in the ROMs, which leaves `FADD` and `ATN` their published distances
