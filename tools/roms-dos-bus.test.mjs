@@ -665,3 +665,89 @@ test('ATN low for an instant during the command I: the command goes on', () => {
     assert.equal(c.status(), '00', `ATN ${cycles} cycles into the command`);
   }
 });
+
+test('a status read while the command I is pending: the drive holds CLK until the command is whole', () => {
+  const c = controller(DISK);
+  c.command('I');
+  c.run(3000);
+  c.attention();
+  c.talk();
+  const held = c.until(() => !c.bus.clkLow, WORKS);
+  assert.ok(held > 500000, `the drive holds CLK for ${held} cycles, while it runs the command`);
+  assert.equal(String.fromCharCode(c.receive(), c.receive()), '00');
+});
+
+test('a second command while the command I is pending: its bytes wait, and its status is the last', () => {
+  const c = controller(DISK);
+  c.command('I');
+  c.run(3000);
+  c.command('Q', WORKS);
+  c.run(3000);
+  c.attention();
+  assert.equal(c.status(), '31', 'the status of Q, which ran after I');
+});
+
+// An open of a file the disk doesn't have, whose name waits, and an open with no name, which the UNLISTEN leaves.
+test('an open while the command I is pending: the open waits, and its status is the last', () => {
+  for (const [name, status] of [['NONE', '62'], ['', '34']]) {
+    const c = controller(DISK);
+    c.command('I');
+    c.run(3000);
+    c.open(name, WORKS);
+    c.attention();
+    assert.equal(c.status(), status, `the status of the open of "${name}", which ran after I`);
+  }
+});
+
+// `blip` is ATN high for an instant after the LISTEN, which the drive doesn't see: CA1 is flagged while it serves ATN.
+test('a close while the command I is pending: the UNLISTEN after it waits until the command is whole', () => {
+  for (const blip of [false, true]) {
+    const c = controller(DISK);
+    c.open('TWO');
+    c.command('I');
+    c.run(3000);
+    c.attention();
+    c.send(0x28);
+    if (blip) {
+      c.bus.c64Atn = false;
+      c.run(0);
+      c.bus.c64Atn = true;
+      c.run(0);
+    }
+    c.send(0xe2);
+    c.send(0x3f, WORKS);
+    c.bus.c64Atn = false;
+    c.bus.c64Clk = false;
+    c.bus.c64Data = false;
+    c.run(LIMIT);
+    c.attention();
+    assert.equal(c.status(), '00', 'the status comes at once: the command was whole when the close ended');
+    c.attention();
+    c.talk(2);
+    c.run(LIMIT);
+    c.bus.c64Data = false;
+    assert.equal(c.until(() => c.bus.clkLow), null, 'the channel is closed: the drive sends nothing');
+  }
+});
+
+test('commands for another device while the command I is pending: the drive serves them, and the command ends', () => {
+  const c = controller(DISK);
+  c.command('I');
+  for (let turn = 0; turn < 3; turn += 1) {
+    c.run(200000);
+    c.attention();
+    c.send(0x29);
+    c.send(0x62);
+    c.bus.c64Atn = false;
+    c.run(LIMIT);
+    assert.equal(c.bus.driveData, false, 'the drive lets go of DATA: another device listens');
+    c.attention();
+    c.send(0x3f);
+    c.bus.c64Atn = false;
+    c.bus.c64Clk = false;
+    c.bus.c64Data = false;
+  }
+  assert.notEqual(c.until(() => c.at('main_idle'), WORKS), null, 'the command ends');
+  c.attention();
+  assert.equal(c.status(), '00');
+});
