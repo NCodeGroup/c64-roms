@@ -152,10 +152,11 @@ each end, as published ones expect:
 - The `EXEC` command in *Your Commodore* [issue 17](https://archive.org/details/17-your-commodore-magazine), page 65,
   reads its next command when its hook is called with the carry clear, as it is when a program or a typed line ends.
 - The protection against `LIST` on page 13 puts `$FCE2` in the vector, so a listing's end resets the machine.
-- *Mapping the Commodore 64* (1984), page 211, says that the
-  [warm start](https://archive.org/details/Compute_s_Mapping_the_Commodore_64) jumps through the vector.
+- [*Mapping the Commodore 64*](https://archive.org/details/Compute_s_Mapping_the_Commodore_64) (1984), page 211, says
+  that the warm start jumps through the vector.
 
-`BREAK` goes on to `READY` itself, and the cold start does too, since it has just set the vector.
+`BREAK` goes on to `READY` itself, and the cold start does too, since it has just set the vector. A typed `LOAD` that
+succeeds doesn't pass the vector either: it prints `READY.` itself and reads the next line.
 
 A program prints an error of its own in one of two ways, which
 [ADR-1024](../../decisions/1024-an-errors-message-is-looked-up-before-a447-and-e38b-tests-for-no-error.md) fits into the

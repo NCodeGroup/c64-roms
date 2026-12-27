@@ -31,7 +31,7 @@ anchor stands, so its range includes the free bytes before it. The ROM's first t
 | `$E264` | `$E37A` | `basic/trig.asm` | The ported BASIC from `COS` to the end of `ATN`'s constants |
 | `$E37B` | `$E37D` | `kernal/basic_init.asm` | `jmp basic_warm` |
 | `$E37E` | `$E385` | | Free |
-| `$E386` | `$E38A` | `kernal/basic_init.asm` | `basic_ready`, the end of a program through `$0300`, [basic.md](basic.md#errors) |
+| `$E386` | `$E38A` | `kernal/basic_init.asm` | `basic_ready`, which takes `$0300` where a program, a typed line or a listing ends and at the warm start, [basic.md](basic.md#errors) |
 | `$E38B` | `$E393` | `kernal/basic_init.asm` | `basic_error`, the default of `$0300`, [basic.md](basic.md#errors) |
 | `$E394` | `$E543` | `kernal/basic_init.asm` | `jmp basic_cold`, then BASIC's start-up, [basic.md](basic.md#start-up) |
 | `$E544` | `$E565` | `kernal/screen.asm` | `jmp clear_screen`, then `run_key`, which types `LOAD` and `RUN` for [SHIFT with RUN/STOP](#line-input) |
