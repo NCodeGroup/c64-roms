@@ -108,7 +108,7 @@ that label, but for `$0300`: its default is `basic_error`, at `$E38B`, which lea
 
 | Vector | Routine | Label after the jump |
 | --- | --- | --- |
-| `$0300` | `ERROR`: print an error, X its number | `IERROR` |
+| `$0300` | `ERROR`: print an error, X its number, or with bit 7 of X set go to `READY` | `IERROR` |
 | `$0302` | `MAIN`: read a line in direct mode | `IMAIN` |
 | `$0304` | `CRUNCH`: turn a line's words into tokens | `ICRNCH` |
 | `$0306` | `QPLOP`: `LIST` prints a token | `IQPLOP` |
@@ -144,6 +144,18 @@ Microsoft's symbols take these numbers: `ERRNF` 10, `ERRSN` 11, `ERRRG` 12, `ERR
 `$23`. From `ERRTXT`, `ERRCLR` calls `CLRCHN` (`$FFCC`) and sets `CHANNL` to 0, and a new line, `?`, the message and
 `  ERROR` with two spaces follow; then, as Microsoft's code does, ` IN ` and the line number when a program was running,
 and `READY.`. Numbers 1 to 9 are also the KERNAL's own [error numbers](kernal.md#channels).
+
+A program, a typed line and a listing end through `$0300` too, and so does the warm start: `basic_ready`, at `$E386`,
+loads X with `$80` and jumps through the vector, whose default goes to `READY`. So a program that hooks the vector sees
+each end, as published ones expect:
+
+- The `EXEC` command in *Your Commodore* [issue 17](https://archive.org/details/17-your-commodore-magazine), page 65,
+  reads its next command when its hook is called with the carry clear, as it is when a program or a typed line ends.
+- The protection against `LIST` on page 13 puts `$FCE2` in the vector, so a listing's end resets the machine.
+- *Mapping the Commodore 64* (1984), page 211, says that the
+  [warm start](https://archive.org/details/Compute_s_Mapping_the_Commodore_64) jumps through the vector.
+
+`BREAK` goes on to `READY` itself, and the cold start does too, since it has just set the vector.
 
 A program prints an error of its own in one of two ways, which
 [ADR-1024](../../decisions/1024-an-errors-message-is-looked-up-before-a447-and-e38b-tests-for-no-error.md) fits into the
@@ -254,6 +266,7 @@ In `roms/kernal/basic_init.asm`.
   `STKINI` puts it too: `STKEND` itself holds the 0 that `basic_ram` stores, so no return address may lie there.
   Call `basic_vectors`, `basic_ram` and `basic_banner`; then call `SCRTCH`, from `basic_cold` itself because it
   resets the stack, and go to `READY`.
+- **`basic_ready`**, at `$E386`: load X with `$80` and jump through `$0300`. [Errors](#errors) says what ends there.
 - **`basic_error`**, at `$E38B`: the default of `$0300`, which [Errors](#errors) describes.
 - **`basic_vectors`**: copy the six addresses `basic_error`, `IMAIN`, `ICRNCH`, `IQPLOP`, `IGONE`, `IEVAL` to `$0300`.
 - **`basic_ram`**, which does what Microsoft's `INIT` did to RAM: store `$4C` at `JMPER` and at `USRPOK`, and
@@ -267,7 +280,7 @@ In `roms/kernal/basic_init.asm`.
 - **`basic_banner`**: print the banner; the number is `MEMSIZ` minus `TXTTAB`, through `LINPRT`. The banner's last
   byte is a 13: its memory line is 39 characters, so the cursor stays on that row until the 13 moves it to the
   start of the next, and `READY`'s own 13 leaves that row blank.
-- **`basic_warm`**, behind `$E37B`: `CLRCHN`, `CHANNL` = 0, `STKINI`, enable interrupts, go to `READY`.
+- **`basic_warm`**, behind `$E37B`: `CLRCHN`, `CHANNL` = 0, `STKINI`, enable interrupts, go to `basic_ready`.
 
 The banner is a blank line, eight spaces and `**** NCODE BASIC V2 ****`, which the spaces put in the middle of the
 40-column row, a blank line, and ` 64K RAM SYSTEM  38911 BASIC BYTES FREE`. After it, a blank line and `READY.`:
