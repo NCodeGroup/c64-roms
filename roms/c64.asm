@@ -28,6 +28,7 @@ anchor  .macro address, fill=$ff
         .include "kernal/channel.asm"
         .include "kernal/loadsave.asm"
         .include "kernal/tape.asm"
+        .include "kernal/rs232.asm"
         .include "kernal/time.asm"
         .include "kernal/basic_io.asm"
         .include "kernal/pool.asm"

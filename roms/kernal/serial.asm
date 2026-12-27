@@ -6,19 +6,26 @@
 ; being received, $A5 the last-byte flag. Three waits have no limit, each for a line that then stays as it is until
 ; the C64 goes on: iec_wait_ready, iec_send_ready and iec_send_acked. Every other wait is a counted loop, so the
 ; screen's stolen cycles only lengthen it. Every routine keeps X and Y.
+; Each of the eight routines a program calls begins with rs_hold and ends with rs_release, of kernal/rs232.asm, which
+; hold off CIA 2's NMIs while RS-232 uses them (ADR-1006): they stand before the bus's first edge and behind its last.
 ; A branch taken across a page costs a cycle more, and the figures below count none. With this code no branch crosses
-; a page while listen stands from $EF1F to $EF28; a change of the code's length moves that range (ADR-1022).
-#anchor $ef24
+; a page while listen stands from $EF09 to $EF0E; a change of the code's length moves that range (ADR-1022).
+; line_ended stands between tape_file and the anchor, so tape_file has room for 248 of its lease's 270 bytes. The draft
+; of the tape's read path fills 242 of them (ADR-1033).
+        .cerror tape_file_lease + 242 + (* - line_ended) > $ef0e, "tape_file has room for fewer than 242 bytes"
+#anchor $ef0e
 
 ; A the device: LISTEN. The command byte goes out under ATN, which stays low for SECOND. It clears status bits 0 and
 ; 7: bit 6, the end of the last read, bit 1, its read time-out, and bit 4, a VERIFY's difference, stay for LOAD's close.
 listen
+        jsr rs_hold
         ora #$20
         pha
         lda #$7e
         bne iec_command
 ; A the device: TALK. It clears the whole status: a new read begins, and CHRIN reads the bus only while it is 0.
 talk
+        jsr rs_hold
         ora #$40
         pha
         lda #0
@@ -50,17 +57,19 @@ iec_absent
         ora #$80
         sta $90
         jsr iec_atn_rel
-        jmp iec_clk_rel
+        jsr iec_clk_rel
+        jmp rs_release
 iec_present
         pla
         clc
         jsr iec_send
-        rts
+        jmp rs_release
 
 ; A the whole byte to send to the listener, with ATN low: the secondary address. ATN is released after it, and
 ; 1000 us later the listener still holds DATA while every other device has let go. Status bit 7 when DATA is high:
 ; nobody took the listener's role, and CLK is released.
 second
+        jsr rs_hold
         clc
         jsr iec_send
         jsr iec_atn_rel
@@ -68,11 +77,12 @@ second
         jsr iec_delay
         jsr iec_bus_read
         bmi iec_absent
-        rts
+        jmp rs_release
 
 ; A the whole byte to send to the talker: the secondary address, then the turnaround with interrupts off.
 ; Status bit 7 when no device pulls CLK within 255 looks, 33 cycles apart: nobody took the talker's role.
 tksa
+        jsr rs_hold
         clc
         jsr iec_send
         sei
@@ -96,10 +106,11 @@ iec_turned
         pla
         tay
         cli
-        rts
+        jmp rs_release
 
 ; A a data byte: it is held back until the next one comes, or UNLSN sends it as the last.
 ciout
+        jsr rs_hold
         pha
         bit $94
         bpl iec_hold
@@ -111,10 +122,11 @@ iec_hold
         sta $94
         pla
         sta $95
-        rts
+        jmp rs_release
 
 ; The held byte goes out with EOI, then UNLISTEN.
 unlsn
+        jsr rs_hold
         bit $94
         bpl iec_unlsn_bare
         lda $95
@@ -128,6 +140,7 @@ iec_unlsn_bare
 
 ; UNTALK.
 untlk
+        jsr rs_hold
         lda #$5f
 ; A the command: CLK, then ATN, the byte, ATN released, and after 100 us CLK and DATA released.
 iec_release
@@ -142,13 +155,15 @@ iec_release
         lda #22
         jsr iec_delay
         jsr iec_clk_rel
-        jmp iec_data_rel
+        jsr iec_data_rel
+        jmp rs_release
 
 ; Reads a byte from the talker: A is the byte. Status bit 6 marks the last one; bit 1 is a read time-out, which
 ; returns 13 with bit 6 set as well: the talker sent nothing after the EOI answer, and DATA is pulled, or a bit used
 ; up its looks at the port, and DATA stays released, since a pull would accept a byte that was not read. The
 ; RESTORE key's NMI, which sei doesn't mask, can hide a bit, and the count ends that byte.
 acptr
+        jsr rs_hold
         sei
         txa
         pha
@@ -221,7 +236,7 @@ iec_got
         tax
         cli
         lda $a4
-        rts
+        jmp rs_release
 
 ; A the byte, carry set to send it as the last one. Waits for the listener without limit and serves no interrupt:
 ; one between CLK going high and the wait below would hide the listener's answer to EOI.

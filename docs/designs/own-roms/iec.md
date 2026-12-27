@@ -72,7 +72,7 @@ Between bytes the talker pulls CLK and the listener pulls DATA.
    sends, has DATA pulled by its own hardware and can't tell the listener's answer from it: a controller that pulls ATN
    before the talker has seen DATA low leaves the byte unaccepted for the talker, which sends it again when it is asked
    to talk. The drive's ROM here sees an accept that ATN follows 20 cycles or more later, as dos1541.md says there too,
-   and the KERNAL pulls ATN 75 cycles or more after one.
+   and the KERNAL pulls ATN 124 cycles or more after one.
 7. The talker waits at least 100 µs before the next byte.
 
 The C64's CPU stops for 40 cycles at a time while the screen is on. So the KERNAL reads a bit from a talker that holds
@@ -210,7 +210,7 @@ and 0.978 µs on an NTSC one. The KERNAL's own times, the shortest and the longe
 | Talking: from DATA high, "ready for data", to the CLK pull | Tne | - | 40 | 200 | 114 to 136 | 114 to 176 |
 | Talking: from a bit's set-up to CLK high | Ts | 20 | 70 | - | 112 to 171 | 112 to 211 |
 | Talking: CLK high, the bit valid | Tv | 20 | 20 | - | 127 | 127 to 167 |
-| Talking: from the listener's accept to CLK high for the next byte | Tbb | 100 | - | - | 221 or more | 221 or more |
+| Talking: from the listener's accept to CLK high for the next byte | Tbb | 100 | - | - | 270 or more | 270 or more |
 | Talking: from the end of the EOI answer to the CLK pull | Try | 0 | 30 | 60 | 12 to 18 | 12 to 58 |
 | Listening: from DATA high to the EOI answer | Tye | 200 | 250 | - | 369 | 369 to 409 |
 | Listening: the EOI answer's hold | Tei | 60 | - | - | 102 | 102 to 142 |
@@ -224,7 +224,7 @@ the time Jim Butterfield's article, another of the references, gives on page 180
 `tools/roms-kernal-serial-timing.test.mjs` holds the KERNAL to the table on a PAL and an NTSC machine, with the screen
 on and off and the stop at every cycle of a byte, and with the screen off to the counts above. It also shortens or
 lengthens each delay: Tne, Try, Tye and Tei then leave the table and the test sees it, while Ts, Tv and Tbb stay inside
-with the shortest delay there is, 42, 42 and 116 cycles, so there the counts are what holds the delay.
+with the shortest delay there is, 42, 42 and 165 cycles, so there the counts are what holds the delay.
 
 The same tests have the KERNAL read a talker that keeps to the limits: Tne of 0 and of 200 µs, Try of 0 and of 60 µs,
 Tbb of 100 µs, and bits as short as the table's note 4 lets an external device send them. The note's text asks 60 µs at
@@ -245,7 +245,8 @@ last two.
 
 ## Status
 
-The KERNAL keeps the bus's status in `$90`, which `READST` returns and BASIC's `ST` reads:
+The KERNAL keeps the bus's status in `$90`, which `READST` returns and BASIC's `ST` reads, unless the RS-232 channel
+was the last I/O used ([kernal.md](kernal.md#rs-232)):
 
 | Bit | Value | Meaning |
 | --- | --- | --- |

@@ -40,7 +40,7 @@ const LIMITS = {
 // of one of the KERNAL's delays shows even where the table leaves it room. The longest time between two bytes is the
 // calling program's.
 const TALKER_CYCLES = { TNE: [114, 136], TRY: [12, 18], TS: [112, 171], TV: [127, 127] };
-const LEAST_BETWEEN = 221;
+const LEAST_BETWEEN = 270;
 
 // A machine after start-up with interrupts on, the screen on or off, and `patch`, a list of addresses and bytes,
 // written into its KERNAL.

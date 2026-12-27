@@ -1,7 +1,8 @@
 ; Copyright © NCode Group
 ; SPDX-License-Identifier: MIT
-; BASIC's LOAD and VERIFY: docs/designs/own-roms/kernal.md, section "Layout", and docs/designs/own-roms/basic.md,
-; section "I/O Statements". The other I/O statements are in roms/kernal/basic_calls.asm.
+; BASIC's LOAD and VERIFY, and what OPEN and CLOSE do for BASIC's memory: docs/designs/own-roms/kernal.md, section
+; "Layout", and docs/designs/own-roms/basic.md, section "I/O Statements". The other I/O statements are in
+; roms/kernal/basic_calls.asm.
 
 ; VERIFY and LOAD: VERCK is 1 or 0. After a VERIFY, status bit 4, a difference, and bit 1, a read time-out, are the
 ; error; after a LOAD, every bit but 6 is.
@@ -57,3 +58,51 @@ load_run
         jmp NEWSTT
 load_error
         jmp basic_io_error
+
+; OPEN goes on here once the KERNAL has opened the file. After an open on device 2, for which ADR-1006 takes
+; RS-232's buffers from the top of memory, BASIC takes a MEMTOP below MEMSIZ into MEMSIZ, and in either case clears
+; what CLR clears and closes no file. CLEARV ends as CLR does, in STKINI, which keeps the statement's return address.
+open_memory
+        lda $ba
+        cmp #2
+        bne memory_end
+        sec
+        jsr $ff99
+        cpx MEMSIZ
+        tya
+        sbc MEMSIZ+1
+        bcc open_clear
+        ldx MEMSIZ
+        ldy MEMSIZ+1
+open_clear
+        stx MEMSIZ
+        sty MEMSIZ+1
+        stx FRETOP
+        sty FRETOP+1
+        jmp CLEARV
+
+; CLOSE: when MEMSIZ holds MEMTOP before the KERNAL closes the file and MEMTOP is higher after, as when RS-232's
+; buffers go, MEMSIZ takes the new MEMTOP (ADR-1006). A MEMSIZ that a program set itself stays.
+close_memory
+        jsr open_params
+        sec
+        jsr $ff99
+        cpx MEMSIZ
+        bne close_held
+        cpy MEMSIZ+1
+close_held
+        php
+        lda $b8
+        jsr close_go
+        plp
+        bne memory_end
+        sec
+        jsr $ff99
+        cpx MEMSIZ
+        tya
+        sbc MEMSIZ+1
+        bcc memory_end
+        stx MEMSIZ
+        sty MEMSIZ+1
+memory_end
+        rts
