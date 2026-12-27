@@ -17,7 +17,9 @@ const wiki = (page) => `C64-Wiki, https://www.c64-wiki.com/wiki/${page}`;
 const WIKI_DE_GET = 'C64-Wiki, German, https://www.c64-wiki.de/wiki/GET';
 const PRG = "Commodore 64 Programmer's Reference Guide (Commodore, 1982), https://archive.org/details/c64-programmer-ref";
 const prg = (entry) => `${PRG}, chapters 1 and 2, "${entry}"`;
-// Its list of the KERNAL's error messages, for the ones the C64-Wiki pages of LOAD, SAVE and VERIFY don't name.
+const PRG_ERRORS = `${PRG}, appendix K, "Error Messages"`;
+// Mapping lists the messages of BASIC's error table, the KERNAL's I/O errors among them: it names the ones that the
+// C64-Wiki pages of LOAD, SAVE and VERIFY don't.
 const MAPPING_ERRORS = 'Mapping the Commodore 64 & 64C (Sheldon Leemon, COMPUTE! Publications), '
   + 'https://archive.org/details/Compute_s_Mapping_the_64_and_64C';
 
@@ -79,9 +81,8 @@ export const STATEMENTS = [
   ], [' 8']],
   ['def', wiki('DEF'), 'DEF is not for direct mode', 'DEF FNA(X)=X', ['?ILLEGAL DIRECT  ERROR']],
   ['def', wiki('DEF'), "a function's parameter is a number", ['10 DEF FNA(X$)=1'], ['?TYPE MISMATCH  ERROR IN 10']],
-  ['dim', prg('Array Variables'), 'an array of three dimensions, and one asked for with two', [
-    '10 DIM A(1,1,1),B%(2),C$(3):A(1,1,1)=1:PRINT A(1,1,1):A(1,1)=1',
-  ], [' 1', '?BAD SUBSCRIPT  ERROR IN 10']],
+  ['dim', prg('Integer, Floating-Point and String Arrays'), 'an array of three dimensions, and one asked for with two',
+    ['10 DIM A(1,1,1),B%(2),C$(3):A(1,1,1)=1:PRINT A(1,1,1):A(1,1)=1'], [' 1', '?BAD SUBSCRIPT  ERROR IN 10']],
   ['dim', wiki('DIM'), 'the first use of an array gives it 11 elements, and a DIM behind it is an error', [
     '10 A(10)=1:DIM A(10)',
   ], ["?REDIM'D ARRAY  ERROR IN 10"]],
@@ -273,10 +274,10 @@ export const FUNCTIONS = [
 ];
 
 export const OPERATORS = [
-  ['+ - * / ^', prg('Arithmetic Operators'), 'powers first, then the sign, then * and /, then + and -', [
+  ['+ - * / ^', prg('Arithmetic Operations'), 'powers first, then the sign, then * and /, then + and -', [
     '10 PRINT 2+3*4;(2+3)*4;8/2/2;2-3-4', '20 PRINT -2^2;(-2)^2;2^-1;0^0', '30 PRINT 5--3;5*-3;5---3',
   ], [' 14  20  2 -5', '-4  4  .5  1', ' 8 -15  2']],
-  ['/', prg('Error Messages'), 'a division by 0', 'PRINT 1/0', ['?DIVISION BY ZERO  ERROR']],
+  ['/', PRG_ERRORS, 'a division by 0', 'PRINT 1/0', ['?DIVISION BY ZERO  ERROR']],
   ['+', prg('String Operations'), '+ joins strings', 'PRINT "A"+"B"+"C"', ['ABC']],
   ['> = <', prg('Relational Operators'), 'a comparison is -1 when it is true and 0 when it is not', [
     '10 PRINT 3>2;3<2;3=3;3<>3;2<=2;2>=3', '20 PRINT 1=<1;1=>2;1><1', '30 A=1:B=2:A=B=2:PRINT A',
