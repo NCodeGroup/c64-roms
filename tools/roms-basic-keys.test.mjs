@@ -19,6 +19,9 @@ const SOURCES = {
     + 'https://archive.org/details/Compute_s_Mapping_the_64_and_64C',
   compute: 'COMPUTE!, issue 67, December 1985, "Refurbish Your 64", '
     + 'https://www.atarimagazines.com/compute/issue67/333_1_Refurbish_Your_64.php',
+  perfect: 'COMPUTE!, issue 32, January 1983, page 192, "Perfect Commodore INPUTs", '
+    + 'https://www.atarimagazines.com/compute/issue32/102_1_PERFECT_COMMODORE_INPUTS.php',
+  raute: 'C64-Wiki, INPUT(Raute), https://www.c64-wiki.de/wiki/INPUT(Raute)',
 };
 
 const STOP = 63;
@@ -48,6 +51,9 @@ function finished(m) {
 const INPUTS = [
   [SOURCES.guide, 'RETURN alone leaves the number as it is', ['10 A=5:INPUT A:PRINT A;"X"'], [''], ['?', ' 5 X']],
   [SOURCES.input, 'RETURN alone leaves the string as it is', ['10 A$="Q":INPUT A$:PRINT A$;"X"'], [''], ['?', 'QX']],
+  [SOURCES.input, 'RETURN alone leaves the string as it is when the question mark ends the row', [
+    '10 A$="Q":PRINT SPC(38);:INPUT A$:PRINT A$;"X"',
+  ], [''], ['                                      ?', 'QX']],
   [SOURCES.input, 'RETURN alone leaves every variable of the list as it is', [
     '10 A=5:B$="Q":INPUT "BOTH";A,B$:PRINT A;B$',
   ], [''], ['BOTH?', ' 5 Q']],
@@ -80,6 +86,26 @@ const INPUTS = [
   [SOURCES.close, 'INPUT# from the keyboard has no question mark', [
     '10 OPEN 5,0:INPUT#5,A$:CLOSE 5:PRINT:PRINT A$',
   ], ['HI'], ['HI', 'HI']],
+  [SOURCES.perfect, 'a number typed into a file on the keyboard is printed back on the same row', [
+    '10 OPEN 1,0:INPUT#1,A:PRINT A:CLOSE 1',
+  ], ['5'], ['5  5']],
+  [SOURCES.raute, 'a typed answer longer than a row and what PRINT shows of it stand one space apart', [
+    '10 OPEN 1,0', '20 INPUT#1,A$', '30 PRINT A$', '40 CLOSE 1',
+  ], ['0123456789012345678901234567890123456789ABC,DEF'], [
+    '0123456789012345678901234567890123456789', 'ABC,DEF 01234567890123456789012345678901', '23456789ABC',
+  ]],
+  [SOURCES.perfect, 'RETURN alone on an empty row gives INPUT# a null string', [
+    '10 A$="Q":OPEN 1,0:INPUT#1,A$:PRINT:PRINT "<"A$">":CLOSE 1',
+  ], [''], ['<>']],
+  [SOURCES.perfect, 'RETURN alone on an empty row gives INPUT# the number 0', [
+    '10 A=5:OPEN 1,0:INPUT#1,A:PRINT:PRINT A:CLOSE 1',
+  ], [''], [' 0']],
+  [SOURCES.perfect, 'a second RETURN alone on an empty row gives a null string too', [
+    '10 A$="Q":B$="Q":OPEN 1,0:INPUT#1,A$:INPUT#1,B$:PRINT:PRINT "<"A$B$">"',
+  ], ['', ''], ['<>']],
+  [SOURCES.perfect, 'INPUT# ignores RETURN alone behind a prompt', [
+    '10 OPEN 1,0:PRINT "ENTER DATA?";:INPUT#1,A$:PRINT:PRINT A$:CLOSE 1',
+  ], ['', 'HI'], ['ENTER DATA?HI', 'HI']],
   [SOURCES.mapping, 'quotes put in the keyboard buffer let INPUT take a comma', [
     '10 POKE 198,3:POKE 631,34:POKE 632,34:POKE 633,20:INPUT A$', '20 PRINT A$',
   ], ['A,B'], ['? "A,B', 'A,B']],

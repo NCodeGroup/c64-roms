@@ -2397,13 +2397,16 @@ LINCHK  jsr STRPRT ;PRINT THE NUMBER.
         #BNEA NEWCHR ;ALWAYS GOES.
 
 
-FININL  #LDAI 0
+FININL
+; C64: the KERNAL's line input gives an empty row one space, which only a channel's INPUT takes as a line.
+        jsr INPBLK
+        #LDAI 0
         sta BUF,x
         #LDXYI BUF-1
 		;SETUP POINTER.
 
-; C64: the screen has already moved down for the typed line, so no second new line follows it.
-        rts
+        lda CHANNL ;NO CRDO IF NOT TERMINAL.
+        bne PRTRTS
 CRDO
 
 
@@ -3284,6 +3287,16 @@ DIM1    jsr PTRGT1
 DIMCON  jsr CHRGOT ;GET LAST CHARACTER.
         bne DIM3
         rts
+; C64: called by FININL with X = the line's length. While CHANNL is 0, a line of one space, which the KERNAL's line
+; input gives only for an empty row, is taken as empty: X becomes 0. A is not kept.
+INPBLK  cpx #1
+        bne INPBLR
+        lda BUF
+        eor #32
+        ora CHANNL
+        bne INPBLR
+        tax
+INPBLR  rts
 ;
 ; ROUTINE TO READ THE VARIABLE NAME AT THE CURRENT TEXT POSITION
 ; AND  PUT A POINTER TO ITS VALUE IN VARPNT. [TXTPTR]

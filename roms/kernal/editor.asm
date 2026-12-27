@@ -81,7 +81,8 @@ screen_input
         jsr line_end
         jmp line_begin
 
-; Sets $C8 to the column after the last one of the cursor's logical line that isn't a space, 0 on an empty line.
+; Sets $C8 to the column after the last one of the cursor's logical line that isn't a space, 1 on an empty line: read
+; from its first column, an empty line is one space.
 line_end
         ldy $d5
 line_end_scan
@@ -90,14 +91,14 @@ line_end_scan
         bne line_end_found
         dey
         bpl line_end_scan
-        ldy #$ff
+        ldy #0
 line_end_found
         iny
         sty $c8
         rts
 
-; Step 4: at or past $C8 it ends the line with $0D, which it prints; otherwise it returns the character at the cursor
-; and moves the cursor right.
+; Step 4: at or past $C8 it ends the line in line_ended, which returns $0D; otherwise it returns the character at the
+; cursor and moves the cursor right.
 line_read
         lda $d3
         cmp $c8
@@ -105,7 +106,7 @@ line_read
         lda #0
         sta $d0
         lda #$0d
-        jmp print_screen
+        jmp line_ended
 line_char
         ldy $d3
         lda ($d1),y
@@ -204,3 +205,47 @@ key_get_end
 tape_file_lease
         .dsection tape_file
         .cerror * - tape_file_lease > 270, "tape_file passes its lease of 270 bytes"
+
+; The end of a line, $0D in A, which it returns. A line from the screen, device 3, moves the cursor to the next row, and
+; so does a typed one while the output goes to another device. A line typed while the output is the screen leaves the
+; cursor on its row, one column past its last character, and the program that reads the line prints the new line. The
+; cursor moves no further when nothing was typed: it stays at the place where input began or behind a prompt's last
+; space, and on an empty line it goes back to the first column.
+line_ended
+        ldx $99
+        bne line_ended_print
+        ldx $9a
+        cpx #3
+        beq line_ended_stay
+line_ended_print
+        jmp print_screen
+line_ended_stay
+        ldx #0                  ; RETURN ends reverse printing, quote mode and insert
+        stx $c7
+        stx $d4
+        stx $d8
+        ldy $d3
+        cpy $ca
+        bne line_ended_read
+        lda $d6
+        cmp $c9
+        beq line_ended_last     ; the place where input began: nothing was typed
+line_ended_read
+        dey
+        lda ($d1),y
+        cmp #$20
+        bne line_ended_step
+        tya                     ; a space before the cursor: nothing was typed
+        bne line_ended_last     ; so the cursor stays where it is
+        sty $d3                 ; an empty line: back to its first column
+        beq line_ended_last
+line_ended_step
+        jsr step_right
+line_ended_last
+        ldx $d5                 ; past the line's last column, back onto it
+        cpx $d3
+        bcs line_ended_end
+        stx $d3
+line_ended_end
+        lda #$0d
+        rts
