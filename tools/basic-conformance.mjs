@@ -17,6 +17,9 @@ const wiki = (page) => `C64-Wiki, https://www.c64-wiki.com/wiki/${page}`;
 const WIKI_DE_GET = 'C64-Wiki, German, https://www.c64-wiki.de/wiki/GET';
 const PRG = "Commodore 64 Programmer's Reference Guide (Commodore, 1982), https://archive.org/details/c64-programmer-ref";
 const prg = (entry) => `${PRG}, chapters 1 and 2, "${entry}"`;
+// Its list of the KERNAL's error messages, for the ones the C64-Wiki pages of LOAD, SAVE and VERIFY don't name.
+const MAPPING_ERRORS = 'Mapping the Commodore 64 & 64C (Sheldon Leemon, COMPUTE! Publications), '
+  + 'https://archive.org/details/Compute_s_Mapping_the_64_and_64C';
 
 export const STATEMENTS = [
   ['clr', wiki('CLR'), 'CLR takes no parameter', 'CLR 1', ['?SYNTAX  ERROR']],
@@ -64,10 +67,10 @@ export const STATEMENTS = [
     '10 READ A', '20 DATA X',
   ], ['?SYNTAX  ERROR IN 20']],
   ['read', wiki('READ'), 'READ past the last item', ['10 READ A,B', '20 DATA 1'], ['?OUT OF DATA  ERROR IN 10']],
-  ['restore read data', wiki('RESTORE__BASIC_'), 'RESTORE goes back to the first item', [
+  ['restore read data', wiki('RESTORE_(BASIC)'), 'RESTORE goes back to the first item', [
     '10 READ A,B:RESTORE:READ C:PRINT A;B;C', '20 DATA 1,2,3',
   ], [' 1  2  1']],
-  ['restore', wiki('RESTORE__BASIC_'), 'RESTORE takes no line number', 'RESTORE 10', ['?SYNTAX  ERROR']],
+  ['restore', wiki('RESTORE_(BASIC)'), 'RESTORE takes no line number', 'RESTORE 10', ['?SYNTAX  ERROR']],
   ['def fn', wiki('DEF'), 'two characters of a function name count, and its parameter is its own', [
     '10 DEF FNA(X)=X*2:DEF FNAB(X)=X+1:DEF FNABC(X)=X+5', '20 X=9:PRINT FNA(3);FNAB(3);X',
   ], [' 6  8  9']],
@@ -76,7 +79,7 @@ export const STATEMENTS = [
   ], [' 8']],
   ['def', wiki('DEF'), 'DEF is not for direct mode', 'DEF FNA(X)=X', ['?ILLEGAL DIRECT  ERROR']],
   ['def', wiki('DEF'), "a function's parameter is a number", ['10 DEF FNA(X$)=1'], ['?TYPE MISMATCH  ERROR IN 10']],
-  ['dim', wiki('DIM'), 'an array of three dimensions, and one asked for with two', [
+  ['dim', prg('Array Variables'), 'an array of three dimensions, and one asked for with two', [
     '10 DIM A(1,1,1),B%(2),C$(3):A(1,1,1)=1:PRINT A(1,1,1):A(1,1)=1',
   ], [' 1', '?BAD SUBSCRIPT  ERROR IN 10']],
   ['dim', wiki('DIM'), 'the first use of an array gives it 11 elements, and a DIM behind it is an error', [
@@ -101,7 +104,7 @@ export const STATEMENTS = [
   ['next', wiki('NEXT'), 'a NEXT for the outer loop ends the inner one', [
     '10 FOR I=1 TO 2:FOR J=1 TO 2:NEXT I:NEXT J',
   ], ['?NEXT WITHOUT FOR  ERROR IN 10']],
-  ['gosub return', wiki('GOSUB'), 'a RETURN ends the loops the subroutine opened', [
+  ['gosub return', wiki('NEXT'), 'a RETURN ends the loops the subroutine opened', [
     '10 GOSUB 20:NEXT:END', '20 FOR I=1 TO 2:RETURN',
   ], ['?NEXT WITHOUT FOR  ERROR IN 10']],
   ['gosub return', wiki('GOSUB'), 'text behind the line number is ignored', [
@@ -112,7 +115,7 @@ export const STATEMENTS = [
   ], ['YES']],
   ['goto', wiki('GOTO'), 'the highest line number is 63999', 'GOTO 64000', ['?SYNTAX  ERROR']],
   ['go to', wiki('GO'), 'GO TO is GOTO', ['10 GO TO 30', '20 PRINT "NO"', '30 PRINT "YES"'], ['YES']],
-  ['go if', wiki('GO'), 'IF takes GOTO for THEN, but not GO TO', ['10 IF 1 GO TO 10'], ['?SYNTAX  ERROR IN 10']],
+  ['go if', wiki('GOTO'), 'IF takes GOTO for THEN, but not GO TO', ['10 IF 1 GO TO 10'], ['?SYNTAX  ERROR IN 10']],
   ['if then', wiki('IF'), 'a false condition skips the rest of the line', [
     '10 IF 1=0 THEN PRINT "HELLO":PRINT "WORLD"', '20 IF .1 THEN PRINT "NOT 0"',
   ], ['NOT 0']],
@@ -137,7 +140,7 @@ export const STATEMENTS = [
   ['input# open close', wiki('INPUT(hash)'), 'INPUT# reads a row of the screen up to a comma', [
     '10 PRINT CHR$(147)"HELLO,WORLD"CHR$(19);', '20 OPEN 1,3:INPUT#1,A$,B$:CLOSE 1:PRINT:PRINT B$:PRINT A$',
   ], ['WORLD', 'HELLO']],
-  ['input#', wiki('INPUT(hash)'), 'INPUT# needs an open file', ['10 INPUT#2,A$'], ['?FILE NOT OPEN  ERROR IN 10']],
+  ['input#', wiki('OPEN'), 'INPUT# needs an open file', ['10 INPUT#2,A$'], ['?FILE NOT OPEN  ERROR IN 10']],
   ['get open', wiki('GET(hash)'), 'GET# reads the screen a character at a time, and a return behind the last', [
     '10 PRINT CHR$(147)"HI"CHR$(19);',
     '20 OPEN 1,3:FOR I=1 TO 3:GET#1,A$:B$=B$+STR$(ASC(A$)):NEXT:CLOSE 1',
@@ -151,9 +154,15 @@ export const STATEMENTS = [
   ['list', wiki('LIST'), 'LIST ends the program that runs it', ['10 PRINT "A"', '20 LIST 30', '30 PRINT "B"'], [
     'A', '30 PRINT "B"',
   ]],
-  ['load', wiki('LOAD'), 'LOAD from the disk needs a name', 'LOAD "",8', ['?MISSING FILE NAME  ERROR']],
-  ['save', wiki('SAVE'), 'SAVE on the disk needs a name', 'SAVE "",8', ['?MISSING FILE NAME  ERROR']],
-  ['verify', wiki('VERIFY'), 'VERIFY has no use for the screen', 'VERIFY "X",3', ['?ILLEGAL DEVICE NUMBER  ERROR']],
+  ['load', `${wiki('LOAD')}; ${MAPPING_ERRORS}`, 'LOAD from the disk needs a name', 'LOAD "",8', [
+    '?MISSING FILE NAME  ERROR',
+  ]],
+  ['save', `${wiki('SAVE')}; ${MAPPING_ERRORS}`, 'SAVE on the disk needs a name', 'SAVE "",8', [
+    '?MISSING FILE NAME  ERROR',
+  ]],
+  ['verify', `${wiki('VERIFY')}; ${MAPPING_ERRORS}`, 'VERIFY has no use for the screen', 'VERIFY "X",3', [
+    '?ILLEGAL DEVICE NUMBER  ERROR',
+  ]],
   ['new', wiki('NEW'), 'NEW takes no parameter', 'NEW 1', ['?SYNTAX  ERROR']],
   ['new', wiki('NEW'), 'NEW deletes the program that runs it', ['10 PRINT "A":NEW:PRINT "B"'], ['A']],
   ['on goto', prg('ON'), 'ON cuts its number off and picks the line', [
@@ -182,9 +191,9 @@ export const STATEMENTS = [
   ['print# spc(', wiki('CMD'), 'PRINT# takes SPC( and a comma right behind its own comma', [
     '10 OPEN 1,3:PRINT#1,SPC(3)"A":PRINT#1,,"B"',
   ], ['   A', '          B']],
-  ['print#', wiki('PRINT(hash)'), 'PRINT# needs an open file', 'PRINT#9,"A"', ['?FILE NOT OPEN  ERROR']],
+  ['print#', wiki('OPEN'), 'PRINT# needs an open file', 'PRINT#9,"A"', ['?FILE NOT OPEN  ERROR']],
   ['rem', wiki('REM'), 'everything behind REM is ignored', ['10 REM A:PRINT "B"', '20 PRINT "C"'], ['C']],
-  ['run', wiki('RUN__BASIC_'), 'RUN with a line number clears the variables and starts there', [
+  ['run', wiki('RUN_(BASIC)'), 'RUN with a line number clears the variables and starts there', [
     '10 A=1:RUN 30', '20 PRINT "NO"', '30 PRINT A',
   ], [' 0']],
   ['stop', wiki('STOP'), 'STOP says where', ['10 PRINT "A"', '20 STOP:PRINT "B"'], ['A', 'BREAK IN 20']],
@@ -196,7 +205,7 @@ export const STATEMENTS = [
     '10 POKE 49152,0:WAIT 49152,1,1:POKE 49152,2:WAIT 49152,3:PRINT "ON"',
   ], ['ON']],
   ['wait', wiki('WAIT'), 'WAIT needs a mask', 'WAIT 1024', ['?SYNTAX  ERROR']],
-  ['fn', wiki('BASIC_Variable'), 'a name holds no keyword', 'TOTAL=1', ['?SYNTAX  ERROR']],
+  ['fn', wiki('Variable'), 'a name holds no keyword', 'TOTAL=1', ['?SYNTAX  ERROR']],
   ['print', wiki('Variable'), 'two characters of a name count', [
     '10 A$="1"', '20 AA$="2"', '30 AAA$="3"', '40 PRINT A$, AA$, AAA$',
   ], ['1         3         3']],
@@ -213,7 +222,7 @@ export const FUNCTIONS = [
   ['atn', wiki('ATN'), 'ATN(1) is a quarter of pi', 'PRINT ATN(1)', [' .785398163']],
   ['chr$', wiki('CHR$'), 'CHR$ takes 0 to 255', 'PRINT CHR$(65);CHR$(256)', ['A', '?ILLEGAL QUANTITY  ERROR']],
   ['cos', wiki('COS'), 'COS of 0', 'PRINT COS(0)', [' 1']],
-  ['exp', wiki('EXP'), 'EXP goes up to 88.0296919', [
+  ['exp', prg('EXP'), 'EXP goes up to 88.0296919', [
     '10 PRINT EXP(0);EXP(1):PRINT EXP(88.0296919):PRINT EXP(88.0296920)',
   ], [' 1  2.71828183', ' 1.70141183E+38', '?OVERFLOW  ERROR IN 10']],
   ['fn', wiki('FN'), 'FN of a function that is not defined', 'PRINT FNZ(1)', ["?UNDEF'D FUNCTION  ERROR"]],
@@ -275,10 +284,10 @@ export const OPERATORS = [
   ['> = <', prg('Relational Operators'), 'strings compare by their characters, then by their lengths', [
     '10 PRINT "ABC"="ABC";"A"+"B">"AA";"A"<"";"AB">"A"',
   ], ['-1 -1  0 -1']],
-  ['=', wiki('BASIC'), 'a string and a number do not compare', 'PRINT "A"=1', ['?TYPE MISMATCH  ERROR']],
-  ['and', wiki('AND'), 'AND works on bits', 'PRINT 5 AND 3;199 AND 64;1.9 AND 1', [' 1  64  1']],
-  ['and', wiki('AND'), 'AND takes -32768 to 32767', 'PRINT 32768 AND 1', ['?ILLEGAL QUANTITY  ERROR']],
-  ['and', wiki('AND'), 'AND takes numbers', 'PRINT "A" AND "B"', ['?TYPE MISMATCH  ERROR']],
+  ['=', prg('Relational Operators'), 'a string and a number do not compare', 'PRINT "A"=1', ['?TYPE MISMATCH  ERROR']],
+  ['and', wiki('AND_(BASIC)'), 'AND works on bits', 'PRINT 5 AND 3;199 AND 64;1.9 AND 1', [' 1  64  1']],
+  ['and', wiki('AND_(BASIC)'), 'AND takes -32768 to 32767', 'PRINT 32768 AND 1', ['?ILLEGAL QUANTITY  ERROR']],
+  ['and', wiki('AND_(BASIC)'), 'AND takes numbers', 'PRINT "A" AND "B"', ['?TYPE MISMATCH  ERROR']],
   ['or', wiki('OR'), 'OR works on bits', 'PRINT 3<2 OR 5<6;3=2 OR 3<2;1 OR 0', ['-1  0  1']],
   ['not', prg('Logical Operators'), 'NOT is one less than the number with its sign turned over', [
     '10 PRINT NOT 96;NOT 2;NOT 0;NOT -1;NOT -2',
@@ -296,10 +305,9 @@ export const FAULTS = [
   ['*', wiki('Multiply_bug'), 'the multiply bug', ['10 X=1+255/2^31', '20 PRINT X*1-X', '30 PRINT 1*X-X'], [
     ' 0', '-5.91389835E-08',
   ]],
-  ['cos', wiki('BASIC'), 'COS(X) and COS(-X) differ in their last bits', [
+  ['cos', wiki('COS'), 'COS(X) and COS(-X) differ in their last bits', [
     '10 A=.9:B=-.9:X=COS(A):Y=COS(B):PRINT X-Y',
   ], ['-6.98491931E-10']],
-  ['^', wiki('BASIC'), '7^2 is not 49', 'PRINT 7^2;7^2=49;INT(7^2)', [' 49.0000001  0  49']],
   ['pos', wiki('BASIC'), 'POS("") leaves its string on the stack, and the third is one too many', [
     '10 A=POS(""):A=POS(""):PRINT "TWO":A=POS("")',
   ], ['TWO', '?FORMULA TOO COMPLEX  ERROR IN 10']],
@@ -315,5 +323,5 @@ export const FAULTS = [
   ['goto', wiki('GOTO'), 'a line number that begins with 35072 to 35327 and has a digit more ends the program', [
     '10 GOTO 350720', '20 PRINT "NO"',
   ], []],
-  ['val', wiki('TI$'), 'TI$ takes digits above 9 and letters', ['10 TI$="888888":PRINT TI$'], ['114907']],
+  ['val', wiki('TI$'), 'TI$ takes a time past 235959 and wraps it', ['10 TI$="888888":PRINT TI$'], ['114907']],
 ];

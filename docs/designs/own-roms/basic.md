@@ -303,13 +303,16 @@ them. A Commodore 64 owner's posted run shows the same figures, and C64-Wiki's p
 - [C64-Wiki's page on π](https://www.c64-wiki.com/wiki/Pi) gives `PRINT π` as `3.14159265`, and the C64's π as
   `$82490FDAA1`, one unit below `$82490FDAA2`, the nearest to π.
 
-`tools/basic-conformance.mjs` holds a case for each keyword and each known fault, with the published description it comes
-from, and `tools/roms-basic-conformance.test.mjs` runs them all. The faults, each from
+`tools/basic-conformance.mjs` holds a case for each keyword, with the published description it comes from, and
+`tools/roms-basic-conformance.test.mjs` runs them all. That table, `tools/roms-basic-abbreviations.test.mjs` and
+`tools/roms-basic-keys.test.mjs` hold the known faults, each from
 [C64-Wiki's page on BASIC](https://www.c64-wiki.com/wiki/BASIC) unless it says otherwise:
 
 - [The multiply bug](https://www.c64-wiki.com/wiki/Multiply_bug): with `X=1+255/2^31`, `X*1-X` isn't 0 and `1*X-X` is
   another number.
-- `COS(X)` and `COS(-X)` differ in their last bits, and `7^2` is 49.0000001.
+- `COS(X)` and `COS(-X)` differ in their last bits ([C64-Wiki's page on `COS`](https://www.c64-wiki.com/wiki/COS)).
+- `TI$` takes a time past `235959` and wraps it: `888888` reads back as `114907`
+  ([C64-Wiki's page on `TI$`](https://www.c64-wiki.com/wiki/TI$)).
 - `POS("")` and `IF A$+A$ THEN` leave a string on the string stack, and the third one stops the program with
   `?FORMULA TOO COMPLEX`; `IF A$ THEN` looks at the last number worked out.
 - `PRINT ""+-1` ends the program with no message, and so does
