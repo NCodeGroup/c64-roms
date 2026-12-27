@@ -74,7 +74,8 @@ A program added there prints nothing that differs on every run or by choice:
 - It holds no `PEEK`, `POKE`, `SYS`, `USR` or `WAIT`, so that it reads no ROM.
 - It opens a drive's command channel, secondary address 15, with no command or with `I0`, and writes nothing to it, so
   that it sends the 1541 no `M-R`, which reads the drive's ROM.
-- It prints no time, as `TI` and `RND(0)` give one.
+- It prints no time that the clock has counted, as `TI` and `RND(0)` give one. `TI$`, printed at once after the program
+  sets it, shows the time it set.
 - It prints none of the texts that name the maker, BASIC's banner and the drive's status 73
   ([ADR-1003](../../decisions/1003-the-roms-print-ncode-groups-name.md) has the ROMs print NCode Group's name).
 - It uses no tape and writes nothing to the disk.
