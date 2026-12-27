@@ -45,7 +45,7 @@ it. The ROM's first three bytes, `$85 $56 $20`, are `STOLD`'s code and what vc64
 | `$EB48` | `$EB80` | `kernal/keyboard.asm` | `scan_setup`, the default of `$028F` |
 | `$EB81` | `$EBC1` | `kernal/keyboard.asm` | The plain [key table](#key-tables) |
 | `$EBC2` | `$ECB6` | `kernal/keyboard.asm` | The shifted, the C= and the control table, their addresses and `scan_down` |
-| `$ECB7` | `$EF23` | `kernal/editor.asm`, `kernal/tape.asm` | Line input, and from `$EDDA` the tape's lease `tape_file` ([The Tape](#the-tape)) |
+| `$ECB7` | `$EF23` | `kernal/editor.asm`, `kernal/tape.asm` | Line input, from `$EDD9` the tape's lease `tape_file` ([The Tape](#the-tape)), and behind it `line_ended`, the end of a line |
 | `$EF24` | `$F13D` | `kernal/serial.asm` | The serial bus |
 | `$F13E` | `$F156` | `kernal/channel.asm` | `getin` |
 | `$F157` | `$F1C9` | `kernal/channel.asm` | `chrin`, then `clrchn` |
@@ -354,12 +354,12 @@ pointers follow. Every routine that moves the cursor leaves `$D1/$D2`, `$F3/$F4`
    ([C64-Wiki](https://www.c64-wiki.com/wiki/RUN/STOP)).
 2. Any character but `$0D` is printed with `print_screen`; wait for the next key as in step 1.
 3. On `$0D`: find the last column of the cursor's logical line that isn't a space; `$C8` is the column after it,
-   0 on an empty line. When the line's first row is row `$C9`, reading starts at column `$CA`: what was on the
+   1 on an empty line. When the line's first row is row `$C9`, reading starts at column `$CA`: what was on the
    line before the input began, such as a prompt, is left out, and a line with nothing from that column on
    returns only `$0D`. Otherwise it starts at column 0: a line the cursor was moved to is returned whole, and so
    is a prompt that ends on its line's second row, with the input after it. The cursor goes to that column:
    `$D3`, and `$D6` for the row that column is on. `$D0` = 1 and `$D4` = 0; `$CC` stays 1.
-4. While `$D0` is not 0: when `$D3` is not less than `$C8`, set `$D0` to 0, print `$0D` and return `$0D`.
+4. While `$D0` is not 0: when `$D3` is not less than `$C8`, set `$D0` to 0 and return `$0D`, the end of the line.
    Otherwise read the screen code at the cursor, move the cursor one column right in its line, `$D6` going to the
    line's second row at column 40, and return the code's byte: codes `$00`-`$1F` plus `$40`; `$20`-`$3F`
    unchanged; `$40`-`$5F` plus `$80`, except `$5E`, which is `$FF`; `$60`-`$7F` plus `$40`. Bit 7 of the code is
@@ -368,8 +368,40 @@ pointers follow. Every routine that moves the cursor leaves `$D1/$D2`, `$F3/$F4`
 
 A call that finds `$D0` not 0 goes straight to step 4.
 
+An empty line read from its first column is one space and `$0D`, from the keyboard and from device 3, so that BASIC's
+`INPUT#` takes it as an item ([basic.md](basic.md#statements-and-functions-that-differ) has the sources). Read from a
+later column, such as behind a prompt, it is only `$0D`.
+
+At the end of a typed line the cursor stays on the line's row while the output device, `$9A`, is the screen, and the
+program that reads the line prints the `$0D` that moves it down. BASIC does while `CHANNL` is 0
+([basic.md](basic.md#statements-and-functions-that-differ)), and so does the C library of cc65, "because editor
+didn't" ([its `read`](https://github.com/cc65/cc65/blob/master/libsrc/cbm/read.s)). RETURN ends reverse printing, quote
+mode and insert all the same: `$C7`, `$D4` and `$D8` become 0.
+
+The cursor stands one column past the line's last character, so one space separates what was typed from what is printed
+next. The last example of the German C64-Wiki's
+[page on `INPUT#`](https://www.c64-wiki.de/wiki/INPUT%28Raute%29) shows it: 47 characters are typed for an `INPUT#`
+from the keyboard, `PRINT` shows the 43 before the comma, and the screen's second row is
+`ABC,DEF 01234567890123456789012345678901`, which is 40 characters with the space. For that example the page's text
+says only that the output follows directly, for want of a new line, and of lines read from the screen it says that the
+cursor is put one position past the logical line's end. COMPUTE!, issue 32, and cc65's library name the row and no
+column.
+
+No published description found gives the column in three cases, which are the ROM's own choice:
+
+- Behind a prompt answered with RETURN alone the cursor stays at the place where input began, `$C9` and `$CA`, or behind
+  the prompt's last space.
+- On an empty row it goes back to the first column, so another RETURN alone there is read the same way.
+- It never leaves the logical line: when the text ends on the line's last column or on the one before, the cursor stands
+  on the last column, so one `$0D` moves it down one row.
+
+While the output goes to another device, a program's `$0D` goes there too, so the editor prints one on the screen: no
+published description settles that case either, and this is the ROM's own choice.
+
 `CHRIN` from the screen, device 3: when `$D0` is 0, `$C8` is found as in step 3 and `$D0` = 1 and `$D4` = 0, the
-cursor staying where it is; then step 4, so it returns the line from the cursor's place to its end, then `$0D`.
+cursor staying where it is; then step 4, so it returns the line from the cursor's place to its end, then `$0D`, which
+it prints: after each line the cursor is on the next one
+([C64-Wiki's page on `INPUT#`](https://www.c64-wiki.com/wiki/INPUT%28hash%29)).
 `GETIN` from the keyboard returns 0 when `$C6` is 0; otherwise, with interrupts off, the first character leaves
 the buffer, the rest moving down, and it returns that character. It prints nothing and leaves the cursor alone.
 
@@ -485,11 +517,11 @@ shares the KERNAL's free bytes out between the tape and RS-232: the file whose c
 section with `.dsection`, and a `.cerror` behind it fails the build when the section passes its lease. `tape_file`
 and `tape_motor` stand where
 [ADR-1022](../../decisions/1022-the-serial-bus-stands-before-the-channels-and-rs-channel-moves-to-fragment-b.md),
-which keeps pieces of `$EDDA` to `$F6BB` for the tape, puts them: at `$EDDA`, and behind `load`, before `$F5C1`.
+which keeps pieces of `$EDDA` to `$F6BB` for the tape, puts them: behind line input, and behind `load`, before `$F5C1`.
 
 | Lease | From | To | Bytes | Of | Holds |
 | --- | --- | --- | --- | --- | --- |
-| `tape_file` | `$EDDA` | `$EEA2` | 201 | 270 | `tape_save`, the end-of-tape header's bytes and `tape_message` |
+| `tape_file` | `$EDD9` | `$EEA1` | 201 | 270 | `tape_save`, the end-of-tape header's bytes and `tape_message` |
 | `tape_motor` | `$F55B` | `$F5A1` | 71 | 90 | `tape_key`, `tape_start` and `tape_end` |
 | `tape_line` | `$F7DB` | `$F8C7` | 237 | 420 | `tape_pulse`, `tape_edge`, `tape_byte`, `tape_bit`, `tape_block` and `tape_stop` |
 | `tape_text` | `$FEE8` | `$FF03` | 28 | 70 | The words `PRESS RECORD & PLAY ON TAPE` |
