@@ -69,8 +69,8 @@ export function readyTass({ env = process.env, find = findTass, check = checkTas
 const DOWNLOAD_MS = 120_000;
 const COMMAND_MS = 900_000;
 
-// The waits before the second and the third try of a download. Three tries that all stall end after 380 seconds, inside
-// the 10 minutes that each of CI's two jobs that download may take.
+// The waits before the second and the third try of a download. Three tries that all stall take three times DOWNLOAD_MS
+// and these waits, which has to stay inside the 10 minutes that each of CI's two jobs that download may take.
 const RETRY_WAITS_MS = [5_000, 15_000];
 
 // Whether a failed status can pass by itself, as a busy or failing server's does: any other, such as 404, is final.
