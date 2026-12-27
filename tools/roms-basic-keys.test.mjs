@@ -21,6 +21,7 @@ const SOURCES = {
     + 'https://www.atarimagazines.com/compute/issue67/333_1_Refurbish_Your_64.php',
   perfect: 'COMPUTE!, issue 32, January 1983, page 192, "Perfect Commodore INPUTs", '
     + 'https://www.atarimagazines.com/compute/issue32/102_1_PERFECT_COMMODORE_INPUTS.php',
+  raute: 'C64-Wiki, INPUT(Raute), https://www.c64-wiki.de/wiki/INPUT(Raute)',
 };
 
 const STOP = 63;
@@ -84,7 +85,12 @@ const INPUTS = [
   ], ['HI'], ['HI', 'HI']],
   [SOURCES.perfect, 'a number typed into a file on the keyboard is printed back on the same row', [
     '10 OPEN 1,0:INPUT#1,A:PRINT A:CLOSE 1',
-  ], ['5'], ['5 5']],
+  ], ['5'], ['5  5']],
+  [SOURCES.raute, 'a typed answer longer than a row and what PRINT shows of it stand one space apart', [
+    '10 OPEN 1,0', '20 INPUT#1,A$', '30 PRINT A$', '40 CLOSE 1',
+  ], ['0123456789012345678901234567890123456789ABC,DEF'], [
+    '0123456789012345678901234567890123456789', 'ABC,DEF 01234567890123456789012345678901', '23456789ABC',
+  ]],
   [SOURCES.perfect, 'RETURN alone on an empty row gives INPUT# a null string', [
     '10 A$="Q":OPEN 1,0:INPUT#1,A$:PRINT:PRINT "<"A$">":CLOSE 1',
   ], [''], ['<>']],

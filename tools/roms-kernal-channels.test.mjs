@@ -53,9 +53,10 @@ function row(m, number) {
   return m.screenText().split('\n')[number];
 }
 
-// While the output goes to the screen, CHRIN leaves the cursor behind a typed line, and the program that reads the line
-// prints its $0D, as cc65's library does, "because editor didn't":
+// While the output goes to the screen, CHRIN leaves the cursor on a typed line's row, and the program that reads the
+// line prints its $0D, as cc65's library does, "because editor didn't":
 // https://github.com/cc65/cc65/blob/master/libsrc/cbm/read.s
+// The cursor stands one column past the line: https://www.c64-wiki.de/wiki/INPUT(Raute), the last example.
 //
 // Calls CHRIN until it returns $0D, with a routine in RAM that stores each byte from $C100 on, while the text, which
 // ends with RETURN, is typed past the keyboard buffer's ten characters.
@@ -98,7 +99,7 @@ test('six CHRIN calls return HELLO and $0D from the keyboard buffer, which leave
   for (let n = 0; n < 6; n += 1) got.push(m.call(CHRIN).a);
   assert.deepEqual(got, [...codes('HELLO'), CR]);
   assert.equal(row(m, 0), 'HELLO');
-  assert.deepEqual(cursor(m), [0, 5]);
+  assert.deepEqual(cursor(m), [0, 6]);
 });
 
 test('with a prompt printed first only the typed text returns', () => {
@@ -113,7 +114,7 @@ test('what a program prints behind a typed line follows on its row, and its $0D 
   print(m, '? ');
   readLine(m, 'HI\r');
   print(m, '!');
-  assert.equal(row(m, 0), '? HI!');
+  assert.equal(row(m, 0), '? HI !');
   print(m, [CR]);
   assert.deepEqual(cursor(m), [1, 0]);
 });
@@ -144,6 +145,15 @@ test('a typed line of 80 characters leaves the cursor on its last column', () =>
   assert.deepEqual(cursor(m), [2, 0]);
 });
 
+test('a typed line of 39 characters leaves the cursor on its last column', () => {
+  const m = setup();
+  const text = 'D'.repeat(39);
+  assert.deepEqual(readLine(m, `${text}\r`), [...codes(text), CR]);
+  assert.deepEqual(cursor(m), [0, 39]);
+  print(m, [CR]);
+  assert.deepEqual(cursor(m), [1, 0]);
+});
+
 test('with a prompt printed first and only RETURN typed the first CHRIN returns $0D', () => {
   const m = setup();
   print(m, '? ');
@@ -154,14 +164,14 @@ test('with a prompt printed first and only RETURN typed the first CHRIN returns 
 test('RETURN alone on an empty row returns a space and $0D', () => {
   const m = setup();
   assert.deepEqual(readLine(m, '\r'), [0x20, CR]);
-  assert.equal(cursor(m)[0], 0);
+  assert.deepEqual(cursor(m), [0, 1]);
 });
 
 test('a line of 45 characters typed over two rows returns whole', () => {
   const m = setup();
   const text = 'A'.repeat(45);
   assert.deepEqual(readLine(m, `${text}\r`), [...codes(text), CR]);
-  assert.deepEqual(cursor(m), [1, 45]);
+  assert.deepEqual(cursor(m), [1, 46]);
 });
 
 test('with the cursor on row 24 and a prompt, 45 typed characters scroll the screen and only they return', () => {
