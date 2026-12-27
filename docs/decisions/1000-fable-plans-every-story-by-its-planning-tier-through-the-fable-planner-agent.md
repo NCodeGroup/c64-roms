@@ -1,6 +1,6 @@
 # 1000. Fable plans every story, by its planning tier, through the Fable planner agent
 
-- **Status:** Accepted (amended by 1002)
+- **Status:** Accepted (amended by 1002 and 1037)
 - **Date:** 2026-12-07
 - **Deciders:** The maintainers
 - **Supersedes:** project-template ADR-0097, in part: planning and re-planning run on Fable, not on Opus
