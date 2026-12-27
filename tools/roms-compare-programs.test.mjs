@@ -22,6 +22,47 @@ test('no program reads a ROM, by PEEK or another way', () => {
   }
 });
 
+// A drive's memory-read command, M-R, sent to its command channel, secondary address 15, reads the drive's ROM. So a
+// program opens that channel with no command or with I0, and writes nothing to it. An OPEN, PRINT# or CMD whose
+// numbers this can't read is refused with them.
+const OPENED = /^OPEN *(\d+)(?:,(\d+)(?:,(\d+)(,"[^"]*")?)?)?(?=:|$)/;
+
+function driveCommands(lines) {
+  const statements = (keyword) => lines.flatMap(
+    (line) => [...line.matchAll(keyword)].map(({ index }) => line.slice(index)),
+  );
+  const refused = [];
+  const channels = new Set();
+  for (const statement of statements(/OPEN/g)) {
+    const [, file, device, secondary, command] = OPENED.exec(statement) ?? [];
+    if (file === undefined) refused.push(statement);
+    else if (Number(device) >= 8 && (Number(secondary) & 15) === 15) {
+      channels.add(Number(file));
+      if (command !== undefined && command !== ',"I0"') refused.push(statement);
+    }
+  }
+  for (const statement of statements(/PRINT#|CMD/g)) {
+    const file = /^(?:PRINT#|CMD) *(\d+)(?=[,:]|$)/.exec(statement)?.[1];
+    if (file === undefined || channels.has(Number(file))) refused.push(statement);
+  }
+  return refused;
+}
+
+test('no program sends a drive a command that could read its ROM', () => {
+  const sends = [
+    ['OPEN 15,8,15,"M-R"'], ['OPEN 15,8,15:PRINT#15,"M-R"'], ['OPEN 1,9,31', 'CMD 1'], ['OPEN 15,8,15,"I0"+C$'],
+    ['OPEN 1,8,S'], ['PRINT#F,"M-R"'],
+  ];
+  for (const lines of sends) assert.notDeepEqual(driveCommands(lines), [], lines.join(' '));
+  for (const { name, lines = [], typed } of PROGRAMS) {
+    const texts = [...lines, ...typed].flatMap((text) => text.split('{return}'));
+    assert.deepEqual(driveCommands(texts.map((text) => text.replace(KEY, ''))), [], name);
+  }
+  for (const [name, lines] of listings) {
+    assert.deepEqual(driveCommands(lines.map((line) => line.toUpperCase())), [], name);
+  }
+});
+
 test('every key in braces is one that can be typed, and none is a shifted letter of an abbreviated keyword', () => {
   for (const { name, lines = [], typed } of PROGRAMS) {
     for (const line of [...lines, ...typed]) {

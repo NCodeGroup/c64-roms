@@ -15,8 +15,9 @@
   A tool that opens such a file on a person's machine needs a rule for what comes out of it.
 - What a program prints is the machine's published behaviour: the words BASIC prints, the results of its arithmetic and
   the rows they land on, which anyone sees on a C64 and which manuals print. A ROM's bytes are its maker's work.
-- Two kinds of output would carry bytes of a ROM: a program that reads them, as with `PEEK`, and an error of the test
-  machine, which names the instruction it stopped at and its address.
+- Two kinds of output would carry bytes of a ROM: a program that reads them, as with `PEEK` or with the 1541's
+  memory-read command, `M-R`, and an error of the test machine, which names the instruction it stopped at and its
+  address.
 
 ## Decision
 
@@ -30,7 +31,8 @@ ROMs, and nothing else of the supplied ones.
    address, register, trace or instruction, no error of the test machine, and no time or count of cycles, which measures
    the code. The character set isn't compared, because its glyphs are its bytes.
 3. **The programs are the repository's.** They are in `tools/roms-compare-programs.mjs`, and a person can't name
-   another. None holds `PEEK`, `POKE`, `SYS`, `USR` or `WAIT`, so none prints a ROM's bytes, which a test checks.
+   another. None holds `PEEK`, `POKE`, `SYS`, `USR` or `WAIT`, and each opens a drive's command channel with no
+   command or with `I0` and writes nothing to it, so none prints a ROM's bytes, which a test checks.
 4. **The files stay where they are.** The tool reads each supplied file, takes none that lies inside the repository's
    folder, and writes no file: the report goes to the terminal.
 5. **A person runs it on ROMs they have.** An agent never gives the tool another maker's ROM or looks for one, and no
