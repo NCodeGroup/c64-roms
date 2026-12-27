@@ -143,7 +143,9 @@ What may be used, and how:
    are vendored in `vendor/65x02/` with their licence, for `tools/c64sim-cpu.test.mjs` to run on the test machine's
    CPU. Nothing in the ROMs comes from them.
 6. **Never:** Commodore's ROM images, their disassemblies and commented listings. They are not read while writing
-   or reviewing this code, and are never in the repository, the build, the tests or a release.
+   or reviewing this code, and are never in the repository, the build, the tests or a release. A person who has the
+   images may run them beside these ROMs with [the comparison](own-roms/comparison.md), whose report holds nothing of
+   them but what its programs print.
 
 Each source file's first comment says where it comes from. In `roms/basic/`, a change to Microsoft's code carries a
 comment beginning `; C64:`. A test's expected output comes from published behaviour, never from a ROM image. Every
@@ -184,6 +186,10 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
   ([ADR-1026](../decisions/1026-a-check-an-emulator-can-answer-is-an-agents-work-on-vice.md), by which only a check that
   needs real hardware is a person's). A plan whose ROM change needs such a check before it lands says so in its Review
   checklist. A project that ships the ROMs plays its own programs on them in its own tests.
+- **The comparison.** `node tools/roms-compare.mjs` types the same programs on these ROMs and on ROMs that a person
+  supplies, on their own machine, and prints the rows of the screen that differ, as
+  [comparison.md](own-roms/comparison.md) says. The tests give it this repository's ROMs and bytes that they make up,
+  and no other maker's ROM.
 
 ## Security Analysis
 
@@ -194,6 +200,7 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
 | A released ROM differs from its sources | `release-roms.yml` builds the ROMs from the tagged commit, tests them and attaches them with `SHA256SUMS` before the release is published; a published release is immutable | Trust in the build tools and in GitHub |
 | Code that runs in a release's build or tests changes a release | `release-roms.yml` builds and tests in a job whose token only reads; the job that may write a release runs no build, only `tools/release-publish.mjs`, which refuses a folder that isn't the seven files or whose `SHA256SUMS` doesn't match them; `tools/release-workflow.test.mjs` holds the workflow to that | The build job makes the files the release attaches: trust in the build tools and the pinned actions |
 | A Commodore ROM ends up in the repository or a release | `artifacts/` is ignored, so no built file is committed; a release attaches only the files the build wrote; the review checklist of each plan | Trust in the people and agents who write the ROMs |
+| A report of the comparison shares part of a Commodore ROM | `tools/roms-compare.mjs` prints typed lines and rows of the screen, and no error of the test machine for a supplied ROM; its programs are the repository's own, and `tools/roms-compare-programs.test.mjs` fails on one whose text, as typed, holds `PEEK`, `POKE`, `SYS`, `USR` or `WAIT` or sends a drive a command but `I0` ([ADR-1028](../decisions/1028-a-comparison-records-what-was-typed-and-shown-and-nothing-else-of-a-rom.md)) | Trust in the review of each program added to it, which alone sees what the editing keys compose |
 | A program or disk image misuses the ROMs | The ROMs run inside an emulator or on a C64, and handle only what their user loads | None: the ROMs are no security boundary |
 
 ## Failure Modes
@@ -258,7 +265,10 @@ ATN during a write.
   for the stories of the epic of [phase 4](#rollout-and-phases), Devices,
   [#13](https://github.com/NCodeGroup/c64-roms/issues/13).
 - **Q2.** What the comparison of phase 6 records about a Commodore ROM's behaviour, so that results can be shared
-  without sharing anything of the ROM. Decided with [phase 6](#rollout-and-phases), Comparison.
+  without sharing anything of the ROM. Decided in
+  [ADR-1028](../decisions/1028-a-comparison-records-what-was-typed-and-shown-and-nothing-else-of-a-rom.md)
+  with [#15](https://github.com/NCodeGroup/c64-roms/issues/15), the story of [phase 6](#rollout-and-phases): the lines
+  typed and the rows of text that differ on the screen, and nothing else of the ROM.
 - **Q3.** Which of BASIC's routines XC=BASIC's runtime calls. Decided with
   [#8](https://github.com/NCodeGroup/c64-tank-wars/issues/8): XC=BASIC 2 calls 21 ROM addresses outside the jump
   table, and XC=BASIC 3 uses `$E566`, `$EA7E`, `$EA81` and `jmp ($A002)`. Both are under the MIT License
@@ -274,7 +284,8 @@ release; its epic is filed when the phase before it lands, except phase 4's,
 [#12](https://github.com/NCodeGroup/c64-roms/issues/12), because their code and phase 4's share the KERNAL's free
 bytes ([ADR-1004](../decisions/1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md)).
 Phase 5's epic, [#14](https://github.com/NCodeGroup/c64-roms/issues/14), is filed beside the work of the phases
-before it too.
+before it too. Phase 6 is one story, [#15](https://github.com/NCodeGroup/c64-roms/issues/15), with no epic, and its tool
+ships in no release.
 
 1. **A disk's programs load and run.** The four ROMs, the test machine, and the tests of the KERNAL, of BASIC V2's
    statements, functions, errors and number formats, and of the disk, on PAL and NTSC.
@@ -298,7 +309,11 @@ before it too.
    [timings.md](own-roms/timings.md) lists each figure, what the ROMs measure and the verdict. The epic is
    [#14](https://github.com/NCodeGroup/c64-roms/issues/14), filed beside the work of the phases before it.
 6. **Comparison.** A tool that a person who owns Commodore's ROMs runs on their own machine, which plays the same
-   programs on both sets and reports each difference. No Commodore ROM enters the repository for it.
+   programs on both sets and reports each difference: `node tools/roms-compare.mjs`, as
+   [comparison.md](own-roms/comparison.md) says. No Commodore ROM enters the repository for it, and
+   [ADR-1028](../decisions/1028-a-comparison-records-what-was-typed-and-shown-and-nothing-else-of-a-rom.md)
+   decides that its report holds the typed lines and the text they leave, and nothing else of a ROM. The story is
+   [#15](https://github.com/NCodeGroup/c64-roms/issues/15).
 
 ## References
 
@@ -310,7 +325,8 @@ before it too.
 - VICE: <https://vice-emu.sourceforge.io/>, under the GPL.
 - The annexes: [basic.md](own-roms/basic.md), [kernal.md](own-roms/kernal.md), [iec.md](own-roms/iec.md),
   [dos1541.md](own-roms/dos1541.md), [chargen.md](own-roms/chargen.md), [simulator.md](own-roms/simulator.md),
-  [emulator.md](own-roms/emulator.md), [timings.md](own-roms/timings.md), [addresses.md](own-roms/addresses.md).
+  [emulator.md](own-roms/emulator.md), [timings.md](own-roms/timings.md), [addresses.md](own-roms/addresses.md),
+  [comparison.md](own-roms/comparison.md).
 - The [1541 disk format](http://unusedino.de/ec64/technical/formats/d64.html) and the
   [64tass manual](https://tass64.sourceforge.net/).
 - The published manuals plans cite for what the KERNAL, the serial bus and the 1541's DOS do, by title, year and

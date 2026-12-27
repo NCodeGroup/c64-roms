@@ -37,6 +37,7 @@ Each component of the diagram, and the tools and workflow around it, has a role 
 | `tools/c64sim/` | The test machine: a C64 and a 1541 in Node.js that the ROM tests run the built ROMs on, as a PAL and an NTSC machine ([simulator.md](designs/own-roms/simulator.md)) |
 | `tools/vice.mjs` | Runs the built ROMs on VICE's `x64sc`, for a check that needs an emulator, and with `--install` installs it on Ubuntu; no test `./build/test.ps1` runs needs it ([emulator.md](designs/own-roms/emulator.md)) |
 | `tools/vice-sample-disk.mjs` | Plays the sample disk on the built ROMs with `tools/vice.mjs`, as a PAL and an NTSC machine, and compares what the screen shows; CI runs it on every pull request |
+| `tools/roms-compare.mjs`, `tools/roms-compare-programs.mjs` | Types the same programs on the built ROMs and on ROMs that a person supplies on their own machine, and prints the rows of the screen that differ; no test and no CI job gives it another maker's ROM ([comparison.md](designs/own-roms/comparison.md)) |
 | `tools/basic-tokenize.mjs`, `tools/d64-write.mjs`, `tools/fixtures/` | Make the sample disk the drive's tests and `tools/vice-sample-disk.mjs` load: the BASIC listings in `tools/fixtures/`, tokenized into programs on a `.d64` image |
 | `tools/*.test.mjs` | The tests `./build/test.ps1` runs: the tools, the test machine, the vendored files' pins, the release workflow's rules, and the ROMs on the test machine |
 | `build/build.ps1`, `build/test.ps1` | The build and test commands, PowerShell glue that runs the Node.js tools |
@@ -47,7 +48,7 @@ Each component of the diagram, and the tools and workflow around it, has a role 
 
 - **Provenance.** Every file is written here, or comes from a source whose licence allows it under the MIT License
   and is kept with that licence, and each source file's first comment says where it comes from. No Commodore ROM
-  image, listing or disassembly is read, and no GPL or LGPL code is copied
+  image, listing or disassembly is read to write, build or test the ROMs, and no GPL or LGPL code is copied
   ([provenance](designs/own-roms.md#provenance)).
 - **One outside tool.** 64tass is the only outside build tool. Every other tool is a Node.js ES module that uses
   only Node's built-in modules, with PowerShell 7 as glue in `build/`
