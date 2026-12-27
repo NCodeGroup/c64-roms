@@ -1,6 +1,6 @@
 ; Copyright © NCode Group
 ; SPDX-License-Identifier: MIT
-; The commands that write, from the letter on: docs/designs/own-roms/dos1541.md, section "The command channel".
+; The command N, which would write to the disk: docs/designs/own-roms/dos1541.md, section "The command channel".
 ; `command` in dos1541.asm comes here, and command_set there ends the command. The code stands behind the bus's and the
 ; disk's, so it moves none of their loops in its page.
 
