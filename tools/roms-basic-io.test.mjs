@@ -4,7 +4,7 @@
 // Tests BASIC's I/O statements (docs/designs/own-roms/basic.md, section "I/O Statements") on the test machine.
 
 import assert from 'node:assert/strict';
-import { booted, screenRows, typedRows } from './c64sim/rig.mjs';
+import { booted, direct, screenRows, typedRows } from './c64sim/rig.mjs';
 import { romTest as test } from './test-needs.mjs';
 
 // A typed line, what it prints between itself and READY., and the row READY. lands on.
@@ -116,6 +116,15 @@ for (const ntsc of [false, true]) {
     const screen = typedRows(m, [], 11);
     assert.deepEqual(screen.slice(6, 12), [program, 'RUN', 'HELLO', 'HELLO', '', 'READY.']);
     assert.equal(m.c64.ram[0x98], 0);
+  });
+
+  // Microsoft's FININL (vendor/ms-basic/m6502.asm) ends a typed line with a new line only while CHANNL is 0: "NO CRDO
+  // IF NOT TERMINAL". After CMD 4 the one new line is that of PRINT#4.
+  test(`${name}: a line typed after CMD to the screen moves the cursor down no row of its own`, () => {
+    const m = booted({ ntsc });
+    assert.deepEqual(direct(m, 'OPEN 4,3:CMD 4:PRINT "A"'), ['A']);
+    assert.deepEqual(direct(m, 'PRINT#4:CLOSE 4:PRINT ST'), [' 0']);
+    assert.deepEqual(screenRows(m).slice(1, 4), [' 0', '', 'READY.'], 'the typed line moved the cursor down');
   });
 
   test(`${name}: GET reads a typed key`, () => {

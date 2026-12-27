@@ -19,6 +19,8 @@ const SOURCES = {
     + 'https://archive.org/details/Compute_s_Mapping_the_64_and_64C',
   compute: 'COMPUTE!, issue 67, December 1985, "Refurbish Your 64", '
     + 'https://www.atarimagazines.com/compute/issue67/333_1_Refurbish_Your_64.php',
+  perfect: 'COMPUTE!, issue 32, January 1983, page 192, "Perfect Commodore INPUTs", '
+    + 'https://www.atarimagazines.com/compute/issue32/102_1_PERFECT_COMMODORE_INPUTS.php',
 };
 
 const STOP = 63;
@@ -80,6 +82,9 @@ const INPUTS = [
   [SOURCES.close, 'INPUT# from the keyboard has no question mark', [
     '10 OPEN 5,0:INPUT#5,A$:CLOSE 5:PRINT:PRINT A$',
   ], ['HI'], ['HI', 'HI']],
+  [SOURCES.perfect, 'a number typed into a file on the keyboard is printed back on the same row', [
+    '10 OPEN 1,0:INPUT#1,A:PRINT A:CLOSE 1',
+  ], ['5'], ['5 5']],
   [SOURCES.mapping, 'quotes put in the keyboard buffer let INPUT take a comma', [
     '10 POKE 198,3:POKE 631,34:POKE 632,34:POKE 633,20:INPUT A$', '20 PRINT A$',
   ], ['A,B'], ['? "A,B', 'A,B']],
