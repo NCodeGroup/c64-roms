@@ -223,7 +223,7 @@ the time Jim Butterfield's article, another of the references, gives on page 180
 `tools/roms-kernal-serial-timing.test.mjs` holds the KERNAL to the table on a PAL and an NTSC machine, with the screen
 on and off and the stop at every cycle of a byte, and with the screen off to the counts above. It also shortens or
 lengthens each delay: Tne, Try, Tye and Tei then leave the table and the test sees it, while Ts, Tv and Tbb stay inside
-with the shortest delay there is, 42, 42 and 116 cycles, so there the counts are what holds the delay.
+with the shortest delay there is, 42, 42 and 165 cycles, so there the counts are what holds the delay.
 
 The same tests have the KERNAL read a talker that keeps to the limits: Tne of 0 and of 200 µs, Try of 0 and of 60 µs,
 Tbb of 100 µs, and bits as short as the table's note 4 lets an external device send them. The note's text asks 60 µs at
