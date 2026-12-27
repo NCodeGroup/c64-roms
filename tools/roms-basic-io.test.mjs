@@ -113,8 +113,8 @@ for (const ntsc of [false, true]) {
     m.run(200000);
     assert.equal(screenRows(m)[8], '');
     m.type('HELLO\r');
-    const screen = typedRows(m, [], 11);
-    assert.deepEqual(screen.slice(6, 12), [program, 'RUN', 'HELLO', 'HELLO', '', 'READY.']);
+    const screen = typedRows(m, [], 10);
+    assert.deepEqual(screen.slice(6, 11), [program, 'RUN', 'HELLOHELLO', '', 'READY.']);
     assert.equal(m.c64.ram[0x98], 0);
   });
 

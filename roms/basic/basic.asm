@@ -2398,8 +2398,8 @@ FININL  #LDAI 0
         #LDXYI BUF-1
 		;SETUP POINTER.
 
-; C64: the screen has already moved down for the typed line, so no second new line follows it.
-        rts
+        lda CHANNL ;NO CRDO IF NOT TERMINAL.
+        bne PRTRTS
 CRDO
 
 

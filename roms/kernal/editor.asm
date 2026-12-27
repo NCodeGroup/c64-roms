@@ -96,8 +96,8 @@ line_end_found
         sty $c8
         rts
 
-; Step 4: at or past $C8 it ends the line with $0D, which it prints; otherwise it returns the character at the cursor
-; and moves the cursor right.
+; Step 4: at or past $C8 it ends the line in line_ended, which returns $0D; otherwise it returns the character at the
+; cursor and moves the cursor right.
 line_read
         lda $d3
         cmp $c8
@@ -105,7 +105,7 @@ line_read
         lda #0
         sta $d0
         lda #$0d
-        jmp print_screen
+        jmp line_ended
 line_char
         ldy $d3
         lda ($d1),y
@@ -204,3 +204,26 @@ key_get_end
 tape_file_lease
         .dsection tape_file
         .cerror * - tape_file_lease > 270, "tape_file passes its lease of 270 bytes"
+
+; The end of a line, $0D in A, which it returns. A line from the screen, device 3, moves the cursor to the next row, and
+; so does a typed one while the output goes to another device. Behind a line typed while the output is the screen the
+; cursor stays, and the program that reads the line prints the new line.
+line_ended
+        ldx $99
+        bne line_ended_print
+        ldx $9a
+        cpx #3
+        beq line_ended_stay
+line_ended_print
+        jmp print_screen
+line_ended_stay
+        ldx #0                  ; RETURN ends reverse printing, quote mode and insert
+        stx $c7
+        stx $d4
+        stx $d8
+        ldx $d5                 ; past a full line, back onto its last column
+        cpx $d3
+        bcs line_ended_end
+        stx $d3
+line_ended_end
+        rts
