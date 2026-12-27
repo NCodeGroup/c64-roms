@@ -429,7 +429,7 @@ read_bad_header
         jmp read_bad_headers
 read_again
         jmp read_find
-; The data block: decoded, its first byte, its checksum.
+; The data block: decoded, its first byte, its checksum. The faults have the numbers the 1541 User's Guide gives them.
 read_data
         lda #<raw_buf
         sta src
@@ -440,7 +440,7 @@ read_data
         lda #65
         sta groups
         jsr decode
-        bcs read_err_23
+        bcs read_bad_code
         lda raw_buf
         cmp #$07
         bne read_err_22
@@ -459,6 +459,18 @@ read_copy
         bne read_copy
         clc
         rts
+; A code outside the table is error 24. But when the first group decoded, `groups` is under 65, and its first byte
+; isn't $07, this is no data block, as when the block is missing and the sync was the next header's: error 22.
+read_bad_code
+        lda groups
+        cmp #65
+        beq read_err_24
+        lda raw_buf
+        cmp #$07
+        bne read_err_22
+read_err_24
+        lda #24
+        bne read_retry
 read_err_22
         lda #22
         bne read_retry

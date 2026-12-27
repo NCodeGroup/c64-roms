@@ -77,21 +77,55 @@ test('read_sector steps the head to the track', () => {
   assert.equal(c64.drive.halfTrack, 68);
 });
 
-test('read_sector answers error 23 for a data block that fails its checksum', () => {
+// A ring of `diskFromD64` holds each sector as a sync mark, a header block, a gap, a sync mark, a data block and a gap.
+const SYNC = 5;
+const BLOCK = 325;
+const BLOCK_START = SYNC + 10 + 9 + SYNC;
+const SECTOR = BLOCK_START + BLOCK + 9;
+
+// The status after a read of track 18 sector 1 that fails: `damage(ring, at)` changes the track's ring first, where
+// the sector's data block begins at `at`.
+function errorOf(damage) {
   const rings = diskFromD64(image);
-  // The ring's track 18 sector 1: header, then data block; one data byte changes before it is encoded again.
-  const ring = rings[17];
-  const sectorLength = 5 + 10 + 9 + 5 + 325 + 9;
-  const block = 5 + 10 + 9 + 5;
-  const at = sectorLength + block;
-  const decoded = decodeGcr(ring.subarray(at, at + 325));
-  decoded[10] ^= 0x01;
-  ring.set(encodeGcr(decoded), at);
+  damage(rings[17], SECTOR + BLOCK_START);
   const c64 = driveReady({});
   c64.drive.disk = rings;
-  const { carry } = read(c64, 18, 1);
-  assert.equal(carry, true);
-  assert.equal(c64.drive.ram[dosLabel('status')], 23);
+  assert.equal(read(c64, 18, 1).carry, true, 'the read fails');
+  return c64.drive.ram[dosLabel('status')];
+}
+
+// Changes byte `index` of the data block at `at`, 0 its mark and 1 its first data byte, and encodes the block again.
+function changeByte(ring, at, index) {
+  const decoded = decodeGcr(ring.subarray(at, at + BLOCK));
+  decoded[index] ^= 0x01;
+  ring.set(encodeGcr(decoded), at);
+}
+
+// The errors 22, 23 and 24 are those the Commodore 1541 Disk Drive User's Guide gives in Appendix B, page 53:
+// https://archive.org/details/Commodore_1541_Disk_Drive_Users_Guide_1982-09_Commodore
+test('read_sector answers error 23 for a data block that fails its checksum', () => {
+  assert.equal(errorOf((ring, at) => changeByte(ring, at, 10)), 23);
+});
+
+test('read_sector answers error 24 for a data block with a code outside the group code', () => {
+  // In the first group, which holds the block's mark, behind it, in the middle and in the last filler byte. The bits
+  // of $11 reach into a code the table lacks at each of these places.
+  for (const offset of [0, 4, 5, 162, BLOCK - 1]) {
+    const status = errorOf((ring, at) => {
+      ring[at + offset] = 0x11;
+    });
+    assert.equal(status, 24, `a code of byte ${offset} of the block`);
+  }
+});
+
+test('read_sector answers error 22 for a sector whose data block is missing', () => {
+  // Gap bytes stand for the block and its sync mark, so the next sync mark is the next sector's header's.
+  const status = errorOf((ring, at) => ring.fill(0x55, at - SYNC, at + BLOCK));
+  assert.equal(status, 22, 'the next header is no data block');
+});
+
+test("read_sector answers error 22 for a block whose first byte isn't a data block's", () => {
+  assert.equal(errorOf((ring, at) => changeByte(ring, at, 0)), 22);
 });
 
 test('read_sector answers error 74 when the drive has no disk', () => {
