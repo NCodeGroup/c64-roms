@@ -324,5 +324,5 @@ export const FAULTS = [
   ['goto', wiki('GOTO'), 'a line number that begins with 35072 to 35327 and has a digit more ends the program', [
     '10 GOTO 350720', '20 PRINT "NO"',
   ], []],
-  ['val', wiki('TI$'), 'TI$ takes a time past 235959 and wraps it', ['10 TI$="888888":PRINT TI$'], ['114907']],
+  ['print', wiki('TI$'), 'TI$ takes a time past 235959 and wraps it', ['10 TI$="888888":PRINT TI$'], ['114907']],
 ];
