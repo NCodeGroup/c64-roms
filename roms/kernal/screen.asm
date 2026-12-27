@@ -611,11 +611,23 @@ scroll_row
 scroll_end
         rts
 
-; Scrolls once, and once more when the new top row continues a logical line.
+; Scrolls once, and once more when the new top row continues a logical line. While the CTRL key is down it then waits
+; 0.33 seconds, so a listing goes by slowly.
 scroll_up
         jsr scroll_once
         lda $d9
-        bmi scroll_up_end
+        bmi scroll_hold
         jsr scroll_once
+scroll_hold
+        lda $028d
+        and #4
+        beq scroll_up_end
+        ldx #0
+        ldy #0
+scroll_wait
+        dex
+        bne scroll_wait
+        dey
+        bne scroll_wait
 scroll_up_end
         rts
