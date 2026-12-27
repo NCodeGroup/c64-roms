@@ -301,19 +301,26 @@ print_grow
 print_done
         rts
 
-; A control byte acts outside quote mode and insert; $0D and $8D always act, $14 also in quote mode, and the rest print
-; as reversed characters.
+; A control byte acts outside quote mode and insert; $0D and $8D always act, $14 also in quote mode, $94 also in insert
+; without quote mode, and the rest print as reversed characters.
 control_gate
         lda $d7
         and #$7f
         cmp #$0d
         beq control_byte
         lda $d8
-        bne control_shown
+        bne control_inserting
         lda $d4
         beq control_byte
         lda $d7
         cmp #$14
+        beq control_byte
+        bne control_shown
+control_inserting
+        lda $d4
+        bne control_shown
+        lda $d7
+        cmp #$94
         beq control_byte
 control_shown
         lda $d7
@@ -393,7 +400,7 @@ control_upper
         rts
 
 control_reverse
-        lda #1
+        lda #$12
         sta $c7
         rts
 
