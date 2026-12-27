@@ -44,8 +44,11 @@ node tools/vice.mjs --disk sample.d64 'type LOAD"SAMPLE",8' 'wait LOADING' ready
   wait for a text that only the step before it prints, or use `ready`. `row` runs nothing and fails unless a row is its
   text and nothing more, spaces at the row's start included.
 - **The keys.** After `type`, wait for a text that the line brings before `ready`: on a slow computer `ready` can find
-  BASIC waiting before the line is typed. `type` ends its line with RETURN. For one key alone, which `GET` takes, use
-  the monitor's own command, such as `'monitor keybuf 1'`, or `'monitor keybuf \x0d'` for RETURN.
+  BASIC waiting before the line is typed. `type` ends its line with RETURN. Keep the line within 79 characters, the
+  prompt of an `INPUT` included. After an 80th the cursor stands on a new line, and RETURN enters that one, as
+  [the screen editor](kernal.md#the-screen) does with a person's keys: the screen shows the long line whole, and BASIC
+  gets none of it, or only what follows its 80th character. For one key alone, which `GET` takes, use the monitor's own
+  command, such as `'monitor keybuf 1'`, or `'monitor keybuf \x0d'` for RETURN.
 - **Memory.** `monitor m c0 c0` prints a byte, `monitor > c0 01` writes one, and every other command of VICE's monitor
   works the same way. The C64 stands still while the monitor answers and runs on with the next step that waits.
 - **Speed.** The C64 runs as fast as it can. Put `warp off` before a step whose result depends on how long it runs, such

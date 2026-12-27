@@ -15,14 +15,16 @@
 // builds it with cc, make and unzip into the user's own cache folder, which tools/roms-build.mjs looks in after TASS64
 // and before PATH, so that path needs no privilege. On Windows it downloads the Windows build, checks it against
 // TASS's windowsSha256 and extracts its 64tass.exe with Windows' own tar into that cache folder, which needs no
-// privilege either; --from-source builds on Linux and macOS only. On another system, or without the tools it needs,
-// it fails and names the manual step.
+// privilege either; --from-source builds on Linux and macOS only. A download that fails in a way that can pass, such as
+// a network error or a status 503, is tried three times. When a download fails for good, on another system, or without
+// the tools it needs, it fails and names the manual step.
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, win32 } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { checkTass, findOnPath, findTass, TASS, tassCachePath } from './roms-build.mjs';
 
@@ -62,24 +64,65 @@ export function readyTass({ env = process.env, find = findTass, check = checkTas
   }
 }
 
-// How long a download, or a command it runs, may take before it fails instead of blocking the install for ever: a
-// stalled transfer, a sudo that waits for a password or a make that hangs.
+// How long one try of a download, or a command it runs, may take before it fails instead of blocking the install for
+// ever: a stalled transfer, a sudo that waits for a password or a make that hangs.
 const DOWNLOAD_MS = 120_000;
 const COMMAND_MS = 900_000;
 
-// The bytes at `url`; an error when it answers with a failure or doesn't finish within DOWNLOAD_MS.
-export async function download(url, fetchUrl = fetch) {
+// The waits before the second and the third try of a download. Three tries that all stall take three times DOWNLOAD_MS
+// and these waits, which has to stay inside the 10 minutes that each of CI's two jobs that download may take.
+const RETRY_WAITS_MS = [5_000, 15_000];
+
+// Whether a failed status can pass by itself, as a busy or failing server's does: any other, such as 404, is final.
+const canPass = (status) => status === 408 || status === 429 || status >= 500;
+
+// An error's message and those of its causes: fetch says only "fetch failed", and its cause says why. The cause has a
+// code and no message where every address of the host refused.
+function reason(error) {
+  const parts = [];
+  for (let at = error; at; at = at.cause) {
+    parts.push(at.message || at.code || String(at));
+  }
+  return parts.join(': ');
+}
+
+// The bytes at `url`, from one try. Its error names the URL and says why, and is `final` when another try can't help.
+async function tryDownload(url, fetchUrl) {
+  let response;
   try {
-    const response = await fetchUrl(url, { signal: AbortSignal.timeout(DOWNLOAD_MS) });
-    if (!response.ok) {
-      throw new Error(`${url} answered ${response.status}.`);
+    response = await fetchUrl(url, { signal: AbortSignal.timeout(DOWNLOAD_MS) });
+    if (response.ok) {
+      return Buffer.from(await response.arrayBuffer());
     }
-    return Buffer.from(await response.arrayBuffer());
   } catch (error) {
-    if (error.name === 'TimeoutError') {
-      throw new Error(`${url} didn't finish within ${DOWNLOAD_MS / 1000} seconds.`, { cause: error });
+    const why = error.name === 'TimeoutError' ? `didn't finish within ${DOWNLOAD_MS / 1000} seconds.`
+      : `didn't download: ${reason(error)}.`;
+    throw new Error(`${url} ${why}`, { cause: error });
+  }
+  throw Object.assign(new Error(`${url} answered ${response.status}.`), { final: !canPass(response.status) });
+}
+
+// The bytes at `url`: after a failure that can pass, it waits as `waits` says, in milliseconds, and tries again. The
+// error it throws names the manual step.
+export async function download(url, {
+  fetchUrl = fetch, waits = RETRY_WAITS_MS, pause = sleep, log = console.log,
+} = {}) {
+  const tries = waits.length + 1;
+  for (let at = 1; ; at += 1) {
+    try {
+      return await tryDownload(url, fetchUrl);
+    } catch (error) {
+      if (error.final) {
+        throw new Error(`${error.message} Another try can't help: ${MANUAL}.`, { cause: error });
+      }
+      if (at === tries) {
+        throw new Error(`${error.message} That was try ${at} of ${tries}: run this again later, or ${MANUAL}.`,
+          { cause: error });
+      }
+      const wait = waits[at - 1];
+      log(`${error.message} That was try ${at} of ${tries}: the next comes in ${wait / 1000} seconds.`);
+      await pause(wait);
     }
-    throw error;
   }
 }
 

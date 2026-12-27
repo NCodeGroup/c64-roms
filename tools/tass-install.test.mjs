@@ -271,21 +271,69 @@ test('buildFromSource leaves nothing at dest when make wrote no 64tass or the do
   }
 });
 
-test('download gives the bytes, and names a failed status or a timeout', async () => {
-  const url = 'https://example.test/a.zip';
+// Stand-ins for fetch and for the wait between two tries: fetch gives each of `answers` in turn, an error by throwing
+// it, and `waited` and `lines` record the waits and what download says.
+function server(...answers) {
   const signals = [];
-  const answer = (response) => async (_url, options) => {
+  const waited = [];
+  const lines = [];
+  const fetchUrl = async (_url, options) => {
     signals.push(options.signal);
-    return response;
+    const answer = answers[signals.length - 1];
+    if (answer instanceof Error) {
+      throw answer;
+    }
+    return answer;
   };
-  const ok = { ok: true, arrayBuffer: async () => new TextEncoder().encode('abc').buffer };
-  assert.equal((await download(url, answer(ok))).toString(), 'abc');
-  await assert.rejects(download(url, answer({ ok: false, status: 503 })), /a\.zip answered 503\./);
-  const timedOut = async () => {
-    throw new DOMException('timed out', 'TimeoutError');
-  };
-  await assert.rejects(download(url, timedOut), /a\.zip didn't finish within \d+ seconds\./);
-  assert.ok(signals.length === 2 && signals.every((signal) => signal instanceof AbortSignal));
+  const options = { fetchUrl, pause: async (ms) => waited.push(ms), log: (line) => lines.push(line) };
+  return { signals, waited, lines, options };
+}
+
+const ZIP = 'https://example.test/a.zip';
+const OK = { ok: true, arrayBuffer: async () => new TextEncoder().encode('abc').buffer };
+const failed = (status) => ({ ok: false, status });
+// What fetch throws for a host it can't reach: the reason is in the cause.
+const unreachable = () => new TypeError('fetch failed', { cause: new Error('connect ETIMEDOUT 192.0.2.1:443') });
+
+test('download gives the bytes from one try', async () => {
+  const s = server(OK);
+  assert.equal((await download(ZIP, s.options)).toString(), 'abc');
+  assert.ok(s.signals.length === 1 && s.signals[0] instanceof AbortSignal);
+  assert.deepEqual([s.waited, s.lines], [[], []]);
+});
+
+test('download tries again after a failure that can pass, and says why', async () => {
+  const cut = { ok: true, arrayBuffer: async () => { throw new TypeError('terminated'); } };
+  const failures = [
+    [unreachable(), /a\.zip didn't download: fetch failed: connect ETIMEDOUT 192\.0\.2\.1:443\. That was try 1 of 3/],
+    [cut, /a\.zip didn't download: terminated\. That was try 1 of 3/],
+    [new DOMException('timed out', 'TimeoutError'), /a\.zip didn't finish within 120 seconds\. That was try 1 of 3/],
+    [failed(408), /a\.zip answered 408\. That was try 1 of 3/],
+    [failed(429), /a\.zip answered 429\. That was try 1 of 3/],
+    [failed(503), /a\.zip answered 503\. That was try 1 of 3: the next comes in 5 seconds\./],
+  ];
+  for (const [failure, line] of failures) {
+    const s = server(failure, OK);
+    assert.equal((await download(ZIP, s.options)).toString(), 'abc');
+    assert.deepEqual([s.signals.length, s.waited, s.lines.length], [2, [5000], 1]);
+    assert.match(s.lines[0], line);
+  }
+});
+
+test('download gives up after its third try, naming the URL, the reason and the manual step', async () => {
+  const refused = new AggregateError([new Error('connect ECONNREFUSED 192.0.2.1:443')]);
+  refused.code = 'ECONNREFUSED';
+  const s = server(failed(503), unreachable(), new TypeError('fetch failed', { cause: refused }), OK);
+  await assert.rejects(download(ZIP, s.options),
+    /a\.zip didn't download: fetch failed: ECONNREFUSED\. That was try 3 of 3: run this again later, or get 64tass/);
+  assert.deepEqual([s.signals.length, s.waited, s.lines.length], [3, [5000, 15000], 2]);
+});
+
+test('download tries a final status, such as 404, once', async () => {
+  const s = server(failed(404), OK);
+  await assert.rejects(download(ZIP, s.options),
+    /^Error: https:\/\/example\.test\/a\.zip answered 404\. Another try can't help: get 64tass .+ its path\.$/);
+  assert.deepEqual([s.signals.length, s.waited, s.lines], [1, [], []]);
 });
 
 test('systemTar names the tar.exe in Windows\' System32 folder', () => {
