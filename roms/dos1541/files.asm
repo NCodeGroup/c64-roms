@@ -87,8 +87,8 @@ close_kept_done
 ; Opens `channel` with the name in cmd_buf, cmd_len bytes of it: the ten steps of the annex's "Opening", in order.
 open_channel
         lda cmd_len
-        cmp #42
-        bne open_close
+        cmp #CMD_MAX + 1
+        bcc open_close
         lda #32
         jmp set_error
 open_close
