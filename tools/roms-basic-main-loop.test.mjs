@@ -138,6 +138,29 @@ for (const ntsc of [false, true]) {
     assertTaken(m, 'the warm start');
   });
 
+  // docs/designs/own-roms/basic.md, "Errors": a break and a typed LOAD print READY. without the vector. LOAD
+  // prints it before it goes on, so the machine runs on first. The next typed line's end calls the hook, so the vector
+  // still leads to it.
+  const assertPassedBy = (m, what) => {
+    m.run(20000);
+    assert.equal(m.c64.ram[0xfb], 0, `$0300 is taken at ${what}`);
+    assert.deepEqual(direct(m, 'PRINT 5'), [' 5']);
+    assertTaken(m, `the end of the line typed after ${what}`);
+  };
+
+  test(`${name}: $0300 isn't taken where STOP breaks a program`, () => {
+    const m = booted({ ntsc });
+    m.type('10 PRINT "A"\r20 STOP\r');
+    assert.deepEqual(direct(hooked(m), 'RUN'), ['A', 'BREAK IN 20']);
+    assertPassedBy(m, 'a break');
+  });
+
+  test(`${name}: $0300 isn't taken where a typed LOAD succeeds`, () => {
+    const m = hooked(booted({ ntsc, drive: true, disk: sampleDisk() }));
+    assert.deepEqual(direct(m, 'LOAD"MENU",8'), ['SEARCHING FOR MENU', 'LOADING']);
+    assertPassedBy(m, "a LOAD's end");
+  });
+
   // Your Commodore 17, page 13: with 226 and 252, $FCE2, in $0300, LIST resets the system.
   test(`${name}: $0300 is taken where LIST ends, so $FCE2 there resets the machine`, () => {
     const m = booted({ ntsc });
