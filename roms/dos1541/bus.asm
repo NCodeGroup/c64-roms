@@ -146,17 +146,18 @@ bus_tx_eoi_low
         bmi bus_tx_fail
         and #$01
         beq bus_tx_eoi_low
+; The talker pulls CLK within 60 us of the answer's end: a look at DATA and ATN every 11 cycles, one read of the port
+; each, and the pull right behind it take 30 at most.
 bus_tx_eoi_high
-        jsr bus_read
+        lda $1800
         bmi bus_tx_fail
-        and #$01
-        bne bus_tx_eoi_high
-        lda #6
-        bne bus_tx_pause
+        lsr a
+        bcs bus_tx_eoi_high
+        bcc bus_tx_clk
 bus_tx_more
         lda #10
-bus_tx_pause
         jsr bus_delay
+bus_tx_clk
         lda $1800
         ora #$08
         sta $1800
@@ -314,9 +315,14 @@ serve_count
         inc cmd_len
         jmp serve_get
 
-; About to talk: CLK held for 200 us, then a look at ATN, then the pending command, whole before the first byte while
-; CLK stays held, then the channel's bytes.
+; About to talk: once the C64 has released CLK, CLK held for 200 us, then a look at ATN, then the pending command, whole
+; before the first byte while CLK stays held, then the channel's bytes. Until the C64 releases CLK it is the talker and
+; the drive holds DATA; ATN going low ends that wait.
 serve_talk
+        jsr bus_read
+        bmi serve_talk_end
+        and #$04
+        bne serve_talk
         lda #$08
         sta $1800
         lda #38
