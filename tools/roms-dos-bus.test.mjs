@@ -774,6 +774,34 @@ test('a close as the KERNAL sends it while the command I is pending: the channel
   }
 });
 
+// A close that comes under the ATN whose UNLISTEN leaves the reset command: the close's byte marks the channel's slot
+// and runs the command, which resets the drive. Bytes sent under a later ATN can't show this, since the command has
+// run by then. A mark that outlived the reset would have the end of the command I free the slot of the next open.
+test('a close kept when UI, UJ or U: resets the drive: the next open stays open through a later command', () => {
+  for (const reset of ['UI', 'UJ', 'U:']) {
+    const c = controller(DISK);
+    c.open('TWO');
+    c.listen();
+    for (const letter of reset) c.send(letter.charCodeAt(0));
+    c.attention();
+    c.send(0x3f);
+    c.send(0x28);
+    c.send(0xe2);
+    assert.notEqual(c.until(() => c.at('dos_reset')), null, `${reset} resets the drive at the close's byte`);
+    c.bus.c64Atn = false;
+    c.bus.c64Clk = false;
+    assert.notEqual(c.until(() => c.at('main_idle'), MAKES), null, `the drive comes back from ${reset}`);
+    c.attention();
+    assert.equal(c.status(), '73', `the status after ${reset}`);
+    c.open('TWO');
+    c.command('I');
+    assert.notEqual(c.until(() => c.at('main_idle'), WORKS), null, `the command I ends, after ${reset}`);
+    c.attention();
+    c.talk(2);
+    assert.equal(c.receive(), FILE[0], `byte 0 of the file opened after ${reset}`);
+  }
+});
+
 test('commands for another device while the command I is pending: the drive serves them, and the command ends', () => {
   const c = controller(DISK);
   c.command('I');
