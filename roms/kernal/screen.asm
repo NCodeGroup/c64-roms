@@ -67,8 +67,6 @@ extend_line
         jsr scroll_up
         jmp extend_join
 extend_open
-        ldx $d6
-        inx
         jsr open_row
 extend_join
         ldx $d6
@@ -76,96 +74,23 @@ extend_join
         sta $da,x
         rts
 
-; Opens a blank row at row X, 1 to 24: rows X to 23 move down one with their colours and $D9 bytes, the last row
-; falling off. $AC-$AF are its pointers.
+; Opens a blank row below the cursor's: the rows under it move down one with their colours and $D9 bytes, the last row
+; falling off.
 open_row
-        stx $ac
-        ldy #23
-open_bits
-        cpy $ac
-        bcc open_bits_end
-        lda $d9,y
-        sta $da,y
-        dey
-        bpl open_bits
-open_bits_end
-        lda #24
-        sec
-        sbc $ac
-        tax
-        lda #$98
-        sta $ac
-        lda #$07
-        sta $ad
-        lda #$c0
-        sta $ae
-        lda #$07
-        sta $af
-        cpx #0
-        beq open_blank
+        ldx #24
 open_loop
-        jsr open_copy
-        lda $ad
-        clc
-        adc #$d4
-        sta $ad
-        lda $af
-        clc
-        adc #$d4
-        sta $af
-        jsr open_copy
-        lda $ad
-        sec
-        sbc #$d4
-        sta $ad
-        lda $af
-        sec
-        sbc #$d4
-        sta $af
-        lda $ac
-        sec
-        sbc #40
-        sta $ac
-        bcs open_src
-        dec $ad
-open_src
-        lda $ae
-        sec
-        sbc #40
-        sta $ae
-        bcs open_dst
-        dec $af
-open_dst
+        txa
+        tay
+        dex
+        cpx $d6
+        beq open_blank
+        lda $d9,x
+        sta $da,x
+        jsr copy_row
         dex
         bne open_loop
 open_blank
-        ldy #39
-        lda #$20
-open_blank_text
-        sta ($ae),y
-        dey
-        bpl open_blank_text
-        lda $af
-        clc
-        adc #$d4
-        sta $af
-        ldy #39
-        lda $0286
-open_blank_colour
-        sta ($ae),y
-        dey
-        bpl open_blank_colour
-        rts
-
-; Copies one row of 40 bytes from ($AC) to ($AE).
-open_copy
-        ldy #39
-open_copy_byte
-        lda ($ac),y
-        sta ($ae),y
-        dey
-        bpl open_copy_byte
-        rts
+        inx
 
 ; Fills row X with spaces and its colours with $0286. It keeps X.
 blank_row
@@ -178,6 +103,49 @@ blank_cell
         sta ($f3),y
         dey
         bpl blank_cell
+        rts
+
+; Copies row X, its characters and its colours, to row Y, and returns with X that row. $AC-$AF are its pointers, and it
+; puts back what they held: SAVE has its end address in them while its message scrolls the screen.
+copy_row
+        lda $ac
+        pha
+        lda $ad
+        pha
+        lda $ae
+        pha
+        lda $af
+        pha
+        tya
+        pha
+        jsr row_pointers
+        lda $d1
+        sta $ac
+        lda $d2
+        sta $ad
+        lda $f3
+        sta $ae
+        lda $f4
+        sta $af
+        pla
+        tax
+        jsr row_pointers
+        ldy #39
+copy_cell
+        lda ($ac),y
+        sta ($d1),y
+        lda ($ae),y
+        sta ($f3),y
+        dey
+        bpl copy_cell
+        pla
+        sta $af
+        pla
+        sta $ae
+        pla
+        sta $ad
+        pla
+        sta $ac
         rts
 
 ; Fills the screen with spaces and colour RAM with $0286, sets bit 7 of every $D9 byte and homes the cursor.
