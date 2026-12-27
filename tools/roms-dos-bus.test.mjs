@@ -739,7 +739,7 @@ test('a close while the command I is pending: the UNLISTEN after it waits until 
 // with three bad lines of 40 cycles. The other two long gaps end deep in the command and after its end. The short gaps,
 // each cycle up to 47, are a faster controller's: they fall around the drive's own clearing of CA1's flag, so the
 // command either runs on under ATN, and the UNLISTEN waits for it, or is dropped.
-const KERNAL_GAPS = [1236, 1236 + 3 * 40, 100000, 1200000];
+const KERNAL_GAPS = [1285, 1285 + 3 * 40, 100000, 1200000];
 const SHORT_GAPS = Array.from({ length: 48 }, (_, gap) => gap);
 
 test('a close as the KERNAL sends it while the command I is pending: the channel closes when the command ends', () => {
