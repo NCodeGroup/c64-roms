@@ -368,7 +368,7 @@ pointers follow. Every routine that moves the cursor leaves `$D1/$D2`, `$F3/$F4`
 A call that finds `$D0` not 0 goes straight to step 4.
 
 At the end of a typed line the cursor stays behind the line while the output device, `$9A`, is the screen, and the
-program that reads the line prints the `$0D` that moves it down. BASIC does
+program that reads the line prints the `$0D` that moves it down. BASIC does while `CHANNL` is 0
 ([basic.md](basic.md#statements-and-functions-that-differ)), and so does the C library of cc65, "because editor
 didn't" ([its `read`](https://github.com/cc65/cc65/blob/master/libsrc/cbm/read.s)). RETURN ends reverse printing, quote
 mode and insert all the same: `$C7`, `$D4` and `$D8` become 0. Past a line that fills its last column the cursor goes
