@@ -136,4 +136,131 @@ for (const ntsc of [false, true]) {
     });
     assert.deepEqual(bytes, [0x89, 0x88, 0x87, 0x86, 0x85, null, 0x83, null]);
   });
+
+  for (const gap of [60, 80]) {
+    test(`${machine}: a block with ${gap} short pulses between its copies is stored, compared and dropped`, () => {
+      const tape = block(PAYLOAD, { gap });
+      let m = setup(ntsc, tape);
+      assert.deepEqual(read(m, STORE), [0, 0]);
+      assert.deepEqual(stored(m), [...PAYLOAD, 0xee]);
+      // The read ends behind the first copy's checksum, and the next search passes the second copy.
+      assert.equal(m.c64.deck.position, LEADER + COPY);
+      m = setup(ntsc, tape, PAYLOAD);
+      assert.deepEqual(read(m, COMPARE), [0, 0]);
+      const other = PAYLOAD.with(299, 0);
+      m = setup(ntsc, tape, other);
+      assert.deepEqual(read(m, COMPARE), [0x10, 0]);
+      assert.deepEqual(stored(m), [...other, 0xee]);
+      m = setup(ntsc, tape);
+      begin(m, DROP);
+      const before = m.c64.ram.slice();
+      m.runUntil(returned, LIMIT);
+      // Page 1 is the stack.
+      const changed = [...before.keys()].filter((address) => before[address] !== m.c64.ram[address]);
+      assert.deepEqual([m.c64.ram[RESULT + 1], changed.filter((at) => at >> 8 !== 1 && !WORK.includes(at))], [0, []]);
+    });
+  }
+
+  test(`${machine}: a first copy that fails is made good from the second, and two that fail are reported`, () => {
+    // The encoder's damage, which fails a copy's checksum, a fault in each copy, and A and the carry of the read.
+    const cases = [
+      ['first', null, null, [0, 0]],
+      ['none', 'parity', null, [0, 0]],
+      ['none', 'pulse', null, [0, 0]],
+      ['both', null, null, [0x30, 1]],
+      ['none', 'parity', 'parity', [0x10, 1]],
+      ['first', null, 'pulse', [0x10, 1]],
+      ['both', 'parity', null, [0x30, 1]],
+    ];
+    for (const [damage, first, second, result] of cases) {
+      const tape = block(PAYLOAD, { damage });
+      spoil(tape, false, first);
+      spoil(tape, true, second);
+      const m = setup(ntsc, tape);
+      const name = `${damage}, ${first}, ${second}`;
+      assert.deepEqual(read(m, STORE), result, name);
+      if (result[1] === 0) assert.deepEqual(stored(m), [...PAYLOAD, 0xee], name);
+      assert.ok(m.c64.deck.position > at(9 + 10, true), `${name}: the second copy was read`);
+    }
+  });
+
+  test(`${machine}: a second copy that the tape comes to first is passed over, and the next block is read`, () => {
+    // Another block holds the bytes of both countdowns. The tape starts in the gap before its second copy, or in
+    // its first copy before those bytes, which start no block either.
+    const other = PAYLOAD.map((byte) => byte ^ 0xff);
+    other.set([0x89, 0x88, 0x87, 0x86, 0x85, 0x84, 0x83, 0x82, 0x81, 9, 8, 7, 6, 5, 4, 3, 2, 1], 40);
+    for (const from of [LEADER + COPY + 1, at(9 + 20)]) {
+      const m = setup(ntsc, [...block(other).slice(from), ...block()]);
+      assert.deepEqual(read(m, STORE), [0, 0]);
+      assert.deepEqual(stored(m), [...PAYLOAD, 0xee]);
+    }
+  });
+
+  test(`${machine}: bytes $09 to $01 in a first copy that failed are not the second copy's countdown`, () => {
+    const payload = PAYLOAD.slice();
+    payload.set([9, 8, 7, 6, 5, 4, 3, 2, 1], 40);
+    const tape = block(payload);
+    spoil(tape, false, 'pulse');
+    const m = setup(ntsc, tape);
+    assert.deepEqual(read(m, STORE), [0, 0]);
+    assert.deepEqual(stored(m), [...payload, 0xee]);
+  });
+
+  test(`${machine}: a second copy whose countdown can't be read fails the block, and the next block is found`, () => {
+    const lost = block(PAYLOAD.map((byte) => byte ^ 0xff));
+    spoil(lost, false, 'pulse');
+    lost[at(3, true) + 4] = LONG;
+    const m = setup(ntsc, [...lost, ...block(PAYLOAD, { leader: BLOCK_LEADER })]);
+    assert.deepEqual(read(m, STORE), [0x10, 1]);
+    assert.deepEqual(read(m, STORE), [0, 0]);
+    assert.deepEqual(stored(m), [...PAYLOAD, 0xee]);
+  });
+
+  test(`${machine}: a tape 10 or 11 percent fast or slow reads, and so do pulses beside 442 and 605 cycles`, () => {
+    const lengths = (short, medium, long) => (pulse) => ({ [SHORT]: short, [MEDIUM]: medium, [LONG]: long })[pulse];
+    const tapes = [0.89, 0.9, 1.1, 1.11].map((speed) => block().map((pulse) => pulse * speed));
+    tapes.push(block().map(lengths(434, MEDIUM, LONG)), block().map(lengths(SHORT, 448, LONG)));
+    tapes.push(block().map(lengths(SHORT, 597, LONG)), block().map(lengths(SHORT, MEDIUM, 611)));
+    for (const [index, tape] of tapes.entries()) {
+      const m = setup(ntsc, tape);
+      assert.deepEqual(read(m, STORE), [0, 0], `tape ${index}`);
+      assert.deepEqual(stored(m), [...PAYLOAD, 0xee], `tape ${index}`);
+    }
+  });
+
+  test(`${machine}: on a tape 11 percent fast, a caller that takes 2,100,000 cycles finds the next block`, () => {
+    // The first block is read from its second copy, so only its gap and the next block's leader lie between them.
+    const first = block(PAYLOAD.map((byte) => byte ^ 0xff), { damage: 'first' });
+    const tape = [...first, ...block(PAYLOAD, { leader: BLOCK_LEADER })].map((pulse) => pulse * 0.89);
+    const m = setup(ntsc, tape);
+    assert.deepEqual(read(m, DROP), [0, 0]);
+    // The tape runs on while the caller looks at no pulse, and CIA 1 keeps the edges' flag.
+    m.c64.deck.run(2100000, true, false);
+    m.c64.cia1.flag();
+    assert.deepEqual(read(m, STORE), [0, 0]);
+    assert.deepEqual(stored(m), [...PAYLOAD, 0xee]);
+  });
+
+  // Where the key goes down: after so many pulses of the tape, or on a tape that gives none.
+  for (const [where, tape, pulses] of [
+    ['in a leader', block(PAYLOAD, { leader: 3000 }), 1500],
+    ['in a copy', block(), LEADER + 2000],
+    ['while no pulse comes', [], 0],
+  ]) {
+    test(`${machine}: the STOP key ends the read ${where} with error 0, and the machine goes on`, () => {
+      const m = setup(ntsc, tape);
+      const { c64 } = m;
+      begin(m, STORE);
+      m.runUntil(() => c64.deck.position >= pulses, LIMIT);
+      m.run(300000);
+      // Interrupts are off, the screen is blank and the motor runs.
+      assert.deepEqual([c64.cpu.i, c64.vic[0x11] & 0x10, c64.motor, returned(m)], [true, 0, true, false]);
+      c64.keys.add(STOP_KEY);
+      // Timer B runs out 65,536 cycles after the last edge, and the key is looked at then.
+      m.runUntil(returned, 70000);
+      c64.keys.delete(STOP_KEY);
+      assert.deepEqual([c64.ram[RESULT] & 1, c64.ram[RESULT + 1], c64.ram[0xc6]], [1, 0, 0]);
+      assertRestored(m, ntsc);
+    });
+  }
 }

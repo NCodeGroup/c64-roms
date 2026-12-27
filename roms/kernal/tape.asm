@@ -1,9 +1,10 @@
 ; Copyright © NCode Group
 ; SPDX-License-Identifier: MIT
-; The tape, device 1: docs/designs/own-roms/kernal.md, section "The Tape". Each .section is a lease of ADR-1004, and
-; the file whose code ends the lease's region places it with .dsection. The work bytes: $97 the stack pointer to
-; go back to when the STOP key ends a transfer, $9B a byte's parity, $A5 the countdown, $A6 the checksum, $AB a
-; count, $BD the byte on its way and $BE the spaces after a block's bytes.
+; The tape, device 1: docs/designs/own-roms/kernal.md, section "The Tape". Each .section is a lease of ADR-1004 or of
+; ADR-1033, and the file whose code ends the lease's region places it with .dsection. The work bytes: $97 the stack
+; pointer to go back to when the STOP key ends a transfer, $9B a byte's parity, $A5 the countdown, $A6 the checksum,
+; $AB a count, $BD the byte on its way and $BE the spaces after a block's bytes. A read also has $9E, $A3, $A4 and $B0,
+; and its mode in $BE: each of its routines says what it changes.
 
         .section tape_file
 
@@ -428,6 +429,16 @@ tape_read_bad
         sec
         rts
 
+; Reads a copy of the block that tape_read_block reads: A the countdown's first byte. It sets $AC/$AD from the
+; pointer whose zero-page address $B0 holds, and goes on in tape_read_copy.
+tape_read_start
+        ldx $b0
+        ldy $00,x
+        sty $ac
+        ldy $01,x
+        sty $ad
+        jmp tape_read_copy
+
         .send
 
         .section tape_text
@@ -436,5 +447,126 @@ tape_words
 tape_record
         .text "PRESS RECORD & PLAY ON TAPE"
         .byte 0
+
+        .send
+
+        .section tape_copy
+
+; Finds a copy's countdown and reads the copy: A the countdown's first byte, $89 or $09, $AC/$AD the address of the
+; copy's first byte, $AE/$AF the address after its last and $BE the mode, as tape_read_block takes it. A countdown is
+; the nine bytes behind 16 or more short pulses in a row, so a block's own bytes are never taken for one. A first
+; copy's countdown is looked for until it comes. A second copy's is given up when 256 short pulses stand in a row,
+; which is the next block's leader. Returns with carry clear, A 0 and $9E 0, or $10 when a byte differed from memory;
+; or with carry set and A $20 when the checksum is wrong, 0 when a byte could not be read or no second copy came. It
+; looks at the STOP key at each pulse before the countdown and once in each byte, and changes A, X, Y, $A5, $A6, $AB,
+; $AC/$AD and what tape_read_byte does.
+tape_read_copy
+        sta $a5
+tape_copy_seek
+        lda #0
+        sta $ab
+tape_copy_pulse
+        jsr tape_stop
+        jsr tape_read_pulse
+        txa
+        bne tape_copy_other
+        inc $ab
+        bne tape_copy_pulse
+        dec $ab
+        lda $a5
+        bmi tape_copy_pulse
+        bpl tape_copy_bad
+tape_copy_other
+        lda $ab
+        cmp #16
+        bcc tape_copy_seek
+        cpx #2
+        bne tape_copy_seek
+        lda $a5
+        sta $a6
+        jsr tape_read_marked
+        bcs tape_copy_seek
+tape_copy_count
+        cmp $a6
+        bne tape_copy_seek
+        dec $a6
+        lda $a6
+        and #$0f
+        beq tape_copy_bytes
+        jsr tape_read_byte
+        bcc tape_copy_count
+        bcs tape_copy_seek
+tape_copy_bytes
+        sta $a6
+        sta $9e
+tape_copy_next
+        lda $ac
+        cmp $ae
+        lda $ad
+        sbc $af
+        bcs tape_copy_sum
+        jsr tape_read_byte
+        bcs tape_copy_bad
+        ldy #0
+        bit $be
+        bmi tape_copy_took
+        bvs tape_copy_compare
+        sta ($ac),y
+        bvc tape_copy_took
+tape_copy_compare
+        cmp ($ac),y
+        beq tape_copy_took
+        ldx #$10
+        stx $9e
+tape_copy_took
+        eor $a6
+        sta $a6
+        inc $ac
+        bne tape_copy_next
+        inc $ad
+        bne tape_copy_next
+tape_copy_sum
+        jsr tape_read_byte
+        bcs tape_copy_bad
+        eor $a6
+        beq tape_copy_end
+        lda #$20
+        sec
+        rts
+tape_copy_bad
+        lda #0
+        sec
+tape_copy_end
+        rts
+
+        .send
+
+        .section tape_file
+
+; Reads a block of the tape: A the mode, $00 to store its bytes, $40 to compare them with memory and $80 to drop
+; them, X the zero-page address of the pointer to the block's first byte and $AE/$AF the address after its last. The
+; caller has set $97 and called tape_start, and calls tape_end. It finds the next first copy and reads it, and reads
+; the second copy when the first fails. Returns with carry clear and A 0, or $10 when a byte differed from memory;
+; or, when both copies fail, with carry set and A $10, or $30 when the second copy's checksum is what failed. Through
+; tape_stop it returns as that routine says. It changes A, X, Y, $B0, $BE and what tape_read_copy does.
+tape_read_block
+        sta $be
+        stx $b0
+        lda #$ff
+        sta $dc06
+        sta $dc07
+        lda #$19
+        sta $dc0f
+        lda #$89
+        jsr tape_read_start
+        bcc tape_read_done
+        lda #$09
+        jsr tape_read_start
+        bcc tape_read_done
+        ora #$10
+        rts
+tape_read_done
+        lda $9e
+        rts
 
         .send
