@@ -16,8 +16,8 @@
 // and before PATH, so that path needs no privilege. On Windows it downloads the Windows build, checks it against
 // TASS's windowsSha256 and extracts its 64tass.exe with Windows' own tar into that cache folder, which needs no
 // privilege either; --from-source builds on Linux and macOS only. A download that fails in a way that can pass, such as
-// a network error or a status 503, is tried three times. On another system, or without the tools it needs, it fails and
-// names the manual step.
+// a network error or a status 503, is tried three times. When a download fails for good, on another system, or without
+// the tools it needs, it fails and names the manual step.
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -102,7 +102,8 @@ async function tryDownload(url, fetchUrl) {
   throw Object.assign(new Error(`${url} answered ${response.status}.`), { final: !canPass(response.status) });
 }
 
-// The bytes at `url`: after a failure that can pass, it waits as `waits` says, in milliseconds, and tries again.
+// The bytes at `url`: after a failure that can pass, it waits as `waits` says, in milliseconds, and tries again. The
+// error it throws names the manual step.
 export async function download(url, {
   fetchUrl = fetch, waits = RETRY_WAITS_MS, pause = sleep, log = console.log,
 } = {}) {
@@ -112,7 +113,7 @@ export async function download(url, {
       return await tryDownload(url, fetchUrl);
     } catch (error) {
       if (error.final) {
-        throw error;
+        throw new Error(`${error.message} Another try can't help: ${MANUAL}.`, { cause: error });
       }
       if (at === tries) {
         throw new Error(`${error.message} That was try ${at} of ${tries}: run this again later, or ${MANUAL}.`,

@@ -331,7 +331,8 @@ test('download gives up after its third try, naming the URL, the reason and the 
 
 test('download tries a final status, such as 404, once', async () => {
   const s = server(failed(404), OK);
-  await assert.rejects(download(ZIP, s.options), /^Error: https:\/\/example\.test\/a\.zip answered 404\.$/);
+  await assert.rejects(download(ZIP, s.options),
+    /^Error: https:\/\/example\.test\/a\.zip answered 404\. Another try can't help: get 64tass .+ its path\.$/);
   assert.deepEqual([s.signals.length, s.waited, s.lines], [1, [], []]);
 });
 
