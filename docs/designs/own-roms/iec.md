@@ -91,7 +91,7 @@ tolerance, to give up on the other side only after that side's maximum, such as 
 step 6, however much later, and to work with a side that takes only its minimum. A typical value judges nothing.
 [The published timings](#the-published-timings) set the KERNAL beside the whole table, and
 [dos1541.md](dos1541.md#the-published-timings) sets the drive's ROM beside it, with the one minimum of a talker the
-drive doesn't work with yet.
+drive doesn't work with yet, which [#224](https://github.com/NCodeGroup/c64-roms/issues/224) tracks.
 
 ## Under ATN
 
