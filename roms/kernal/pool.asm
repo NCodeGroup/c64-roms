@@ -51,10 +51,12 @@ iobase
 ; The tape's pulses, bytes and blocks, the section tape_line of kernal/tape.asm: a lease of 420 bytes (ADR-1004).
 tape_line_lease
         .dsection tape_line
+tape_line_end
         .cerror * - tape_line_lease > 420, "tape_line passes its lease of 420 bytes"
 
 ; RS-232's channel routines, the section rs_channel of kernal/rs232.asm: a lease of 280 bytes (ADR-1004), here by
 ; ADR-1022. readst is there.
 rs_channel_lease
         .dsection rs_channel
+rs_channel_end
         .cerror * - rs_channel_lease > 280, "rs_channel passes its lease of 280 bytes"
