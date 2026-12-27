@@ -24,6 +24,8 @@
   250.
 - A tenth is too much for a limit. A device that listens and holds its answer to the last byte for 75 µs is within 10%
   of note 5's 80, and is short of what the table asks of it.
+- [Issue #109](https://github.com/NCodeGroup/c64-roms/issues/109) asks whether a protocol's limit on the other party,
+  such as the 1000 µs, is a figure that a ROM's own timing has to match under ADR-1007.
 - [Issue #80](https://github.com/NCodeGroup/c64-roms/issues/80) and
   [issue #148](https://github.com/NCodeGroup/c64-roms/issues/148) set the KERNAL and the drive's ROM beside the table,
   row by row, and each row needs one reading.
