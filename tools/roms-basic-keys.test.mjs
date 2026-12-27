@@ -85,6 +85,15 @@ const INPUTS = [
   [SOURCES.perfect, 'a number typed into a file on the keyboard is printed back on the same row', [
     '10 OPEN 1,0:INPUT#1,A:PRINT A:CLOSE 1',
   ], ['5'], ['5 5']],
+  [SOURCES.perfect, 'RETURN alone on an empty row gives INPUT# a null string', [
+    '10 A$="Q":OPEN 1,0:INPUT#1,A$:PRINT:PRINT "<"A$">":CLOSE 1',
+  ], [''], ['<>']],
+  [SOURCES.perfect, 'RETURN alone on an empty row gives INPUT# the number 0', [
+    '10 A=5:OPEN 1,0:INPUT#1,A:PRINT:PRINT A:CLOSE 1',
+  ], [''], [' 0']],
+  [SOURCES.perfect, 'INPUT# ignores RETURN alone behind a prompt', [
+    '10 OPEN 1,0:PRINT "ENTER DATA?";:INPUT#1,A$:PRINT:PRINT A$:CLOSE 1',
+  ], ['', 'HI'], ['ENTER DATA?HI', 'HI']],
   [SOURCES.mapping, 'quotes put in the keyboard buffer let INPUT take a comma', [
     '10 POKE 198,3:POKE 631,34:POKE 632,34:POKE 633,20:INPUT A$', '20 PRINT A$',
   ], ['A,B'], ['? "A,B', 'A,B']],

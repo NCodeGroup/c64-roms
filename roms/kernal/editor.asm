@@ -81,7 +81,8 @@ screen_input
         jsr line_end
         jmp line_begin
 
-; Sets $C8 to the column after the last one of the cursor's logical line that isn't a space, 0 on an empty line.
+; Sets $C8 to the column after the last one of the cursor's logical line that isn't a space, 1 on an empty line: read
+; from its first column, an empty line is one space.
 line_end
         ldy $d5
 line_end_scan
@@ -90,7 +91,7 @@ line_end_scan
         bne line_end_found
         dey
         bpl line_end_scan
-        ldy #$ff
+        ldy #0
 line_end_found
         iny
         sty $c8

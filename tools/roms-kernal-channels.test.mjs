@@ -151,6 +151,12 @@ test('with a prompt printed first and only RETURN typed the first CHRIN returns 
   assert.deepEqual(cursor(m), [0, 2]);
 });
 
+test('RETURN alone on an empty row returns a space and $0D', () => {
+  const m = setup();
+  assert.deepEqual(readLine(m, '\r'), [0x20, CR]);
+  assert.equal(cursor(m)[0], 0);
+});
+
 test('a line of 45 characters typed over two rows returns whole', () => {
   const m = setup();
   const text = 'A'.repeat(45);
@@ -199,6 +205,17 @@ test('CHRIN from a file on device 3 returns the line from the cursor on and move
   const got = [];
   for (let n = 0; n < 4; n += 1) got.push(m.call(CHRIN).a);
   assert.deepEqual(got, [...codes('LLO'), CR]);
+  assert.deepEqual(cursor(m), [5, 0]);
+});
+
+// The Commodore 64 Programmer's Reference Guide, page 55, on INPUT#: "When used with device #3 (the screen), this
+// statement will read an entire logical line and move the cursor down to the next line."
+test('CHRIN from a file on device 3 returns a space and $0D for an empty row and moves to the next', () => {
+  const m = setup();
+  open(m, 1, 3);
+  m.call(CHKIN, { x: 1 });
+  plot(m, 4, 0);
+  assert.deepEqual([m.call(CHRIN).a, m.call(CHRIN).a], [0x20, CR]);
   assert.deepEqual(cursor(m), [5, 0]);
 });
 
