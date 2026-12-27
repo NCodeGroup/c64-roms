@@ -77,7 +77,7 @@ the drive's 80 µs hold in step 5 is what lets the C64 see every bit. For the an
 DATA alone in a loop of 11 cycles, 256 times at most: with a stop between two looks they are 51 µs apart, where
 a loop that reads the port twice, 31 cycles, is 71 µs apart and lets a 60 µs answer pass unseen.
 
-A published time of the bus is a limit on the party that takes it, never a figure to match
+A published minimum or maximum of the bus is a limit on the party that takes it, never a figure to match
 ([ADR-1029](../../decisions/1029-a-protocols-limit-binds-the-party-it-names-and-is-no-figure-to-match.md):
 a protocol's limit binds the party it names). So each ROM is to keep the minimums and maximums of its own role, with no
 tolerance, to give up on the other side only after that side's maximum, such as the 200 µs of step 3 or the 1000 µs of
