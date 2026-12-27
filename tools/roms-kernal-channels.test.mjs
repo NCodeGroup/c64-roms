@@ -53,8 +53,9 @@ function row(m, number) {
   return m.screenText().split('\n')[number];
 }
 
-// CHRIN leaves the cursor behind a line typed on the screen, and the program that reads the line prints its $0D, as
-// cc65's library does, "because editor didn't": https://github.com/cc65/cc65/blob/master/libsrc/cbm/read.s
+// While the output goes to the screen, CHRIN leaves the cursor behind a typed line, and the program that reads the line
+// prints its $0D, as cc65's library does, "because editor didn't":
+// https://github.com/cc65/cc65/blob/master/libsrc/cbm/read.s
 //
 // Calls CHRIN until it returns $0D, with a routine in RAM that stores each byte from $C100 on, while the text, which
 // ends with RETURN, is typed past the keyboard buffer's ten characters.
