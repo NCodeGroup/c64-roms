@@ -152,6 +152,9 @@ locations. It uses none of the locations that map leaves to programs: `$02`, `$F
 | `$028D`, `$028E` | | SHIFT (1), C= (2) and CTRL (4) in this scan, and in the last |
 | `$028F/$0290` | | The keyboard's decode vector, `$EB48`, which the scan jumps through |
 | `$0291` | | Bit 7 set stops SHIFT with C= from switching the character set |
+| `$0297` | `RSSTAT` | [RS-232](#rs-232)'s status |
+| `$02A1` | `ENABL` | The CIA 2 interrupts RS-232 uses, as the mask `rs_release` writes: 0 while it uses none |
+| `$02A5` | | Not 0 while the RS-232 channel was the last I/O used |
 | `$02A6` | | 1 on a PAL machine, 0 on NTSC |
 | `$0314`-`$0333` | | [The vectors](#vectors) |
 | `$033C`-`$03FB` | | The tape's buffer: `SAVE` builds a header's first 21 bytes in it |
@@ -163,10 +166,11 @@ If `$8004`-`$8008` hold `$C3 $C2 $CD $38 $30`, jump through `($8000)`. Otherwise
 and `CINT`, enable interrupts and jump through `($A000)`. From reset to BASIC's `READY.` takes under 2,000,000
 cycles: an emulator starts typing after 2,700,000.
 
-- **`IOINIT`** `$FF84`: both CIAs: interrupt masks off (`$7F` to `$DC0D` and `$DD0D`), timers stopped. CIA 1:
-  `$DC02` = `$FF`, `$DC03` = `$00`, `$DC00` = `$7F`. CIA 2: `$DD02` = `$3F`, `$DD03` = `$00`, `$DD00` = `$07`. The
-  CPU port: `$01` = `$E7`, then `$00` = `$2F`. `$D418` = 0. Then `set_timer`: CIA 1 timer A's latch to `$4025` when
-  `$02A6` is 1 and `$4295` when it is 0, `$DC0D` = `$81`, `$DC0E` = `$11`: 60 interrupts a second on either machine.
+- **`IOINIT`** `$FF84`: both CIAs: interrupt masks off (`$7F` to `$DC0D` and `$DD0D`), timers stopped, and `$02A1`,
+  [RS-232](#rs-232)'s `ENABL`, = 0. CIA 1: `$DC02` = `$FF`, `$DC03` = `$00`, `$DC00` = `$7F`. CIA 2: `$DD02` = `$3F`,
+  `$DD03` = `$00`, `$DD00` = `$07`. The CPU port: `$01` = `$E7`, then `$00` = `$2F`. `$D418` = 0. Then `set_timer`:
+  CIA 1 timer A's latch to `$4025` when `$02A6` is 1 and `$4295` when it is 0, `$DC0D` = `$81`, `$DC0E` = `$11`: 60
+  interrupts a second on either machine.
 - **`RAMTAS`** `$FF87`: clear `$0002`-`$0101` and `$0200`-`$03FF`. Find the first page from `$0400` whose first
   byte doesn't keep `$55` and then `$AA`, restoring each byte tried: its address is the top of memory, `$A000` on a
   C64. Set `$0281/$0282` to `$0800`, `$0288` to `$04` and `$B2/$B3` to `$033C`. It leaves `$02A6` alone: save it
@@ -395,9 +399,9 @@ Devices: 0 the keyboard, 3 the screen, 4 and above the serial bus. Devices 1 and
 error 5, but for `SAVE` on device 1, which writes the program on [the tape](#the-tape).
 
 - **`SETLFS`** `$FFBA`: A to `$B8`, X to `$BA`, Y to `$B9`. **`SETNAM`** `$FFBD`: A to `$B7`, X and Y to
-  `$BB/$BC`. **`READST`** `$FFB7`: A = `$90`. **`SETMSG`** `$FF90`: A to `$9D`. **`SETTMO`** `$FFA2`: A to `$0285`.
-  **`MEMTOP`** `$FF99` and **`MEMBOT`** `$FF9C`: with carry set, X and Y = `$0283/$0284` or `$0281/$0282`; with
-  carry clear, the other way.
+  `$BB/$BC`. **`READST`** `$FFB7`: A = `$90`, or [RS-232](#rs-232)'s status while that channel was the last I/O used.
+  **`SETMSG`** `$FF90`: A to `$9D`. **`SETTMO`** `$FFA2`: A to `$0285`. **`MEMTOP`** `$FF99` and **`MEMBOT`**
+  `$FF9C`: with carry set, X and Y = `$0283/$0284` or `$0281/$0282`; with carry clear, the other way.
 - **`open`** `$FFC0`, the file `SETLFS` and `SETNAM` set: logical number 0 is error 6; a number already open,
   error 2; ten open, error 1; device 1 or 2, error 5, checked in that order, and none of them adds a file. Add the
   file after the last one and add 1 to `$98`: number, device, and secondary address with its bits 5 and 6 set.
@@ -428,7 +432,8 @@ can send the last with EOI. Of these routines only `TALK` and `LISTEN` clear the
 has gone out. `TALK` sets the status to 0: a new read begins, and `chrin` reads the bus only while the status is 0, so a
 file left open reads again after its last byte, as a program that reads the drive's command channel after each command
 does. `LISTEN` clears bits 0 and 7 and keeps bit 6, a read time-out's bit 1 and `VERIFY`'s bit 4, which `LOAD` leaves
-after its close. `open`, `LOAD` and `SAVE` set the status to 0 first.
+after its close. `open`, `LOAD` and `SAVE` set the status to 0 first. Each of the eight calls `rs_hold` first and
+`rs_release` last, which hold off CIA 2's interrupts while [RS-232](#rs-232) uses them.
 
 Four of them report a device that isn't there with status bit 7: `LISTEN` and `TALK` when no device answers ATN,
 `SECOND` when no device stays as the listener once ATN is released, and `TKSA` when none takes the talker's role.
@@ -567,6 +572,43 @@ emulator file formats](https://vice-emu.sourceforge.io/vice_17.html), "The raw t
 - **The motor.** With no program running, PLAY, F.FWD and REWIND each move the tape, and it stops when the key goes up.
   With F.FWD down, 1 in `$C0` and bit 5 of `$01` set, the tape runs down and stands still until `$C0` is 0 again. After
   `SAVE`, with RECORD still down, the motor is off and `$C0` is `$7F`, and once the key is up it is 0.
+
+## RS-232
+
+Device 2 is the RS-232 channel on the user port, which runs from CIA 2's NMIs as
+[ADR-1006](../../decisions/1006-rs-232-runs-from-cia-2s-nmi-with-eight-standard-rates-and-a-three-line-handshake.md)
+says. `OPEN`, `LOAD` and `SAVE` on device 2 give error 5, and this is what the rest of the KERNAL keeps ready for the
+channel:
+
+- **The hold-off.** An NMI inside a serial bus routine would stretch its timing, so each of `LISTEN`, `TALK`,
+  `SECOND`, `TKSA`, `CIOUT`, `ACPTR`, `UNLSN` and `UNTLK` calls `rs_hold` first and `rs_release` last. `rs_hold`
+  writes `$7F` to `$DD0D`, which masks every interrupt of CIA 2. `rs_release` reads `$DD0D`, which drops the
+  interrupts that built up, and writes `$80` ORed with `ENABL`, `$02A1`, to it. While `ENABL` is 0 neither touches
+  CIA 2, so a program's own CIA 2 interrupts are left alone, and `IOINIT` sets `ENABL` to 0. Both keep A, X, Y and
+  the carry.
+- **The status.** While `$02A5` is not 0, `READST` returns RSSTAT, `$0297`, and sets it to 0; otherwise it returns
+  `$90`. `$02A5` says that the RS-232 channel was the last I/O used: `rs_hold` sets it to 0, so every serial bus call
+  does, `clrchn` leaves it alone, and no routine sets it while `OPEN` on device 2 gives error 5. The byte is the
+  project's choice: the published memory map (C64-Wiki, [Page 2](https://www.c64-wiki.com/wiki/Page_2)) gives it to
+  the screen's scrolling as a temporary index, which this KERNAL's screen does not use.
+- **BASIC's memory.** `OPEN` and `CLOSE` move the top of memory for the channel's buffers, and BASIC's two
+  statements follow it ([basic.md](basic.md#io-statements)), in 70 bytes of `kernal/basic_io.asm` where ADR-1006
+  estimates 60.
+- **On an emulator.** On VICE 3.7.1, with CIA 2's timer A set to 500 cycles and its interrupt on, `LOAD"$",8` loads
+  the sample disk's directory on a PAL and an NTSC machine while `ENABL` is 1, and ends in `?FILE NOT FOUND  ERROR`
+  on a PAL machine while it is 0, where nothing holds the NMIs off ([emulator.md](emulator.md)).
+
+The code is `roms/kernal/rs232.asm`, in sections that are leases of
+[ADR-1004](../../decisions/1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md), which
+shares the KERNAL's free bytes out between the tape and RS-232, placed as [the tape's](#the-tape) are:
+
+| Lease | From | To | Bytes | Of | Holds |
+| --- | --- | --- | --- | --- | --- |
+| `rs_channel` | `$F90B` | `$F91D` | 19 | 280 | `readst` |
+| `rs_tables` | `$FE73` | `$FE91` | 31 | 58 | `rs_release` and `rs_hold` |
+
+`rs_tables` has its lease's 50 bytes and the 8 that ADR-1006 adds for the pair's test of `ENABL`. The pair takes 31
+bytes where the two records estimate 26, since `rs_hold` also sets `$02A5`.
 
 ## The Clock and the STOP Key
 
