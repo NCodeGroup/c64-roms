@@ -15,10 +15,6 @@ setnam
         sty $bc
         rts
 
-readst
-        lda $90
-        rts
-
 setmsg
         sta $9d
         rts
@@ -56,3 +52,9 @@ iobase
 tape_line_lease
         .dsection tape_line
         .cerror * - tape_line_lease > 420, "tape_line passes its lease of 420 bytes"
+
+; RS-232's channel routines, the section rs_channel of kernal/rs232.asm: a lease of 280 bytes (ADR-1004), here by
+; ADR-1022. readst is there.
+rs_channel_lease
+        .dsection rs_channel
+        .cerror * - rs_channel_lease > 280, "rs_channel passes its lease of 280 bytes"

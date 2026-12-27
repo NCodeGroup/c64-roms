@@ -628,6 +628,223 @@ test('a talker that pulls CLK up to 276 cycles after the drive releases DATA sen
   }
 });
 
+// The published times of the serial bus, for the drive: the table "Serial Bus Timing" on page 365 of the Commodore 64
+// Programmer's Reference Guide (Commodore, 1982), https://archive.org/details/c64-programmer-ref, whose times Figure
+// 6-4 on pages 364 and 365 draws. Each has the least and the most µs the table allows the drive, whose cycle is 1 µs.
+// Note 4 asks at least 60 µs of an external device that talks where the rows of TS, TV and TPR ask 20. "The Published
+// Timings" in dos1541.md gives each row and what the drive makes of it.
+const TABLE = {
+  TDC: [0, Infinity],
+  TDA: [80, Infinity],
+  TNE: [0, 200],
+  TRY: [0, 60],
+  TS: [60, Infinity],
+  TV: [60, Infinity],
+  TPR: [60, Infinity],
+  TBB: [100, Infinity],
+  TFR: [60, Infinity],
+  TF: [0, 1000],
+};
+
+// The shortest and the longest of each time in cycles on this machine, as dos1541.md gives them, so a change of the
+// ROM shows even where the table leaves it room.
+const COUNTS = {
+  TDC: [30, 128],
+  TDA: [334, 706],
+  TNE: [105, 128],
+  TRY: [23, 30],
+  TS: [86, 109],
+  TV: [97, 97],
+  TPR: [164, 235],
+  TBB: [184, 235],
+  TFR: [164, 195],
+  TF: [39, 64],
+};
+
+// The cycles from ATN high to the controller's release of CLK in a turnaround: the row TTK allows 20 to 100.
+const RELEASES = [20, 30, 60, 100];
+
+// A file of four bytes, and what a drive with nothing wrong says on channel 15.
+const SHORT = 'BUS\r';
+const SHORT_DISK = diskFromD64(writeD64({
+  name: 'TEST', id: 'TD', files: [{ name: 'BUS', data: Uint8Array.from(Buffer.from(SHORT)) }],
+}));
+const FINE = '00, OK,00,00\r';
+
+// The shortest and the longest of each time add() is given, and those of them outside TABLE.
+function timings() {
+  const times = {};
+  const add = (name, cycles) => {
+    const [least, most] = times[name] ?? [Infinity, -Infinity];
+    times[name] = [Math.min(least, cycles), Math.max(most, cycles)];
+  };
+  const outside = () => Object.entries(times)
+    .filter(([name, [least, most]]) => least < TABLE[name][0] || most > TABLE[name][1])
+    .map(([name, [least, most]]) => `${name} ${least} to ${most} cycles`);
+  return { times, add, outside };
+}
+
+// Sends `byte` under ATN with its first CLK pull `gap` cycles after "ready for data" and each bit `low` cycles with CLK
+// low and `high` with it high. add() gets the drive's accept.
+function commanded(c, byte, { gap, low, high }, add) {
+  c.bus.c64Clk = false;
+  assert.notEqual(c.until(() => !c.bus.dataLow), null, 'the drive is ready for data');
+  c.run(gap);
+  c.bus.c64Clk = true;
+  for (let bit = 0; bit < 8; bit += 1) {
+    c.bus.c64Data = ((byte >> bit) & 1) === 0;
+    c.run(low);
+    c.bus.c64Clk = false;
+    c.run(high);
+    c.bus.c64Clk = true;
+    c.bus.c64Data = false;
+  }
+  const accepted = c.until(() => c.bus.driveData);
+  assert.notEqual(accepted, null, 'the drive accepts the byte');
+  add('TF', accepted);
+}
+
+// Has the drive `c` talk on `channel` to a controller that releases CLK `release` cycles after ATN, and returns the
+// text it sent. The bits of the controller's own bytes take 40 cycles or more each way. It is ready for each of the
+// drive's bytes, accepts it and ends its answer to the last one at other cycles for each `phase` and byte, and holds
+// the fourth off for 5000 cycles, since the row TH has no maximum. add() gets each of the drive's times. TS runs from
+// the later of the drive's changes of CLK and DATA before a bit's CLK release, and TPR from the accept to the drive's
+// next change of either line.
+function talked(c, channel, release, phase, add) {
+  const { bus, run, until } = c;
+  const wait = (what, done, limit) => {
+    const cycles = until(done, limit);
+    assert.notEqual(cycles, null, `${what}, CLK released ${release} cycles after ATN, phase ${phase}`);
+    return cycles;
+  };
+  c.attention();
+  commanded(c, 0x48, { gap: phase % 40, low: 40, high: 40 }, add);
+  run(100);
+  commanded(c, 0x60 + channel, { gap: phase % 37, low: 40 + (phase % 5), high: 40 + (phase % 34) }, add);
+  run(20 + 3 * phase);
+  bus.c64Data = true;
+  bus.c64Atn = false;
+  const early = until(() => bus.driveClk, release);
+  if (early !== null && early < release) run(release - early);
+  bus.c64Clk = false;
+  add('TDC', early === null ? wait('the drive takes the role', () => bus.driveClk) : early - release);
+  add('TDA', wait('ready to send', () => !bus.driveClk, MAKES));
+  let text = '';
+  for (let index = 0, last = false; !last; index += 1) {
+    assert.ok(index < 40, `the text ends, ${JSON.stringify(text)} so far`);
+    run(index === 3 ? 5000 : 20 + ((phase + index) % 31));
+    bus.c64Data = false;
+    const answer = until(() => bus.driveClk, 250);
+    last = answer === null;
+    if (last) {
+      bus.c64Data = true;
+      run(60 + (phase % 31));
+      bus.c64Data = false;
+      add('TRY', wait('the CLK pull after the answer', () => bus.driveClk));
+    } else {
+      add('TNE', answer);
+    }
+    let byte = 0;
+    for (let bit = 0; bit < 8; bit += 1) {
+      const first = wait('a bit', () => bus.driveData || !bus.driveClk);
+      add('TS', bus.driveClk ? wait('CLK high for a bit', () => !bus.driveClk) : first);
+      const { driveData } = bus;
+      if (!driveData) byte |= 1 << bit;
+      add('TV', wait('the end of a bit', () => bus.driveClk || bus.driveData !== driveData));
+    }
+    run((phase + index) % 23);
+    bus.c64Data = true;
+    const held = wait('a change of a line after the byte', () => !bus.driveClk || bus.driveData);
+    add('TPR', held);
+    add(last ? 'TFR' : 'TBB', held + wait('CLK high after the byte', () => !bus.driveClk));
+    text += String.fromCharCode(byte);
+  }
+  return text;
+}
+
+test('serial bus timing: the drive takes the role of the talker and talks within the table', () => {
+  const { times, add, outside } = timings();
+  for (const release of RELEASES) {
+    for (let phase = 0; phase < 74; phase += 1) {
+      const c = controller();
+      c.setStatus(0);
+      assert.equal(talked(c, 15, release, phase, add), FINE, `the status, ${release}, ${phase}`);
+    }
+    for (let phase = 0; phase < 74; phase += 7) {
+      const c = controller(SHORT_DISK);
+      c.open('BUS');
+      assert.equal(talked(c, 2, release, phase, add), SHORT, `the file, ${release}, ${phase}`);
+    }
+  }
+  const c = controller();
+  c.attention();
+  c.talk(2);
+  add('TDA', c.until(() => !c.bus.driveClk));
+  assert.deepEqual(outside(), [], 'the times outside the table');
+  assert.deepEqual(times, COUNTS, 'the shortest and the longest of each time');
+});
+
+test('serial bus timing: the drive pulls CLK for the turnaround only once the C64 has released it', () => {
+  for (let phase = 0; phase < 40; phase += 1) {
+    const c = controller();
+    c.attention();
+    c.send(0x48);
+    c.send(0x6f);
+    c.run(phase);
+    c.bus.c64Data = true;
+    c.bus.c64Atn = false;
+    const pulled = c.until(() => c.bus.driveClk, 5000);
+    assert.equal(pulled, null, `the drive leaves CLK alone while the C64 holds it, phase ${phase}`);
+    assert.equal(c.atna(), false, `ATNA is clear while the drive waits for CLK, phase ${phase}`);
+    assert.equal(c.bus.driveData, true, `the drive holds DATA while it waits for CLK, phase ${phase}`);
+    c.bus.c64Atn = true;
+    c.bus.c64Data = false;
+    served(c.until(() => c.atna()), 'into a turnaround whose CLK the C64 holds', phase);
+    c.run(LIMIT);
+    assert.equal(c.status(), '73', `phase ${phase}`);
+  }
+});
+
+test('serial bus timing: after the last byte the drive holds DATA until the talker releases CLK', () => {
+  for (let cycles = TABLE.TFR[0]; cycles < 2000; cycles += 97) {
+    const c = readyForData();
+    assert.notEqual(c.until(() => c.bus.driveData), null, 'the drive answers the last byte');
+    assert.notEqual(c.until(() => !c.bus.driveData), null, 'the drive ends its answer');
+    c.bus.c64Clk = true;
+    c.bits(0x49);
+    assert.notEqual(c.until(() => c.bus.driveData), null, 'the drive accepts the byte');
+    assert.equal(c.until(() => !c.bus.driveData, cycles), null, `DATA stays low for ${cycles} cycles`);
+    c.bus.c64Clk = false;
+    assert.notEqual(c.until(() => !c.bus.driveData, 100), null, 'the drive releases DATA after CLK');
+  }
+});
+
+test('ATN low while the C64 answers the last byte: the drive serves ATN and sends the byte again', () => {
+  for (let cycles = 0; cycles < 200; cycles += 1) {
+    const c = controller(SHORT_DISK);
+    c.setStatus(0);
+    c.attention();
+    c.talk();
+    for (let index = 0; index < FINE.length - 1; index += 1) assert.equal(c.receive(), FINE.charCodeAt(index));
+    c.ready();
+    c.bus.c64Data = false;
+    c.run(250);
+    interrupted(c, cycles, () => {
+      c.bus.c64Data = true;
+      c.run(100);
+      c.bus.c64Data = false;
+      c.run(LIMIT);
+    });
+    served(c.until(() => c.atna()), "into the C64's answer to the last byte", cycles);
+    c.run(LIMIT);
+    c.talk();
+    c.ready();
+    c.bus.c64Data = false;
+    const again = c.until(() => c.bus.clkLow, 250);
+    assert.equal(again, null, `the last byte comes again, ATN ${cycles} cycles into the answer`);
+  }
+});
+
 // The command I, which reads the BAM, as the drive's pending work ("The pending command" in dos1541.md): ATN drops it,
 // it starts again from its top, and the drive holds the bus where the C64 asks for what needs the command whole.
 // A disk it reads and a drive with no disk, each with the first two characters of the status the whole command leaves.
@@ -739,7 +956,7 @@ test('a close while the command I is pending: the UNLISTEN after it waits until 
 // with three bad lines of 40 cycles. The other two long gaps end deep in the command and after its end. The short gaps,
 // each cycle up to 47, are a faster controller's: they fall around the drive's own clearing of CA1's flag, so the
 // command either runs on under ATN, and the UNLISTEN waits for it, or is dropped.
-const KERNAL_GAPS = [1236, 1236 + 3 * 40, 100000, 1200000];
+const KERNAL_GAPS = [1285, 1285 + 3 * 40, 100000, 1200000];
 const SHORT_GAPS = Array.from({ length: 48 }, (_, gap) => gap);
 
 test('a close as the KERNAL sends it while the command I is pending: the channel closes when the command ends', () => {

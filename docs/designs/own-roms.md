@@ -159,7 +159,8 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
   reading the screen, and the drive by loading from a sample disk the tests build, on a PAL and an NTSC machine, and the
   drive's side of the serial bus on the drive alone, with the test as the controller that pulls the lines.
   `tools/roms-kernal-serial-timing.test.mjs` holds the KERNAL's side to the published
-  [serial bus timing](own-roms/iec.md#the-published-timings). `./build/test.ps1` runs them all. A test that runs 64tass
+  [serial bus timing](own-roms/iec.md#the-published-timings), and `tools/roms-dos-bus.test.mjs`
+  [the drive's](own-roms/dos1541.md#the-published-timings). `./build/test.ps1` runs them all. A test that runs 64tass
   or reads the built ROMs is declared with `tassTest` or `romTest` from `tools/test-needs.mjs` in place of `node:test`'s
   `test`, and its file's top-level code that does either runs only when `needsTass()` or `needsRoms()` returns `false`,
   so `node --test tools/*.test.mjs` passes where `findTass()` finds no 64tass, skipping each such test with the reason
@@ -351,7 +352,7 @@ ships in no release.
   Commodore 64 Programmer's Reference Guide (Commodore, 1982), <https://archive.org/details/c64-programmer-ref>:
   STATUS, pages 84-85; CHKIN, page 275; CHKOUT, page 276; CIOUT, page 279; CLOSE, page 281; LOAD, page 286; OPEN,
   page 289; READST, page 292; SAVE, pages 293-294; the KERNAL's error codes, page 306; the serial bus's timing,
-  page 365; DEVICE NOT PRESENT among the error messages, page 400. Jim Butterfield, "How The VIC/64 Serial Bus
+  pages 364 and 365; DEVICE NOT PRESENT among the error messages, page 400. Jim Butterfield, "How The VIC/64 Serial Bus
   Works", COMPUTE! issue 38 (July 1983), pages 178-184, <https://archive.org/details/1983-07-compute-magazine>. The
   pages are those printed in the copies at these addresses.
 - The published descriptions the tests of BASIC V2 and the screen editor cite, each test with its own page. The

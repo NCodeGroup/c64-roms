@@ -1738,7 +1738,9 @@ CLEARC  #LDWD MEMSIZ ;FREE UP STRING SPACE.
         #STWD FRETOP
 
         jsr CQCALL ;CLOSE ALL OPEN FILES.
-        #LDWD VARTAB ;LIBERATE THE
+; C64: OPEN on device 2 clears the variables from CLEARV on, with FRETOP set and no file closed: open_memory, in
+; roms/kernal/basic_io.asm (ADR-1006).
+CLEARV  #LDWD VARTAB ;LIBERATE THE
         #STWD ARYTAB ;VARIABLES AND
         #STWD STREND ;ARRAYS.
 FLOAD   jsr RESTOR ;RESTORE DATA.
@@ -3124,7 +3126,9 @@ QSTATV
         bne GOMOVF
         #CPYI 84
         bne GOMOVF
-        lda CQSTAT
+; C64: ST is what the KERNAL's READST returns, which is RS-232's status while that channel was the last I/O used
+; (ADR-1006).
+        jsr $ffb7
         jmp FLOAT
 GOMOVF
 

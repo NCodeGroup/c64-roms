@@ -146,17 +146,18 @@ bus_tx_eoi_low
         bmi bus_tx_fail
         and #$01
         beq bus_tx_eoi_low
+; The talker pulls CLK within 60 us of the answer's end: a look at DATA and ATN every 11 cycles, one read of the port
+; each, and the pull right behind it take 30 at most.
 bus_tx_eoi_high
-        jsr bus_read
+        lda $1800
         bmi bus_tx_fail
-        and #$01
-        bne bus_tx_eoi_high
-        lda #6
-        bne bus_tx_pause
+        lsr a
+        bcs bus_tx_eoi_high
+        bcc bus_tx_clk
 bus_tx_more
         lda #10
-bus_tx_pause
         jsr bus_delay
+bus_tx_clk
         lda $1800
         ora #$08
         sta $1800
@@ -303,20 +304,29 @@ serve_get
         lda #26
         jsr set_error
         jmp serve_get
+; cmd_buf takes CMD_MAX + 1 bytes, and cmd_len counts up to CMD_MAX + 2, which stands for every count above it too.
 serve_store
         ldx cmd_len
-        cpx #41
+        cpx #CMD_MAX + 1
         bcs serve_count
         sta cmd_buf,x
 serve_count
-        cpx #42
+        cpx #CMD_MAX + 2
         bcs serve_get
         inc cmd_len
         jmp serve_get
 
-; About to talk: CLK held for 200 us, then a look at ATN, then the pending command, whole before the first byte while
-; CLK stays held, then the channel's bytes.
+; About to talk: once the C64 has released CLK, CLK held for 200 us, then a look at ATN, then the pending command, whole
+; before the first byte while CLK stays held, then the channel's bytes. Until the C64 releases CLK it is the talker and
+; the drive holds DATA by its own output, with ATNA clear; ATN going low ends that wait.
 serve_talk
+        lda #$02
+        sta $1800
+serve_talk_wait
+        jsr bus_read
+        bmi serve_talk_end
+        and #$04
+        bne serve_talk_wait
         lda #$08
         sta $1800
         lda #38
@@ -351,13 +361,21 @@ serve_byte
         lda #1
         sta run
 ; A command is pending from its UNLISTEN on, whatever the bytes after it under this ATN do to the channel: its length
-; is kept in a variable of its own, and cmd_len starts again.
+; is kept in a variable of its own, and cmd_len starts again. One $0D at its end is no part of it, so a command of that
+; byte alone leaves none pending. A count of CMD_MAX + 2 is too long whatever the command ends with.
         lda channel
         cmp #15
         bne serve_ret
-        lda cmd_len
+        ldx cmd_len
         beq serve_ret
-        sta pending
+        cpx #CMD_MAX + 2
+        bcs serve_pend
+        lda cmd_buf-1,x
+        cmp #$0d
+        bne serve_pend
+        dex
+serve_pend
+        stx pending
         lda #0
         sta cmd_len
 serve_ret
