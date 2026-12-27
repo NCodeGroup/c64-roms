@@ -1,6 +1,6 @@
 # 1022. The serial bus stands before the channels, and rs_channel moves to fragment B
 
-- **Status:** Accepted (amended by 1031)
+- **Status:** Accepted (amended by 1032)
 - **Date:** 2026-12-22
 - **Deciders:** The maintainers
 - **Amends:** 1004, 1011, 1015, 1016

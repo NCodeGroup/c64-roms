@@ -1,4 +1,4 @@
-# 1031. ACPTR reads the port once a look, so it sees a CLK of 60 µs
+# 1032. ACPTR reads the port once a look, so it sees a CLK of 60 µs
 
 - **Status:** Accepted
 - **Date:** 2026-12-27
