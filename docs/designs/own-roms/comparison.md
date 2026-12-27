@@ -3,7 +3,7 @@
 An annex of [the ROMs' design](../own-roms.md). It says how a person who has Commodore's ROMs finds where these ROMs
 differ from them, with `node tools/roms-compare.mjs`, and how to share what it finds. The tool types the same programs
 on both sets, each on a [test machine](simulator.md) of its own, and prints the rows of the screen that differ.
-[ADR-1027](../../decisions/1027-a-comparison-records-what-was-typed-and-shown-and-nothing-else-of-a-rom.md)
+[ADR-1028](../../decisions/1028-a-comparison-records-what-was-typed-and-shown-and-nothing-else-of-a-rom.md)
 decides what the report holds: the typed lines and the text they leave, and nothing else of a supplied ROM.
 
 ## Running It

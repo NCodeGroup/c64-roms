@@ -192,7 +192,7 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
 | A released ROM differs from its sources | `release-roms.yml` builds the ROMs from the tagged commit, tests them and attaches them with `SHA256SUMS` before the release is published; a published release is immutable | Trust in the build tools and in GitHub |
 | Code that runs in a release's build or tests changes a release | `release-roms.yml` builds and tests in a job whose token only reads; the job that may write a release runs no build, only `tools/release-publish.mjs`, which refuses a folder that isn't the seven files or whose `SHA256SUMS` doesn't match them; `tools/release-workflow.test.mjs` holds the workflow to that | The build job makes the files the release attaches: trust in the build tools and the pinned actions |
 | A Commodore ROM ends up in the repository or a release | `artifacts/` is ignored, so no built file is committed; a release attaches only the files the build wrote; the review checklist of each plan | Trust in the people and agents who write the ROMs |
-| A report of the comparison shares part of a Commodore ROM | `tools/roms-compare.mjs` prints typed lines and rows of the screen, and no error of the test machine for a supplied ROM; its programs are the repository's own, and `tools/roms-compare-programs.test.mjs` fails on one whose text, as typed, holds `PEEK`, `POKE`, `SYS`, `USR` or `WAIT` or sends a drive a command but `I0` ([ADR-1027](../decisions/1027-a-comparison-records-what-was-typed-and-shown-and-nothing-else-of-a-rom.md)) | Trust in the review of each program added to it, which alone sees what the editing keys compose |
+| A report of the comparison shares part of a Commodore ROM | `tools/roms-compare.mjs` prints typed lines and rows of the screen, and no error of the test machine for a supplied ROM; its programs are the repository's own, and `tools/roms-compare-programs.test.mjs` fails on one whose text, as typed, holds `PEEK`, `POKE`, `SYS`, `USR` or `WAIT` or sends a drive a command but `I0` ([ADR-1028](../decisions/1028-a-comparison-records-what-was-typed-and-shown-and-nothing-else-of-a-rom.md)) | Trust in the review of each program added to it, which alone sees what the editing keys compose |
 | A program or disk image misuses the ROMs | The ROMs run inside an emulator or on a C64, and handle only what their user loads | None: the ROMs are no security boundary |
 
 ## Failure Modes
@@ -256,7 +256,7 @@ ATN during a write.
   [#13](https://github.com/NCodeGroup/c64-roms/issues/13).
 - **Q2.** What the comparison of phase 6 records about a Commodore ROM's behaviour, so that results can be shared
   without sharing anything of the ROM. Decided in
-  [ADR-1027](../decisions/1027-a-comparison-records-what-was-typed-and-shown-and-nothing-else-of-a-rom.md)
+  [ADR-1028](../decisions/1028-a-comparison-records-what-was-typed-and-shown-and-nothing-else-of-a-rom.md)
   with [#15](https://github.com/NCodeGroup/c64-roms/issues/15), the story of [phase 6](#rollout-and-phases): the lines
   typed and the rows of text that differ on the screen, and nothing else of the ROM.
 - **Q3.** Which of BASIC's routines XC=BASIC's runtime calls. Decided with
@@ -300,7 +300,7 @@ ships in no release.
 6. **Comparison.** A tool that a person who owns Commodore's ROMs runs on their own machine, which plays the same
    programs on both sets and reports each difference: `node tools/roms-compare.mjs`, as
    [comparison.md](own-roms/comparison.md) says. No Commodore ROM enters the repository for it, and
-   [ADR-1027](../decisions/1027-a-comparison-records-what-was-typed-and-shown-and-nothing-else-of-a-rom.md)
+   [ADR-1028](../decisions/1028-a-comparison-records-what-was-typed-and-shown-and-nothing-else-of-a-rom.md)
    decides that its report holds the typed lines and the text they leave, and nothing else of a ROM. The story is
    [#15](https://github.com/NCodeGroup/c64-roms/issues/15).
 

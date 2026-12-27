@@ -1,7 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: MIT
 
-// Holds the programs that tools/roms-compare.mjs types to ADR-1027, by which none reads a ROM, and to what a C64 takes.
+// Holds the programs that tools/roms-compare.mjs types to ADR-1028, by which none reads a ROM, and to what a C64 takes.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

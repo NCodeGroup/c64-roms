@@ -1,4 +1,4 @@
-# 1027. A comparison records what was typed and shown, and nothing else of a ROM
+# 1028. A comparison records what was typed and shown, and nothing else of a ROM
 
 - **Status:** Accepted
 - **Date:** 2026-12-27

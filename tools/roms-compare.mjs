@@ -3,7 +3,7 @@
 
 // Types the programs of tools/roms-compare-programs.mjs on this repository's ROMs and on the ROMs of a person who has
 // them, each set on a test machine of its own, and prints where the two screens differ. A person runs it, on their own
-// machine: no agent, no test and no CI job gives it another maker's ROM. ADR-1027 says what the report may hold: the
+// machine: no agent, no test and no CI job gives it another maker's ROM. ADR-1028 says what the report may hold: the
 // typed lines and the rows of text they leave on the screen. So nothing here prints a byte, a size, a checksum, an
 // address, an instruction or a time of a ROM that was supplied, nor the test machine's own error for one, and nothing
 // here writes a file. docs/designs/own-roms/comparison.md says how to use it and to share a report.

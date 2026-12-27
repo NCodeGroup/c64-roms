@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // Tests tools/roms-compare.mjs with this repository's ROMs, as they are and with a few bytes changed, and with bytes
-// that the tests make up: no test has or needs another maker's ROM (ADR-1027).
+// that the tests make up: no test has or needs another maker's ROM (ADR-1028).
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

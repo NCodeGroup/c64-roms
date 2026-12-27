@@ -3,7 +3,7 @@
 
 // The programs that tools/roms-compare.mjs types on both sets of ROMs, written for it
 // (docs/designs/own-roms/comparison.md). What they print goes into a report that people share, so none reads a ROM:
-// none holds PEEK, POKE, SYS, USR or WAIT or sends a drive a command but I0, as ADR-1027 asks and
+// none holds PEEK, POKE, SYS, USR or WAIT or sends a drive a command but I0, as ADR-1028 asks and
 // tools/roms-compare-programs.test.mjs checks. A program that prints a time the clock has counted, a version or a
 // maker's name would differ on every run or by choice, so there is none.
 
