@@ -40,6 +40,14 @@ A program loaded from a disk image, such as one `tools/d64-write.mjs` writes, in
 node tools/vice.mjs --disk sample.d64 'type LOAD"SAMPLE",8' 'wait LOADING' ready 'type LIST' ready screen
 ```
 
+A routine that no BASIC command reaches, called by a few bytes that the check writes: here `JSR $FFF3`, the KERNAL's
+`IOBASE`, then `STX $C200`, `STY $C201` and `RTS`. The last step prints `00 dc`, the address `$DC00`, low byte first:
+
+```shell
+node tools/vice.mjs 'monitor > c000 20 f3 ff 8e 00 c2 8c 01 c2 60' 'type SYS49152:PRINT 6*7' 'wait 42' ready \
+  'monitor m c200 c201'
+```
+
 - **The screen.** `wait` finds a text, in capitals or not, anywhere on the screen, one that was there before too, so
   wait for a text that only the step before it prints, or use `ready`. `row` runs nothing and fails unless a row is its
   text and nothing more, spaces at the row's start included.
@@ -51,6 +59,12 @@ node tools/vice.mjs --disk sample.d64 'type LOAD"SAMPLE",8' 'wait LOADING' ready
   command, such as `'monitor keybuf 1'`, or `'monitor keybuf \x0d'` for RETURN.
 - **Memory.** `monitor m c0 c0` prints a byte, `monitor > c0 01` writes one, and every other command of VICE's monitor
   works the same way. The C64 stands still while the monitor answers and runs on with the next step that waits.
+- **A routine without a command.** Its caller stands at `$C000`, 49152, above BASIC's memory, which ends at `$A000`. The
+  caller sets the registers and the zero page that the routine reads, stores what the check asks for where `monitor m`
+  reads it, and ends with `RTS`, `60`, so BASIC goes on. A step the routine needs, such as `'deck play'`, stands before
+  the `type` that starts it. `ready` waits until the routine has returned, and `PRINT 6*7` gives `wait` a text that the
+  typed line doesn't hold. A routine that takes and returns only registers needs no caller: `SYS` loads them from
+  `$030C` to `$030F` and stores them there, as [basic.md](basic.md#io-statements) says.
 - **Speed.** The C64 runs as fast as it can. Put `warp off` before a step whose result depends on how long it runs, such
   as how far a tape has come, because `run` counts this computer's milliseconds.
 
