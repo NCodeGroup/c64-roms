@@ -14,9 +14,9 @@ Numbers with `$` are hexadecimal. "Status" is `$90`.
 underscores; the ported BASIC's are upper case; 64tass is run case-sensitive, so they never meet.
 
 `roms/c64.asm` includes the files below in this order. An anchor is an address programs or an emulator rely on, but for
-four: `$EF24` is there for the serial bus's timing, `$E1C7` and `$F5BD` put the code that runs on into such an address
-right before it, and `$ECB7` ends the keyboard's region. `#anchor $e544` fails the build when the code before it runs
-past the address, and fills the gap up to it with `$FF`, or with the byte a second operand gives, as BASIC's anchors do.
+three: `$EEFE` is there for the serial bus's timing, `$F5BD` puts the code that runs on into such an address right
+before it, and `$ECB7` ends the keyboard's region. `#anchor $e544` fails the build when the code before it runs past
+the address, and fills the gap up to it with `$FF`, or with the byte a second operand gives, as BASIC's anchors do.
 Each file places its own anchors, so `roms/c64.asm` holds only the macro and the includes. A row ends where the next
 anchor stands, so its range includes the free bytes before it. The ROM's first three bytes, `$85 $56 $20`, are
 `STOLD`'s code and what vc64web knows the KERNAL by.
@@ -25,8 +25,8 @@ anchor stands, so its range includes the free bytes before it. The ROM's first t
 | --- | --- | --- | --- |
 | `$E000` | `$E0F8` | `basic/tail.asm` | The ported BASIC from `STOLD` to `RND`, [basic.md](basic.md#layout); free from `$E0F0` |
 | `$E0F9` | `$E1C0` | `kernal/basic_calls.asm` | `basic_io_error`, then BASIC's calls of the KERNAL, `SYS` and `OPEN` ([basic.md](basic.md#io-statements)) |
-| `$E1C1` | `$E1C6` | `kernal/basic_calls.asm` | `open_go`, the end of `OPEN` |
-| `$E1C7` | `$E1D3` | `kernal/basic_calls.asm` | `basic_close`, and `close_go` at `$E1CC` |
+| `$E1C1` | `$E1CB` | `kernal/basic_calls.asm` | `open_go`, then `basic_close` |
+| `$E1CC` | `$E1D3` | `kernal/basic_calls.asm` | `close_go` |
 | `$E1D4` | `$E263` | `kernal/basic_params.asm` | `basic_params`, the parameters of `LOAD` and `SAVE`, then `basic_quiet` and `SAVE`; free from `$E23C` |
 | `$E264` | `$E37A` | `basic/trig.asm` | The ported BASIC from `COS` to the end of `ATN`'s constants |
 | `$E37B` | `$E37D` | `kernal/basic_init.asm` | `jmp basic_warm` |
@@ -44,8 +44,8 @@ anchor stands, so its range includes the free bytes before it. The ROM's first t
 | `$EB48` | `$EB80` | `kernal/keyboard.asm` | `scan_setup`, the default of `$028F` |
 | `$EB81` | `$EBC1` | `kernal/keyboard.asm` | The plain [key table](#key-tables) |
 | `$EBC2` | `$ECB6` | `kernal/keyboard.asm` | The shifted, the C= and the control table, their addresses and `scan_down` |
-| `$ECB7` | `$EF23` | `kernal/editor.asm`, `kernal/tape.asm` | Line input, and from `$EDDA` the tape's lease `tape_file` ([The Tape](#the-tape)) |
-| `$EF24` | `$F13D` | `kernal/serial.asm` | The serial bus |
+| `$ECB7` | `$EEFD` | `kernal/editor.asm`, `kernal/tape.asm` | Line input, and from `$EDD9` the tape's lease `tape_file` ([The Tape](#the-tape)) |
+| `$EEFE` | `$F13D` | `kernal/serial.asm` | The serial bus |
 | `$F13E` | `$F156` | `kernal/channel.asm` | `getin` |
 | `$F157` | `$F1C9` | `kernal/channel.asm` | `chrin`, then `clrchn` |
 | `$F1CA` | `$F20D` | `kernal/channel.asm` | `chrout` |
@@ -59,12 +59,12 @@ anchor stands, so its range includes the free bytes before it. The ROM's first t
 | `$F5BD` | `$F5EC` | `kernal/loadsave.asm` | `ls_print_name`, and `ls_name` at `$F5C1`, which print the file name |
 | `$F5ED` | `$F6BB` | `kernal/loadsave.asm` | `save`, then the messages |
 | `$F6BC` | `$F6EC` | `kernal/time.asm` | `read_stop_row`, then the clock |
-| `$F6ED` | `$FCE1` | `kernal/time.asm`, `kernal/basic_io.asm`, `kernal/pool.asm`, `kernal/tape.asm` | `jmp stop_default`, then BASIC's `LOAD` and `VERIFY` ([basic.md](basic.md#io-statements)), the small routines (`setlfs`, `setnam`, `readst`, `setmsg`, `settmo`, `memtop`, `membot`, `iobase`), whatever a fuller region hands on, and from `$F7DB` the tape's lease `tape_line` |
+| `$F6ED` | `$FCE1` | `kernal/time.asm`, `kernal/basic_io.asm`, `kernal/pool.asm`, `kernal/tape.asm`, `kernal/rs232.asm` | `jmp stop_default`, then BASIC's `LOAD` and `VERIFY` and what `OPEN` and `CLOSE` do for BASIC's memory ([basic.md](basic.md#io-statements)), the small routines (`setlfs`, `setnam`, `setmsg`, `settmo`, `memtop`, `membot`, `iobase`), whatever a fuller region hands on, from `$F81E` the tape's lease `tape_line`, and behind it RS-232's lease `rs_channel` ([RS-232](#rs-232)) |
 | `$FCE2` | `$FD14` | `kernal/init.asm` | `jmp reset`, then reset |
 | `$FD15` | `$FE42` | `kernal/init.asm` | `RESTOR`, then `IOINIT`, `set_timer`, `RAMTAS`, `VECTOR` and the vectors' defaults |
 | `$FE43` | `$FE46` | `kernal/nmi.asm` | `sei`, `jmp ($0318)` |
 | `$FE47` | `$FE65` | `kernal/nmi.asm` | `jmp nmi_default` |
-| `$FE66` | `$FEBB` | `kernal/nmi.asm` | `warm_start` |
+| `$FE66` | `$FEBB` | `kernal/nmi.asm`, `kernal/rs232.asm` | `warm_start`, and from `$FE73` RS-232's lease `rs_tables` ([RS-232](#rs-232)) |
 | `$FEBC` | `$FEC1` | `kernal/nmi.asm` | `pla`, `tay`, `pla`, `tax`, `pla`, `rti` |
 | `$FEC2` | `$FF47` | `kernal/nmi.asm`, `kernal/tape.asm` | `nmi_default`'s body, and from `$FEE8` the tape's lease `tape_text` |
 | `$FF48` | `$FF5A` | `kernal/table.asm` | `irq_entry` |
@@ -79,12 +79,14 @@ region's last file into `kernal/pool.asm`, until the region fits. When `kernal/p
 step stops and escalates. From `$F13E` to `$F6BB` the regions are short, and a routine with no published address moves
 to another of them that has room before it moves to the pool.
 
-`listen` stands at `$EF24` because a branch taken across a page costs a cycle more, and the figures of
+`listen` stands at `$EEFE` because a branch taken across a page costs a cycle more, and the figures of
 [iec.md](iec.md#the-c64-listening) count none: no branch of `kernal/serial.asm` crosses a page while its first byte is
-at `$EF24` to `$EF2D`, and a test in `tools/roms-kernal-serial.test.mjs` fails when one does.
+at `$EEFE` to `$EF05`, and a test in `tools/roms-kernal-serial.test.mjs` fails when one does.
 A change of that file's length moves the range, and
 [ADR-1022](../../decisions/1022-the-serial-bus-stands-before-the-channels-and-rs-channel-moves-to-fragment-b.md),
-which puts the serial bus there, also says which pieces of `$EDDA` to `$F6BB` are kept for the tape and RS-232.
+which puts the serial bus before the channels and has the anchor move with the code, also says which pieces of `$EDD9`
+to `$F6BB` are kept for the tape and RS-232. A `.cerror` before the anchor fails the build when it stands inside the
+270 bytes of `tape_file`'s lease.
 
 ## Memory Locations
 
@@ -489,13 +491,13 @@ shares the KERNAL's free bytes out between the tape and RS-232: the file whose c
 section with `.dsection`, and a `.cerror` behind it fails the build when the section passes its lease. `tape_file`
 and `tape_motor` stand where
 [ADR-1022](../../decisions/1022-the-serial-bus-stands-before-the-channels-and-rs-channel-moves-to-fragment-b.md),
-which keeps pieces of `$EDDA` to `$F6BB` for the tape, puts them: at `$EDDA`, and behind `load`, before `$F5C1`.
+which keeps pieces of `$EDD9` to `$F6BB` for the tape, puts them: at `$EDD9`, and behind `load`, before `$F5C1`.
 
 | Lease | From | To | Bytes | Of | Holds |
 | --- | --- | --- | --- | --- | --- |
-| `tape_file` | `$EDDA` | `$EEA2` | 201 | 270 | `tape_save`, the end-of-tape header's bytes and `tape_message` |
+| `tape_file` | `$EDD9` | `$EEA1` | 201 | 270 | `tape_save`, the end-of-tape header's bytes and `tape_message` |
 | `tape_motor` | `$F55B` | `$F5A1` | 71 | 90 | `tape_key`, `tape_start` and `tape_end` |
-| `tape_line` | `$F7DB` | `$F8C7` | 237 | 420 | `tape_pulse`, `tape_edge`, `tape_byte`, `tape_bit`, `tape_block` and `tape_stop` |
+| `tape_line` | `$F81E` | `$F90A` | 237 | 420 | `tape_pulse`, `tape_edge`, `tape_byte`, `tape_bit`, `tape_block` and `tape_stop` |
 | `tape_text` | `$FEE8` | `$FF03` | 28 | 70 | The words `PRESS RECORD & PLAY ON TAPE` |
 
 The work bytes are the ones the published memory map gives the tape (C64-Wiki,
