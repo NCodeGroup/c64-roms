@@ -19,10 +19,13 @@ builds it. Work bigger than one plan starts as a design document in `docs/design
   across both folders. `.template/Test-AdrIndex.ps1` fails a new record numbered below 1000; records the project
   already had keep their numbers.
 - Take a number no one else holds. Fetch first, then take the next number above both the highest record numbered 1000
-  or more on `origin/<default branch>` and any record an open branch, pull request or worktree is writing. Check again
-  after rebasing or merging the default branch, and when the number was taken meanwhile, renumber the file, its title,
-  its index row and every link to it. Two records never share a number; `.template/Test-AdrIndex.ps1` fails when they
-  do.
+  or more on `origin/<default branch>` and any record an open branch, pull request or worktree is writing. When two or
+  more of those records share a number, such as those of two open pull requests, or of one open pull request and the
+  default branch, all but one of them will move to the next free numbers above it, so count those numbers as taken
+  too: with two records numbered 1040 and none above, take 1042, not 1041. A record counts once, however many
+  branches, pull requests and worktrees hold it. Check again after rebasing or merging the default branch, and when
+  the number was taken meanwhile, renumber the file, its title, its index row and every link to it. Two records never
+  share a number; `.template/Test-AdrIndex.ps1` fails when they do.
 - Add the record to the index below, in the same change.
 
 ## Statuses
