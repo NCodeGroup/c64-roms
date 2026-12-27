@@ -31,8 +31,8 @@ ROMs, and nothing else of the supplied ones.
    address, register, trace or instruction, no error of the test machine, and no time or count of cycles, which measures
    the code. The character set isn't compared, because its glyphs are its bytes.
 3. **The programs are the repository's.** They are in `tools/roms-compare-programs.mjs`, and a person can't name
-   another. None holds `PEEK`, `POKE`, `SYS`, `USR` or `WAIT`, and each opens a drive's command channel with no
-   command or with `I0` and writes nothing to it, so none prints a ROM's bytes, which a test checks.
+   another. None holds `PEEK`, `POKE`, `SYS`, `USR` or `WAIT`, and one that opens a drive's command channel does so with
+   no command or with `I0` and writes nothing to it, so none prints a ROM's bytes, which a test checks.
 4. **The files stay where they are.** The tool reads each supplied file, takes none that lies inside the repository's
    folder, and writes no file: the report goes to the terminal.
 5. **A person runs it on ROMs they have.** An agent never gives the tool another maker's ROM or looks for one, and no
@@ -64,7 +64,8 @@ says.
 
 - A person can share a report in an issue as it is, and an agent can work from it.
 - A difference that shows only in time, sound, colour, memory or on a tape isn't found.
-- A program added to the list keeps to item 3, and the test fails when it doesn't.
+- A program added to the list keeps to item 3. The test fails on a line whose text, as typed, breaks it; what the
+  editing keys compose on the screen, such as a word with a letter deleted from it, is for the review of the program.
 - The project can't run the comparison itself, so a mistake that shows only with Commodore's ROMs, such as hardware the
   test machine lacks, is found by the person who runs it.
 
