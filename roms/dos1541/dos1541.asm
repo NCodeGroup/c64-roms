@@ -64,6 +64,8 @@ free            .word ?
 spin            .word ?
 ; Not 0 once the disk is up to speed (disk.asm).
 speed           .byte ?
+; The pending command: 0 when there is none, else the count of its bytes in cmd_buf, as cmd_len counted them.
+pending         .byte ?
         .endv
 
 ; The command's bytes (41 at most) and the status text (31 at most).
@@ -120,9 +122,9 @@ dos_clear
         lda #73
         sta status
 
-; The main loop: serve ATN when it is low. Otherwise count the polls; every 256th, about 4 ms, turn the motor off two
-; seconds after the last sector was read, and set the LED: blinking while the status is an error, else on while a
-; channel is open, else off.
+; The main loop: serve ATN when it is low. Otherwise count the polls; every 256th, about 4 ms, run the pending command
+; when there is one, turn the motor off two seconds after the last sector was read, and set the LED: blinking while
+; the status is an error, else on while a channel is open, else off.
 main
         lda $1800
         bpl main_idle
@@ -132,6 +134,7 @@ main_idle
         inc blink
         bne main
         inc blink+1
+        jsr work
         lda $1c00
         and #$04
         beq main_led
@@ -178,16 +181,25 @@ set_error
         sta status_sector
         rts
 
-; The command in cmd_buf, cmd_len bytes of it.
+; Runs the pending command, when there is one, with the interrupts on: ATN going low drops it (atn_irq in bus.asm), and
+; the next run starts it from its top. It returns with the interrupts off, and no command is pending.
+work
+        lda pending
+        beq work_none
+        cli
+        jmp command
+work_none
+        rts
+
+; The pending command: `pending` bytes of it in cmd_buf. It writes the status and clears `pending` at its end and
+; nowhere else, with the interrupts off, and returns with them off: a command that ATN drops has changed nothing the
+; C64 can see.
 command
-        ldx cmd_len
-        beq command_none
+        ldx pending
         cpx #42
         bne command_check
         lda #32
-        jmp set_error
-command_none
-        rts
+        bne command_set
 command_check
         lda cmd_buf
         cmp #$49
@@ -199,9 +211,9 @@ command_check
         lda #0
         sta job_sector
         jsr read_dir
-        bcs command_none
+        bcs command_end
         lda #0
-        jmp set_error
+        beq command_set
 command_not_i
         cpx #1
         beq command_syntax
@@ -216,7 +228,13 @@ command_not_i
         beq command_reset
 command_syntax
         lda #31
-        jmp set_error
+command_set
+        sei
+        jsr set_error
+command_end
+        lda #0
+        sta pending
+        rts
 command_reset
         jmp dos_reset
 command_write
@@ -229,7 +247,7 @@ command_loop
         bmi command_syntax
 command_protect
         lda #26
-        jmp set_error
+        bne command_set
 
 ; The letters of the commands that write: N, S, R, C and V.
 write_commands

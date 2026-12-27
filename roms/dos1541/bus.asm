@@ -11,9 +11,10 @@ dos_rti
         rti
 
 ; The interrupt: ATN went low, CA1's active edge, while the interrupts were on, which they are only while a channel's
-; buffer is filled from the disk (files.asm). With ATN still low the filling is dropped where it is: the stack is
-; emptied, the two seconds before the motor goes off start again, and the main loop serves ATN, with the interrupts
-; off as the interrupt left them. With ATN high again the filling goes on, and only A was used.
+; buffer is filled from the disk (files.asm) and while the pending command runs (work in dos1541.asm). With ATN still
+; low the filling or the command is dropped where it is: the stack is emptied, the two seconds before the motor goes
+; off start again, and the main loop serves ATN, with the interrupts off as the interrupt left them. With ATN high
+; again the filling or the command goes on, and only A was used.
 atn_irq
         pha
         lda #$02
@@ -262,27 +263,35 @@ serve_end
         lda #0
         sta $1800
         lda run
-        beq serve_done
+        beq serve_work
         lda channel
         cmp #15
-        bne serve_other
-        jsr command
-        jmp serve_clear
-serve_other
+        beq serve_clear
         lda opening
         beq serve_clear
+; An open is taken as work once the pending command is whole. After a name's first byte it is, and before an open
+; with no name it runs here, with the interrupts off as the open runs.
+        lda pending
+        beq serve_opens
+        jsr command
+serve_opens
         jsr open_channel
 serve_clear
         lda #0
         sta cmd_len
         sta opening
+; Neither listening nor talking, and ATN is high: the pending command runs on the way back to the main loop.
+serve_work
+        jmp work
 serve_done
         rts
 
-; Listening: DATA held, ATNA clear, and the bytes are a name or a command until ATN goes low.
+; Listening: DATA held, ATNA clear, and the pending command is whole before the first byte. Then the bytes are a name
+; or a command until ATN goes low.
 serve_listen
         lda #$02
         sta $1800
+        jsr work
 serve_get
         jsr bus_receive
         bcs serve_done
@@ -305,7 +314,8 @@ serve_count
         inc cmd_len
         jmp serve_get
 
-; About to talk: CLK held for 200 us, then a look at ATN, then the channel's bytes.
+; About to talk: CLK held for 200 us, then a look at ATN, then the pending command, whole before the first byte while
+; CLK stays held, then the channel's bytes.
 serve_talk
         lda #$08
         sta $1800
@@ -314,10 +324,12 @@ serve_talk
         jsr bus_read
         bmi serve_talk_end
         lda channel
-        cmp #15
-        beq serve_status
         cmp #$ff
         beq serve_talk_end
+        jsr work
+        lda channel
+        cmp #15
+        beq serve_status
         jsr send_channel
 serve_talk_end
         lda #0
@@ -338,6 +350,16 @@ serve_byte
         sta role
         lda #1
         sta run
+; A command is pending from its UNLISTEN on, whatever the bytes after it under this ATN do to the channel: its length
+; is kept in a variable of its own, and cmd_len starts again.
+        lda channel
+        cmp #15
+        bne serve_ret
+        lda cmd_len
+        beq serve_ret
+        sta pending
+        lda #0
+        sta cmd_len
 serve_ret
         rts
 serve_not_unlisten
@@ -388,6 +410,11 @@ serve_secondary
         lda channel
         cmp #15
         beq serve_ret
+; A close is taken as work once the pending command is whole, which runs here with DATA held as the close's byte left
+; it. CA1's flag is cleared first: with ATN low it is the flag of an ATN that is being served.
+        lda #$02
+        sta $180d
+        jsr work
         jmp close_channel
 serve_open
         lda #1
