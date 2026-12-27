@@ -6,6 +6,14 @@
 #anchor $e37b
         jmp basic_warm
 
+; A program, a typed line, a listing and the warm start end here: $0300 is taken with bit 7 of X set, so a program that
+; hooks the vector sees the end, and its default goes to READY. The carry stays as it came: clear at a program's or a
+; typed line's end.
+#anchor $e386
+basic_ready
+        ldx #$80
+        jmp ($0300)
+
 ; The default of $0300, with X the number of an error: bit 7 set is no error, and READY follows with no message.
 #anchor $e38b
 basic_error
@@ -134,7 +142,7 @@ basic_warm
         sta CHANNL
         jsr STKINI
         cli
-        jmp READY
+        jmp basic_ready
 
 ; The lines below are Microsoft's, unchanged: they are from INIT in m6502.asm,
 ; Microsoft BASIC for 6502 Microprocessor, Version 1.1 (MIT License, Copyright (c) Microsoft Corporation).

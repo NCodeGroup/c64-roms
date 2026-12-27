@@ -9,7 +9,7 @@
 ; Each of the eight routines a program calls begins with rs_hold and ends with rs_release, of kernal/rs232.asm, which
 ; hold off CIA 2's NMIs while RS-232 uses them (ADR-1006): they stand before the bus's first edge and behind its last.
 ; A branch taken across a page costs a cycle more, and the figures below count none. With this code no branch crosses
-; a page while listen stands from $EEFE to $EF05; a change of the code's length moves that range (ADR-1022), and the
+; a page while listen stands from $EEF9 to $EF02; a change of the code's length moves that range (ADR-1022), and the
 ; anchor stays behind the 270 bytes of tape_file's lease.
         .cerror tape_file_lease + 270 > $eefe, "the serial bus starts inside tape_file's lease of 270 bytes"
 #anchor $eefe
@@ -79,7 +79,7 @@ second
         jmp rs_release
 
 ; A the whole byte to send to the talker: the secondary address, then the turnaround with interrupts off.
-; Status bit 7 when no device pulls CLK: nobody took the talker's role.
+; Status bit 7 when no device pulls CLK within 255 looks, 33 cycles apart: nobody took the talker's role.
 tksa
         jsr rs_hold
         clc
@@ -91,8 +91,12 @@ tksa
         jsr iec_atn_rel
         jsr iec_clk_rel
         ldy #255
-        jsr iec_clk_low_wait
-        bcc iec_turned
+iec_turn_look
+        jsr iec_bus_read
+        and #$40
+        beq iec_turned
+        dey
+        bne iec_turn_look
         lda $90
         ora #$80
         sta $90
@@ -172,24 +176,24 @@ iec_wait_ready
         nop
         sei
         jmp iec_wait_ready
-; Looks for CLK low 10 times, 33 cycles apart, the first look 14 cycles after DATA is released: 329 cycles from it
+; Looks for CLK low 30 times, 11 cycles apart, the first look 14 cycles after DATA is released: 329 cycles from it
 ; to iec_clk_low_none. Then the byte is the last: DATA is pulled 26 cycles later, 369 cycles after it was released,
-; and held 102 cycles, and 10 more looks follow, the first of them 22 cycles after the release. The bus gives the
+; and held 102 cycles, and 30 more looks follow, the first of them 12 cycles after the release. The bus gives the
 ; listener's EOI response time 200 us at least and 250 us typically, with no maximum: the 329 cycles are this
 ; ROM's own figure, and iec.md gives its reasons.
 iec_ready
         jsr iec_data_rel
-        ldy #10
+        ldy #30
         jsr iec_clk_low_wait
         bcc iec_bits
         jsr iec_data_pull
-        lda #13
-        jsr iec_delay
-        jsr iec_data_rel
         lda $90
         ora #$40
         sta $90
-        ldy #10
+        lda #11
+        jsr iec_delay
+        ldy #30
+        jsr iec_data_rel
         jsr iec_clk_low_wait
         bcc iec_bits
         jsr iec_data_pull
@@ -203,27 +207,24 @@ iec_lost
         bne iec_got
 iec_bits
         ldx #8
-; Y counts the looks of one bit, 255 for its two waits together. A look reads the port here until two reads agree,
-; and not through iec_bus_read: it takes 19 cycles, where the call would make it 33.
+; Y counts the looks of one bit, 255 for its two waits together. A look is one read of the port, 13 cycles while it
+; waits for CLK high and 11 while it waits for CLK low: a talker may hold CLK 60 us each way, 59 cycles on PAL, and the
+; screen stops the CPU for 40 of them. The read that sees CLK high has the bit too, which the talker set 20 us or more
+; before (ADR-1032).
 iec_bit
         ldy #0
 iec_bit_high
         dey
         beq iec_lost
         lda $dd00
-        cmp $dd00
-        bne iec_bit_high
         asl a
         bpl iec_bit_high
         ror $a4
 iec_bit_low
         dey
         beq iec_lost
-        lda $dd00
-        cmp $dd00
-        bne iec_bit_low
-        and #$40
-        bne iec_bit_low
+        bit $dd00
+        bvs iec_bit_low
         dex
         bne iec_bit
         jsr iec_data_pull
@@ -269,11 +270,13 @@ iec_send_ack
         ora #$01
         sta $90
         jmp iec_send_end
+; The talker pulls CLK within 60 us of the answer's end, 59 cycles on PAL: a look every 7 cycles and the pull in line
+; take 18 at most, and 58 with the 40 of the screen's stop.
 iec_send_acked
-        jsr iec_bus_read
+        lda $dd00
         bpl iec_send_acked
-        lda #9
-        jsr iec_delay
+        ora #$10
+        sta $dd00
 iec_send_bits
         jsr iec_clk_pull
         ldx #8
@@ -313,12 +316,11 @@ iec_send_end
         cli
         rts
 
-; Y looks at most, 33 cycles apart, which is Y times 33 less 1 cycles from the first look to iec_clk_low_none:
-; carry clear when CLK went low.
+; Y looks at most, one read of the port each and 11 cycles apart, which is Y times 11 less 1 cycles from the first
+; look to iec_clk_low_none: carry clear when CLK went low.
 iec_clk_low_wait
-        jsr iec_bus_read
-        and #$40
-        beq iec_clk_low_seen
+        bit $dd00
+        bvc iec_clk_low_seen
         dey
         bne iec_clk_low_wait
 iec_clk_low_none
