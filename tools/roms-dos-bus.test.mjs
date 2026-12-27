@@ -215,9 +215,15 @@ function controller(disk = null) {
   // Whether the drive's next instruction is the one at `name`, a label of the DOS.
   const at = (name) => drive.cpu.pc === dosLabel(name);
 
+  // The cycles the drive has run.
+  const clock = () => drive.cycles;
+
+  // `count` bytes of the drive's memory from `name` on, a label of the DOS.
+  const memory = (name, count) => Array.from({ length: count }, (_, index) => drive.read(dosLabel(name) + index));
+
   return {
     bus, after, run, until, attention, begin, bits, send, listen, talk, ready, take, receive, status, atna, setStatus,
-    open, command, pulse, at,
+    open, command, pulse, at, clock, memory,
   };
 }
 
@@ -816,6 +822,73 @@ test('serial bus timing: after the last byte the drive holds DATA until the talk
     assert.equal(c.until(() => !c.bus.driveData, cycles), null, `DATA stays low for ${cycles} cycles`);
     c.bus.c64Clk = false;
     assert.notEqual(c.until(() => !c.bus.driveData, 100), null, 'the drive releases DATA after CLK');
+  }
+});
+
+// The cycles a talker holds CLK low and high in a bit. The table lets it take 20 µs of each at least: Ts, a bit's
+// set-up with CLK low, and Tv, with CLK high. Then the table's typical 70 and 20, and the two the other way round. The
+// 18 are the room for a talker whose clock runs fast, or a drive whose clock runs slow, by a tenth.
+const SHORT_BITS = [
+  { low: 20, high: 20 }, { low: 70, high: 20 }, { low: 20, high: 70 }, { low: 18, high: 18 },
+];
+
+// Sends `byte` with its first CLK pull `gap` cycles from now and each bit `low` cycles with CLK low and `high` with it
+// high. Each edge has a cycle of its own, counted from the first, and the first instruction of the drive's that starts
+// at that cycle or later sees it: where run() rounds each time up to an instruction's end, nothing adds up here.
+function exactly(c, byte, { gap, low, high }) {
+  let edge = c.clock() + gap;
+  const reach = () => c.until(() => c.clock() >= edge);
+  reach();
+  c.bus.c64Clk = true;
+  for (let bit = 0; bit < 8; bit += 1) {
+    c.bus.c64Data = ((byte >> bit) & 1) === 0;
+    edge += low;
+    reach();
+    c.bus.c64Clk = false;
+    edge += high;
+    reach();
+    c.bus.c64Clk = true;
+    c.bus.c64Data = false;
+  }
+}
+
+test('serial bus timing: the drive reads bits that hold CLK 20 cycles low and 20 high', () => {
+  for (const { low, high } of SHORT_BITS) {
+    const bits = `${low} cycles low and ${high} high`;
+    // LISTEN and channel 15 under ATN, then four bytes of a command, which the drive keeps in cmd_buf, of every value:
+    // the table gives the talker 200 µs at most, Tne, from "ready for data" to its CLK pull.
+    for (let gap = 0; gap <= 200; gap += 1) {
+      const c = controller();
+      const what = `${bits}, CLK pulled ${gap} cycles after "ready for data"`;
+      const sent = (byte) => {
+        c.bus.c64Clk = false;
+        assert.notEqual(c.until(() => !c.bus.dataLow), null, `short bits: not ready for data, ${what}`);
+        exactly(c, byte, { gap, low, high });
+        assert.notEqual(c.until(() => c.bus.driveData), null, `short bits: no accept of a byte, ${what}`);
+        c.run(100);
+      };
+      c.attention();
+      sent(0x28);
+      sent(0x6f);
+      c.bus.c64Atn = false;
+      c.run(LIMIT);
+      assert.equal(c.bus.driveData, true, `short bits: the drive doesn't listen, ${what}`);
+      const bytes = [0, 1, 2, 3].map((index) => (gap * 4 + index) & 0xff);
+      bytes.forEach(sent);
+      assert.deepEqual(c.memory('cmd_buf', 4), bytes, `short bits: the bytes the drive took, ${what}`);
+    }
+    // The last byte: the table gives the talker 60 µs at most, Try, from the end of the drive's answer to its CLK
+    // pull.
+    for (let gap = 0; gap <= 60; gap += 1) {
+      const c = readyForData();
+      const what = `${bits}, CLK pulled ${gap} cycles after the answer to the last byte`;
+      assert.notEqual(c.until(() => c.bus.driveData), null, 'the drive answers the last byte');
+      assert.notEqual(c.until(() => !c.bus.driveData), null, 'the drive ends its answer');
+      exactly(c, 0xa5 ^ gap, { gap, low, high });
+      assert.notEqual(c.until(() => c.bus.driveData), null, `short bits: no accept of the last byte, ${what}`);
+      c.run(100);
+      assert.deepEqual(c.memory('cmd_buf', 1), [0xa5 ^ gap], `short bits: the last byte the drive took, ${what}`);
+    }
   }
 });
 
