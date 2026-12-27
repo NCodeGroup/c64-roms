@@ -63,9 +63,9 @@ function watch(c64, act) {
   };
 }
 
-// The VIC-II stops the CPU for 40 cycles once in 8 lines, on the last of the 8 lines of the text this places the beam
-// in: the beam will be `phase` cycles into them `ahead` cycles from now, so phases 0 to 8 lines' cycles less 1 put the
-// stop at every cycle of what follows.
+// The VIC-II stops the CPU for 40 cycles once in 8 lines, on the last line of each group of 8.
+// placeBeam places the beam so that it is `phase` cycles into such a group `ahead` cycles from now,
+// so phases 0 to 8 lines' cycles less 1 put the stop at every cycle of what follows.
 function placeBeam(c64, phase, ahead = 0) {
   const lines = 8 * c64.lineCycles;
   const at = (((phase - ahead) % lines) + lines) % lines;
