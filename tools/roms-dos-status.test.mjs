@@ -12,6 +12,7 @@ import { sampleDisk } from './c64sim/sample-disk.mjs';
 import { romTest as test } from './test-needs.mjs';
 
 const STOP_KEY = 63;
+const LIMIT = 100000000;
 
 const disk = sampleDisk();
 
@@ -20,11 +21,18 @@ const VERSION = ' 73 NCODE DOS V1 1541 0  0  64';
 const OK = ' 0 OK 0  0  64';
 const PROTECT = ' 26 WRITE PROTECT ON 0  0  64';
 const SYNTAX = ' 31 SYNTAX ERROR 0  0  64';
+const LONG = ' 32 SYNTAX ERROR 0  0  64';
 
 const sent = (text) => `10 OPEN 15,8,15,"${text}":INPUT#15,A,B$,C,D:S=ST:CLOSE 15:PRINT A;B$;C;D;S`;
-const long = (count, letter) => [
-  `10 FOR I=1 TO ${count}:N$=N$+"${letter}":NEXT`,
-  '20 OPEN 15,8,15,N$:INPUT#15,A,B$,C,D:S=ST:CLOSE 15:PRINT A;B$;C;D;S',
+const REPORT = 'INPUT#15,A,B$,C,D:S=ST:CLOSE 15:PRINT A;B$;C;D;S';
+const WITH_OPEN = [`20 OPEN 15,8,15,N$:${REPORT}`];
+const WITH_PRINT = [`20 OPEN 15,8,15:PRINT#15,N$:${REPORT}`];
+const OPEN_FILE = ['20 OPEN 2,8,2,N$:CLOSE 2', `30 OPEN 15,8,15:${REPORT}`];
+
+// A program that sends `count` characters with the lines `sends`: `letter`, over and over, then `end`.
+const long = (sends, count, letter, end = '') => [
+  `10 FOR I=1 TO ${count - end.length}:N$=N$+"${letter}":NEXT:N$=N$+"${end}"`,
+  ...sends,
 ];
 
 function released(c64) {
@@ -92,11 +100,39 @@ for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
     assert.deepEqual(program(c64, [line('I')]), [' 0 OK']);
   });
 
-  test(`${name}: a command of 41 characters runs and one of 42 is error 32`, () => {
+  test(`${name}: a command of 58 characters runs and one of 59 is error 32`, () => {
     const c64 = make();
-    assert.deepEqual(program(c64, long(41, 'I')), [OK]);
-    assert.deepEqual(program(c64, long(41, 'A')), [SYNTAX]);
-    assert.deepEqual(program(c64, long(42, 'I')), [' 32 SYNTAX ERROR 0  0  64']);
+    for (const sends of [WITH_OPEN, WITH_PRINT]) {
+      assert.deepEqual(program(c64, long(sends, 58, 'I')), [OK], sends[0]);
+      assert.deepEqual(program(c64, long(sends, 58, 'A')), [SYNTAX], sends[0]);
+      for (const count of [59, 60, 61, 255]) {
+        assert.deepEqual(program(c64, long(sends, count, 'I')), [LONG], `${count} characters, ${sends[0]}`);
+      }
+    }
+    released(c64);
+  });
+
+  test(`${name}: one $0D at a command's end is no part of it`, () => {
+    const c64 = make();
+    const cases = [
+      // A command of no characters does nothing: the status stays.
+      ['PRINT#15', VERSION], ['PRINT#15', OK],
+      // S alone is error 31 and S with one character more is error 26.
+      ['PRINT#15,"S"', SYNTAX], ['PRINT#15,"S";', SYNTAX],
+      ['PRINT#15,"S"CHR$(13)', PROTECT], ['PRINT#15,"S"CHR$(13);', SYNTAX],
+    ];
+    for (const [line, row] of cases) {
+      assert.deepEqual(program(c64, [`10 OPEN 15,8,15:${line}`, `20 ${REPORT}`]), [row], line);
+    }
+    released(c64);
+  });
+
+  test(`${name}: an open's name of 58 characters is taken and one of 59 is error 32`, () => {
+    const c64 = make();
+    for (const [count, row] of [[58, OK], [59, LONG], [60, LONG], [255, LONG]]) {
+      assert.deepEqual(program(c64, long(OPEN_FILE, count, '0', ':MENU'), LIMIT), [row], `${count} characters`);
+    }
+    released(c64);
   });
 
   test(`${name}: the status comes a byte at a time, each in a talk of its own`, () => {

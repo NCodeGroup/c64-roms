@@ -64,16 +64,29 @@ free            .word ?
 spin            .word ?
 ; Not 0 once the disk is up to speed (disk.asm).
 speed           .byte ?
-; The pending command: 0 when there is none, else the count of its bytes in cmd_buf, as cmd_len counted them.
+; The pending command: 0 when there is none, else the count of its characters in cmd_buf, and more than CMD_MAX for a
+; command that is too long.
 pending         .byte ?
 ; The kept closes: not 0 for a slot whose channel a close has asked to free. The pending command's end frees the slot
 ; (close_kept in files.asm).
 slot_closing    .fill 3
+        .cerror * > $0100, "the variables run past the zero page"
         .endv
 
-; The command's bytes (41 at most) and the status text (31 at most).
-cmd_buf = $0200
-text_buf = $0240
+; The most characters a command or an open's name holds.
+CMD_MAX = 58
+
+; A command or a name, with one byte more than its characters: it tells a command's last $0D from a 59th character.
+        .virtual $0200
+cmd_buf         .fill CMD_MAX + 1
+        .cerror * > text_buf, "the command's buffer runs into the status text"
+        .endv
+
+; The status text.
+        .virtual $0240
+text_buf        .fill 31
+        .cerror * > $0260, "the status text runs past $025F"
+        .endv
 
         * = $c000
         .byte $97, $aa, $aa
@@ -194,14 +207,14 @@ work
 work_none
         rts
 
-; The pending command: `pending` bytes of it in cmd_buf. At its end and nowhere else it writes the status, clears
+; The pending command: `pending` characters in cmd_buf. At its end and nowhere else it writes the status, clears
 ; `pending` and frees the slots of the closes kept for it (close_kept in files.asm), with the interrupts off, and it
 ; returns with them off: a command that ATN drops has changed nothing the C64 can see. UI, UJ and U: don't come to
 ; that end: they jump to dos_reset, which clears `pending`, the kept closes and the slots with the zero page.
 command
         ldx pending
-        cpx #42
-        bne command_check
+        cpx #CMD_MAX + 1
+        bcc command_check
         lda #32
         bne command_set
 command_check

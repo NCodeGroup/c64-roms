@@ -355,7 +355,7 @@ for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
       assert.deepEqual(program(c64, [`10 OPEN 2,8,2,"${text}":CLOSE 2`]), [], text);
       assert.deepEqual(program(c64, [READ]), [' 34 SYNTAX ERROR 0  0  64'], text);
     }
-    assert.deepEqual(program(c64, [`10 OPEN 2,8,2,"${'A'.repeat(42)}":CLOSE 2`]), []);
+    assert.deepEqual(program(c64, ['10 FOR I=1 TO 59:N$=N$+"A":NEXT:OPEN 2,8,2,N$:CLOSE 2']), []);
     assert.deepEqual(program(c64, [READ]), [' 32 SYNTAX ERROR 0  0  64']);
   });
 }
