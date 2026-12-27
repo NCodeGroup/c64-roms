@@ -15,7 +15,7 @@ maintainers say whether it fits.
 [//]: # "Maintainers: list what the project plans to do in the next twelve months, one bullet each, linking its epic rather than listing its stories."
 
 - **The ROM set.** Take the four ROMs through the phases of
-  [docs/designs/own-roms.md](docs/designs/own-roms.md#rollout-and-phases): BASIC V2 statement by statement,
+  [docs/designs/own-roms.md](docs/designs/own-roms.md#rollout-and-phases):
   published addresses, the devices, timings, and a tool that compares them with ROMs a person owns.
 - **Supply chain.** Keep external inputs pinned and current
   ([ADR-0008](docs/decisions/project-template/0008-external-inputs-are-pinned-and-kept-current.md)),
