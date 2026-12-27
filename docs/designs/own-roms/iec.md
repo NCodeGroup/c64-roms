@@ -106,9 +106,9 @@ a loop that reads the port twice, 31 cycles, is 71 µs apart and lets a 60 µs a
 - **After LISTEN** and its secondary address, the C64 releases ATN, keeps CLK low, waits 1000 µs and reads DATA. The
   listener still pulls it, and every other device has let go. If DATA is high, no device took the listener's role: the
   status gets bit 7, "device not present", and the C64 releases CLK. Otherwise the C64 sends bytes as the talker. A
-  CLOSE has none to send: the KERNAL here pulls ATN again for UNLISTEN 1236 cycles or more after it released it
-  (`second` and `unlsn` in `roms/kernal/serial.asm`). A device that takes longer than 1000 µs to let go hides a missing
-  listener from this look. A byte sent with no listener ends in a write time-out, status bit 0.
+  CLOSE has none to send: the KERNAL here pulls ATN again for UNLISTEN right after that look, and
+  [dos1541.md](dos1541.md#the-pending-command) counts the cycles. A device that takes longer than 1000 µs to let go
+  hides a missing listener from this look. A byte sent with no listener ends in a write time-out, status bit 0.
 - **After UNLISTEN or UNTALK**, the C64 releases ATN, then CLK and DATA, after 100 µs.
 
 ## The Turnaround
