@@ -168,7 +168,8 @@ carry on return: set, with A not 0, is `ERROR` with X = A; set with A 0 is the s
 - **Line numbers** (`LINPRT`: `LIST`, ` IN ` and the banner) print with no space before them.
 - **A typed line** ends with the new line `FININL` prints, as in Microsoft's code, and only while `CHANNL` is 0. While
   the output goes to the screen, the KERNAL's [line input](kernal.md#line-input) prints none, so with another number in
-  `CHANNL` the next text follows on the row that was typed on: behind the answer to an `INPUT#` from the keyboard
+  `CHANNL` the next text follows on the row that was typed on, [one space](kernal.md#line-input) behind it: behind the
+  answer to an `INPUT#` from the keyboard
   ([COMPUTE!, issue 32, "Perfect Commodore INPUTs"](https://www.atarimagazines.com/compute/issue32/102_1_PERFECT_COMMODORE_INPUTS.php))
   or to an `INPUT` after `POKE 19,1`, and behind a line typed while `CMD` sends the output to a file on the screen. So
   after `OPEN 4,3:CMD 4`, the line `PRINT#4:CLOSE 4:PRINT ST` shows ` 0` on the row below it. While `CMD` sends the
