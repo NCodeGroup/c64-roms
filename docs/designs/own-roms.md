@@ -233,12 +233,14 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
   and without a browser.
 - **D6.** Each release attaches the four ROMs, their notices and `SHA256SUMS`, and a project that ships them pins
   each file by its SHA-256. Options: commit the built ROMs, which could differ from their sources.
-- **D7.** The drive's ROM reads only: C64 Tank Wars loads and never saves. Writing is phase 4, and four records
+- **D7.** The drive's ROM reads only: C64 Tank Wars loads and never saves. Writing is phase 4, and six records
   decide how. A sector's data block is encoded whole, written behind its header and read back. A format writes each
   track in one pass, with gaps of 9 bytes, and reads it back. A file's next sector is 10 further on its track and the
-  directory's 3. ATN waits while the head writes, and work on the disk goes on at the step it left. Options: encode
-  while writing; read back only a format's writes, or none; measure each track to size its gaps; drop a write as a
-  read is dropped.
+  directory's 3. ATN waits while the head writes, and work on the disk goes on at the step it left. A command is
+  taken by its first letter and checked before it writes. An open tells a type from a mode by its letter, replaces
+  a file after `@` and appends with `A`. Options: encode while writing; read back only a format's writes, or none;
+  measure each track to size its gaps; drop a write as a read is dropped; check a command's whole word; read a
+  mode only after the second comma.
 - **D8.** The sources live in `roms/`, the built ROMs in `artifacts/roms/`, and a release's files in
   `artifacts/release/`.
 
@@ -252,9 +254,13 @@ sector's write,
 [ADR-1019](../decisions/1019-a-format-writes-each-track-in-one-pass-and-reads-it-back.md), a
 format,
 [ADR-1020](../decisions/1020-a-files-next-sector-is-10-further-on-its-track-and-the-directorys-3.md), the next
-sector, and
+sector,
 [ADR-1021](../decisions/1021-atn-waits-while-the-head-writes-and-work-goes-on-at-the-step-it-left.md),
-ATN during a write.
+ATN during a write,
+[ADR-1029](../decisions/1029-a-command-is-taken-by-its-first-letter-and-checked-before-a-write.md),
+the commands, and
+[ADR-1030](../decisions/1030-an-open-tells-a-type-from-a-mode-by-its-letter-and-at-replaces.md),
+an open's name.
 
 ## Open Questions
 
@@ -296,8 +302,9 @@ ships in no release.
    machine-code programs call, sit at their published addresses, and every vector's default is the published one.
    [addresses.md](own-roms/addresses.md) lists each address and the story that places it; the epic is
    [#12](https://github.com/NCodeGroup/c64-roms/issues/12).
-4. **Devices.** The drive writes: `SAVE`, files opened for writing, scratch, rename, format and validate. Programs on
-   tape and RS-232 in the KERNAL, within the free bytes that
+4. **Devices.** The drive writes: `SAVE`, files opened for writing or appending, a replace with `@`, and the
+   commands that format, scratch, rename, copy and validate. Programs on tape and RS-232 in the KERNAL, within the
+   free bytes that
    [ADR-1004](../decisions/1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md)
    shares out; its epic is [#13](https://github.com/NCodeGroup/c64-roms/issues/13).
 5. **Timings.** The clock, the cursor's blink, a held key's repeat and BASIC's speed match their published figures on
@@ -361,7 +368,14 @@ ships in no release.
   <https://ist.uwaterloo.ca/~schepers/formats/D64.TXT>, and "G64 (raw GCR binary representation of a 1541 diskette)",
   revision 1.9, <https://ist.uwaterloo.ca/~schepers/formats/G64.TXT>. "Commodore 1541 drive memory map",
   <https://sta.c64.org/cbm1541mem.html>: `$0069`, `$006A`, `$1C00`, `$1C01`, `$1C03` and `$1C0C`. The 1541 User's
-  Guide named above: NEW, page 15; the blocks of a blank diskette, page 28; Appendix B's errors, pages 52 to 56.
+  Guide named above: the save with replace, page 12; the disk commands, pages 15 to 18; opening a file, page 20;
+  the directory's entry, page 26; the blocks of a blank diskette, page 28; Appendix B's errors, pages 52 to 56. The
+  Commodore 1541-II Disk Drive User's Guide (Commodore, 1986), <https://archive.org/details/1541-IIUsersGuide>:
+  formatting, pages 15 to 17; patterns, pages 22 and 23; the save with replace, page 30; the commands, pages 31 to
+  39; opening a file and the append, pages 43 to 46; Appendix B's errors, pages 83 to 86; the chart of commands,
+  page 92. The Disk Drive User's Guide 1571, second edition (Commodore, August 1985),
+  <https://archive.org/details/1571UsersGuide>, for DOS 3.0: a command's 41 characters, pages 22 and 28; RENAME,
+  page 30; opening a file, page 41; error 32, page 100.
 - The published documents the test machine's annex cites for the drive's writing, with the drive memory map and the
   R6522 data sheet named above. Ruud Baltissen, "1541: Transferring data", Ruud's Commodore Site,
   <http://baltissen.org/newhtm/1541a.htm>: CB2 of the second VIA starts the writing, the shift register takes port A's
