@@ -52,7 +52,9 @@ Between bytes the talker pulls CLK and the listener pulls DATA.
    from step 1 until the byte is sent it serves no interrupt. The listener counts steps 3 and 4 from the moment
    it releases DATA: a talker away in an interrupt then makes the byte look like the last one, or misses the
    listener's answer in step 4.
-3. **Not the last byte:** the talker pulls CLK within 200 µs of seeing DATA high. Both ROMs here wait about 60 µs.
+3. **Not the last byte:** the talker pulls CLK within 200 µs of seeing DATA high. The drive's ROM here waits about
+   60 µs, and the KERNAL pulls CLK 114 to 176 cycles after DATA is high, as
+   [the published timings](#the-published-timings) say.
 4. **The last byte (EOI):** the talker leaves CLK high. When the listener has seen CLK high for 250 µs, which is typical
    and never less than 200 µs, it pulls DATA for at least 60 µs and releases it; the Programmer's Reference Guide asks
    an external device that listens for at least 80 µs. The talker sees DATA go low and high again, and pulls CLK within

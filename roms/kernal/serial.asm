@@ -193,9 +193,10 @@ iec_lost
         bne iec_got
 iec_bits
         ldx #8
-; Y counts the looks of one bit, 255 for its two waits together. A look is one read of the port, 13 cycles for CLK
-; high and 11 for CLK low: a talker may hold CLK 60 us each way, 59 cycles on PAL, and the screen stops the CPU for 40
-; of them. The read that sees CLK high has the bit too, which the talker set 20 us or more before (ADR-1029).
+; Y counts the looks of one bit, 255 for its two waits together. A look is one read of the port, 13 cycles while it
+; waits for CLK high and 11 while it waits for CLK low: a talker may hold CLK 60 us each way, 59 cycles on PAL, and the
+; screen stops the CPU for 40 of them. The read that sees CLK high has the bit too, which the talker set 20 us or more
+; before (ADR-1029).
 iec_bit
         ldy #0
 iec_bit_high
