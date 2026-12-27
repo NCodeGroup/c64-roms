@@ -616,7 +616,7 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   pulses before a countdown are counted no further: a gap of 60 and one of 80 read alike. A first copy's countdown is
   looked for until it comes, so a second copy that the tape comes to first is passed over. A second copy's is given up
   when 256 short pulses stand in a row, which is the next block's leader, and the next read finds that block. These two
-  rules are those of [ADR-1038][adr-1038], which settles the cases that the consequences of ADR-1033 leave to the
+  rules are those of [ADR-1039][adr-1039], which settles the cases that the consequences of ADR-1033 leave to the
   reader. Behind the countdown come the bytes up to `$AE/$AF`, which are stored, compared or dropped, and the checksum,
   the exclusive-or of the bytes. A copy fails at a byte whose parity bit is wrong or whose pulses are no byte, and at a
   wrong checksum, as item 5 of ADR-1033 says.
@@ -741,4 +741,4 @@ Three bytes each from `$FF81`: `CINT`, `IOINIT`, `RAMTAS`, `RESTOR`, `VECTOR`, `
 `OPEN`, `CLOSE`, `CHKIN`, `CHKOUT`, `CLRCHN`, `CHRIN`, `CHROUT`, `STOP`, `GETIN` and `CLALL` are `jmp ($031A)`
 to `jmp ($032C)`, in the order of [the vectors](#vectors). Every other entry is a `jmp` to its routine.
 
-[adr-1038]: ../../decisions/1038-a-countdown-follows-16-short-pulses-and-a-second-copys-search-ends-at-a-leader.md
+[adr-1039]: ../../decisions/1039-a-countdown-follows-16-short-pulses-and-a-second-copys-search-ends-at-a-leader.md

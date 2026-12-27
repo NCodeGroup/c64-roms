@@ -1,4 +1,4 @@
-# 1038. A countdown follows 16 short pulses, and a second copy's search ends at a leader
+# 1039. A countdown follows 16 short pulses, and a second copy's search ends at a leader
 
 - **Status:** Accepted
 - **Date:** 2026-12-27
