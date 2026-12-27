@@ -78,7 +78,7 @@ DATA alone in a loop of 11 cycles, 256 times at most: with a stop between two lo
 a loop that reads the port twice, 31 cycles, is 71 µs apart and lets a 60 µs answer pass unseen.
 
 A published minimum or maximum of the bus is a limit on the party that takes it, never a figure to match
-([ADR-1029](../../decisions/1029-a-protocols-limit-binds-the-party-it-names-and-is-no-figure-to-match.md):
+([ADR-1031](../../decisions/1031-a-protocols-limit-binds-the-party-it-names-and-is-no-figure-to-match.md):
 a protocol's limit binds the party it names). So each ROM is to keep the minimums and maximums of its own role, with no
 tolerance, to give up on the other side only after that side's maximum, such as the 200 µs of step 3 or the 1000 µs of
 step 6, however much later, and to work with a side that takes only its minimum. A typical value judges nothing.

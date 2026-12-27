@@ -1,4 +1,4 @@
-# 1029. A protocol's limit binds the party it names and is no figure to match
+# 1031. A protocol's limit binds the party it names and is no figure to match
 
 - **Status:** Accepted
 - **Date:** 2026-12-27

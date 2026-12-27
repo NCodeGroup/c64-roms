@@ -19,7 +19,7 @@ text stands for. The report prints one of these:
 | no verdict: uncited | The figure's source names no one who took it, so the figure is shown and judges nothing |
 
 A protocol's limit, such as the 1000 µs a listener on the serial bus has to accept a byte, is no figure to match and has
-no row here ([ADR-1029](../../decisions/1029-a-protocols-limit-binds-the-party-it-names-and-is-no-figure-to-match.md):
+no row here ([ADR-1031](../../decisions/1031-a-protocols-limit-binds-the-party-it-names-and-is-no-figure-to-match.md):
 it binds the party it names). [iec.md](iec.md#a-byte) says how the ROMs keep the bus's limits.
 
 ## Figures

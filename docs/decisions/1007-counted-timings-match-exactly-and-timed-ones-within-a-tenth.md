@@ -1,6 +1,6 @@
 # 1007. Counted timings match exactly and timed ones within a tenth
 
-- **Status:** Accepted (amended by 1029)
+- **Status:** Accepted (amended by 1031)
 - **Date:** 2026-12-22
 - **Deciders:** The maintainers
 
