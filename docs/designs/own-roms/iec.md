@@ -52,8 +52,8 @@ Between bytes the talker pulls CLK and the listener pulls DATA.
    from step 1 until the byte is sent it serves no interrupt. The listener counts steps 3 and 4 from the moment
    it releases DATA: a talker away in an interrupt then makes the byte look like the last one, or misses the
    listener's answer in step 4.
-3. **Not the last byte:** the talker pulls CLK within 200 µs of seeing DATA high. The drive's ROM here waits about
-   60 µs, and the KERNAL pulls CLK 114 to 176 cycles after DATA is high, as
+3. **Not the last byte:** the talker pulls CLK within 200 µs of seeing DATA high. The drive's ROM here pulls it 105 to
+   128 cycles after DATA is high, as [dos1541.md](dos1541.md#the-published-timings) says, and the KERNAL 114 to 176, as
    [the published timings](#the-published-timings) say.
 4. **The last byte (EOI):** the talker leaves CLK high. When the listener has seen CLK high for 250 µs, which is typical
    and never less than 200 µs, it pulls DATA for at least 60 µs and releases it; the Programmer's Reference Guide asks
@@ -88,7 +88,8 @@ a protocol's limit binds the party it names). So each ROM is to keep the minimum
 tolerance, to give up on the other side only after that side's maximum, such as the 200 µs of step 3 or the 1000 µs of
 step 6, however much later, and to work with a side that takes only its minimum. A typical value judges nothing.
 [The published timings](#the-published-timings) set the KERNAL beside the whole table, and
-[issue #148](https://github.com/NCodeGroup/c64-roms/issues/148) sets the drive's ROM beside it.
+[dos1541.md](dos1541.md#the-published-timings) sets the drive's ROM beside it, with the one minimum of a talker the
+drive doesn't work with yet.
 
 ## Under ATN
 
@@ -127,11 +128,11 @@ step 6, however much later, and to work with a side that takes only its minimum.
 
 After TALK and its secondary address, with ATN still low and the last byte accepted:
 
-1. The C64 pulls DATA, releases ATN, then releases CLK.
-2. The drive, seeing ATN high, pulls CLK and releases DATA within 1000 µs, and holds CLK for at least 100 µs before
-   it releases it, for its first byte or because it has nothing to send. The C64 watches CLK with interrupts off,
-   so it sees those 100 µs, for at least 2000 µs. When CLK stays high all that time, no device took the talker's
-   role: the status gets bit 7, "device not present", and the C64 releases DATA.
+1. The C64 pulls DATA, releases ATN, then releases CLK 20 to 100 µs after ATN.
+2. The drive holds DATA until it has seen ATN and CLK high. Then it pulls CLK and releases DATA within 1000 µs, and
+   holds CLK for at least 100 µs before it releases it, for its first byte or because it has nothing to send. The C64
+   watches CLK with interrupts off, so it sees those 100 µs, for at least 2000 µs. When CLK stays high all that time, no
+   device took the talker's role: the status gets bit 7, "device not present", and the C64 releases DATA.
 3. The drive is the talker and the C64 the listener: the drive sends [bytes](#a-byte).
 
 A drive with nothing to send on that channel, such as after a file that wasn't found, does step 2, holds CLK for 100 µs,
@@ -200,9 +201,9 @@ cycles after ACPTR releases DATA: the byte is not the last; from 334 on: the las
 ## The Published Timings
 
 The table "Serial Bus Timing" on page 365 of the Commodore 64 Programmer's Reference Guide, one of
-[the design's references](../own-roms.md#references), gives the bus's times in µs. A cycle is 1.015 µs on a PAL machine
-and 0.978 µs on an NTSC one. The KERNAL's own times, the shortest and the longest in cycles on the
-[test machine](simulator.md), lie within it on both:
+[the design's references](../own-roms.md#references), gives the bus's times in µs, and Figure 6-4 on its pages 364 and
+365 draws the edges they run between. A cycle is 1.015 µs on a PAL machine and 0.978 µs on an NTSC one. The KERNAL's own
+times, the shortest and the longest in cycles on the [test machine](simulator.md), lie within the table on both:
 
 | Time | Symbol | Minimum | Typical | Maximum | Screen off | Screen on |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -214,6 +215,8 @@ and 0.978 µs on an NTSC one. The KERNAL's own times, the shortest and the longe
 | Listening: from DATA high to the EOI answer | Tye | 200 | 250 | - | 369 | 369 to 409 |
 | Listening: the EOI answer's hold | Tei | 60 | - | - | 102 | 102 to 142 |
 | Listening: from the last bit's CLK pull to the accept | Tf | 0 | 20 | 1000 | 27 to 36 | 26 to 77 |
+| Under ATN: from the accept of the last command byte to ATN high | Tr | 20 | - | - | 182 or more | 182 or more |
+| Turnaround: from ATN high to CLK high | Ttk | 20 | 30 | 100 | 22 | 22 to 62 |
 
 Ts runs from the later of the CLK pull before the bit and DATA's last change: 112 cycles for a bit that changes DATA,
 more for one that leaves it. The longest screen-on times are those of a stop of 40 cycles, the test machine's. Try is
@@ -236,11 +239,15 @@ The article gives the reason on the same page: the video chip "may interrupt the
 time". A CLK pull of 20 µs, the table's minimum for Ts, can fall inside such a stop, where no program sees it, so the
 KERNAL reads a talker whose Ts is 20 µs with the screen off alone.
 
-The table's other rows are the other side's, or are defined in neither place: the page's drawing shows Th, Tne, Ts, Tv,
-Tf and Tbb alone, and the article gives no figure for Tr, Tpr, Ttk, Tdc, Tda and Tfr, so no test here holds the KERNAL
-to those. Of the other side's, the KERNAL waits without limit for Th, "ready for data", 1138 cycles for Tat, a device's
-answer to ATN, and 1240 cycles or more for Tf, the listener's accept, where the table allows 1000 µs for each of the
-last two.
+The table's other rows are the other side's, or ask nothing of the KERNAL that a row above doesn't. Of the other side's,
+the KERNAL waits without limit for Th, "ready for data", 1138 cycles for Tat, a device's answer to ATN, and 1240 cycles
+or more for Tf, the listener's accept, where the table allows 1000 µs for each of the last two. Tdc and Tda, a device's
+answer in [the turnaround](#the-turnaround) and its hold, are the talker's to be, and
+[dos1541.md](dos1541.md#the-published-timings) gives the drive's. Tfr, from the last byte's accept to the release of the
+lines, is no shorter than Tbb where the KERNAL talks, since CLK stays low until its next byte, and where it listens DATA
+stays low until the talker releases CLK or a command's ATN comes, 75 cycles or more after the accept, as
+[dos1541.md](dos1541.md#sending-a-byte) says. The figure draws no Tpr, "byte-acknowledge", which note 4 gives to the
+talker: the KERNAL changes no line for 182 cycles after an accept.
 
 ## Status
 
