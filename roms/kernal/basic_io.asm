@@ -59,9 +59,9 @@ load_run
 load_error
         jmp basic_io_error
 
-; OPEN goes on here once the KERNAL has opened the file. After an open on device 2, which takes RS-232's buffers
-; from the top of memory, BASIC takes a MEMTOP below MEMSIZ into MEMSIZ, and in either case clears what CLR clears
-; and closes no file (ADR-1006). CLEARV ends as CLR does, in STKINI, which keeps the statement's return address.
+; OPEN goes on here once the KERNAL has opened the file. After an open on device 2, for which ADR-1006 takes
+; RS-232's buffers from the top of memory, BASIC takes a MEMTOP below MEMSIZ into MEMSIZ, and in either case clears
+; what CLR clears and closes no file. CLEARV ends as CLR does, in STKINI, which keeps the statement's return address.
 open_memory
         lda $ba
         cmp #2

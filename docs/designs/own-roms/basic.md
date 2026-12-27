@@ -235,10 +235,12 @@ The statements:
   the same parameters and uses the file number alone, as
   [C64-Wiki's page on `CLOSE`](https://www.c64-wiki.com/wiki/CLOSE) says, so `CLOSE 1,8,15` closes file 1; then
   `close_go`, which calls `$FFC3`. `open_params` reads the parameters for both.
-- **BASIC's memory after `OPEN` and `CLOSE`.** BASIC reads `MEMTOP` (`$FF99`) at its cold start alone, and
+- **BASIC's memory after `OPEN` and `CLOSE`.** Besides its cold start, BASIC reads `MEMTOP` (`$FF99`) at these two
+  statements, to follow
   [ADR-1006](../../decisions/1006-rs-232-runs-from-cia-2s-nmi-with-eight-standard-rates-and-a-three-line-handshake.md),
-  which has RS-232's `OPEN` take two pages of buffers from the top of memory and its `CLOSE` give them back, has the
-  two statements follow. After an `OPEN` on device 2, `open_memory` in `roms/kernal/basic_io.asm` takes a `MEMTOP`
+  which has RS-232's `OPEN` take two pages of buffers from the top of memory and its `CLOSE` give them back. The
+  KERNAL's own `OPEN` on device 2 gives error 5, so it is a program's own routine at the `IOPEN` vector, `$031A`,
+  that can open device 2. After an `OPEN` on device 2, `open_memory` in `roms/kernal/basic_io.asm` takes a `MEMTOP`
   below `MEMSIZ` into `MEMSIZ`, and in either case sets `FRETOP` to `MEMSIZ` and goes on at `CLEARV`, which is
   `CLEARC` behind its call of `CLALL`: it clears what `CLR` clears and closes no file. `CLOSE` runs `close_memory`
   there: when `MEMSIZ` holds `MEMTOP` before the KERNAL's `CLOSE` and `MEMTOP` is higher after it, `MEMSIZ` takes the

@@ -593,12 +593,13 @@ channel:
   does, `clrchn` leaves it alone, and no routine sets it while `OPEN` on device 2 gives error 5. The byte is the
   project's choice: the published memory map (C64-Wiki, [Page 2](https://www.c64-wiki.com/wiki/Page_2)) gives it to
   the screen's scrolling as a temporary index, which this KERNAL's screen does not use.
-- **BASIC's memory.** `OPEN` and `CLOSE` move the top of memory for the channel's buffers, and BASIC's two
-  statements follow it ([basic.md](basic.md#io-statements)), in 70 bytes of `kernal/basic_io.asm` where ADR-1006
-  estimates 60.
-- **On an emulator.** On VICE 3.7.1, with CIA 2's timer A set to 500 cycles and its interrupt on, `LOAD"$",8` loads
-  the sample disk's directory on a PAL and an NTSC machine while `ENABL` is 1, and ends in `?FILE NOT FOUND  ERROR`
-  on a PAL machine while it is 0, where nothing holds the NMIs off ([emulator.md](emulator.md)).
+- **BASIC's memory.** ADR-1006 has the channel's `OPEN` and `CLOSE` move the top of memory for its buffers, and
+  BASIC's two statements follow such a move ([basic.md](basic.md#io-statements)), in 70 bytes of
+  `kernal/basic_io.asm` where that record estimates 60.
+- **On an emulator.** On VICE 3.7.1, on 2026-12-27, with CIA 2's timer A set to 500 cycles and its interrupt on,
+  `LOAD"$",8` loads the sample disk's directory on a PAL and an NTSC machine while `ENABL` is 1, and ends in
+  `?FILE NOT FOUND  ERROR` on a PAL machine while it is 0, where nothing holds the NMIs off
+  ([emulator.md](emulator.md)).
 
 The code is `roms/kernal/rs232.asm`, in sections that are leases of
 [ADR-1004](../../decisions/1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md), which
