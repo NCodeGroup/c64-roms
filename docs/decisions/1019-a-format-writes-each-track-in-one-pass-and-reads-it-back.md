@@ -1,6 +1,6 @@
 # 1019. A format writes each track in one pass with gaps of 9 bytes and reads it back
 
-- **Status:** Accepted
+- **Status:** Accepted (amended by 1038)
 - **Date:** 2026-12-22
 - **Deciders:** The maintainers
 
