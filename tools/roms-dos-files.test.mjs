@@ -314,6 +314,24 @@ for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
     released(c64);
   });
 
+  // The KERNAL's CLOSE lets ATN go after the close's byte and pulls it again for UNLISTEN, which drops the command I
+  // that PRINT# left pending. The drive keeps each close, so every OPEN that follows finds a channel free.
+  test(`${name}: a CLOSE while the command I is pending`, () => {
+    for (const [closes, opens] of [
+      ['CLOSE 2', 'OPEN 5,8,5,"MENU"'],
+      ['CLOSE 2:CLOSE 3', 'OPEN 5,8,5,"MENU":OPEN 6,8,6,"MENU"'],
+    ]) {
+      const c64 = make();
+      const lines = [
+        '10 OPEN 2,8,2,"MENU":OPEN 3,8,3,"MENU":OPEN 4,8,4,"MENU"',
+        `20 OPEN 15,8,15:PRINT#15,"I":${closes}`,
+        `30 ${opens}:INPUT#15,A,B$:PRINT A;B$`,
+      ];
+      assert.deepEqual(program(c64, lines, LIMIT), [' 0 OK']);
+      released(c64);
+    }
+  });
+
   test(`${name}: nothing is written`, () => {
     const c64 = make();
     const protect = ' 26 WRITE PROTECT ON 0  0  64';

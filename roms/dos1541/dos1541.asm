@@ -66,6 +66,9 @@ spin            .word ?
 speed           .byte ?
 ; The pending command: 0 when there is none, else the count of its bytes in cmd_buf, as cmd_len counted them.
 pending         .byte ?
+; The kept closes: not 0 for a slot whose channel a close has asked to free. The pending command's end frees the slot
+; (close_kept in files.asm).
+slot_closing    .fill 3
         .endv
 
 ; The command's bytes (41 at most) and the status text (31 at most).
@@ -191,9 +194,10 @@ work
 work_none
         rts
 
-; The pending command: `pending` bytes of it in cmd_buf. It writes the status and clears `pending` at its end and
-; nowhere else, with the interrupts off, and returns with them off: a command that ATN drops has changed nothing the
-; C64 can see.
+; The pending command: `pending` bytes of it in cmd_buf. At its end and nowhere else it writes the status, clears
+; `pending` and frees the slots of the closes kept for it (close_kept in files.asm), with the interrupts off, and it
+; returns with them off: a command that ATN drops has changed nothing the C64 can see. UI, UJ and U: don't come to
+; that end: they jump to dos_reset, which clears `pending`, the kept closes and the slots with the zero page.
 command
         ldx pending
         cpx #42
@@ -234,7 +238,7 @@ command_set
 command_end
         lda #0
         sta pending
-        rts
+        jmp close_kept
 command_reset
         jmp dos_reset
 command_write
