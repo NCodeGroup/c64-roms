@@ -36,7 +36,8 @@ ROMs, and nothing else of the supplied ones.
 4. **The files stay where they are.** The tool reads each supplied file, takes none that lies inside the repository's
    folder, and writes no file: the report goes to the terminal.
 5. **A person runs it on ROMs they have.** An agent never gives the tool another maker's ROM or looks for one, and no
-   test and no CI job does: the tests give it this repository's ROMs, with a few bytes changed.
+   test and no CI job does: the tests give it this repository's ROMs, as they are or with a few bytes changed, and bytes
+   that they make up.
 6. **A report is a lead, not a source.** Anyone, an agent too, may read a shared report, because it holds nothing of a
    ROM but what a program printed. A test's expected output still comes from a published description of the behaviour,
    and so does a fix. Where a report shows a difference that no published description settles, the maintainers decide on

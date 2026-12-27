@@ -180,7 +180,8 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
   checklist. A project that ships the ROMs plays its own programs on them in its own tests.
 - **The comparison.** `node tools/roms-compare.mjs` types the same programs on these ROMs and on ROMs that a person
   supplies, on their own machine, and prints the rows of the screen that differ, as
-  [comparison.md](own-roms/comparison.md) says. The tests run it on this repository's ROMs alone.
+  [comparison.md](own-roms/comparison.md) says. The tests give it this repository's ROMs and bytes that they make up,
+  and no other maker's ROM.
 
 ## Security Analysis
 
