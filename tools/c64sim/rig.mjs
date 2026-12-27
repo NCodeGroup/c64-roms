@@ -46,6 +46,24 @@ export function dosLabel(name) {
   return dosLabels.get(name);
 }
 
+// The numbers that the first group of `pattern`, a regular expression with the flag g, finds in the annex `file` of the
+// ROMs' design, with each run of white space read as one space: a test holds a figure the text gives to the ROMs with
+// it. Throws when it finds none.
+export function designFigures(file, pattern) {
+  const text = readFileSync(new URL(`../../docs/designs/own-roms/${file}`, import.meta.url), 'utf8');
+  const figures = [...text.replace(/\s+/g, ' ').matchAll(pattern)].map((match) => Number(match[1]));
+  if (figures.length === 0) throw new Error(`docs/designs/own-roms/${file} holds nothing that matches ${pattern}`);
+  return figures;
+}
+
+// Leaves the CPU to the KERNAL's instructions alone: the screen off, so the VIC-II stops it for no bad line, and
+// CIA 1's interrupts masked. A time measured so is the shortest.
+export function undisturbed({ c64 }) {
+  c64.write(0xd011, c64.vic[0x11] & 0xef);
+  c64.write(0xdc0d, 0x7f);
+  c64.read(0xdc0d);
+}
+
 // A machine with the built ROMs, which loadRoms reads; the drive's ROM and a disk go in only when `drive` is true.
 export function machine({ ntsc = false, drive = false, disk } = {}) {
   const roms = loadRoms('c64-roms');
