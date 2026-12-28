@@ -590,7 +590,7 @@ tape_read_done
 ; LOAD and VERIFY on device 1, from ls_check: $93 is 0 for a load and 1 for a verify, and $C3/$C4 the address to load a
 ; program of type $01 to when bit 0 of the secondary address is clear. Returns with carry clear, the status in $90 and
 ; the address after the last byte in X and Y; or with carry set, with A 5 and the status 0 when an end-of-tape header
-; ends the search (ADR-1048), and through tape_stop with A 0. It changes $AC-$AF, $C3/$C4 and what tape_read_block does.
+; ends the search (ADR-1048), and through tape_stop with A 0. It changes $AC-$AF, $C1-$C4 and what tape_read_block does.
 load_tape
         tsx
         stx $97
@@ -611,8 +611,16 @@ load_tape_any
         ldx #tape_searching - tape_words
         jsr tape_message
 load_tape_start
+        lda $c3                 ; $C1/$C2: the caller's address, since a program of type $03 that the search passes
+        sta $c1                 ; leaves its own start in $C3/$C4
+        lda $c4
+        sta $c2
         jsr tape_start
 load_tape_next
+        lda $c1
+        sta $c3
+        lda $c2
+        sta $c4
         jsr tape_read_header
         bcs load_tape_done
         jsr tape_match

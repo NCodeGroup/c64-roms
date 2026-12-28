@@ -124,7 +124,7 @@ locations. It uses none of the locations that map leaves to programs: `$02`, `$F
 | `$BD` | | The tape: the byte on its way |
 | `$BE` | | The tape: how many spaces follow a block's bytes, and in a read the mode: `$00` stores the bytes, `$40` compares them and `$80` drops them |
 | `$C0` | | The deck's motor: at 0 [the interrupt](#interrupts) runs it while a key of the deck is down; any other value leaves it to a program |
-| `$C1/$C2`, `$C3/$C4` | | `SAVE`'s start address; `LOAD`'s target address |
+| `$C1/$C2`, `$C3/$C4` | | `SAVE`'s start address; `LOAD`'s target address. [The tape](#the-tape)'s `LOAD` keeps its caller's in `$C1/$C2` |
 | `$C5` | | The key number of the last scan, 64 for none |
 | `$C6` | | How many characters are in the keyboard buffer |
 | `$C7` | | Not 0 while reverse printing is on: `$12` turns it on and is what it holds |
@@ -557,7 +557,7 @@ which keeps pieces up to `$F6BB` for the tape, puts them: behind line input, and
 | --- | --- | --- | --- | --- | --- |
 | `tape_copy` | `$E4B9` | `$E53D` | 133 | 139 | `tape_read_copy` |
 | `tape_header` | `$E6AD` | `$E70C` | 96 | 105 | `tape_read_header` |
-| `tape_load` | `$E9AD` | `$E9FE` | 82 | 132 | `load_tape` |
+| `tape_load` | `$E9AD` | `$EA0E` | 98 | 132 | `load_tape` |
 | `tape_file` | `$EDF8` | `$EEE5` | 238 | 270 | `tape_save`, the end-of-tape header's bytes, `tape_message` and `tape_read_block` |
 | `tape_find` | `$F443` | `$F488` | 70 | 90 | `tape_match` |
 | `tape_motor` | `$F55B` | `$F5A6` | 76 | 90 | `tape_key`, `tape_start` and `tape_end` |
@@ -624,8 +624,10 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
 - **`load_tape`** is `LOAD` and `VERIFY`: `ls_check` jumps there for device 1 and takes its own return address off the
   stack, so `load_tape` returns to the caller of `load`. Store the stack pointer in `$97`; `$90` = 0; print
   `PRESS PLAY ON TAPE`; call `tape_key`, which doesn't wait when a key of the deck is down already, with interrupts on;
-  print `OK`, then `SEARCHING FOR` and the name, or `SEARCHING` with an empty one. `tape_start`. Then for each program
-  on the tape: `tape_read_header`, `tape_match`, and `tape_read_block` with the mode that `tape_match` returned. After a
+  print `OK`, then `SEARCHING FOR` and the name, or `SEARCHING` with an empty one. Keep the caller's address, `$C3/$C4`,
+  in `$C1/$C2`; `tape_start`. Then for each program on the tape: put that address back in `$C3/$C4`, since a program of
+  type `$03` that the search passes leaves its own start there; `tape_read_header`, `tape_match`, and `tape_read_block`
+  with the mode that `tape_match` returned. After a
   program whose name doesn't match, the bytes dropped and any fault in them ignored, go on with the next header. At the
   end `tape_end`; the status to `$90`, 0 for a program that was read whole or found equal; and return with carry clear
   and X and Y = `$AE/$AF`, the address after the last byte. A header or a program whose two copies fail ends it the same

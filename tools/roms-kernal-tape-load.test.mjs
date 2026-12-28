@@ -181,6 +181,12 @@ for (const ntsc of [false, true]) {
     assertGoesOn(m, ntsc);
   });
 
+  test(`${machine}: a program of type 3 that the search passes leaves the caller's address for the next one`, () => {
+    const m = setup({ ntsc, tape: [...program(SECOND), ...program(FIRST)], name: 'FIR' });
+    assert.deepEqual(load(m), [false, TARGET + FIRST.bytes.length, 0]);
+    assert.deepEqual(memory(m, TARGET, FIRST.bytes.length), FIRST.bytes);
+  });
+
   test(`${machine}: LOAD reads the tape that SID Preservation says a C64 writes`, () => {
     // Its page "Tape Format" (https://sidpreservation.6581.org/tape-format/): leaders of $6A00 and $1A00 short pulses,
     // $4F behind the end-of-data marker, so a gap of 80, about 0.4 seconds of silence between a header and its program,
