@@ -3,7 +3,8 @@
 
 // The test machine's NMOS 6502: every documented opcode with its documented cycle count, decimal mode, IRQ, NMI and
 // the SO pin (docs/designs/own-roms/simulator.md, section "CPU"). It never reads a file and has no memory of its own:
-// the machine around it gives it `read(address)` and `write(address, value)`.
+// the machine around it gives it `read(address)` and `write(address, value)`. It runs an instruction at once, and
+// while it makes one of those calls, `elapsed` holds the cycles of the instruction that came before that access.
 
 const READ_ONLY_MNEMONICS = new Set(['ADC', 'AND', 'CMP', 'EOR', 'LDA', 'LDX', 'LDY', 'ORA', 'SBC']);
 
@@ -73,8 +74,16 @@ const hex = (value, digits) => value.toString(16).toUpperCase().padStart(digits,
 
 export class Cpu6502 {
   constructor({ read, write }) {
-    this.read = read;
-    this.write = write;
+    // Each call is one bus cycle, and counts as one once it is made.
+    this.read = (address) => {
+      const value = read(address);
+      this.elapsed += 1;
+      return value;
+    };
+    this.write = (address, value) => {
+      write(address, value);
+      this.elapsed += 1;
+    };
     this.a = 0;
     this.x = 0;
     this.y = 0;
@@ -90,6 +99,7 @@ export class Cpu6502 {
     this.irq = false;
     this.nmiPending = false;
     this.crossed = false;
+    this.elapsed = 0;
   }
 
   reset() {
@@ -98,6 +108,7 @@ export class Cpu6502 {
     this.sp = 0xfd;
     this.nmiPending = false;
     this.cycles += 7;
+    this.elapsed = 0;
   }
 
   /** Latches a falling edge on the NMI line: the next step() takes it. */
@@ -142,7 +153,9 @@ export class Cpu6502 {
     return value & 0xff;
   }
 
+  // An interrupt, and BRK: the pushes are in the third to fifth cycle and the vector is read in the last two.
   interrupt(vector, brk) {
+    this.elapsed = 2;
     this.push(this.pc >> 8);
     this.push(this.pc & 0xff);
     this.push(this.flags(brk));
@@ -164,6 +177,7 @@ export class Cpu6502 {
       taken = this.execute();
     }
     this.cycles += taken;
+    this.elapsed = 0;
     return taken;
   }
 
@@ -199,6 +213,8 @@ export class Cpu6502 {
       }
       case 'izx': {
         const zp = (this.fetch() + this.x) & 0xff;
+        // The pointer is read in the fourth and fifth cycle: the third adds X.
+        this.elapsed = 3;
         return this.read(zp) | (this.read((zp + 1) & 0xff) << 8);
       }
       case 'izy': {
@@ -216,7 +232,10 @@ export class Cpu6502 {
     const opAddress = this.pc;
     const opcode = this.read(opAddress);
     const entry = OPCODES[opcode];
-    if (!entry) throw new Error(`undocumented opcode $${hex(opcode, 2)} at $${hex(opAddress, 4)}`);
+    if (!entry) {
+      this.elapsed = 0;
+      throw new Error(`undocumented opcode $${hex(opcode, 2)} at $${hex(opAddress, 4)}`);
+    }
     this.pc = (this.pc + 1) & 0xffff;
     const { mnemonic, mode } = entry;
     let cycles = entry.cycles;
@@ -231,8 +250,21 @@ export class Cpu6502 {
       return cycles;
     }
 
+    if (mnemonic === 'JSR') {
+      // The address pushed is that of the instruction's last byte, which is read behind the pushes, in the sixth
+      // cycle; the pushes are in the fourth and fifth.
+      const low = this.fetch();
+      this.elapsed = 3;
+      this.push(this.pc >> 8);
+      this.push(this.pc & 0xff);
+      this.pc = low | (this.read(this.pc) << 8);
+      return cycles;
+    }
+
     const at = mode === 'ind' ? -1 : this.address(mode);
     if (this.crossed && READ_ONLY_MNEMONICS.has(mnemonic)) cycles += 1;
+    // An instruction reads or writes its operand in its last cycle; modify() reads it two cycles earlier.
+    if (at >= 0) this.elapsed = cycles - 1;
     this.run(mnemonic, mode, at);
     return cycles;
   }
@@ -300,7 +332,12 @@ export class Cpu6502 {
     if (mode === 'acc') {
       this.a = change(this.a);
     } else {
-      this.write(at, change(this.read(at)));
+      // The read is in the third cycle from the end and the write in the last: between them a 6502 writes the old
+      // value back, which this CPU leaves out.
+      this.elapsed -= 2;
+      const value = this.read(at);
+      this.elapsed += 1;
+      this.write(at, change(value));
     }
   }
 
@@ -359,8 +396,8 @@ export class Cpu6502 {
       case 'CMP': this.compare(this.a, this.read(at)); break;
       case 'CPX': this.compare(this.x, this.read(at)); break;
       case 'CPY': this.compare(this.y, this.read(at)); break;
-      case 'DEC': this.write(at, this.setNZ(this.read(at) - 1)); break;
-      case 'INC': this.write(at, this.setNZ(this.read(at) + 1)); break;
+      case 'DEC': this.modify(mode, at, (m) => this.setNZ(m - 1)); break;
+      case 'INC': this.modify(mode, at, (m) => this.setNZ(m + 1)); break;
       case 'DEX': this.x = this.setNZ(this.x - 1); break;
       case 'DEY': this.y = this.setNZ(this.y - 1); break;
       case 'INX': this.x = this.setNZ(this.x + 1); break;
@@ -376,29 +413,24 @@ export class Cpu6502 {
           this.pc = at;
         }
         break;
-      case 'JSR': {
-        // The address pushed is that of the last byte of the instruction.
-        const back = (this.pc - 1) & 0xffff;
-        this.push(back >> 8);
-        this.push(back & 0xff);
-        this.pc = at;
-        break;
-      }
       case 'LDA': this.a = this.setNZ(this.read(at)); break;
       case 'LDX': this.x = this.setNZ(this.read(at)); break;
       case 'LDY': this.y = this.setNZ(this.read(at)); break;
       case 'NOP': break;
-      case 'PHA': this.push(this.a); break;
-      case 'PHP': this.push(this.flags(true)); break;
-      case 'PLA': this.a = this.setNZ(this.pull()); break;
-      case 'PLP': this.setFlags(this.pull()); break;
+      // A push is in the third cycle; a pull is in the fourth, and RTI and RTS pull from the fourth on.
+      case 'PHA': this.elapsed = 2; this.push(this.a); break;
+      case 'PHP': this.elapsed = 2; this.push(this.flags(true)); break;
+      case 'PLA': this.elapsed = 3; this.a = this.setNZ(this.pull()); break;
+      case 'PLP': this.elapsed = 3; this.setFlags(this.pull()); break;
       case 'RTI': {
+        this.elapsed = 3;
         this.setFlags(this.pull());
         const low = this.pull();
         this.pc = low | (this.pull() << 8);
         break;
       }
       case 'RTS': {
+        this.elapsed = 3;
         const low = this.pull();
         this.pc = ((low | (this.pull() << 8)) + 1) & 0xffff;
         break;

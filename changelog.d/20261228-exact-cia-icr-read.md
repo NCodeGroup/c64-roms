@@ -1,0 +1,3 @@
+### Added
+
+- The test machine counts the cycles of an instruction that came before its read of a CIA's interrupt register, `$DC0D` or `$DD0D`, ahead of that read, so the read gives and clears the flag of a timer that ran out, or of a FLAG edge that fell, in them, and a test shows a handler that loses a flag by a second read. Its 6502 gives the cycle of each bus access in `elapsed`, and `./build/test.ps1` holds each access to the bus cycles of SingleStepTests' tests. [docs/designs/own-roms/simulator.md](docs/designs/own-roms/simulator.md#cias) gives the rule ([#297](https://github.com/NCodeGroup/c64-roms/issues/297)).

@@ -14,7 +14,9 @@ on an undocumented opcode.
 
 `tools/c64sim-cpu.test.mjs` runs each test on `Cpu6502` and compares the registers, the flags but bits 4 and 5, the
 memory the test lists and the number of cycles, and checks that the instruction touches no address the test
-doesn't list. It doesn't compare the bus cycles one by one: `Cpu6502` runs an instruction at once.
+doesn't list. `Cpu6502` runs an instruction at once and makes only the accesses the instruction needs, so the test
+doesn't ask for each bus cycle: it checks that each access `Cpu6502` makes is the test's bus cycle at the place that
+`elapsed` gives it, with its address, its value and whether it reads or writes.
 
 `tools/vendor-65x02.test.mjs`, which `./build/test.ps1` runs, fails unless each file's SHA-256 is the one below and
 the folder holds only those two files and this README. `node tools/vendor-65x02.mjs`, run from the repository's

@@ -498,8 +498,9 @@ test('a loop of repeated addition gives 13 times 11 and takes the cycles counted
 
 test(`the 6502 passes the ${TESTS_PER_OPCODE} tests of each documented opcode vendored from SingleStepTests`, () => {
   // Each line of vendor/65x02/6502.jsonl is one test of one instruction: the registers and the memory before and
-  // after it, and its bus cycles (vendor/65x02/README.md). Cpu6502 runs an instruction at once, so the test compares
-  // the number of cycles, not each one, and checks that the instruction touches only the memory the test lists.
+  // after it, and its bus cycles (vendor/65x02/README.md). Cpu6502 runs an instruction at once and makes only the
+  // accesses the instruction needs, so the test compares the number of cycles and checks that each access is the
+  // test's bus cycle at the place `elapsed` gives it, and that the instruction touches only the memory the test lists.
   // Bits 4 and 5 of p are no flags: Cpu6502 keeps neither, so the comparison leaves them out.
   const lines = readFileSync(new URL('../vendor/65x02/6502.jsonl', import.meta.url), 'utf8').trimEnd().split('\n');
   const counts = new Map();
@@ -513,13 +514,18 @@ test(`the 6502 passes the ${TESTS_PER_OPCODE} tests of each documented opcode ve
       listed.add(address);
     }
     const touched = [];
+    const strays = [];
+    const access = (address, value, kind) => {
+      touched.push(address);
+      if (!isDeepStrictEqual(cycles[cpu.elapsed], [address, value, kind])) strays.push([cpu.elapsed, address, kind]);
+    };
     const cpu = new Cpu6502({
       read: (address) => {
-        touched.push(address);
+        access(address, mem[address], 'read');
         return mem[address];
       },
       write: (address, value) => {
-        touched.push(address);
+        access(address, value, 'write');
         mem[address] = value;
       },
     });
@@ -536,11 +542,15 @@ test(`the 6502 passes the ${TESTS_PER_OPCODE} tests of each documented opcode ve
       pc: cpu.pc, s: cpu.sp, a: cpu.a, x: cpu.x, y: cpu.y, p: cpu.flags(false) & 0xcf, cycles: taken,
       ram: final.ram.map(([address]) => [address, mem[address]]),
       unlisted: touched.filter((address) => !listed.has(address)),
+      strays,
+      elapsed: cpu.elapsed,
     };
     const want = {
       pc: final.pc, s: final.s, a: final.a, x: final.x, y: final.y, p: final.p & 0xcf, cycles: cycles.length,
       ram: final.ram,
       unlisted: [],
+      strays: [],
+      elapsed: 0,
     };
     if (!isDeepStrictEqual(got, want)) failures.push({ name, got, want });
   }
@@ -553,4 +563,37 @@ test(`the 6502 passes the ${TESTS_PER_OPCODE} tests of each documented opcode ve
     assert.equal(count, TESTS_PER_OPCODE, `$${opcode.toString(16)} has ${TESTS_PER_OPCODE} tests`);
   }
   assert.equal(failures.length, 0, `${failures.length} tests fail, the first: ${JSON.stringify(failures[0])}`);
+});
+
+test('elapsed is the cycles of the instruction before each bus access, and 0 between two instructions', () => {
+  const mem = new Uint8Array(0x10000);
+  // $0200 lda $1234, and an NMI handler at $0300 that begins with the undocumented opcode $02.
+  mem.set([0xad, 0x34, 0x12], START);
+  mem.set([0x00, 0x03], 0xfffa);
+  mem.set([0x00, 0x02], 0xfffc);
+  mem[0x0300] = 0x02;
+  const seen = [];
+  const cpu = new Cpu6502({
+    read: (address) => {
+      seen.push([cpu.elapsed, address]);
+      return mem[address];
+    },
+    write: (address, value) => {
+      seen.push([cpu.elapsed, address]);
+      mem[address] = value;
+    },
+  });
+  cpu.reset();
+  assert.deepEqual([cpu.pc, cpu.elapsed], [START, 0]);
+  seen.length = 0;
+  cpu.step();
+  assert.deepEqual(seen.splice(0), [[0, START], [1, START + 1], [2, START + 2], [3, 0x1234]]);
+  assert.equal(cpu.elapsed, 0);
+  // An interrupt has no test in vendor/65x02/: its pushes and its vector's reads get the cycles BRK's have there.
+  cpu.nmi();
+  cpu.step();
+  assert.deepEqual(seen.splice(0), [[2, 0x01fd], [3, 0x01fc], [4, 0x01fb], [5, 0xfffa], [6, 0xfffb]]);
+  assert.equal(cpu.elapsed, 0);
+  assert.throws(() => cpu.step(), { message: 'undocumented opcode $02 at $0300' });
+  assert.equal(cpu.elapsed, 0);
 });
