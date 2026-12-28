@@ -145,6 +145,29 @@ for (const ntsc of [false, true]) {
     }
   });
 
+  // Two falling edges of Sin close to each other, as a line that bounces makes them: from the read of $DD0D until
+  // FLAG's interrupt is masked, the second raises an NMI inside the first one's, and only one of the two may start the
+  // character.
+  test(`a second edge on Sin inside FLAG's NMI starts the character once (${machine})`, () => {
+    let count = 0;
+    for (let open = true; open; count += 1) {
+      const { m, c64, ram, cia2, peer, cell, state, wait, get } = receiver(ntsc);
+      m.idle(1);
+      const loop = c64.cpu.pc;
+      peer.send([0x5a]);
+      m.runUntil(() => c64.cpu.pc === label('rs_nmi_cia'), cell);
+      for (let at = 0; at < count; at += 1) m.step();
+      open = (cia2.mask & 0x10) !== 0;
+      cia2.flag();
+      m.runUntil(() => c64.cpu.pc === loop, 2000);
+      const message = `an edge ${count} instructions behind the read of $DD0D stops the receiver`;
+      assert.deepEqual([ram[ENABL], cia2.crb & 1], [0x02, 1], message);
+      wait();
+      assert.deepEqual([...state(), get(2)], [0x10, 0x12, 0, [0x5a, 0]], message);
+    }
+    assert.ok(count > 5, `${count} places`);
+  });
+
   test(`an empty buffer and over 255 unread characters give their status, which READST clears (${machine})`, () => {
     const { m, ram, peer, wait, get } = receiver(ntsc);
     const status = () => [m.call(READST).a, m.call(READST).a];

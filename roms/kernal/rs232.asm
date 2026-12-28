@@ -362,18 +362,23 @@ rs_nmi_take
 
 ; The receiver (ADR-1006), behind the sender's part, on the bits that this NMI found. The read of $DD0D let CIA 2's
 ; line go, so an NMI of the sender's can come inside this part, as one of the receiver's can inside the sender's.
-; Bit 4 is FLAG, the falling edge of Sin that begins a start bit. FLAG's interrupt is masked, bit 4 of ENABL gives way
-; to bit 1, and BITCI, $A8, which counts the samples down, gets 9. Then timer B starts with half the length of a bit,
-; BAUDOF at $0299/$029A, less 128 cycles, about what the two NMIs take up to the read of Sin: the first sample falls
-; near the middle of the start bit. The timer runs on, and its latch gets BAUDOF, which a running timer takes when it
-; next runs out (the Programmer's Reference Guide, page 430), so each later sample comes a bit's length and one cycle
-; behind the one before. The latch's high byte is written first: when an NMI of the sender's holds the low byte back
-; until the timer has run out, the timer counts 256 cycles or more, never just a few. A bit of fewer than 256 cycles,
-; a user value below 28, is not received.
+; Bit 4 is FLAG, the falling edge of Sin that begins a start bit. FLAG's interrupt is masked. Until then a second edge,
+; as a line that bounces makes it, raises an NMI inside this one, behind the nop at the latest, which starts the
+; character: bit 4 of ENABL is 0 then, and this NMI has nothing left to do. Otherwise bit 4 of ENABL gives way to bit 1,
+; and BITCI, $A8, which counts the samples down, gets 9. Then timer B starts with half the length of a bit, BAUDOF at
+; $0299/$029A, less 128 cycles, about what the two NMIs take up to the read of Sin: the first sample falls near the
+; middle of the start bit. The timer runs on, and its latch gets BAUDOF, which a running timer takes when it next runs
+; out (the Programmer's Reference Guide, page 430), so each later sample comes a bit's length and one cycle behind the
+; one before. The latch's high byte is written first: when an NMI of the sender's holds the low byte back until the
+; timer has run out, the timer counts 256 cycles or more, never just a few. A bit of fewer than 256 cycles, a user value
+; below 28, is not received.
 rs_in
         and #$10
         beq rs_in_tick
         sta $dd0d
+        nop
+        and $02a1
+        beq rs_in_out
         jsr rs_flip
         lda #9
         sta $a8

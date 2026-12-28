@@ -59,7 +59,7 @@ bytes, `$85 $56 $20`, are `STOLD`'s code and what vc64web knows the KERNAL by.
 | `$F5BD` | `$F5EC` | `kernal/loadsave.asm` | `ls_print_name`, and `ls_name` at `$F5C1`, which print the file name |
 | `$F5ED` | `$F6BB` | `kernal/loadsave.asm` | `save`, then the messages |
 | `$F6BC` | `$F6EC` | `kernal/time.asm` | `read_stop_row`, then `buffer_take`, which takes a character out of the keyboard buffer |
-| `$F6ED` | `$FCE1` | `kernal/time.asm`, `kernal/basic_io.asm`, `kernal/pool.asm`, `kernal/tape.asm`, `kernal/rs232.asm` | `jmp stop_default`, then the clock, BASIC's `LOAD` and `VERIFY` and what `OPEN` and `CLOSE` do for BASIC's memory ([basic.md](basic.md#io-statements)), the small routines (`setlfs`, `setnam`, `setmsg`, `settmo`, `memtop`, `membot`, `iobase`), whatever a fuller region hands on, from `$F81E` the tape's lease `tape_line`, and behind it RS-232's lease `rs_channel`, and from `$FAC8` RS-232's lease `rs_nmi` and from `$FBE9` RS-232's lease `rs_io` ([RS-232](#rs-232)) |
+| `$F6ED` | `$FCE1` | `kernal/time.asm`, `kernal/basic_io.asm`, `kernal/pool.asm`, `kernal/tape.asm`, `kernal/rs232.asm` | `jmp stop_default`, then the clock, BASIC's `LOAD` and `VERIFY` and what `OPEN` and `CLOSE` do for BASIC's memory ([basic.md](basic.md#io-statements)), the small routines (`setlfs`, `setnam`, `setmsg`, `settmo`, `memtop`, `membot`, `iobase`), whatever a fuller region hands on, from `$F81E` the tape's lease `tape_line`, and behind it RS-232's lease `rs_channel`, and from `$FAC8` RS-232's lease `rs_nmi` and from `$FBEF` RS-232's lease `rs_io` ([RS-232](#rs-232)) |
 | `$FCE2` | `$FD14` | `kernal/init.asm` | `jmp reset`, then reset |
 | `$FD15` | `$FE42` | `kernal/init.asm` | `RESTOR`, then `IOINIT`, `set_timer`, `RAMTAS`, `VECTOR` and the vectors' defaults |
 | `$FE43` | `$FE46` | `kernal/nmi.asm` | `sei`, `jmp ($0318)` |
@@ -949,8 +949,11 @@ Programmer's Reference Guide*, which it cites.
   would never end. So `rs_turn` sets bit 0 to 0 behind its write while timer A doesn't run. The sender keeps the timer
   running while the bit is 1: `rs_chrout` starts it before it sets the bit, and the last NMI sets the bit to 0 before it
   stops it. So a receiver's NMI inside that last one finds the timer running, or the bit at 0 already, and `ENABL` is
-  right behind both. `rs_quiet` sets `ENABL` to 0 first, behind which an NMI of CIA 2 changes nothing, and stops timer B
-  too: `OPEN` and `CLOSE` end a character that is being received and leave the receiver off and the buffer empty.
+  right behind both. A receiver's NMI can come inside another too: a line that bounces gives a second falling edge
+  before FLAG's interrupt is masked. The second one's NMI starts the character, and the first one, which finds bit 4 of
+  `ENABL` at 0 behind its write of the mask, leaves it alone. `rs_quiet` sets `ENABL` to 0 first, behind which an NMI of
+  CIA 2 changes nothing, and stops timer B too: `OPEN` and `CLOSE` end a character that is being received and leave the
+  receiver off and the buffer empty.
 - **Reading.** `GETIN` on device 2 goes on in `rs_getin`: it returns the character in `RIBUF` at `RIDBS`, `$029C`,
   and sets bit 3 of RSSTAT to 0, or it returns a null and sets bit 3 to 1, from an empty buffer and while `$F8` is 0.
   `CHRIN` waits for a character that is not null, as `INPUT#` needs it, until RUN/STOP with RESTORE ends the wait,
@@ -1020,8 +1023,8 @@ shares the KERNAL's free bytes out between the tape and RS-232, placed as [the t
 | Lease | From | To | Bytes | Of | Holds |
 | --- | --- | --- | --- | --- | --- |
 | `rs_channel` | `$F9BA` | `$FAC7` | 270 | 280 | `readst`, `rs_open`, `rs_close`, `rs_quiet`, `rs_chkin` and `rs_turn` |
-| `rs_nmi` | `$FAC8` | `$FBE8` | 289 | 300 | The NMI handler, `rs_nmi` |
-| `rs_io` | `$FBE9` | `$FC7F` | 151 | 170 | `rs_chrout`, `rs_getin` and `rs_hold_wait` |
+| `rs_nmi` | `$FAC8` | `$FBEE` | 295 | 300 | The NMI handler, `rs_nmi` |
+| `rs_io` | `$FBEF` | `$FC85` | 151 | 170 | `rs_chrout`, `rs_getin` and `rs_hold_wait` |
 | `rs_tables` | `$FE73` | `$FEB0` | 62 | 63 | `rs_hold`, `rs_release`, `rs_rates_low` and `rs_rates_high` |
 
 `rs_tables` has its lease's 50 bytes, the 8 that ADR-1006 adds for the pair's test of `ENABL` and 5 of the 15 spare
@@ -1029,8 +1032,8 @@ bytes behind them, as items 3 and 4 of
 [ADR-1033](../../decisions/1033-the-tapes-read-path-gets-four-more-leases-and-its-status-is-settled.md) allow, which
 shares out what stays free behind the leases. The rates take 32 bytes and the pair 30, where the two records estimate
 26, since `rs_hold` also sets `$02A5`: 1 byte of the 63 stays free, and the other 10, up to `$FEBB`. `rs_hold_wait`
-takes 52 bytes of `rs_io`. In fragment B 10 bytes of `rs_channel`, 11 of `rs_nmi` and 19 of `rs_io` stay free. With
-the 8 that `tape_line` leaves of its lease and 50 spare ones, the 98 bytes from `$FC80` to `$FCE1` are free.
+takes 52 bytes of `rs_io`. In fragment B 10 bytes of `rs_channel`, 5 of `rs_nmi` and 19 of `rs_io` stay free. With
+the 8 that `tape_line` leaves of its lease and 50 spare ones, the 92 bytes from `$FC86` to `$FCE1` are free.
 
 ## The Clock and the STOP Key
 
