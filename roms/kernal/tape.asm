@@ -4,7 +4,7 @@
 ; ADR-1033, and the file whose code ends the lease's region places it with .dsection. The work bytes: $97 the stack
 ; pointer to go back to when the STOP key ends a transfer, $9B a byte's parity, $A5 the countdown, $A6 the checksum,
 ; $AB a count, $BD the byte on its way and $BE the spaces after a block's bytes. A read also has $9E, $A3, $A4 and $B0,
-; and its mode in $BE: each of its routines says what it changes. Between two blocks tape_pause has $A5 and $AB.
+; and its mode in $BE: each of its routines says what it changes. Between two blocks tape_pause has $9B and $A5.
 
         .section tape_file
 
@@ -654,11 +654,12 @@ load_tape_none
 
 ; The wait behind FOUND, with the screen on and the motor off as tape_end leaves them: until a key of the STOP key's row
 ; is down, whose state is in $91, the Commodore key, CTRL, the left arrow, SPACE, 1, 2 or Q, or until ten seconds have
-; passed (ADR-1047). $AB counts 150 steps of 4 jiffies each, and one that the first look may count at once. It looks at
-; the STOP key all the while, begins the transfer again and changes A, X, $A5 and $AB.
+; passed (ADR-1047). $9B counts 150 steps of 4 jiffies each, and one that the first look may count at once; not $AB,
+; which RS-232's receiver has, whose interrupts are on here. It looks at the STOP key all the while, begins the
+; transfer again and changes A, X, $9B and $A5.
 tape_pause
         lda #151
-        sta $ab
+        sta $9b
 tape_pause_look
         jsr tape_stop
         ldx $91
@@ -669,7 +670,7 @@ tape_pause_look
         cmp $a5
         beq tape_pause_look
         sta $a5
-        dec $ab
+        dec $9b
         bne tape_pause_look
 tape_pause_over
         jmp tape_start

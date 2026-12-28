@@ -107,13 +107,13 @@ locations. It uses none of the locations that map leaves to programs: `$02`, `$F
 | `$98` | | How many files are open |
 | `$99` | | The input device: 0 is the keyboard |
 | `$9A` | | The output device: 3 is the screen |
-| `$9B` | | The tape: bit 0 is the parity of the byte on its way |
+| `$9B` | | The tape: bit 0 is the parity of the byte on its way; in the wait behind `FOUND`, the count of the steps that are left |
 | `$9D` | | Messages: bit 7 lets `SEARCHING` and the like print, but not the tape's prompts, which always do; bit 6 lets `I/O ERROR #` print |
 | `$9E` | | The tape: `$10` once a byte of the copy that a read compares differed from memory, 0 before |
 | `$A0`-`$A2` | | The clock: jiffies, 1/60 s, highest byte first |
 | `$A3`-`$A5` | | Work bytes of the serial bus. On the tape `$A5` is the countdown and, in the wait behind `FOUND`, the clock's last step, and in a read `$A3` counts a byte's bits and `$A4` holds the first pulse of a bit |
 | `$A6` | | The tape: the checksum of a block's copy, and in a read the countdown's byte that is due |
-| `$AB` | | The tape: a count, of a leader's pulses in units of 256, of the spaces after a block's bytes or, in a read, of the short pulses in a row, up to 255; in the wait behind `FOUND`, of the steps that are left |
+| `$AB` | | The tape: a count, of a leader's pulses in units of 256, of the spaces after a block's bytes or, in a read, of the short pulses in a row, up to 255 |
 | `$AC`-`$AF` | | Work pointers: `$AE/$AF` is the address after the last byte loaded |
 | `$B0` | | The tape: the zero-page address of the pointer to the first byte of the block that is read |
 | `$B2/$B3` | | The address of the tape's buffer, `$033C` |
