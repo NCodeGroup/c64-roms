@@ -6,6 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { booted, direct, label, program } from './c64sim/rig.mjs';
+import { Rs232Peer } from './c64sim/rs232-peer.mjs';
 import { romTest as test } from './test-needs.mjs';
 
 for (const ntsc of [false, true]) {
@@ -175,10 +176,14 @@ for (const ntsc of [false, true]) {
     assert.deepEqual(direct(c64, 'CLOSE 2:PRINT PEEK(56);ST'), [' 160  0']);
   });
 
-  test(`PRINT# and GET# on device 2 print their errors, and so do LOAD, SAVE and VERIFY (${machine})`, () => {
+  test(`a program sends with PRINT#, and GET#, LOAD, SAVE and VERIFY on device 2 give errors (${machine})`, () => {
     const c64 = booted({ ntsc });
-    assert.deepEqual(direct(c64, 'OPEN 2,2,0,CHR$(6)'), []);
-    assert.deepEqual(direct(c64, 'PRINT#2,"A"'), ['?NOT OUTPUT FILE  ERROR']);
+    const peer = new Rs232Peer({ bitCycles: cell });
+    c64.c64.peer = peer;
+    // ST is RS-232's status behind PRINT#, and bit 0 of ENABL, at 673, is 1 while the channel sends.
+    assert.deepEqual(program(c64, ['10 OPEN 2,2,0,CHR$(6)', '20 PRINT#2,"HELLO";7:PRINT ST;PEEK(673)']), [' 0  1']);
+    c64.runUntil(() => (c64.c64.ram[0x02a1] & 1) === 0, 3000000);
+    assert.deepEqual([String.fromCharCode(...peer.received), peer.framingErrors], ['HELLO 7 \r', 0]);
     for (const line of ['LOAD"X",2', 'SAVE"X",2', 'VERIFY"X",2']) {
       assert.deepEqual(direct(c64, line), ['?DEVICE NOT PRESENT  ERROR'], line);
     }

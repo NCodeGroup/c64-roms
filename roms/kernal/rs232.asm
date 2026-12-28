@@ -263,3 +263,53 @@ rs_nmi_take
         bne rs_nmi_y
 
         .send
+
+        .section rs_io
+
+; CHROUT on device 2, behind chrout in kernal/channel.asm, which keeps X and Y for its caller: A the character. While
+; $FA is 0 there is no buffer, and the character is dropped. Otherwise it goes into ROBUF at RODBE, $029E, a place that
+; is always free, and the routine waits while the next place is RODBS, $029D: the buffer is full with 255 characters.
+; rs_nmi makes room, and RUN/STOP with RESTORE ends the wait. The new RODBE hands the character to rs_nmi.
+rs_chrout
+        ldy $fa
+        beq rs_chrout_end
+        ldy $029e
+        sta ($f9),y
+        iny
+rs_chrout_room
+        cpy $029d
+        beq rs_chrout_room
+        sty $029e
+; While bit 0 of ENABL is 1 the channel is sending, and rs_nmi takes the character. Otherwise timer A starts, unless
+; $0318 holds its default, $FE47: after RUN/STOP with RESTORE the characters wait in the buffer for the next OPEN
+; (ADR-1006), and a handler of a program's own that goes on to rs_nmi sends. The latch is BAUDOF, $0299/$029A, less 1,
+; since the timer counts from its latch to 0 (the Programmer's Reference Guide, page 430). The timer runs on, bit 0 of
+; ENABL gets 1 and the timer's interrupt is let through.
+        lda $02a1
+        lsr a
+        bcs rs_chrout_end
+        lda $0318
+        cmp #<nmi_entry
+        bne rs_chrout_start
+        lda $0319
+        cmp #>nmi_entry
+        beq rs_chrout_end
+rs_chrout_start
+        sec
+        lda $0299
+        sbc #1
+        sta $dd04
+        lda $029a
+        sbc #0
+        sta $dd05
+        lda #$11
+        sta $dd0e
+        lda $02a1
+        ora #$01
+        sta $02a1
+        lda #$81
+        sta $dd0d
+rs_chrout_end
+        rts
+
+        .send

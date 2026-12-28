@@ -82,7 +82,16 @@ chrout_bus
         pha
         tsx
         lda $0103,x
+; Device 2 is the RS-232 channel: it was the last I/O used, and the character goes on in rs_chrout, of kernal/rs232.asm.
+        ldy $9a
+        cpy #2
+        bne chrout_serial
+        sty $02a5
+        jsr rs_chrout
+        jmp chrout_end
+chrout_serial
         jsr ciout
+chrout_end
         pla
         tay
         pla
@@ -133,8 +142,8 @@ chk_not_open
         lda #3
         jmp io_error
 
-; X the logical number: the screen becomes the output device, a serial device is told to listen, the keyboard is an
-; error, and so is device 2, since the RS-232 channel doesn't send.
+; X the logical number: the screen becomes the output device, and so does device 2, the RS-232 channel, which was then
+; the last I/O used. A serial device is told to listen, and the keyboard is an error.
 #anchor $f250
 chkout
         txa
@@ -144,7 +153,7 @@ chkout
         beq chkout_not_output
         cmp #3
         beq chkout_screen
-        bcc chkout_not_output
+        bcc chkout_rs
         pha
         lda $026d,x
         pha
@@ -158,6 +167,10 @@ chkout
         sta $9a
         clc
         rts
+chkout_rs
+        cmp #2
+        bne chkout_not_output
+        sta $02a5
 chkout_screen
         sta $9a
         clc
