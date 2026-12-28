@@ -230,7 +230,7 @@ function controller(disk = null) {
   const at = (name) => drive.cpu.pc === dosLabel(name);
 
   // What `work` returns, with the drive and its bus put back as they were before it, so one run can try ATN at many
-  // moments. The disk isn't put back: the DOS writes nothing to it.
+  // moments. The disk isn't put back: nothing the tests here send writes to it.
   const fork = (work) => {
     const kept = [drive, drive.cpu, drive.via1, drive.via2, bus].map((part) => [part, { ...part }]);
     const ram = drive.ram.slice();

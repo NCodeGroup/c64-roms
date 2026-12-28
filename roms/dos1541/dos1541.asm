@@ -3,9 +3,9 @@
 ; The 1541's DOS, written from the annexes alone: docs/designs/own-roms/dos1541.md, sections "Hardware", "The ROM's
 ; Start", "The command channel" and "The Main Loop", and docs/designs/own-roms/iec.md. Reset, the main loop, the
 ; command channel and the status text are here; everything that touches the serial bus after reset is in bus.asm and
-; the reading of a sector in disk.asm, the directory, files and channels in files.asm, the command N in commands.asm,
-; and a sector's write, with what it stands on, in write.asm, and how a close and an open are kept as pending work in
-; pending.asm.
+; the reading of a sector in disk.asm, the directory, files and channels in files.asm, the form of the command N in
+; commands.asm, a sector's write, with what it stands on, in write.asm, how a close and an open are kept as pending work
+; in pending.asm, and the command N, which clears a disk, in format.asm.
 
         .cpu "6502"
 
@@ -81,6 +81,9 @@ write_pass      .byte ?
 ; The pending open's channel and the count of its name's bytes in cmd_buf, as cmd_len counted them.
 open_chan       .byte ?
 open_len        .byte ?
+; Not 0 once format_check (format.asm) has refused a disk, up to the next reset: a status 73 is then an error, and
+; before it the text of a drive just started.
+refused         .byte ?
         .cerror * > $0100, "the variables run past the zero page"
         .endv
 
@@ -163,8 +166,9 @@ dos_clear
         sta status
 
 ; The main loop: serve ATN when it is low. Otherwise count the polls; every 256th, about 4 ms, run the pending work
-; when there is some, turn the motor off two seconds after the last sector was read, and set the LED: blinking while
-; the status is an error, else on while a channel is open, else off.
+; when there is some, turn the motor off two seconds after the last sector was read or written, and set the LED:
+; blinking while the status is an error, else on while a channel is open, else off. The 73 of a reset is no error, and
+; the 73 of a refused disk is one.
 main
         lda $1800
         bpl main_idle
@@ -192,6 +196,8 @@ main_led
         cmp #20
         bcc main_steady
         cmp #73
+        bne main_blink
+        lda refused
         bne main_blink
 main_steady
         lda slot_state
@@ -238,8 +244,9 @@ work_none
 
 ; The pending command: `pending` characters in cmd_buf. At its end and nowhere else it writes the status, clears
 ; `pending` and frees the slots of the closes kept for it (close_kept in files.asm), with the interrupts off, and it
-; returns with them off: a command that ATN drops has changed nothing the C64 can see. UI, UJ and U: don't come to
-; that end: they jump to dos_reset, which clears `pending`, the kept closes and the slots with the zero page.
+; returns with them off: a command that ATN drops has changed nothing the C64 can see, but for N, which writes the same
+; again (new_disk in format.asm). UI, UJ and U: don't come to that end: they jump to dos_reset, which clears `pending`,
+; the kept closes and the slots with the zero page.
 command
         ldx pending
         cpx #CMD_MAX + 1
@@ -399,6 +406,7 @@ BUS_START = $c260
         .include "commands.asm"
         .include "write.asm"
         .include "pending.asm"
+        .include "format.asm"
 
 ; The messages stand behind the code, at a fixed place in their page, so make_text takes the same cycles for a status
 ; whatever the code grows by: msg_map lies within a page, and `messages` begins at its byte $CE.
