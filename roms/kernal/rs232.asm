@@ -208,25 +208,74 @@ rs_nmi_cia
         bcc rs_nmi_done
 ; A bit's length has passed. NXTBIT, $B5, which is $04 or 0, goes to Sout, bit 2 of $DD00: the same instructions write
 ; every bit, so each is as late behind its interrupt as the one before it. Then the next bit is made ready. BITTS, $B4,
-; counts the bits left of the character in RODATA, $B6, and its stop bit: each shift takes a bit out and a 1 in, so the
-; stop bit comes out behind the eighth data bit.
+; is the character's place (ADR-1053): 11 while it waits for its start bit. The interrupt that puts the start bit on the
+; line counts it down to 10, and the handler gives it at once the word length plus 2. Then, as each bit is made ready,
+; it goes from there down to 3 for the data bits, 2 for the parity bit, 1 for the first of two stop bits and 0 for the
+; last or only one. Below 0 the last stop bit is on the line.
         lda $dd00
         and #$fb
         ora $b5
         sta $dd00
         dec $b4
         bmi rs_nmi_next
-        sec
-        ror $b6
+        lda $b4
+        cmp #3
+        bcc rs_nmi_tail
+        cmp #10
+        bne rs_nmi_data
+; The start bit is on the line. The word length is in $0298, and the compare has set the carry, the 1 that makes 2. The
+; parity bit is made in ROPRTY, $BD, bit by bit from 0. It begins here because a transfer on the tape uses $BD, and one
+; can come before the start bit, but not behind it (ADR-1051).
+        lda $0298
+        adc #1
+        sta $b4
+        lda #0
+        sta $bd
+; The next data bit is the lowest bit of RODATA, $B6: the bits above the word length are never sent. Bit 2 of ROPRTY is
+; the number of 1 bits so far, modulo 2. The parity bit and the stop bits go through rs_nmi_ready too, behind which
+; nothing reads ROPRTY until the next start bit.
+rs_nmi_data
+        lsr $b6
         lda #0
         rol a
         asl a
         asl a
+rs_nmi_ready
         sta $b5
+        eor $bd
+        sta $bd
 rs_nmi_done
         pla
         rti
-; BITTS is below 0: the stop bit is on the line. With no character between RODBS, $029D, and RODBE, $029E, the stop
+; The last data bit or a parity bit or the first of two stop bits is on the line, and A is BITTS. At 2 the parity bit
+; is next while bit 5 of the command register, $0294, is 1. Bits 7 and 6 say which: 00 odd, 01 even, 10 mark and 11
+; space. Odd and even take the data's 1 bits and mark and space a 0, and odd and mark turn it round.
+rs_nmi_tail
+        cmp #2
+        bne rs_nmi_stop
+        lda $0294
+        and #$20
+        beq rs_nmi_no_parity
+        lda $bd
+        bit $0294
+        bpl rs_nmi_turn
+        lda #0
+rs_nmi_turn
+        bvs rs_nmi_ready
+        eor #$04
+        bpl rs_nmi_ready
+; A stop bit is next. BITTS leaves out the parity bit's place when there is none, and the first of two stop bits' while
+; bit 7 of the control register, $0293, is 0.
+rs_nmi_no_parity
+        dec $b4
+rs_nmi_stop
+        bit $0293
+        bmi rs_nmi_stop_bit
+        dec $b4
+rs_nmi_stop_bit
+        lda #$04
+        bne rs_nmi_ready
+; BITTS is below 0: the last stop bit is on the line. With no character between RODBS, $029D, and RODBE, $029E, the stop
 ; bit first gets its length, where BITTS is $FF. At the interrupt behind it timer A's interrupt is masked, the timer
 ; stops, BITTS gets 0, and bit 0 of ENABL goes to 0, last.
 rs_nmi_next
@@ -251,15 +300,14 @@ rs_nmi_y
         tay
         pla
         rti
-; The next character comes out of ROBUF at RODBS, and its start bit is next. The 9 is its 8 data bits and one stop bit:
-; a character has 8 data bits, no parity and one stop bit, whatever $0293, $0294 and $0298 hold.
+; The next character comes out of ROBUF at RODBS, and its start bit is next.
 rs_nmi_take
         lda ($f9),y
         sta $b6
         inc $029d
         lda #0
         sta $b5
-        lda #9
+        lda #11
         sta $b4
         bne rs_nmi_y
 
@@ -316,27 +364,27 @@ rs_chrout_end
 
 ; rs_hold goes on here while ENABL is not 0: A is ENABL, and the caller's A is on the stack. While bit 0 of ENABL is 1
 ; the channel sends, and a hold-off must not begin inside a character, whose bits rs_nmi could then not write. So a
-; character that rs_nmi has taken, with BITTS at 9, first gets its start bit: a call that follows another within a
-; bit's length would otherwise hold it back each time. Then the routine waits while BITTS is below 9, which is while
-; a start bit or a data bit is on the line. It writes $7F to $DD0D, which masks every interrupt of CIA 2, and looks
-; once more: an NMI that the timer raised as the mask was written is taken behind the next instruction at the latest,
-; which is before BITTS is read again. With a character begun after all, ENABL's bits go back as the mask and the
-; wait goes on. So a hold-off begins while Sout is high between two characters, and only lengthens a stop bit
-; (ADR-1051). RUN/STOP with RESTORE ends the wait, as it ends rs_chrout's.
+; character that rs_nmi has taken, with BITTS at 11, first gets its start bit: a call that follows another within a
+; bit's length would otherwise hold it back each time. Then the routine waits while BITTS is below 11, which is from
+; the start bit until the last stop bit is on the line (ADR-1053). It writes $7F to $DD0D, which masks every interrupt
+; of CIA 2, and looks once more: an NMI that the timer raised as the mask was written is taken behind the next
+; instruction at the latest, which is before BITTS is read again. With a character begun after all, ENABL's bits go
+; back as the mask and the wait goes on. So a hold-off begins while Sout is high between two characters, and only
+; lengthens a stop bit (ADR-1051). RUN/STOP with RESTORE ends the wait, as it ends rs_chrout's.
 rs_hold_wait
         php
         lsr a
         bcc rs_hold_mask
 rs_hold_first
         lda $b4
-        cmp #9
+        cmp #11
         beq rs_hold_first
 rs_hold_flight
         lda $02a1
         lsr a
         bcc rs_hold_mask
         lda $b4
-        cmp #9
+        cmp #11
         bcc rs_hold_flight
 rs_hold_mask
         lda #$7f
@@ -345,7 +393,7 @@ rs_hold_mask
         lsr a
         bcc rs_hold_held
         lda $b4
-        cmp #9
+        cmp #11
         bcs rs_hold_held
         lda $02a1
         ora #$80

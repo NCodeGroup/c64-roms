@@ -162,6 +162,14 @@ node tools/vice.mjs --rs232 1200 'type OPEN2,2,0,CHR$(8):PRINT#2,"HELLO"' 'sent 
 - **The rate** is the one the channel is opened with: at another one the bytes come out wrong or not at all, and nothing
   else says so. It is a whole number, so 134 stands for 134.5 baud. The manual names rates from 300 baud to 57600, and
   `x64sc` 3.7.1 reads the slower ones that the channel has too, from 50 baud.
+- **Another format.** The device reads 8 data bits and one stop bit. A frame of 10 bits in another format comes as a
+  byte all the same, whose bits above the data bits are the parity bit, the first of two stop bits or both, as the
+  format has them. This opens the channel with 7 data bits and mark parity, so bit 7 of each byte is 1:
+
+  ```shell
+  node tools/vice.mjs --rs232 1200 'type OPEN2,2,0,CHR$(40)+CHR$(160):PRINT#2,"HELLO"' 'sent c8 c5 cc cc cf 8d'
+  ```
+
 - **Both directions without the KERNAL.** This program of 16 bytes copies Sin, bit 0 of `$DD01`, to Sout, bit 2 of
   `$DD00`, until the machine is reset, so each byte that is fed comes back. No step that waits for BASIC works behind
   it:
