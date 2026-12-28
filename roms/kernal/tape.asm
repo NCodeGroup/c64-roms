@@ -117,31 +117,31 @@ tape_last
         .byte 5, 0, 0, 0, 0
 tape_last_end
 
-; X the offset of a prompt in tape_words: with no key of the deck down, prints it, waits in tape_key for a key and
-; prints OK and a new row behind it, whatever $9D holds. With a key down it prints nothing.
+; X the offset of a prompt in tape_words: with no key of the deck down, prints it from the cursor's place on, waits in
+; tape_key for a key and prints OK and a new row behind it, whatever $9D holds. With a key down it prints nothing.
 tape_prompt
         lda #$10
         bit $01
         beq tape_message_end
-        jsr tape_print
+        jsr tape_print_words
         jsr tape_key
         ldx #tape_ok - tape_words
         bne tape_print
 
 ; X the offset of a message in tape_words: prints $0D and its words, when bit 7 of $9D is set, and tape_print whatever
-; $9D holds.
+; $9D holds. tape_print_words prints the words alone.
 tape_message
         bit $9d
         bpl tape_message_end
 tape_print
         lda #$0d
         jsr print_screen
-tape_message_next
+tape_print_words
         lda tape_words,x
         beq tape_message_end
         jsr print_screen
         inx
-        bne tape_message_next
+        bne tape_print_words
 tape_message_end
         rts
 
@@ -499,7 +499,7 @@ tape_record
         .text "PRESS RECORD & PLAY ON TAPE"
         .byte 0
 tape_play
-        .text "PRESS PLAY ON TAPE"
+        .text $0d, "PRESS PLAY ON TAPE" ; on a new row, and SAVE's prompt at the cursor (ADR-1055)
         .byte 0
 tape_ok
         .text "OK", $0d         ; a program's next text begins on a row of its own (ADR-1048)

@@ -534,7 +534,7 @@ one that stops inside it.
   `LOADING`, `VERIFYING`, `SAVING <name>` and, on the tape, `SEARCHING` and `FOUND <name>`. The tape's `SEARCHING FOR`
   and `FOUND` show 16 characters of a name. The tape's prompts, `PRESS RECORD & PLAY ON TAPE` and `PRESS PLAY ON TAPE`,
   and the `OK` that answers a key print whatever `$9D` holds ([The Tape](#the-tape)). Each is a `$0D` and the words:
-  nothing after them, but for a `$0D` behind the tape's `OK`.
+  nothing after them, but for a `$0D` behind the tape's `OK`, and no `$0D` before `PRESS RECORD & PLAY ON TAPE`.
 - **`$F5C1`** prints the file name `SETNAM` set on the screen, whatever `$9D` holds, for a program that has printed a
   message of its own.
 
@@ -575,7 +575,7 @@ which keeps pieces up to `$F6BB` for the tape, puts them: behind line input, and
 | `tape_find` | `$F443` | `$F492` | 80 | 90 | `tape_show` and `tape_match` |
 | `tape_motor` | `$F55B` | `$F5A6` | 76 | 90 | `tape_key`, `tape_start` and `tape_end` |
 | `tape_line` | `$F81E` | `$F9B9` | 412 | 420 | `tape_pulse`, `tape_edge`, `tape_byte`, `tape_bit`, `tape_block`, `tape_stop`, `tape_read_pulse`, `tape_read_leader`, `tape_read_byte` with `tape_read_first`, and `tape_read_start` |
-| `tape_text` | `$FEE8` | `$FF2B` | 68 | 70 | The words `PRESS RECORD & PLAY ON TAPE`, `PRESS PLAY ON TAPE`, `OK`, `SEARCHING` and `FOUND` |
+| `tape_text` | `$FEE8` | `$FF2C` | 69 | 70 | The words `PRESS RECORD & PLAY ON TAPE`, `PRESS PLAY ON TAPE`, `OK`, `SEARCHING` and `FOUND` |
 
 `tape_copy`, `tape_header`, `tape_load` and `tape_find` are the four leases that ADR-1033 adds, in pieces of the ROM
 that had none; the last three are `LOAD`'s and `VERIFY`'s.
@@ -600,6 +600,13 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   prompts (Sheldon Leemon, COMPUTE!, locations 63511 and 63544, pages 233 and 234), and
   [ADR-1048](../../decisions/1048-the-tape-prompts-only-for-a-key-whatever-9d-holds-and-found-names-every-file.md)
   has the ROMs follow it.
+- **Where a prompt begins.** `PRESS RECORD & PLAY ON TAPE` begins where the cursor stands: behind a typed line, or a
+  `PRINT` that ends its row, on the next row, and behind a `PRINT` that ends in a semicolon on the text's own row.
+  `PRESS PLAY ON TAPE` has a `$0D` in front of its words in `tape_words`, so behind a typed line it stands below an
+  empty row. The runs on pages 9-3 to 9-12 of Bruce Presley's
+  [*A Guide to Programming the Commodore Computers*](https://archive.org/details/A_Guide_to_Programming_the_Commodore_Computers)
+  show both, and [ADR-1055](../../decisions/1055-saves-prompt-begins-at-the-cursor-and-loads-on-a-new-row.md)
+  has the ROMs follow them.
 - **`tape_save`**, from `save` when `$BA` is 1. Store the stack pointer in `$97`. `tape_prompt` with
   `PRESS RECORD & PLAY ON TAPE`. `$90` = 0; print `SAVING` and the name. Build the header in the buffer `$B2/$B3` points
   to: the type, `$01`, or `$03` when bit 0 of the secondary address is set; `$C1/$C2`; `$AE/$AF`; the name's characters,
@@ -821,6 +828,11 @@ emulator file formats](https://vice-emu.sourceforge.io/vice_17.html), "The raw t
 - **The row of `OK`.** On 2026-12-28, on VICE 3.9's `x64sc`, on PAL and NTSC, a program of `SAVE"HI",1` and
   `PRINT"DONE"`, run with no key down, printed `PRESS RECORD & PLAY ON TAPE`, `OK` once RECORD was down, and `DONE` on a
   row of its own. `LOAD` then read the program back from the rewound tape.
+- **The row of the prompts.** On 2026-12-28, on VICE 3.7.1's `x64sc`, on PAL and NTSC, a program that cleared the
+  screen, printed `A` and ran `SAVE"HI",1` with no key down had `PRESS RECORD & PLAY ON TAPE` on the row right below the
+  `A`, from `$0428`, and `OK` on the next once RECORD was down. One that printed `B` and ran `LOAD` had
+  `PRESS PLAY ON TAPE` below an empty row, from `$0450`. `SAVE"FIRST"` typed at BASIC's prompt had its prompt on the row
+  right below the line.
 - **A data file and the end of the tape.** On 2026-12-28, on VICE 3.9's `x64sc`, on PAL and NTSC, a TAP image that the
   test machine's encoder made held a data file, its header `NOTES` and two blocks of data, then a program `HI` and an
   end-of-tape header. `LOAD` printed `SEARCHING`, `FOUND NOTES`, `FOUND HI` and `LOADING`, and the program listed.
