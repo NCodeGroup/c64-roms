@@ -567,7 +567,9 @@ for (const ntsc of [false, true]) {
     for (const present of [true, false]) {
       const { m } = setup({ present, ntsc });
       const { c64 } = m;
+      // BITTS, $B4, is $FF, as between two characters with none waiting: rs_hold waits while it is 9 or below.
       c64.ram[ENABL] = 0x01;
+      c64.ram[0xb4] = 0xff;
       c64.write(0xdd04, 0xf4);
       c64.write(0xdd05, 0x01);
       c64.write(0xdd0e, 0x01);

@@ -37,7 +37,9 @@ for (const ntsc of [false, true]) {
       if (vector === 0xfffa) nmis += 1;
       interrupt(vector, brk);
     };
+    // BITTS, $B4, is $FF, as between two characters with none waiting: rs_hold waits while it is 9 or below.
     c64.ram[ENABL] = 0x11;
+    c64.ram[0xb4] = 0xff;
     c64.write(0xdd0d, 0x91);
     c64.ram[RS_LAST] = 0x80;
     const held = m.call(label('rs_hold'), { a: 0x12, x: 3, y: 4, carry: true });
