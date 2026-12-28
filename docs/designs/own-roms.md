@@ -194,8 +194,9 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
   programs on them in its own tests.
 - **The comparison.** `node tools/roms-compare.mjs` types the same programs on these ROMs and on ROMs that a person
   supplies, on their own machine, and prints the rows of the screen that differ, as
-  [comparison.md](own-roms/comparison.md) says. The tests give it this repository's ROMs and bytes that they make up,
-  and no other maker's ROM.
+  [comparison.md](own-roms/comparison.md) says. That person runs it, or a maintainer has an agent run it there on the
+  files the maintainer names, as [When an Agent Runs It](own-roms/comparison.md#when-an-agent-runs-it) says. The tests
+  give it this repository's ROMs and bytes that they make up, and no other maker's ROM.
 
 ## Security Analysis
 
