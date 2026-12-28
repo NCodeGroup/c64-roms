@@ -537,6 +537,7 @@ class Vice {
         await this.until(() => this.device.has(expected), WAIT_MS, `${value} from the C64`);
         // A character more would come right behind the last one: two characters' time, of 10 bits each, shows it.
         await this.go(POLL_MS + 20_000 / this.baud);
+        // Called for its error alone, which a byte too many throws.
         this.device.has(expected);
         return this.device.take();
       }
