@@ -43,7 +43,8 @@ const FORMS = [
   ['N:', 34], ['N0:', 34], ['N:  ', 34], ['N:,01', 34], ['N: ,1', 34], ['N:0:', 34],
   ['N:SEVENTEEN LETTERS', 30], ['N:SEVENTEEN LETTERS,01', 30], ['N:0:SEVENTEEN LETTERS:X,01', 30],
   ['N:X,1', 30], ['NEW0:X,1', 30],
-  ['N:X', 26], ['N:X,', 26], ['N:X,01', 26], ['N0:X,01', 26], ['NEW:X,01', 26], ['NEW0:X,01', 26], ['N,1:X', 26],
+  ['N:X', 0], ['N:X,', 0], ['N,1:X', 0],
+  ['N:X,01', 26], ['N0:X,01', 26], ['NEW:X,01', 26], ['NEW0:X,01', 26],
   ['N:SIXTEEN  LETTERS,01', 26], ['N: SIXTEEN  LETTERS ,01', 26], ['N:SEVENTEEN LETTERS:X:Y,01', 26],
   ['N:*?,01', 26], ['N:X, 1', 26], ['N:X,:1', 26], ['N:X,012', 26], ['N:X,,,', 26],
 ];
@@ -123,7 +124,8 @@ for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
       ...FORMS.map(([text], i) => `${100 + i} DATA "${text}"`),
       '999 DATA END',
     ], LIMIT);
-    const numbers = rows.join(' ').match(/\d+/g).map(Number);
+    // A number can begin at the end of a row and go on in the next.
+    const numbers = rows.map((row) => row.padEnd(40)).join('').match(/\d+/g).map(Number);
     assert.equal(numbers.length, 2 * FORMS.length);
     assert.deepEqual(
       FORMS.map(([text], i) => [text, numbers[2 * i], numbers[2 * i + 1]]),

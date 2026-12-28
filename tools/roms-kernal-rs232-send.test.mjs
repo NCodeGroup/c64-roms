@@ -60,30 +60,15 @@ function sender(ntsc, code) {
 
 const vector = (ram) => ram[0x0318] + 256 * ram[0x0319];
 
-// Makes the machine exact to the cycle where an instruction reads $DD0D, and returns the counts of those reads and of
-// the NMIs taken. The test machine counts an instruction's cycles on the timers when the instruction ends
-// (docs/designs/own-roms/simulator.md, "CIAs"), so there no timer runs out between an instruction's start and its read.
-// An instruction with an absolute address reads in its fourth cycle (MCS6500 Microcomputer Family Programming Manual,
-// MOS Technology, January 1976, page 60, https://archive.org/details/mos_microcomputers_programming_manual), so here
-// CIA 2 counts the three cycles before the read ahead of it. An interrupt of theirs is an edge on the NMI line, which
-// the CPU keeps (the manual, page 142) although the read lets the line go again.
-function exact(c64) {
-  const { cpu, cia2 } = c64;
+// Counts the reads of $DD0D and the NMIs taken from here on. The test machine counts the cycles of an instruction that
+// came before its read of $DD0D ahead of that read (docs/designs/own-roms/simulator.md, "CIAs"), three for an
+// instruction with an absolute address, so a read there clears the bit of a timer that ran out in them.
+function reads(c64) {
+  const { cpu } = c64;
   const seen = { reads: 0, nmis: 0 };
-  const count = cia2.step.bind(cia2);
-  let early = 0;
-  cia2.step = (cycles) => {
-    count(cycles - early);
-    early = 0;
-  };
   const { read } = cpu;
   cpu.read = (address) => {
-    if (address === 0xdd0d) {
-      seen.reads += 1;
-      early = 3;
-      count(early);
-      c64.updateInterrupts();
-    }
+    if (address === 0xdd0d) seen.reads += 1;
     return read(address);
   };
   const interrupt = cpu.interrupt.bind(cpu);
@@ -225,11 +210,11 @@ for (const ntsc of [false, true]) {
     assert.deepEqual([peer.received, peer.framingErrors], [bytes, 0]);
   });
 
-  test(`an NMI reads $DD0D once, so RESTORE loses no bit on a machine that is exact to the cycle (${machine})`, () => {
+  test(`an NMI reads $DD0D once, so RESTORE loses no bit of a character on its way (${machine})`, () => {
     const { m, c64, peer, cell, put, wait } = sender(ntsc, 8);
     const bytes = Array.from({ length: 100 }, (_, at) => (at * 37 + 5) & 0xff);
     put(bytes);
-    const seen = exact(c64);
+    const seen = reads(c64);
     m.idle(1);
     // A press every bit and 1 cycle, so that one falls on each instruction of a bit, the handler's own included. A read
     // clears $DD0D (the Commodore 64 Programmer's Reference Guide, https://archive.org/details/c64-programmer-ref, page
