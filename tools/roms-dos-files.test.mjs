@@ -332,6 +332,19 @@ for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
     }
   });
 
+  // BASIC's CLOSE comes while the open that OPEN left is pending, and the UNLISTEN behind the close's byte drops the
+  // open. The drive keeps the close with the open, so each of the three OPENs that follow finds a channel free.
+  test(`${name}: a CLOSE while its OPEN is pending`, () => {
+    const c64 = make();
+    const lines = [
+      '10 OPEN 2,8,2,"MENU":CLOSE 2',
+      '20 OPEN 3,8,3,"MENU":OPEN 4,8,4,"MENU":OPEN 5,8,5,"MENU"',
+      '30 OPEN 15,8,15:INPUT#15,A,B$:PRINT A;B$',
+    ];
+    assert.deepEqual(program(c64, lines, LIMIT), [' 0 OK']);
+    released(c64);
+  });
+
   test(`${name}: nothing is written`, () => {
     const c64 = make();
     const protect = ' 26 WRITE PROTECT ON 0  0  64';

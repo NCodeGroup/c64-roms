@@ -597,16 +597,94 @@ test('ATN low for an instant while the drive fills a buffer from the disk: the f
   }
 });
 
-test('ATN low during an open: the drive serves ATN when the open ends, and the file is open', () => {
-  for (const cycles of [100000, 500000]) {
-    const c = controller(DISK);
-    interrupted(c, cycles, () => c.open('TWO'));
-    assert.equal(c.until(() => c.atna()), null, `the drive is in the open, ATN ${cycles} cycles after its LISTEN`);
-    assert.notEqual(c.until(() => c.atna(), OPENS), null, `the drive serves ATN, ${cycles} cycles after the LISTEN`);
+// An open as the drive's pending work ("The pending open" in dos1541.md): ATN drops it, it starts again from its top,
+// and the drive holds the bus where the C64 asks for what needs the open whole. NINE is a disk whose ninth file is in
+// the directory's second sector, behind eight files of three bytes.
+const NINE = diskFromD64(writeD64({
+  name: 'TEST',
+  id: 'TD',
+  files: [
+    ...Array.from({ length: 8 }, (_, index) => ({ name: `F${index}`, data: FILE.subarray(0, 3) })),
+    { name: 'NINTH', data: FILE },
+  ],
+}));
+
+// LISTEN, the open of `channel` with `name`, for each byte of which the drive is ready within `limit` cycles, and
+// UNLISTEN, which leaves the open as the drive's pending work. It ends with the bus released, and checks that the drive
+// lets go of DATA and CLK within LIMIT cycles of that, the 1000 µs "Under ATN" in iec.md gives.
+function opening(c, name, channel = 2, limit = LIMIT) {
+  c.attention();
+  c.send(0x28);
+  c.send(0xf0 + channel);
+  c.bus.c64Atn = false;
+  c.run(LIMIT);
+  for (const letter of name) c.send(letter.charCodeAt(0), limit);
+  c.attention();
+  c.send(0x3f);
+  c.bus.c64Atn = false;
+  c.bus.c64Clk = false;
+  c.bus.c64Data = false;
+  const lines = c.fork(() => {
     c.run(LIMIT);
-    c.attention();
-    c.talk(2);
-    assert.equal(c.receive(), FILE[0], `byte 0, ATN ${cycles} cycles after the open's LISTEN`);
+    return [c.bus.dataLow, c.bus.clkLow];
+  });
+  assert.deepEqual(lines, [false, false], 'the drive has let go of DATA and CLK behind the UNLISTEN');
+}
+
+// The opens of channel 2 that ATN is pulled across: what is opened, the disk, the channels that hold the file TWO
+// before, the name, the bytes the channel then sends first, or null when the open ends in an error, and the first two
+// characters of the status the whole open leaves.
+const OPENINGS = [
+  ["a file in the directory's first sector", DISK, [], 'TWO', [FILE[0], FILE[1]], '00'],
+  ["a file in the directory's second sector", NINE, [], 'NINTH', [FILE[0], FILE[1]], '00'],
+  ['the listing', DISK, [], '$', [0x01, 0x04, 0x01, 0x01], '00'],
+  ["a name the disk doesn't have", DISK, [], 'NONE', null, '62'],
+  ['a file with no disk in the drive', null, [], 'TWO', null, '74'],
+  ['a channel that is open already', DISK, [2], '$', [0x01, 0x04], '00'],
+  ['a file with no buffer free', DISK, [3, 4, 5], 'TWO', null, '70'],
+];
+
+// A drive that has opened TWO on each channel of `before`, then has status 1, which no open leaves, and has taken the
+// UNLISTEN of the open of channel 2 with `name`.
+function opened(disk, before, name) {
+  const c = controller(disk);
+  for (const channel of before) {
+    opening(c, 'TWO', channel);
+    assert.notEqual(c.until(() => c.at('main_idle'), OPENS), null, `the drive opens channel ${channel}`);
+  }
+  c.setStatus(1);
+  opening(c, name);
+  return c;
+}
+
+test('ATN low at any time of an open: the drive serves ATN, and the open then ends as it does undisturbed', () => {
+  for (const [title, disk, before, name, bytes, status] of OPENINGS) {
+    const from = `into the open of ${title}`;
+    const first = opened(disk, before, name);
+    const whole = first.until(() => first.at('main_idle'), OPENS);
+    assert.notEqual(whole, null, `the drive ends the open of ${title}`);
+    for (const cycles of moments(whole, 49999)) {
+      const c = opened(disk, before, name);
+      interrupted(c, cycles, () => c.run(OPENS));
+      served(c.until(() => c.atna()), from, cycles);
+      // While the open is pending it has set no status and taken no channel.
+      if (c.memory('pending', 1)[0] !== 0) {
+        assert.equal(c.memory('status', 1)[0], 1, `the status is as it was, ATN ${cycles} cycles ${from}`);
+        const open = c.memory('slot_state', 3).filter((state) => state !== 0).length;
+        assert.ok(open <= before.length, `no channel is half open, ATN ${cycles} cycles ${from}`);
+      }
+      c.run(LIMIT);
+      c.talk(2);
+      assert.notEqual(c.until(() => !c.bus.clkLow, OPENS), null, `the open ends, ATN ${cycles} cycles ${from}`);
+      if (bytes === null) {
+        c.bus.c64Data = false;
+        assert.equal(c.until(() => c.bus.clkLow), null, `the channel sends nothing, ATN ${cycles} cycles ${from}`);
+      } else {
+        for (const byte of bytes) assert.equal(c.receive(), byte, `ATN ${cycles} cycles ${from}`);
+      }
+      c.attention();
+      assert.equal(c.status(), status, `ATN ${cycles} cycles ${from}`);
+    }
   }
 });
 
@@ -1253,6 +1331,226 @@ test('commands for another device while the command I is pending: the drive serv
   assert.equal(c.status(), '00');
 });
 
+// The cycles from the KERNAL's release of ATN behind an open's UNLISTEN to its pull of ATN for TALK in a LOAD: its
+// instructions alone, as "The pending open" in dos1541.md gives them.
+const [BEHIND] = figures('dos1541.md', 'pulls ATN for TALK # cycles or more');
+
+// A drive that the KERNAL's LOAD has sent the open of channel 0 with the name TWO, then TALK and the channel. The drive
+// holds CLK as the talker and runs the open. It has first opened TWO on each channel of `before`.
+function loading(before = []) {
+  const c = controller(DISK);
+  for (const channel of before) {
+    opening(c, 'TWO', channel);
+    assert.notEqual(c.until(() => c.at('main_idle'), OPENS), null, `the drive opens channel ${channel}`);
+  }
+  opening(c, 'TWO', 0);
+  interrupted(c, BEHIND, () => c.run(LIMIT));
+  served(c.until(() => c.atna()), 'after the UNLISTEN of an open', BEHIND);
+  c.run(LIMIT);
+  c.talk(0);
+  return c;
+}
+
+test('TALK behind an open, as LOAD sends it: the drive takes TALK and holds CLK until the open is whole', () => {
+  const first = loading();
+  const held = first.until(() => !first.bus.clkLow, OPENS);
+  assert.ok(held > 500000, `the drive holds CLK for ${held} cycles, while it opens the file`);
+  assert.deepEqual([first.receive(), first.receive()], [FILE[0], FILE[1]]);
+  for (let cycles = held - 420; cycles < held + 210; cycles += 7) {
+    const c = loading();
+    interrupted(c, cycles, () => c.run(OPENS));
+    served(c.until(() => c.atna()), 'into the open that TALK waits for', cycles);
+    c.run(LIMIT);
+    c.talk(0);
+    assert.notEqual(c.until(() => !c.bus.clkLow, OPENS), null, `the open ends, ATN ${cycles} cycles into it`);
+    assert.equal(c.receive(), FILE[0], `byte 0, ATN ${cycles} cycles into the open that TALK waits for`);
+  }
+});
+
+test('a status read while an open is pending: the drive holds CLK until the open is whole', () => {
+  const c = controller(DISK);
+  opening(c, 'NONE');
+  c.run(3000);
+  c.attention();
+  c.talk();
+  const held = c.until(() => !c.bus.clkLow, OPENS);
+  assert.ok(held > 500000, `the drive holds CLK for ${held} cycles, while it runs the open`);
+  assert.equal(String.fromCharCode(c.receive(), c.receive()), '62');
+});
+
+// A command and an open with a name, whose first byte waits, and an open with no name, which has no byte to wait at:
+// its UNLISTEN runs the pending open to its end with CA1's interrupt off. ATN pulled again meanwhile, here for a second
+// UNLISTEN, drops nothing: the drive takes that byte when the pending open is whole.
+test('a command or a second open while an open is pending: it waits, and its status is the last', () => {
+  const again = (c) => {
+    opening(c, '', 3);
+    c.run(3000);
+    c.attention();
+    c.send(0x3f, OPENS);
+    c.bus.c64Atn = false;
+    c.bus.c64Clk = false;
+    c.bus.c64Data = false;
+  };
+  const NEXT = [
+    ['the command Q', (c) => c.command('Q', OPENS), '31'],
+    ['an open with a name', (c) => opening(c, 'NONE', 3, OPENS), '62'],
+    ['an open with no name', (c) => opening(c, '', 3), '34'],
+    ['an open with no name and ATN pulled again behind it', again, '34'],
+  ];
+  for (const [title, next, status] of NEXT) {
+    const c = controller(DISK);
+    opening(c, 'TWO');
+    c.run(3000);
+    next(c);
+    assert.notEqual(c.until(() => c.at('main_idle'), OPENS), null, `${title} ends`);
+    c.attention();
+    assert.equal(c.status(), status, `the status of ${title}, which ran after the open`);
+    c.attention();
+    c.talk(2);
+    assert.equal(c.receive(), FILE[0], `byte 0 of the file opened before ${title}`);
+  }
+});
+
+// A close with ATN high for the KERNAL's cycles between its byte and the UNLISTEN, which drops the open: a close of
+// the channel that the pending open opens, the same with the channel open before, and a close of another channel.
+test('a close as the KERNAL sends it while an open is pending: the channel closes when the open ends', () => {
+  for (const [before, closed, open] of [[[], 2, null], [[2], 2, null], [[3], 3, 2]]) {
+    const at = `a close of channel ${closed} while the open of channel 2 is pending, channels open before: ${before}`;
+    const c = opened(DISK, before, 'TWO');
+    c.run(3000);
+    c.attention();
+    c.send(0x28);
+    c.send(0xe0 + closed);
+    c.bus.c64Atn = false;
+    c.run(KERNAL_GAPS[0]);
+    c.attention();
+    c.send(0x3f);
+    c.bus.c64Atn = false;
+    c.bus.c64Clk = false;
+    c.bus.c64Data = false;
+    assert.notEqual(c.until(() => c.at('main_idle'), OPENS), null, `the open ends, ${at}`);
+    c.attention();
+    c.talk(closed);
+    c.run(LIMIT);
+    c.bus.c64Data = false;
+    assert.equal(c.until(() => c.bus.clkLow), null, `the channel is closed: the drive sends nothing, ${at}`);
+    if (open !== null) {
+      c.attention();
+      c.talk(open);
+      assert.equal(c.receive(), FILE[0], `byte 0 of channel ${open}, ${at}`);
+    }
+    c.attention();
+    assert.equal(c.status(), '00', `the status of the whole open, ${at}`);
+  }
+});
+
+// The KERNAL's LOAD from the drive, which holds no disk, with the screen off and no interrupt: the cycles from the
+// write that lets ATN go behind the open's UNLISTEN to the write that pulls it for TALK. The name X stands at $C000.
+function loadGap(ntsc) {
+  const m = kernalReady({ ntsc, drive: true });
+  const { c64 } = m;
+  const { bus, ram } = c64;
+  undisturbed(m);
+  const gaps = [];
+  let atn = bus.c64Atn;
+  let released = null;
+  const step = c64.step.bind(c64);
+  c64.step = () => {
+    const added = step();
+    if (atn && !bus.c64Atn) released = c64.cycles;
+    if (!atn && bus.c64Atn && released !== null) gaps.push(c64.cycles - released);
+    atn = bus.c64Atn;
+    return added;
+  };
+  ram[0xc000] = 0x58;
+  m.call(0xffbd, { a: 1, x: 0x00, y: 0xc0 });
+  m.call(0xffba, { a: 1, x: 8, y: 0 });
+  m.call(0xffd5, { a: 0, x: 0x01, y: 0x08 }, OPENS);
+  // ATN is high twice before TALK: behind the open's secondary address, and behind its UNLISTEN.
+  return gaps[1];
+}
+
+test("counted cycles: from an open's UNLISTEN to TALK in the KERNAL's LOAD", () => {
+  for (const ntsc of [false, true]) {
+    const gap = loadGap(ntsc);
+    assertCounted(
+      ['dos1541.md', 'pulls ATN for TALK # cycles or more', [gap]],
+      ['dos1541.md', "The # cycles are the KERNAL's instructions alone, from the write to `$DD00` that lets ATN go " +
+        "to the one that pulls it, and the screen's bad lines and interrupts", [gap]],
+    );
+  }
+});
+
+// An open with no name behind pending work ("The pending open" in dos1541.md). LETS_GO is the cycles within which the
+// drive lets go of DATA once ATN is high behind the open's UNLISTEN, of the 1000 that "Under ATN" in iec.md gives a
+// device that is not addressed, and AROUND the cycles behind that UNLISTEN at each of which a test pulls ATN again.
+const LETS_GO = 100;
+const AROUND = 700;
+
+// A drive that has the command Q pending and has accepted, under the ATN of that command's UNLISTEN, LISTEN, the open
+// of channel 3 with no name and UNLISTEN. The controller pulls ATN again before the drive sees it high, so the command
+// hasn't run, and it is short: undisturbed, the drive is back in its main loop within AROUND cycles of the accept.
+function unnamed() {
+  const c = controller(DISK);
+  c.command('Q');
+  c.attention();
+  c.send(0x28);
+  c.send(0xf3);
+  c.begin();
+  c.bits(0x3f);
+  assert.notEqual(c.until(() => c.bus.driveData), null, 'the drive accepts the UNLISTEN');
+  return c;
+}
+
+// ATN high with the bus released: the drive lets go of DATA within LETS_GO cycles and pulls no line until it is back
+// in its main loop, within `limit` cycles, with the work that was pending and the open both whole.
+function letsGo(c, limit, at) {
+  c.bus.c64Atn = false;
+  c.bus.c64Clk = false;
+  c.bus.c64Data = false;
+  const took = c.until(() => !c.bus.dataLow);
+  assert.notEqual(took, null, `the drive still holds DATA 1000 cycles after ATN went high, ${at}`);
+  assert.ok(took < LETS_GO, `${took} cycles to let go of DATA, ${at}`);
+  c.until(() => c.bus.dataLow || c.bus.clkLow || c.at('main_idle'), limit);
+  assert.ok(c.at('main_idle') && !c.bus.dataLow && !c.bus.clkLow, `the drive stays off the bus, ${at}`);
+  assert.equal(c.memory('pending', 1)[0], 0, `nothing is pending, ${at}`);
+}
+
+test('an open with no name while work is pending: the drive lets go of DATA when ATN goes high', () => {
+  for (const figure of designFigures('dos1541.md', /lets go of DATA within (\d+) cycles of ATN going high/g)) {
+    assert.equal(LETS_GO, figure, "the test's cycles, then dos1541.md's");
+  }
+  for (const [title, pend] of [['the command I', (c) => c.command('I')], ['an open', (c) => opening(c, 'TWO')]]) {
+    const c = controller(DISK);
+    pend(c);
+    c.run(3000);
+    opening(c, '', 3);
+    letsGo(c, OPENS, `while ${title} is pending`);
+    c.attention();
+    assert.equal(c.status(), '34', `the status of the open with no name, which ran after ${title}`);
+  }
+  for (let gap = 0; gap <= 120; gap += 1) {
+    const at = `ATN high ${gap} cycles after the drive accepted the UNLISTEN`;
+    const c = unnamed();
+    c.run(gap);
+    letsGo(c, AROUND, at);
+    c.attention();
+    assert.equal(c.status(), '34', at);
+  }
+});
+
+test('ATN low again at any cycle behind an open with no name: the drive serves it, and the open is whole', () => {
+  for (let cycles = 0; cycles < AROUND; cycles += 1) {
+    const c = unnamed();
+    c.bus.c64Atn = false;
+    c.bus.c64Clk = false;
+    c.bus.c64Data = false;
+    c.run(cycles);
+    c.attention();
+    assert.equal(c.status(), '34', `ATN low again ${cycles} cycles after the drive accepted the UNLISTEN`);
+  }
+});
+
 // The cycle figures dos1541.md gives for the drive, counted here and held to the annex by assertCounted. The annex
 // gives one of the disk's scale to the nearest 1,000.
 const thousand = (cycles) => Math.round(cycles / 1000) * 1000;
@@ -1316,12 +1614,30 @@ test('counted cycles: ATN while the drive fills a buffer', () => {
   assertCounted(['dos1541.md', "within # with the CPU's interrupts on, and within # with them off", counts]);
 });
 
+// The first five of OPENINGS give the opens' cycles. The end of the open that TALK waits for is shortest with no other
+// channel open and longest with two, whose slots the drive passes when it looks for the open's channel before it talks.
 test('counted cycles: ATN while an open reads the disk', () => {
-  const c = controller(DISK);
-  c.named('TWO');
-  assert.notEqual(c.until(() => c.at('open_channel')), null, 'the drive comes to the open');
-  const took = thousand(toServe(c, OPENS));
-  assertCounted(['dos1541.md', 'about # cycles after ATN went low for the first open of a disk', [took]]);
+  let opens = 0;
+  const whole = OPENINGS.map(([, disk, before, name]) => {
+    const c = opened(disk, before, name);
+    const cycles = c.fork(() => c.until(() => c.at('main_idle'), OPENS));
+    opens = Math.max(opens, ...mostToServe(c, cycles + 500));
+    return thousand(cycles);
+  });
+  const [alone, among] = [[], [3, 4]].map((before) => {
+    const c = loading(before);
+    const cycles = c.fork(() => c.until(() => !c.bus.clkLow, OPENS));
+    const most = c.fork(() => Math.max(...mostToServe(c, cycles + 500)));
+    c.run(cycles - 600);
+    return { most, end: Math.max(...mostToServe(c, 1100)) };
+  });
+  assertCounted(
+    ['dos1541.md', "takes about # cycles for a file in the directory's first sector, # for one in its second, # for " +
+      "the listing, # for a name the disk doesn't have and # with no disk", whole.slice(0, 5)],
+    ['dos1541.md', 'within # for the seven opens of `OPENINGS`', [opens]],
+    ['dos1541.md', 'and within # for an open that a talker waits for', [Math.max(alone.most, among.most)]],
+    ['dos1541.md', 'end of that open takes # with no other channel open and # with two', [alone.end, among.end]],
+  );
 });
 
 test('counted cycles: the command I, and ATN while it runs', () => {
@@ -1358,6 +1674,6 @@ test('counted cycles: the way back from a byte that ATN going low ends', () => {
   assertCounted(
     ['dos1541.md', 'the answer to a last byte in it, takes # of the 500 cycles', [most]],
     ['dos1541.md', 'which leaves room for # more', [LEAVES - 1 - most]],
-    ['dos1541.md', '`jsr serve_atn` takes # cycles when no command is pending', [work]],
+    ['dos1541.md', '`jsr serve_atn` takes # cycles when nothing is pending', [work]],
   );
 });
