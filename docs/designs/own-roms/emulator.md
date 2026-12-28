@@ -53,6 +53,11 @@ node tools/vice.mjs --disk sample.d64 'type LOAD"SAMPLE",8' 'wait LOADING' ready
   works the same way. The C64 stands still while the monitor answers and runs on with the next step that waits.
 - **Speed.** The C64 runs as fast as it can. Put `warp off` before a step whose result depends on how long it runs, such
   as how far a tape has come, because `run` counts this computer's milliseconds.
+- **The drive.** `monitor m 8:1c00 1c00` prints a byte of the drive's memory, and
+  `'monitor device 8: ; io 1c00 ; device c:'` its second VIA with the track the head is on. End such a step with
+  `device c:`, because the tool waits for the prompt of the C64's memory. `monitor trace exec 8:c508` prints a line each
+  time the drive's CPU comes to that address, which the tool drops: `'monitor logname "head.log"'` and `monitor log on`
+  before it keep the lines in a file. [The check of the homing](dos1541.md#the-homing-on-an-emulator) is made this way.
 
 ## In CI
 
@@ -88,4 +93,6 @@ machine with VICE, run `./build/build.ps1` and then the tool.
 
 - VICE is a model too. Where it and a published description differ, the check's record names both.
 - `x64sc` 3.9 often aborts as it starts when it is given `-logfile`, so the tool doesn't pass it.
-- What a real tape, deck or drive does, such as how a worn tape reads, needs one.
+- What a real tape, deck or drive does, such as how a worn tape reads, needs one. Where the 1541's head stands after its
+  homing doesn't: VICE's answer settles it, and no real drive is asked for
+  ([ADR-1041](../../decisions/1041-vice-settles-where-the-homing-leaves-the-head-and-no-real-1541-is-asked-for.md)).
