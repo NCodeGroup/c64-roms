@@ -27,7 +27,7 @@ read_sector_whole
 read_sector_done
         rts
 
-; The DOS writes nothing to a disk: no command comes to the routines below.
+; The routines below write a sector. The command N, in format.asm, comes to them.
 
 ; The groups of 4 bytes in a data block, 5 bytes each on the disk.
 GROUPS = 65

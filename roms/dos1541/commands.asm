@@ -1,16 +1,7 @@
 ; Copyright © NCode Group
 ; SPDX-License-Identifier: MIT
-; The command N, which would write to the disk: docs/designs/own-roms/dos1541.md, section "The command channel".
-; `command` in dos1541.asm comes here, and command_set there ends the command. The code stands behind the bus's and the
-; disk's, so it moves none of their loops in its page.
-
-; N: the error of a fault in its form, else 26, since the DOS writes nothing.
-new_disk
-        jsr new_form
-        bcs new_error
-        lda #26
-new_error
-        jmp command_set
+; The form of the command N: docs/designs/own-roms/dos1541.md, section "The command channel". new_disk in format.asm
+; calls new_form. The code stands behind the bus's and the disk's, so it moves none of their loops in its page.
 
 ; The form of N: carry clear when it is right, and the disk's name is then the characters pat_at up to pat_end of
 ; cmd_buf, or carry set and the error in A. X walks from the letter to the name's end. Y counts the colons passed, up to

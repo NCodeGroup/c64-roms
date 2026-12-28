@@ -3,9 +3,9 @@
 ; The 1541's DOS, written from the annexes alone: docs/designs/own-roms/dos1541.md, sections "Hardware", "The ROM's
 ; Start", "The command channel" and "The Main Loop", and docs/designs/own-roms/iec.md. Reset, the main loop, the
 ; command channel and the status text are here; everything that touches the serial bus after reset is in bus.asm and
-; the reading of a sector in disk.asm, the directory, files and channels in files.asm, the command N in commands.asm,
-; and a sector's write, with what it stands on, in write.asm, and how a close and an open are kept as pending work in
-; pending.asm.
+; the reading of a sector in disk.asm, the directory, files and channels in files.asm, the form of the command N in
+; commands.asm, a sector's write, with what it stands on, in write.asm, how a close and an open are kept as pending work
+; in pending.asm, and the command N, which clears a disk, in format.asm.
 
         .cpu "6502"
 
@@ -238,8 +238,9 @@ work_none
 
 ; The pending command: `pending` characters in cmd_buf. At its end and nowhere else it writes the status, clears
 ; `pending` and frees the slots of the closes kept for it (close_kept in files.asm), with the interrupts off, and it
-; returns with them off: a command that ATN drops has changed nothing the C64 can see. UI, UJ and U: don't come to
-; that end: they jump to dos_reset, which clears `pending`, the kept closes and the slots with the zero page.
+; returns with them off: a command that ATN drops has changed nothing the C64 can see, but for N, which writes the same
+; again (new_disk in format.asm). UI, UJ and U: don't come to that end: they jump to dos_reset, which clears `pending`,
+; the kept closes and the slots with the zero page.
 command
         ldx pending
         cpx #CMD_MAX + 1
@@ -399,6 +400,7 @@ BUS_START = $c260
         .include "commands.asm"
         .include "write.asm"
         .include "pending.asm"
+        .include "format.asm"
 
 ; The messages stand behind the code, at a fixed place in their page, so make_text takes the same cycles for a status
 ; whatever the code grows by: msg_map lies within a page, and `messages` begins at its byte $CE.
