@@ -380,8 +380,13 @@ ships in no release.
   STATUS, pages 84-85; CHKIN, page 275; CHKOUT, page 276; CIOUT, page 279; CLOSE, page 281; LOAD, page 286; OPEN,
   page 289; READST, page 292; SAVE, pages 293-294; the KERNAL's error codes, page 306; the serial bus's timing,
   pages 364 and 365; DEVICE NOT PRESENT among the error messages, page 400. Jim Butterfield, "How The VIC/64 Serial Bus
-  Works", COMPUTE! issue 38 (July 1983), pages 178-184, <https://archive.org/details/1983-07-compute-magazine>. The
-  pages are those printed in the copies at these addresses.
+  Works", COMPUTE! issue 38 (July 1983), pages 178-184, <https://archive.org/details/1983-07-compute-magazine>. For the
+  tape, Raeto Collin West, *Programming the Commodore 64: The Definitive Guide*, revised edition (COMPUTE! Publications,
+  1987), <https://archive.org/details/computes-programming-the-commodore-64-the-definitive-guide-revised-edition>, pages
+  69, 70, 466, 467 and 475, and Jim Butterfield's answer in COMPUTE! issue 46 (March 1984), page 10, "64 Tape LOADs With
+  Supermon",
+  <https://www.atarimagazines.com/compute/issue46/005_1_READERS_FEEDRACK_64_Tape_LOADs_With_Supermon.php>. The pages are
+  those printed in the copies at these addresses.
 - The published descriptions the tests of BASIC V2 and the screen editor cite, each test with its own page. The
   Programmer's Reference Guide named above: the vocabulary of BASIC, and the screen editor's keys on pages 72 to 75.
   Sheldon Leemon, *Mapping the Commodore 64 & 64C* (COMPUTE! Publications),

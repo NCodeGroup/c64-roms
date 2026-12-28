@@ -80,7 +80,8 @@ and in order. The rule of ADR-1006's item 6 that a character in flight is lost h
 - With bit 0 of `ENABL` at 1 and no sender behind it, as when a program sets the bit itself, a call waits while
   `BITTS` is 9 or below, until RUN/STOP with RESTORE. A test that stands in for the sender sets `BITTS` to `$FF`.
 - `tools/roms-kernal-rs232-hold.test.mjs` holds the rule on the test machine, with its drive and its peer. On VICE a
-  load works while the channel sends; what the other end receives there is not checked.
+  device on the user port receives every byte while a load runs
+  ([kernal.md](../designs/own-roms/kernal.md#rs-232)).
 - A character that is being received is still lost to a hold-off, as ADR-1006 says.
 
 ## References

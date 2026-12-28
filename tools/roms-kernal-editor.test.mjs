@@ -130,7 +130,7 @@ for (const ntsc of [false, true]) {
     m.runUntil(() => ram[0xcc] === 0 && ram[0xc6] === 0, 20000000);
     const rows = screenRows(m).filter((row) => row !== '');
     assert.deepEqual(rows, [
-      'LOAD', 'PRESS PLAY ON TAPE', 'OK', 'SEARCHING', 'FOUND NEXT', 'LOADING', 'READY.', 'RUN', 'RAN', 'READY.',
+      'LOAD', 'SEARCHING', 'FOUND NEXT', 'LOADING', 'READY.', 'RUN', 'RAN', 'READY.',
     ], SOURCES.stop);
   });
 

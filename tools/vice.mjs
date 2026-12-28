@@ -17,6 +17,8 @@
 //   --disk <file>      a D64 image, read-only, in a 1541 with this repository's ROM; without it there is no drive
 //   --disk-out <file>  a file to make: the drive gets a copy of the --disk image that it can write to, and the file is
 //                      that copy as the last step leaves it
+//   --rs232 <baud>     a device on the user port's RS-232 lines, which this tool plays, at that rate; what the C64
+//                      sends to it is printed at the end
 //   --roms <folder>    the four ROMs; artifacts/roms without it
 //
 // Steps, each one argument:
@@ -25,10 +27,13 @@
 //   row <text>       fails unless a row of the screen, as the screen step prints it, is the text and nothing more
 //   ready            runs until BASIC waits for a key
 //   deck <key>       play, record, rewind, forward or stop, a key of the tape deck
+//   sent <bytes>     with --rs232: runs until the C64 has sent these bytes, such as 48 49 0d, behind those of the sent
+//                    step before, and fails when it sends another one, or one more right behind them
+//   feed <bytes>     with --rs232: sends these bytes to the C64
 //   run <ms>         runs for that many milliseconds of this computer's time
 //   warp <on|off>    as fast as it goes, as it starts, or at the C64's own speed
 //   screen           prints the screen's rows that aren't blank
-//   monitor <line>   prints what VICE's monitor answers
+//   monitor <line>   prints what VICE's monitor answers, and fails when that is an error, ERROR -- and what is wrong
 
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -46,8 +51,12 @@ export const INSTALL = 'sudo apt-get update && sudo apt-get install -y --no-inst
 const PATHS = { '--tape': 'tape', '--disk': 'disk', '--disk-out': 'diskOut', '--roms': 'roms' };
 const DECK_KEYS = { stop: 0, play: 1, forward: 2, rewind: 3, record: 4 };
 const STEPS = {
-  type: true, wait: true, row: true, ready: false, deck: true, run: true, warp: true, screen: false, monitor: true,
+  type: true, wait: true, row: true, ready: false, deck: true, sent: true, feed: true, run: true, warp: true,
+  screen: false, monitor: true,
 };
+// The steps that are about the device of --rs232, and the highest rate that VICE's manual names for the user port.
+const RS232_STEPS = ['sent', 'feed'];
+const MOST_BAUD = 57600;
 const TAP_HEADER = 20;
 
 // x64sc attaches no TAP image without data, so a new one begins with short pulses, which belong to its first leader.
@@ -64,6 +73,10 @@ const CURSOR_OFF = 0xcc;
 
 // The most bytes that one m command of the monitor is asked for.
 const MONITOR_BYTES = 200;
+
+// The most characters that one keybuf command types. Each takes up to four of the 253 that the monitor takes behind
+// the command's name.
+const KEYS_TYPED = 60;
 
 // The monitor's prompt: the memory that its dev command chose, the C64's or a drive's, and an address there.
 const PROMPT = /\((?:C|8|9|10|11):\$[0-9a-f]{4}\) /i;
@@ -96,11 +109,19 @@ export function parseArguments(argv) {
       at += 1;
       if (argv[at] === undefined) throw new Error(`${argument} needs a path.`);
       options[PATHS[argument]] = resolve(argv[at]);
+    } else if (argument === '--rs232') {
+      at += 1;
+      options.rs232 = /^\d+$/.test(argv[at] ?? '') ? Number(argv[at]) : 0;
+      if (options.rs232 < 1 || options.rs232 > MOST_BAUD) {
+        throw new Error(`--rs232 needs a rate, a whole number of baud from 1 to ${MOST_BAUD}.`);
+      }
     } else {
       options.steps.push(parseStep(argument));
     }
   }
   if (options.diskOut && !options.disk) throw new Error('--disk-out needs --disk, the image to copy.');
+  const step = options.steps.find(({ name }) => RS232_STEPS.includes(name));
+  if (step && !options.rs232) throw new Error(`The step ${step.name} needs --rs232, the device it is about.`);
   return options;
 }
 
@@ -108,19 +129,44 @@ function parseStep(text) {
   const [, name, value] = /^(\S*) ?(.*)$/s.exec(text);
   const valid = Object.hasOwn(STEPS, name) && STEPS[name] === (value !== '')
     && (name !== 'deck' || Object.hasOwn(DECK_KEYS, value))
+    && (!RS232_STEPS.includes(name) || /^[\da-f]{2}( [\da-f]{2})*$/i.test(value))
     && (name !== 'run' || /^\d+$/.test(value))
     && (name !== 'warp' || ['on', 'off'].includes(value));
   if (!valid) throw new Error(`"${text}" is no option and no step: tools/vice.mjs lists them at its top.`);
   // Called for its error alone, so a line that can't be typed is refused before x64sc starts.
-  if (name === 'type') keyboardLine(value);
+  if (name === 'type') keyboardParts(value);
   return { name, value };
 }
 
-/** A line and RETURN as the monitor's keybuf command takes them: all but letters, digits and spaces by code. */
-export function keyboardLine(text) {
+/**
+ * A line and RETURN in parts that the monitor's keybuf command takes one after the other: all but letters and digits
+ * by code, spaces too, since keybuf drops those that a part begins with.
+ */
+export function keyboardParts(text) {
   if (!/^[ -Z\[\]a-z]*$/.test(text)) throw new Error(`"${text}" holds a character that this tool can't type.`);
-  const codes = text.toLowerCase().replace(/[^a-z0-9 ]/g, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}`);
-  return `${codes}\\x0d`;
+  const keys = [...text.toLowerCase(), '\r'].map((key) => (
+    /[a-z0-9]/.test(key) ? key : `\\x${key.charCodeAt(0).toString(16).padStart(2, '0')}`));
+  const parts = [];
+  while (keys.length > 0) parts.push(keys.splice(0, KEYS_TYPED).join(''));
+  return parts;
+}
+
+/** The bytes that a sent or a feed step names. */
+export function hexBytes(text) {
+  return text.split(' ').map((byte) => Number.parseInt(byte, 16));
+}
+
+/** Bytes as a sent or a feed step names them. */
+export function hexText(bytes) {
+  return bytes.map((byte) => byte.toString(16).padStart(2, '0')).join(' ');
+}
+
+/** Whether `sent` is all of `expected`, or false while more is to come. A byte that differs or is one more throws. */
+export function sentAll(sent, expected) {
+  if (sent.some((byte, at) => byte !== expected[at])) {
+    throw new Error(`The C64 sent ${hexText(sent)}, not ${hexText(expected)}.`);
+  }
+  return sent.length === expected.length;
 }
 
 /** A version 1 TAP image that holds only a few short pulses, for a tape to record on. */
@@ -185,6 +231,12 @@ export function tapeReport(pulses) {
 export function monitorAnswer(text) {
   const parts = text.split(PROMPT);
   return parts.length > 1 && parts.at(-1) === '' ? parts.join('').trim() : null;
+}
+
+/** The monitor's answer to a line. One that refuses the line or a part of it, in a row that begins ERROR --, throws. */
+export function checkAnswer(line, answer) {
+  if (/^ERROR -- /m.test(answer)) throw new Error(`VICE's monitor refused "${line}":\n${answer}`);
+  return answer;
 }
 
 /** The m command for `size` bytes of the C64's memory, which it names, since dev may have chosen a drive's. */
@@ -267,9 +319,10 @@ export function withDiskCopy(options, folder) {
 
 /**
  * x64sc's arguments: no settings of the user's, no sound, and no ROM but those of `roms`. There is no -logfile among
- * them: with it, x64sc 3.9 often aborts as it starts. The drive can write to its disk only with --disk-out.
+ * them: with it, x64sc 3.9 often aborts as it starts. The drive can write to its disk only with --disk-out. With
+ * --rs232 the user port has VICE's RS-232 device, 2, which connects to the Rs232Device at `devicePort`.
  */
-export function viceArguments({ ntsc, roms, tape, disk, diskOut }, port) {
+export function viceArguments({ ntsc, roms, tape, disk, diskOut, rs232 }, port, devicePort) {
   const rom = (name) => join(roms, `${name}.rom`);
   return ['-default', ntsc ? '-ntsc' : '-pal', '-kernal', rom('kernal'), '-basic', rom('basic'),
     '-chargen', rom('chargen'), '-dos1541', rom('dos1541'),
@@ -277,6 +330,8 @@ export function viceArguments({ ntsc, roms, tape, disk, diskOut }, port) {
       diskOut ? '-attach8rw' : '-attach8ro', '-8', disk]
       : ['-drive8type', '0']),
     ...(tape ? ['-tapeport1device', '1', '-dstapewobbleamp', '0', '-dstapeerror', '0', '-1', tape] : []),
+    ...(rs232 ? ['-userportdevice', '2', '-rsuserdev', '0', '-rsuserbaud', String(rs232),
+      '-rsdev1', `127.0.0.1:${devicePort}`] : []),
     '+saveres', '+confirmonexit', '+sound', '-warp',
     '-remotemonitor', '-remotemonitoraddress', `ip4://127.0.0.1:${port}`];
 }
@@ -302,10 +357,60 @@ function freePort() {
   });
 }
 
+/**
+ * The device at the other end of the user port's RS-232 lines. x64sc connects to it, turns the levels that the C64
+ * sends into bytes for it, and turns the bytes it is fed into levels for the C64.
+ */
+export class Rs232Device {
+  #server;
+  #socket;
+  #held = [];
+  #taken = 0;
+  /** Every byte that the C64 has sent. */
+  sent = [];
+
+  /** Waits for a connection, and gives the port to connect to. */
+  listen() {
+    return new Promise((done, fail) => {
+      this.#server = createServer((socket) => {
+        this.#socket = socket;
+        socket.on('data', (data) => { this.sent.push(...data); });
+        // An x64sc that is ended may cut the connection. One that ends by itself is an error of the step it ends in.
+        socket.on('error', () => {});
+        this.feed(this.#held.splice(0));
+      }).on('error', fail);
+      this.#server.listen(0, '127.0.0.1', () => done(this.#server.address().port));
+    });
+  }
+
+  /** Sends bytes to the C64, once x64sc has connected. */
+  feed(bytes) {
+    if (this.#socket) this.#socket.write(Buffer.from(bytes));
+    else this.#held.push(...bytes);
+  }
+
+  /** What sentAll says of `expected` and the bytes behind those that take() took. */
+  has(expected) {
+    return sentAll(this.sent.slice(this.#taken), expected);
+  }
+
+  /** Takes the bytes that the C64 has sent, so has() goes on behind them. */
+  take() {
+    this.#taken = this.sent.length;
+  }
+
+  close() {
+    this.#socket?.destroy();
+    this.#server?.close();
+  }
+}
+
 // An x64sc of this process's own, and the connection to its monitor. A command stops the C64, and go() lets it run.
 class Vice {
-  static async start(options, folder) {
+  static async start(options, folder, device) {
     const vice = new Vice();
+    vice.device = device;
+    vice.baud = options.rs232;
     try {
       await vice.#open(options, folder);
       return vice;
@@ -317,10 +422,11 @@ class Vice {
 
   async #open(options, folder) {
     const port = await freePort();
+    const devicePort = await this.device?.listen();
     this.exited = false;
     this.text = '';
     // A process group of its own, so stop() ends the display with x64sc and nothing else.
-    this.child = spawn('xvfb-run', ['-a', 'x64sc', ...viceArguments(options, port)], {
+    this.child = spawn('xvfb-run', ['-a', 'x64sc', ...viceArguments(options, port, devicePort)], {
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: true,
       // Its window opens on xvfb-run's display. What it writes at home, and xvfb-run's own files, go with the folder.
@@ -373,7 +479,7 @@ class Vice {
       quiet = this.text.length === length ? quiet + 1 : 0;
       length = this.text.length;
       const answer = quiet >= 8 ? monitorAnswer(this.text) : null;
-      if (answer !== null) return answer;
+      if (answer !== null) return checkAnswer(line, answer);
     }
     throw new Error(`VICE's monitor didn't answer "${line}".`);
   }
@@ -412,7 +518,7 @@ class Vice {
   async take({ name, value }) {
     switch (name) {
       case 'type':
-        await this.command(`keybuf ${keyboardLine(value)}`);
+        for (const part of keyboardParts(value)) await this.command(`keybuf ${part}`);
         return this.go(TYPE_MS);
       case 'wait':
         return this.until(async () => screenHolds(await this.screen(), value), WAIT_MS, `"${value}"`);
@@ -425,6 +531,18 @@ class Vice {
         }, WAIT_MS, 'cursor');
       case 'deck':
         await this.command(`tapectrl ${DECK_KEYS[value]}`);
+        return this.go(POLL_MS);
+      case 'sent': {
+        const expected = hexBytes(value);
+        await this.until(() => this.device.has(expected), WAIT_MS, `${value} from the C64`);
+        // A character more would come right behind the last one: two characters' time, of 10 bits each, shows it.
+        await this.go(POLL_MS + 20_000 / this.baud);
+        // Called for its error alone, which a byte too many throws.
+        this.device.has(expected);
+        return this.device.take();
+      }
+      case 'feed':
+        this.device.feed(hexBytes(value));
         return this.go(POLL_MS);
       case 'run':
         return this.go(Number(value));
@@ -459,10 +577,11 @@ async function check(options) {
   checkFiles(options);
   if (options.tape) makeTape(options.tape, options.ntsc);
   const folder = mkdtempSync(join(tmpdir(), 'vice-'));
+  const device = options.rs232 ? new Rs232Device() : undefined;
   let vice;
   try {
     const started = withDiskCopy(options, folder);
-    vice = await Vice.start(started, folder);
+    vice = await Vice.start(started, folder, device);
     for (const step of options.steps) {
       console.log(`> ${step.name} ${step.value}`.trimEnd());
       const output = await vice.take(step);
@@ -489,9 +608,12 @@ async function check(options) {
       console.log(`> the disk\n${options.diskOut}`);
     }
   } finally {
+    // After a step that failed too, since what the C64 sent says why a sent step did.
+    if (device) console.log(`> the user port\nsent ${hexText(device.sent) || 'nothing'}`);
     try {
       await vice?.stop();
     } finally {
+      device?.close();
       rmSync(folder, { recursive: true, force: true });
     }
   }
