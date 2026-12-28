@@ -15,8 +15,7 @@ tape_save
         tsx
         stx $97
         ldx #tape_record - tape_words
-        jsr tape_message
-        jsr tape_key
+        jsr tape_prompt
         lda #0
         sta $90
         ldx #ls_saving - ls_words
@@ -111,10 +110,23 @@ tape_last
         .byte 5, 0, 0, 0, 0
 tape_last_end
 
-; X the offset of a message in tape_words: prints $0D and its words, when bit 7 of $9D is set.
+; X the offset of a prompt in tape_words: with no key of the deck down, prints it, waits in tape_key for a key and
+; prints OK, whatever $9D holds. With a key down it prints nothing.
+tape_prompt
+        lda #$10
+        bit $01
+        beq tape_message_end
+        jsr tape_print
+        jsr tape_key
+        ldx #tape_ok - tape_words
+        bne tape_print
+
+; X the offset of a message in tape_words: prints $0D and its words, when bit 7 of $9D is set, and tape_print whatever
+; $9D holds.
 tape_message
         bit $9d
         bpl tape_message_end
+tape_print
         lda #$0d
         jsr print_screen
 tape_message_next
@@ -597,10 +609,7 @@ load_tape
         lda #0
         sta $90
         ldx #tape_play - tape_words
-        jsr tape_message
-        jsr tape_key
-        ldx #tape_ok - tape_words
-        jsr tape_message
+        jsr tape_prompt
         lda $b7
         beq load_tape_any
         ldx #ls_searching - ls_words

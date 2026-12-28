@@ -81,7 +81,7 @@ function begin(m) {
 
 const returned = (m) => m.c64.cpu.pc === CALLER + 11;
 
-// The name asked for, the secondary address, the program that loads, where it goes, and what is printed below OK.
+// The name asked for, the secondary address, the program that loads, where it goes, and what is printed first.
 const SEARCHES = [
   ['', 0, FIRST, TARGET, [SEARCHING, 'FOUND FIRST']],
   ['', 1, FIRST, FIRST.start, [SEARCHING, 'FOUND FIRST']],
@@ -117,12 +117,12 @@ for (const ntsc of [false, true]) {
       m.c64.ram[end] = 0xee;
       assert.deepEqual(load(m), [false, end, 0]);
       assert.deepEqual(memory(m, start, bytes.length + 1), Uint8Array.of(...bytes, 0xee));
-      assert.deepEqual(screenRows(m).slice(1, 7), [PLAY, OK, ...rows, 'LOADING', '']);
+      assert.deepEqual(screenRows(m).slice(1, 5), [...rows, 'LOADING', '']);
       assertGoesOn(m, ntsc);
       m.c64.deck.rewind();
       m.call(0xffd2, { a: 0x93 });
       assert.deepEqual(load(m, 1), [false, end, 0]);
-      assert.deepEqual(screenRows(m).slice(1, 7), [PLAY, OK, ...rows, 'VERIFYING', '']);
+      assert.deepEqual(screenRows(m).slice(1, 5), [...rows, 'VERIFYING', '']);
       assertGoesOn(m, ntsc);
     });
   }
@@ -165,24 +165,28 @@ for (const ntsc of [false, true]) {
     for (const tape of [TAPE, [...program(FIRST), ...data(2)], [...program(FIRST), ...data(4)]]) {
       const m = setup({ ntsc, tape, name: 'THIRD' });
       assert.deepEqual(load(m), [true, 4, 0x80]);
-      assert.deepEqual(screenRows(m).slice(1, 5), [PLAY, OK, `${FOR} THIRD`, '']);
+      assert.deepEqual(screenRows(m).slice(1, 3), [`${FOR} THIRD`, '']);
       assertGoesOn(m, ntsc);
     }
   });
 
-  test(`${machine}: LOAD waits for a key of the deck, and goes on when one goes down`, () => {
-    const m = setup({ ntsc });
-    const { c64 } = m;
-    c64.deck.stop();
-    begin(m);
-    m.run(300000);
-    assert.deepEqual([returned(m), c64.motor, c64.cpu.i], [false, false, false]);
-    assert.deepEqual(screenRows(m).slice(1, 3), [PLAY, '']);
-    c64.deck.play();
-    m.runUntil(returned, LIMIT);
-    assert.deepEqual([c64.ram[RESULT] & 1, c64.ram[0x90]], [0, 0]);
-    assert.deepEqual(memory(m, TARGET, FIRST.bytes.length), FIRST.bytes);
-  });
+  // The prompt and OK whatever $9D holds: Mapping the Commodore 64 & 64C, location 63511.
+  for (const [messages, rows] of [[0x80, [SEARCHING, 'FOUND FIRST', 'LOADING']], [0, ['', '', '']]]) {
+    test(`${machine}: LOAD with no key of the deck down and ${messages} in $9D prompts, waits and prints OK`, () => {
+      const m = setup({ ntsc, messages });
+      const { c64 } = m;
+      c64.deck.stop();
+      begin(m);
+      m.run(300000);
+      assert.deepEqual([returned(m), c64.motor, c64.cpu.i], [false, false, false]);
+      assert.deepEqual(screenRows(m).slice(1, 3), [PLAY, '']);
+      c64.deck.play();
+      m.runUntil(returned, LIMIT);
+      assert.deepEqual([c64.ram[RESULT] & 1, c64.ram[0x90]], [0, 0]);
+      assert.deepEqual(memory(m, TARGET, FIRST.bytes.length), FIRST.bytes);
+      assert.deepEqual(screenRows(m).slice(1, 7), [PLAY, OK, ...rows, '']);
+    });
+  }
 
   // Where the STOP key goes down: after so many pulses of the tape, or before a key of the deck is. The first header's
   // block is 1,000 short pulses and 8,202 more, and 1,000 short ones stand before the program.
@@ -250,10 +254,10 @@ for (const ntsc of [false, true]) {
 
   test(`${machine}: BASIC's LOAD and VERIFY read a program from the tape, and it lists and runs`, () => {
     const m = atReady(ntsc, basic('HELLO', HELLO));
-    assert.deepEqual(direct(m, 'LOAD', LIMIT), [PLAY, OK, SEARCHING, 'FOUND HELLO', 'LOADING']);
+    assert.deepEqual(direct(m, 'LOAD', LIMIT), [SEARCHING, 'FOUND HELLO', 'LOADING']);
     assert.deepEqual(direct(m, 'LIST'), HELLO.split('\n'));
     assert.deepEqual(direct(m, 'RUN'), ['HELLO', ' 42']);
-    const checked = [PLAY, OK, `${FOR} HEL`, 'FOUND HELLO', 'VERIFYING', 'OK'];
+    const checked = [`${FOR} HEL`, 'FOUND HELLO', 'VERIFYING', 'OK'];
     m.c64.deck.rewind();
     assert.deepEqual(direct(m, 'VERIFY"HEL"', LIMIT), checked);
     m.type('30 REM\r');
@@ -274,12 +278,23 @@ for (const ntsc of [false, true]) {
     assertGoesOn(m, ntsc);
   });
 
+  test(`${machine}: a BASIC program's LOAD with no key of the deck down prints the prompt and OK alone`, () => {
+    const m = atReady(ntsc, basic('NEXT', '10 PRINT:PRINT "NEXT"'));
+    m.c64.deck.stop();
+    m.type('10 LOAD\r\x93RUN\r');
+    m.waitForText(PLAY, 1000000);
+    m.c64.deck.play();
+    m.run(100000);
+    m.runUntil(() => m.c64.ram[0xcc] === 0, LIMIT);
+    assert.deepEqual(screenRows(m).filter((row) => row !== ''), ['RUN', PLAY, OK, 'NEXT', 'READY.']);
+  });
+
   test(`${machine}: BASIC prints the error that ends a LOAD`, () => {
-    const found = [PLAY, OK, SEARCHING, 'FOUND HELLO', 'LOADING'];
+    const found = [SEARCHING, 'FOUND HELLO', 'LOADING'];
     for (const [typed, tape, rows] of [
       ['LOAD', basic('HELLO', HELLO, { damageData: 'both' }), [...found, '?LOAD  ERROR']],
-      ['LOAD', basic('HELLO', HELLO, { damageHeader: 'both' }), [...found.slice(0, 3), '?LOAD  ERROR']],
-      ['LOAD"X"', basic('HELLO', HELLO, { endOfTape: true }), [PLAY, OK, `${FOR} X`, '?FILE NOT FOUND  ERROR']],
+      ['LOAD', basic('HELLO', HELLO, { damageHeader: 'both' }), [SEARCHING, '?LOAD  ERROR']],
+      ['LOAD"X"', basic('HELLO', HELLO, { endOfTape: true }), [`${FOR} X`, '?FILE NOT FOUND  ERROR']],
     ]) {
       const m = atReady(ntsc, tape);
       assert.deepEqual(direct(m, typed, LIMIT), rows);

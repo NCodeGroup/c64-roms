@@ -89,11 +89,11 @@ function assertRestored(m, ntsc) {
   assert.equal(c64.motor, false);
 }
 
-// A secondary address, the name, $9D and the screen's rows 1 and 2 after the SAVE.
+// A secondary address, the name, $9D and the screen's rows 1 and 2 after a SAVE with the deck's keys down.
 const SAVES = [
-  [0, 'X', 0x80, [PROMPT, 'SAVING X']],
-  [1, 'A NAME OF 20 LETTERS', 0x80, [PROMPT, 'SAVING A NAME OF 20 LETTERS']],
-  [2, 'SIXTEEN LETTERS!', 0x80, [PROMPT, 'SAVING SIXTEEN LETTERS!']],
+  [0, 'X', 0x80, ['SAVING X', '']],
+  [1, 'A NAME OF 20 LETTERS', 0x80, ['SAVING A NAME OF 20 LETTERS', '']],
+  [2, 'SIXTEEN LETTERS!', 0x80, ['SAVING SIXTEEN LETTERS!', '']],
   [3, '', 0, ['', '']],
 ];
 
@@ -150,6 +150,24 @@ for (const ntsc of [false, true]) {
     assert.ok(nmis.all > before + 10, `${nmis.all - before} NMIs behind the SAVE`);
   });
 
+  // The prompt and OK whatever $9D holds: Mapping the Commodore 64 & 64C, location 63544.
+  for (const [messages, row] of [[0x80, 'SAVING X'], [0, '']]) {
+    test(`${machine}: SAVE with no key of the deck down and ${messages} in $9D prompts, waits and prints OK`, () => {
+      const m = setup({ ntsc, messages });
+      const { c64 } = m;
+      begin(m);
+      m.run(300000);
+      assert.deepEqual([returned(m), c64.motor], [false, false]);
+      assert.deepEqual(screenRows(m).slice(1, 3), [PROMPT, '']);
+      c64.deck.record();
+      m.runUntil(returned, LIMIT);
+      assert.equal(c64.ram[RESULT] & 1, 0);
+      assert.deepEqual(screenRows(m).slice(1, 5), [PROMPT, 'OK', row, '']);
+      assert.deepEqual(decodePrograms(c64.deck.tape),
+        [{ type: 1, start: START, end: END, name: 'X', bytes: PROGRAM }]);
+    });
+  }
+
   test(`${machine}: SAVE waits for a key of the deck, and the STOP key ends the wait with error 0`, () => {
     const m = setup({ ntsc });
     const { c64 } = m;
@@ -176,7 +194,7 @@ for (const ntsc of [false, true]) {
       m.runUntil(() => deck.tape.length === written, LIMIT);
       // Interrupts are off, the screen is blank and the motor runs.
       assert.deepEqual([c64.cpu.i, c64.vic[0x11] & 0x10, c64.motor], [true, 0, true]);
-      assert.equal(screenRows(m)[2], 'SAVING X');
+      assert.equal(screenRows(m)[1], 'SAVING X');
       c64.keys.add(STOP_KEY);
       m.runUntil(returned, 1000000);
       c64.keys.delete(STOP_KEY);
@@ -217,8 +235,8 @@ for (const ntsc of [false, true]) {
     m.type('SAVE"HI"\r');
     m.runUntil(() => c64.motor, 1000000);
     m.runUntil(() => !c64.motor, LIMIT);
-    const screen = typedRows(m, [], 11);
-    assert.deepEqual(screen.slice(7, 12), ['SAVE"HI"', '', PROMPT, 'SAVING HI', 'READY.']);
+    const screen = typedRows(m, [], 10);
+    assert.deepEqual(screen.slice(7, 11), ['SAVE"HI"', '', 'SAVING HI', 'READY.']);
     const end = c64.ram[0x2d] | (c64.ram[0x2e] << 8);
     assert.deepEqual(decodePrograms(deck.tape),
       [{ type: 1, start: START, end, name: 'HI', bytes: c64.ram.slice(START, end) }]);
