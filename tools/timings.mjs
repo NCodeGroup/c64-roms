@@ -136,20 +136,41 @@ function diskOf(blocks) {
   return writeD64({ name: 'TIMINGS', id: '01', files: [{ name: 'FILE', data }] });
 }
 
+/**
+ * The jiffies the clock misses while `run` runs the machine: the times CIA 1's timer A reaches its end, one for each
+ * jiffy, less the jiffies counted. An interrupt asked for as the count begins or ends is served first, so a jiffy that
+ * is only late isn't lost: the KERNAL's handler counts it before it reads $DC0D, which ends the request.
+ */
+export function lostJiffies(m, run) {
+  const { c64 } = m;
+  const { cia1 } = c64;
+  const served = () => m.runUntil(() => !cia1.irq, LIMIT);
+  served();
+  const from = c64.cycles;
+  const start = jiffies(m);
+  const left = cia1.counterA;
+  run();
+  served();
+  const ends = (c64.cycles - from - left + cia1.counterA) / (cia1.latchA + 1);
+  return ends - (jiffies(m) - start);
+}
+
 // Loads the file of diskOf(blocks), from the moment the editor takes RETURN to the READY. after the LOAD: the cycles
-// it took and the jiffies TI lost in them, those of the timer's period less those the clock counted.
+// it took and the jiffies TI lost in them.
 function load(m, blocks) {
   const { c64 } = m;
   const { ram } = c64;
   m.type('\x93LOAD"*",8,1\r');
   const from = c64.cycles;
-  const start = jiffies(m);
-  m.runUntil(() => ram[ROW] > 1 && ram[COLUMN] === 0 && screenRows(m)[ram[ROW] - 1] === 'READY.', LOAD_LIMIT);
+  let cycles;
+  const lost = lostJiffies(m, () => {
+    m.runUntil(() => ram[ROW] > 1 && ram[COLUMN] === 0 && screenRows(m)[ram[ROW] - 1] === 'READY.', LOAD_LIMIT);
+    cycles = c64.cycles - from;
+  });
   if ((ram[LOAD_END] | (ram[LOAD_END + 1] << 8)) !== PROGRAM + blocks * BLOCK - 2) {
     throw new Error(`LOAD of ${blocks} blocks didn't load the whole file; the screen:\n${m.screenText()}`);
   }
-  const cycles = c64.cycles - from;
-  return { cycles, lost: Math.round(cycles / (c64.cia1.latchA + 1) - (jiffies(m) - start)) };
+  return { cycles, lost };
 }
 
 // The seconds the clock counts from a program's TI$ = "000000" until READY. shows.
