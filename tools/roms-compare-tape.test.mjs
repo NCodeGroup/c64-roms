@@ -1,0 +1,91 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: MIT
+
+// Tests the tape that tools/roms-compare.mjs swaps between two sets of ROMs (ADR-1052), with this repository's ROMs, as
+// they are and with a few bytes changed: no test has or needs another maker's ROM (ADR-1028).
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { loadRoms } from './c64sim/machine.mjs';
+import { label } from './c64sim/rig.mjs';
+import { PROGRAMS } from './roms-compare-programs.mjs';
+import { compare, loaded, report, swap } from './roms-compare.mjs';
+import { romTest } from './test-needs.mjs';
+
+const SHORT = { name: 'a short one', lines: ['10 PRINT 1', '20 END'], saved: ['SAVE "X"'], typed: ['LOAD', 'LIST'] };
+
+const RTS = 0x60;
+// An opcode the test machine's CPU refuses, with an error that names it and its address.
+const REFUSED = 0x02;
+
+// This repository's ROMs with `byte` as the first byte of the KERNAL's routine `name`.
+function broken(name, byte) {
+  const roms = loadRoms('c64-roms');
+  const kernal = Uint8Array.from(roms.kernal);
+  kernal[label(name) - 0xe000] = byte;
+  return { ...roms, kernal };
+}
+
+test('a program is loaded when LIST shows its lines, one to a row, and nothing else counts', () => {
+  const rows = ['LIST', '', '10 PRINT 1', '20 END', 'READY.'];
+  assert.equal(loaded(SHORT, [[], rows]), true);
+  assert.equal(loaded(SHORT, [rows, []]), false);
+  assert.equal(loaded(SHORT, [[], ['LIST', '', 'READY.']]), false);
+  assert.equal(loaded(SHORT, [[], ['LIST', '', '10 PRINT 1', 'READY.']]), false);
+  assert.equal(loaded(SHORT, [[], ['LIST', '', '10 PRINT 7', '20 END', 'READY.']]), false);
+  assert.equal(loaded(SHORT, [rows]), false);
+});
+
+test('the report says of each tape which set loaded it, also when no row differs', () => {
+  const results = [
+    { program: { name: 'one' }, found: [], tapes: [
+      { tape: 'ours', ours: true, supplied: true }, { tape: 'supplied', ours: false, supplied: false },
+    ] },
+    { program: { name: 'two' }, found: [], tapes: [
+      { tape: 'ours', ours: true, supplied: false }, { tape: 'supplied' },
+    ] },
+  ];
+  assert.deepEqual(report(results).split('\n').slice(3, 11), [
+    'one',
+    '  saved by the C64 ROMs:      loaded by the C64 ROMs, loaded by the supplied ROMs',
+    '  saved by the supplied ROMs: NOT loaded by the C64 ROMs, NOT loaded by the supplied ROMs',
+    '',
+    'two',
+    '  saved by the C64 ROMs:      loaded by the C64 ROMs, NOT loaded by the supplied ROMs',
+    '  saved by the supplied ROMs: no tape',
+    '',
+  ]);
+});
+
+for (const program of PROGRAMS.filter(({ saved }) => saved)) {
+  romTest(`NTSC: ${program.name}: each tape loads on the C64 ROMs, which don't differ from themselves`, () => {
+    const roms = loadRoms('c64-roms');
+    assert.deepEqual(swap(roms, roms, program, { ntsc: true }), { program, found: [], tapes: [
+      { tape: 'ours', ours: true, supplied: true }, { tape: 'supplied', ours: true, supplied: true },
+    ] });
+  });
+}
+
+romTest('a set whose LOAD reads nothing loads neither tape, and its rows name the tape', () => {
+  const results = compare(loadRoms('c64-roms'), broken('load_tape', RTS), { programs: [SHORT] });
+  assert.deepEqual(results[0].tapes, [
+    { tape: 'ours', ours: true, supplied: false }, { tape: 'supplied', ours: true, supplied: false },
+  ]);
+  const text = report(results).split('\n');
+  assert.deepEqual(text.filter((line) => line.startsWith('  L')), [
+    '  LOAD (the tape of the C64 ROMs)', '  LIST (the tape of the C64 ROMs)',
+    '  LOAD (the tape of the supplied ROMs)', '  LIST (the tape of the supplied ROMs)',
+  ]);
+  assert.ok(text.includes('  saved by the C64 ROMs:      loaded by the C64 ROMs, NOT loaded by the supplied ROMs'));
+  assert.ok(text.includes('1 of 1 programs differ.'));
+});
+
+romTest('a set that stops in its SAVE has no tape, and the report names no instruction or address', () => {
+  const results = compare(loadRoms('c64-roms'), broken('tape_save', REFUSED), { programs: [SHORT] });
+  assert.deepEqual(results[0].found, [{ line: 'SAVE "X"', stopped: 'supplied' }]);
+  assert.deepEqual(results[0].tapes, [{ tape: 'ours', ours: true, supplied: true }, { tape: 'supplied' }]);
+  const text = report(results);
+  assert.match(text, /The supplied ROMs did not come back to wait for a key\./);
+  assert.match(text, /^ {2}saved by the supplied ROMs: no tape$/m);
+  assert.doesNotMatch(text, /opcode|\$02|\$E/i);
+});

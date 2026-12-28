@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: MIT
 
 // Types the programs of tools/roms-compare-programs.mjs on this repository's ROMs and on the ROMs of a person who has
-// them, each set on a test machine of its own, and prints where the two screens differ. A person runs it, on their own
-// machine, or a maintainer has an agent run it there, as ADR-1043 says: no test and no CI job gives it another maker's
-// ROM. ADR-1028 says what the report may hold: the typed lines and the rows of text they leave on the screen. So
-// nothing here prints a byte, a size, a checksum, an address, an instruction or a time of a ROM that was supplied, nor
-// the test machine's own error for one, and nothing here writes a file. docs/designs/own-roms/comparison.md says how to
-// use it and to share a report.
+// them, each set on a test machine of its own, and prints where the two screens differ. A program with `saved` lines is
+// saved on tape with each set, and each of the two tapes is loaded with both. A person runs it, on their own machine,
+// or a maintainer has an agent run it there, as ADR-1043 says: no test and no CI job gives it another maker's ROM.
+// ADR-1028 and ADR-1052 say what the report may hold: the typed lines, the rows of text they leave on the screen and
+// which set loaded which tape. So nothing here prints a byte, a size, a checksum, an address, an instruction or a time
+// of a ROM that was supplied, nor a pulse of a tape it wrote or the test machine's own error for one, and nothing here
+// writes a file. docs/designs/own-roms/comparison.md says how to use it and to share a report.
 //
 // Usage: node tools/roms-compare.mjs --kernal <file> --basic <file> [--dos1541 <file>] [--ntsc]
 //
@@ -21,6 +22,7 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { tokenize } from './basic-tokenize.mjs';
 import { loadRoms, Machine } from './c64sim/machine.mjs';
+import { TapeDeck } from './c64sim/tape-deck.mjs';
 import { writeD64 } from './d64-write.mjs';
 import { DISK, KEYS, PROGRAMS } from './roms-compare-programs.mjs';
 
@@ -50,6 +52,15 @@ const START_LIMIT = 10_000_000;
 const START_LOOK = 20_000;
 const START_SETTLE = 100_000;
 const LINE_LIMIT = 60_000_000;
+
+// A line that saves on the tape or reads it, on a machine with a deck. In cycles: how long it may run, three minutes of
+// the C64's time, since a file on tape takes about twenty seconds, and how long behind it the deck's key goes down, a
+// second, so that the prompt shows. While it reads, the Commodore key is down, which ends the wait behind FOUND
+// (ADR-1048).
+const TAPE_LINE = /\b(?:SAVE|LOAD|VERIFY)\b/;
+const TAPE_LIMIT = 180_000_000;
+const DECK_KEY_DELAY = 1_000_000;
+const COMMODORE_KEY = 61;
 
 /** The options of a command line: { ntsc, files }, with a path for each ROM slot named. */
 export function parseArguments(argv) {
@@ -132,10 +143,11 @@ const diskImage = () => writeD64({
   files: DISK.files.map(([name, listing]) => ({ name, data: tokenize(listing) })),
 });
 
-/** A machine with the ROMs of `roms` after a reset, once BASIC waits for a key. */
-export function start(roms, { ntsc = false, disk = false } = {}) {
+/** A machine with the ROMs of `roms` and the tape deck `deck`, if any, after a reset, once BASIC waits for a key. */
+export function start(roms, { ntsc = false, disk = false, deck = null } = {}) {
   const { kernal, basic, chargen, drive } = roms;
   const m = new Machine({ kernal, basic, chargen, ntsc, ...(disk ? { drive, disk: diskImage() } : {}) });
+  m.c64.deck = deck;
   m.reset();
   while (!screenRows(m.c64.ram).includes('READY.')) {
     if (m.c64.cycles > START_LIMIT) throw new Error('READY. never showed.');
@@ -145,26 +157,53 @@ export function start(roms, { ntsc = false, disk = false } = {}) {
   return m;
 }
 
-// Types a line and RETURN, and runs until BASIC waits for a key again.
-function enter(m, line) {
+// Types a line and RETURN, and runs until BASIC waits for a key again, or until `limit` cycles are over. `running` is
+// called once BASIC has taken the line.
+function enter(m, line, { limit = LINE_LIMIT, running = () => {} } = {}) {
   const { ram } = m.c64;
   m.type(`${keys(line)}\r`);
   m.runUntil(() => ram[CURSOR_OFF] !== 0, LINE_LIMIT);
-  m.runUntil(() => ram[CURSOR_OFF] === 0 && ram[CURSOR_REVERSED] === 0, LINE_LIMIT);
+  running();
+  m.runUntil(() => ram[CURSOR_OFF] === 0 && ram[CURSOR_REVERSED] === 0, limit);
+}
+
+// Types a line on a machine with a deck and presses the deck's keys for it: one that saves writes behind what the tape
+// holds, and one that reads finds the tape wound back.
+function enterWithDeck(m, line) {
+  if (!TAPE_LINE.test(line)) {
+    enter(m, line);
+    return;
+  }
+  const { deck, keys: held } = m.c64;
+  const saves = line.includes('SAVE');
+  if (!saves) deck.rewind();
+  const running = () => {
+    m.run(DECK_KEY_DELAY);
+    if (saves) {
+      deck.record();
+    } else {
+      deck.play();
+      held.add(COMMODORE_KEY);
+    }
+  };
+  enter(m, line, { limit: TAPE_LIMIT, running });
+  deck.stop();
+  held.delete(COMMODORE_KEY);
 }
 
 /**
  * The screens that a program leaves on a set of ROMs, one for each line it types. There are fewer when a line doesn't
  * come back to BASIC: why is told to nobody, because the test machine's error can name an address and an instruction of
- * the ROM.
+ * the ROM. With `deck`, a tape deck, its lines save on its tape and read it.
  */
-export function play(roms, program, { ntsc = false } = {}) {
+export function play(roms, program, { ntsc = false, deck = null } = {}) {
   const screens = [];
+  const type = deck ? enterWithDeck : enter;
   try {
-    const m = start(roms, { ntsc, disk: program.disk });
-    for (const line of program.lines ?? []) enter(m, line);
+    const m = start(roms, { ntsc, disk: program.disk, deck });
+    for (const line of program.lines ?? []) type(m, line);
     for (const line of program.typed) {
-      enter(m, `{clr}${line}`);
+      type(m, `{clr}${line}`);
       screens.push(screenRows(m.c64.ram));
     }
   } catch {
@@ -193,20 +232,64 @@ export function differences(typed, ours, supplied) {
   return found;
 }
 
-/** Plays each program on both sets and returns { program, found } for each. */
+/** Whether a program came off the tape: the screen that the typed LIST left holds its lines, one to a row. */
+export function loaded({ lines, typed }, screens) {
+  const rows = screens[typed.indexOf('LIST')] ?? [];
+  const at = rows.indexOf(lines[0]);
+  return at >= 0 && lines.every((line, index) => rows[at + index] === line);
+}
+
+/**
+ * Saves a program on tape with each set and loads each of the two tapes with both, each time on a machine that has just
+ * started. Returns { program, found, tapes }. `found` is what `differences` gives, for the lines that save and then for
+ * those typed behind each tape, with `tape`, the set that saved it. `tapes` holds { tape, ours, supplied } for each:
+ * whether each set loaded it. A set that didn't come back from a line that saves has { tape } alone.
+ */
+export function swap(ours, supplied, program, { ntsc = false } = {}) {
+  const { lines, saved, typed } = program;
+  const save = (roms) => {
+    const deck = new TapeDeck();
+    return { screens: play(roms, { lines, typed: saved }, { ntsc, deck }), pulses: deck.tape };
+  };
+  const load = (roms, pulses) => play(roms, { typed }, { ntsc, deck: new TapeDeck({ tape: pulses }) });
+  const written = { ours: save(ours), supplied: save(supplied) };
+  const found = differences(saved, written.ours.screens, written.supplied.screens);
+  const tapes = [];
+  for (const [tape, { screens, pulses }] of Object.entries(written)) {
+    if (screens.length < saved.length) {
+      tapes.push({ tape });
+      continue;
+    }
+    const [a, b] = [load(ours, pulses), load(supplied, pulses)];
+    found.push(...differences(typed, a, b).map((entry) => ({ ...entry, tape })));
+    tapes.push({ tape, ours: loaded(program, a), supplied: loaded(program, b) });
+  }
+  return { program, found, tapes };
+}
+
+/** Plays each program on both sets and returns { program, found } for each, and what `swap` gives for one on tape. */
 export function compare(ours, supplied, { ntsc = false, programs = PROGRAMS } = {}) {
-  return programs.map((program) => ({
+  return programs.map((program) => (program.saved ? swap(ours, supplied, program, { ntsc }) : {
     program,
     found: differences(program.typed, play(ours, program, { ntsc }), play(supplied, program, { ntsc })),
   }));
 }
 
+const SETS = { ours: 'the C64 ROMs', supplied: 'the supplied ROMs' };
 const STOPPED = {
   ours: 'The C64 ROMs did not come back to wait for a key.',
   supplied: 'The supplied ROMs did not come back to wait for a key.',
 };
 
-/** The report: each program that differs, its lines, and both texts of each row that differs. */
+// Which set loaded a tape of `swap`, as a line of the report.
+function tapeLine({ tape, ...sets }) {
+  const by = `saved by ${SETS[tape]}:`.padEnd(`saved by ${SETS.supplied}: `.length);
+  if (sets.ours === undefined) return `  ${by}no tape`;
+  const loads = Object.entries(SETS).map(([set, name]) => `${sets[set] ? '' : 'NOT '}loaded by ${name}`);
+  return `  ${by}${loads.join(', ')}`;
+}
+
+/** The report: each program that differs, its lines, both texts of each row that differs, and who loaded each tape. */
 export function report(results, { ntsc = false, drive = false } = {}) {
   const lines = [
     `C64 ROMs beside supplied ROMs, on ${ntsc ? 'NTSC' : 'PAL'} test machines`,
@@ -215,16 +298,20 @@ export function report(results, { ntsc = false, drive = false } = {}) {
   const differing = results.filter(({ found }) => found.length > 0);
   for (const { program, found } of differing) {
     lines.push('', program.name, ...(program.lines ?? []).map((line) => `    ${line}`));
-    for (const { line, rows, stopped } of found) {
-      lines.push(`  ${line}`);
+    for (const { line, rows, stopped, tape } of found) {
+      lines.push(tape ? `  ${line} (the tape of ${SETS[tape]})` : `  ${line}`);
       if (stopped) lines.push(`    ${STOPPED[stopped]}`);
       for (const { row, ours, supplied } of rows ?? []) {
         lines.push(`    row ${String(row).padStart(2)}  C64 ROMs |${ours}`, `            supplied |${supplied}`);
       }
     }
   }
+  for (const { program, tapes } of results.filter((result) => result.tapes)) {
+    lines.push('', program.name, ...tapes.map(tapeLine));
+  }
   lines.push('', `${differing.length} of ${results.length} programs differ.`,
-    'This report holds the lines typed and the text they left on the screen, and nothing else of the supplied ROMs.',
+    'This report holds the lines typed, the text they left on the screen and which set loaded which tape,',
+    'and nothing else of the supplied ROMs.',
     'How to share it: docs/designs/own-roms/comparison.md');
   return lines.join('\n');
 }
