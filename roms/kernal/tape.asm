@@ -6,6 +6,12 @@
 ; $AB a count, $BD the byte on its way and $BE the spaces after a block's bytes. A read also has $9E, $A3, $A4 and $B0,
 ; and its mode in $BE: each of its routines says what it changes.
 
+; A header's bytes, the place of the name in them, behind the type and the two addresses, and the most characters of a
+; name that they hold.
+TAPE_HEADER = 192
+TAPE_NAME_AT = 5
+TAPE_NAME_MAX = TAPE_HEADER - TAPE_NAME_AT
+
         .section tape_file
 
 ; SAVE on device 1, from save: the start address in $C1/$C2 and the address after the last byte in $AE/$AF. Returns
@@ -22,7 +28,7 @@ tape_save
         ldx #ls_saving - ls_words
         jsr ls_message
         jsr ls_print_name
-        ldy #191                ; the header's 192 bytes: spaces where the name ends
+        ldy #TAPE_HEADER - 1    ; the whole header: spaces where the name ends
         lda #$20
 tape_save_blank
         sta ($b2),y
@@ -47,7 +53,7 @@ tape_save_blank
         sta ($b2),y
         clc                     ; $AC/$AD: the name's place in the header
         lda $b2
-        adc #5
+        adc #TAPE_NAME_AT
         sta $ac
         lda $b3
         adc #0
@@ -59,18 +65,18 @@ tape_save_name
         lda ($bb),y
         sta ($ac),y
         iny
-        cpy #187
+        cpy #TAPE_NAME_MAX
         bne tape_save_name
 tape_save_named
-        clc                     ; $AE/$AF: the address after the header's 192 bytes
+        clc                     ; $AE/$AF: the address after the header
         lda $ac
-        adc #187
+        adc #TAPE_NAME_MAX
         sta $ae
         lda $ad
         adc #0
         sta $af
         jsr tape_start
-        lda #106                ; the header's block: 27,136 pulses and the 192 bytes
+        lda #106                ; the header's block: 27,136 pulses and the header
         ldx #$b2
         ldy #0
         jsr tape_block
@@ -87,7 +93,7 @@ tape_save_named
         lda $b9
         and #2
         beq tape_save_end
-        lda #<tape_last         ; the end-of-tape block: 27,136 pulses, tape_last's five bytes and 187 spaces
+        lda #<tape_last         ; the end-of-tape block: 27,136 pulses, tape_last's five bytes and a name of spaces
         sta $c3
         lda #>tape_last
         sta $c4
@@ -97,7 +103,7 @@ tape_save_named
         sta $af
         lda #106
         ldx #$c3
-        ldy #187
+        ldy #TAPE_NAME_MAX
         jsr tape_block
 tape_save_end
         ldx #0                  ; a pulse more: its rising edge ends the last gap's 80th pulse
@@ -656,7 +662,7 @@ load_tape_none
 tape_read_header
         clc
         lda $b2
-        adc #192
+        adc #TAPE_HEADER
         sta $ae
         lda $b3
         adc #0
@@ -722,7 +728,7 @@ tape_header_done
 tape_match
         clc                     ; $AC/$AD: the name's place in the header
         lda $b2
-        adc #5
+        adc #TAPE_NAME_AT
         sta $ac
         lda $b3
         adc #0
