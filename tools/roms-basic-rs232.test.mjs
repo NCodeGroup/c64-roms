@@ -176,7 +176,7 @@ for (const ntsc of [false, true]) {
     assert.deepEqual(direct(c64, 'CLOSE 2:PRINT PEEK(56);ST'), [' 160  0']);
   });
 
-  test(`a program sends with PRINT#, and GET#, LOAD, SAVE and VERIFY on device 2 give errors (${machine})`, () => {
+  test(`a program sends with PRINT#, and LOAD, SAVE and VERIFY on device 2 give errors (${machine})`, () => {
     const c64 = booted({ ntsc });
     const peer = new Rs232Peer({ bitCycles: cell });
     c64.c64.peer = peer;
@@ -187,7 +187,47 @@ for (const ntsc of [false, true]) {
     for (const line of ['LOAD"X",2', 'SAVE"X",2', 'VERIFY"X",2']) {
       assert.deepEqual(direct(c64, line), ['?DEVICE NOT PRESENT  ERROR'], line);
     }
-    assert.deepEqual(program(c64, ['10 OPEN 2,2,0,CHR$(6)', '20 GET#2,A$']), ['?NOT INPUT FILE  ERROR IN 20']);
+  });
+
+  // The rows that the program `lines` prints on a machine whose peer sends `text` at 300 baud once the receiver is on,
+  // which is when bit 4 of ENABL, $02A1, is 1, and that peer.
+  const received = (text, lines) => {
+    const c64 = booted({ ntsc });
+    const peer = new Rs232Peer({ bitCycles: cell });
+    c64.c64.peer = peer;
+    const step = c64.c64.step.bind(c64.c64);
+    let sent = false;
+    c64.c64.step = () => {
+      if (!sent && (c64.c64.ram[0x02a1] & 0x10) !== 0) {
+        sent = true;
+        peer.send([...text].map((char) => char.charCodeAt(0)));
+      }
+      return step();
+    };
+    return { rows: program(c64, lines), peer };
+  };
+
+  // The Commodore 64 Programmer's Reference Guide, https://archive.org/details/c64-programmer-ref: the first GET# turns
+  // the receiver on (page 356, line 110 of the program), a GET# that finds no character gives "" (page 353) and sets
+  // bit 3 of ST (page 355), and INPUT# waits for a character that is not null and for a carriage return (page 353).
+  test(`a program receives with GET# while it sends, and ST is 8 while the buffer is empty (${machine})`, () => {
+    const { rows, peer } = received('HELLO', [
+      '10 OPEN 2,2,0,CHR$(6)',
+      '20 GET#2,A$:PRINT LEN(A$);ST;',
+      '30 PRINT#2,"HI";',
+      '40 GET#2,A$:IF A$="" THEN 40',
+      '50 B$=B$+A$:IF LEN(B$)<5 THEN 40',
+      '60 PRINT B$;ST',
+      '70 IF (PEEK(673) AND 1) THEN 70',
+      '80 GET#2,A$:PRINT ST;PEEK(673):CLOSE 2',
+    ]);
+    assert.deepEqual(rows, [' 0  8 HELLO 0', ' 8  16']);
+    assert.deepEqual([String.fromCharCode(...peer.received), peer.framingErrors], ['HI', 0]);
+  });
+
+  test(`a program receives a line with INPUT#, which leaves out a null (${machine})`, () => {
+    const lines = ['10 OPEN 2,2,0,CHR$(6)', '20 GET#2,A$', '30 INPUT#2,A$,B', '40 PRINT A$;B;ST:CLOSE 2'];
+    assert.deepEqual(received('\0WORD,42\r', lines).rows, ['WORD 42  0']);
   });
 
   // A machine with a peer that listens at 300 baud in `format`, and what the peer has, as text.
