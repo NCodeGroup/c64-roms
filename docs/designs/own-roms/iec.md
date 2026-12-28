@@ -2,9 +2,10 @@
 
 An annex of [the ROMs' design](../own-roms.md). It specifies the Commodore serial bus as the KERNAL in
 `roms/kernal/serial.asm` and the drive's ROM in `roms/dos1541/` speak it: the standard protocol, at standard speed, so
-each side also works with another maker's ROM on the other end. The tests whose names start with "counted cycles" count
-the cycle figures of the built ROMs below that no other test named here holds, as
-[the design](../own-roms.md#verification) says, and fail when a change of the ROMs' code moves one.
+each side also works with another maker's ROM on the other end. The tests whose names start with "counted cycles" hold
+cycle figures below to a count on the built ROMs, as [the design](../own-roms.md#verification) says, and fail when a
+change of the ROMs' code moves one. A figure that no test holds, such as the length of a loop, is read from the
+routine's instructions.
 
 ## The Lines
 
