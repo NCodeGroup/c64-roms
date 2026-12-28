@@ -10,6 +10,7 @@ import { loadRoms } from './c64sim/machine.mjs';
 import { label } from './c64sim/rig.mjs';
 import { TapeDeck } from './c64sim/tape-deck.mjs';
 import { PROGRAMS } from './roms-compare-programs.mjs';
+import { TAPES } from './roms-compare-tapes.mjs';
 import { compare, loaded, MULTIPLES, play, report, swap } from './roms-compare.mjs';
 import { romTest } from './test-needs.mjs';
 
@@ -143,4 +144,36 @@ romTest('a set that stops in its SAVE has no tape, and the report names no instr
   assert.match(text, /The supplied ROMs did not come back to wait for a key\./);
   assert.match(text, /^ {2}saved by the supplied ROMs: no tape$/m);
   assert.doesNotMatch(text, /opcode|\$02|\$E/i);
+});
+
+test('the report names a made tape where a line differs and where it says who loaded it', () => {
+  const results = [{ program: { name: 'one' }, found: [{ line: 'LOAD', stopped: 'supplied', made: 'as told' }], tapes: [
+    { tape: 'ours', ours: true, supplied: true }, { made: 'as told', ours: true, supplied: false }, { made: 'anew' },
+  ] }];
+  assert.deepEqual(report(results).split('\n').slice(3, 11), [
+    'one',
+    '  LOAD (the tape made as told)',
+    '    The supplied ROMs did not come back to wait for a key.',
+    '',
+    'one',
+    '  saved by the C64 ROMs: loaded by the C64 ROMs, loaded by the supplied ROMs',
+    '  made as told:          loaded by the C64 ROMs, NOT loaded by the supplied ROMs',
+    '  made anew:             no tape',
+  ]);
+});
+
+romTest('both sets read each made tape, and a set whose LOAD reads nothing loads none', () => {
+  const made = TAPES.slice(0, 2);
+  const results = compare(loadRoms('c64-roms'), broken('load_tape', RTS), { programs: [SHORT], made });
+  assert.deepEqual(results[0].tapes.slice(2), made.map(({ name }) => ({ made: name, ours: true, supplied: false })));
+  const text = report(results).split('\n');
+  assert.ok(text.includes(`  LOAD (the tape made ${made[0].name})`));
+  assert.ok(text.includes(`  made ${made[1].name}: loaded by the C64 ROMs, NOT loaded by the supplied ROMs`));
+});
+
+romTest('no tape is made when the C64 ROMs saved none', () => {
+  const [{ name }] = TAPES;
+  const results = compare(broken('tape_save', REFUSED), loadRoms('c64-roms'), { programs: [SHORT], made: TAPES });
+  assert.deepEqual(results[0].tapes.slice(2), TAPES.map((tape) => ({ made: tape.name })));
+  assert.match(report(results), new RegExp(`^  made ${name}: +no tape$`, 'm'));
 });

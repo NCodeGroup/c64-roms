@@ -27,7 +27,9 @@
 length, from 0.7 to 1.4 times, and its report says for each multiple which set loaded which tape.
 
 1. **The multiples** are 0.70 to 1.40 in steps of 0.05, 15 of them, with 1.00, the tape as it was written, among them.
-   Below 1 the tape runs fast, and above 1 slow. Every pulse of a tape has the same multiple.
+   Below 1 the tape runs fast, and above 1 slow. Every pulse of a tape has the same multiple. The tapes that `--tapes`
+   makes, by [ADR-1058](1058-the-comparison-has-both-sets-read-tapes-it-made.md), by which both sets also read tapes in
+   layouts of the repository's own, are read as they are made, at no other multiple.
 2. **The lines.** A program with `saved` lines also has `atMultiples` ones, which are typed for each tape, multiple and
    set on a machine that has just started: a `LOAD` that names the first program saved, and `LIST`. The name keeps a set
    that misses the first program from loading the second, which has the same lines, in its place.

@@ -41,14 +41,18 @@ function inFolder(use) {
   }
 }
 
-test('a command line names the KERNAL and BASIC, and may name the 1541 ROM and NTSC', () => {
+test('a command line names the KERNAL and BASIC, and may name the 1541 ROM, NTSC and the made tapes', () => {
   assert.deepEqual(
     parseArguments(['--kernal', 'k', '--basic', 'b']),
-    { ntsc: false, files: { kernal: 'k', basic: 'b' } },
+    { ntsc: false, tapes: false, files: { kernal: 'k', basic: 'b' } },
   );
   assert.deepEqual(
     parseArguments(['--ntsc', '--dos1541', 'd', '--basic', 'b', '--kernal', 'k']),
-    { ntsc: true, files: { drive: 'd', basic: 'b', kernal: 'k' } },
+    { ntsc: true, tapes: false, files: { drive: 'd', basic: 'b', kernal: 'k' } },
+  );
+  assert.deepEqual(
+    parseArguments(['--kernal', 'k', '--tapes', '--basic', 'b']),
+    { ntsc: false, tapes: true, files: { kernal: 'k', basic: 'b' } },
   );
 });
 
