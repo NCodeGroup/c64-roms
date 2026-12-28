@@ -70,7 +70,14 @@ test("kernal.md's tables of leases give every lease with the From, To and Bytes 
 
 test("kernal.md's Layout gives each lease it places the address the build has", () => {
   const built = builtLeases();
-  const places = [...section('Layout').matchAll(/from `(\$[0-9A-F]{4})` (?:the tape's|RS-232's) lease `(\w+)`/g)];
+  const layout = section('Layout');
+  const places = [...layout.matchAll(/from `(\$[0-9A-F]{4})` (?:the tape's|RS-232's) lease `(\w+)`/g)];
   assert.ok(places.length > 0, 'the Layout places leases');
   for (const [, from, name] of places) assert.equal(from, hex(built.get(name)?.from ?? 0), name);
+  const behind = [...layout.matchAll(/lease `(\w+)`, and behind it (?:the tape's|RS-232's) lease `(\w+)`/g)];
+  for (const [, before, name] of behind) {
+    assert.equal(built.get(name)?.from, built.get(before)?.end, `${name} stands behind ${before}`);
+  }
+  const placed = [...places, ...behind].map((match) => match[2]).sort();
+  assert.deepEqual(placed, [...built.keys()].sort(), 'the Layout places every lease of the build');
 });
