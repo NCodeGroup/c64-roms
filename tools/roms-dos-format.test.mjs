@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { blankDisk, d64FromDisk, diskFromD64, sectorsOfRing } from './c64sim/gcr.mjs';
 import { booted, direct, dosLabel, kernalReady, program, screenRows } from './c64sim/rig.mjs';
 import { sampleDisk } from './c64sim/sample-disk.mjs';
-import { sectorsOnTrack, writeD64 } from './d64-write.mjs';
+import { writeD64 } from './d64-write.mjs';
 import { romTest as test } from './test-needs.mjs';
 
 // The sample disk holds three files under the id SD. Its byte at offset 2 of track 18, sector 0 names another DOS's
