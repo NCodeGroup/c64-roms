@@ -82,6 +82,14 @@ const SYNC = 5;
 const BLOCK = 325;
 const BLOCK_START = SYNC + 10 + 9 + SYNC;
 const SECTOR = BLOCK_START + BLOCK + 9;
+// From a sector's header block to its data block.
+const TO_HEADER = BLOCK_START - SYNC;
+
+// The 10 bytes on the disk of a header of the sample disk, whose id is SD, with `fault` exclusive-ored into its
+// checksum.
+function headerOf(track, sector, fault = 0) {
+  return encodeGcr([0x08, sector ^ track ^ 0x44 ^ 0x53 ^ fault, sector, track, 0x44, 0x53, 0x0f, 0x0f]);
+}
 
 // The status after a read of track 18 sector 1 that fails: `damage(ring, at)` changes the track's ring first, where
 // the sector's data block begins at `at`.
@@ -101,7 +109,7 @@ function changeByte(ring, at, index) {
   ring.set(encodeGcr(decoded), at);
 }
 
-// The errors 22, 23 and 24 are those the Commodore 1541 Disk Drive User's Guide gives in Appendix B, page 53:
+// The errors 20 to 24 and 27 are those the Commodore 1541 Disk Drive User's Guide gives in Appendix B, page 53:
 // https://archive.org/details/Commodore_1541_Disk_Drive_Users_Guide_1982-09_Commodore
 test('read_sector answers error 23 for a data block that fails its checksum', () => {
   assert.equal(errorOf((ring, at) => changeByte(ring, at, 10)), 23);
@@ -126,6 +134,63 @@ test('read_sector answers error 22 for a sector whose data block is missing', ()
 
 test("read_sector answers error 22 for a block whose first byte isn't a data block's", () => {
   assert.equal(errorOf((ring, at) => changeByte(ring, at, 0)), 22);
+});
+
+test('read_sector answers error 27 for a sector whose one header is bad', () => {
+  const faults = [
+    ['a wrong checksum', (ring, at) => ring.set(headerOf(18, 1, 0x01), at)],
+    ['a code outside the group code', (ring, at) => ring.fill(0x00, at + 9, at + 10)],
+    ['the track 36', (ring, at) => ring.set(headerOf(36, 1), at)],
+  ];
+  for (const [name, damage] of faults) {
+    assert.equal(errorOf((ring, at) => damage(ring, at - TO_HEADER)), 27, `error 27 for a header with ${name}`);
+  }
+});
+
+test('read_sector answers error 20 for a sector whose header has gone', () => {
+  // Gap bytes stand for the header and its sync mark.
+  const status = errorOf((ring, at) => ring.fill(0x55, at - TO_HEADER - SYNC, at - TO_HEADER + 10));
+  assert.equal(status, 20);
+});
+
+test('a read whose header names another track ends in error 20 after five tries', () => {
+  // The header says 17, so each step to track 18 leads the head off it again.
+  assert.equal(errorOf((ring, at) => ring.set(headerOf(17, 1), at - TO_HEADER)), 20);
+});
+
+test("a bad header of another track leaves a read's error for a missing header at 20", () => {
+  const c64 = driveReady({ disk: image });
+  const { drive } = c64;
+  const { ram } = drive;
+  assert.equal(read(c64, 10, 0).carry, false);
+  // The head stands on track 10 and the drive counts 11. On 10 the header of sector 1 is bad once and then right, so
+  // the head steps to 11, where the header of sector 1 has gone.
+  ram[dosLabel('head_track')] = 11;
+  const at = SECTOR + SYNC;
+  drive.disk[9].set(headerOf(10, 1, 0x01), at);
+  drive.disk[10].fill(0x55, SECTOR, at + 10);
+  const bad = dosLabel('bad_headers');
+  const step = drive.step.bind(drive);
+  drive.step = () => {
+    if (ram[bad] === 1) drive.disk[9].set(headerOf(10, 1), at);
+    return step();
+  };
+  assert.equal(read(c64, 11, 1).carry, true);
+  assert.deepEqual([ram[dosLabel('status')], drive.halfTrack], [20, 20], 'the error is 20, on track 11');
+});
+
+test('read_sector answers error 21 when no sync mark comes behind one it has seen', () => {
+  const c64 = driveReady({ disk: image });
+  const { drive } = c64;
+  const seen = dosLabel('seen_sync');
+  const step = drive.step.bind(drive);
+  // Once the read has seen a mark, gap bytes stand for the whole track.
+  drive.step = () => {
+    if (drive.ram[seen] !== 0 && drive.disk[17][0] !== 0x55) drive.disk[17].fill(0x55);
+    return step();
+  };
+  assert.equal(read(c64, 18, 0).carry, true);
+  assert.equal(drive.ram[dosLabel('status')], 21);
 });
 
 test('read_sector answers error 74 when the drive has no disk', () => {

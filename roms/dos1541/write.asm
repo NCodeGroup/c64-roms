@@ -1,8 +1,8 @@
 ; Copyright © NCode Group
 ; SPDX-License-Identifier: MIT
-; A sector's write and what it stands on: docs/designs/own-roms/dos1541.md, sections "The disk's id", "Encoding a
-; sector" and "Writing a sector". This file is included behind the code that is timed where it stands, so new code goes
-; here and moves none of it (ADR-1045).
+; A sector's write and what it stands on, and two ends of a look for a sector: docs/designs/own-roms/dos1541.md,
+; sections "The disk's id", "Reading a sector", "Encoding a sector" and "Writing a sector". This file is included behind
+; the code that is timed where it stands, so new code goes here and moves none of it (ADR-1045).
 
 ; Reads a sector as fetch_sector in disk.asm does, with its job and its carry. A read of track 18, sector 0 also keeps
 ; the disk's id, which that sector's header holds and fetch_sector leaves decoded in hdr_raw. The two bytes change with
@@ -450,16 +450,18 @@ write_failed
 ; 90 marks without the wanted header. A read-back's try ends. A write looks at up to 90 more for the sector as step 3
 ; of a read does, by the ten bits of its number, and decodes the header at once, since it reads no block behind it: 20,
 ; 21, 27 or 74 as a read, and 29 for another id than the disk's. With the disk's id the try ends, and the head is on the
-; track the header names.
+; track the header names. The bad headers count from 0, since those of an earlier try can be another track's.
 write_lost
         lda write_pass
         bne write_try_ends
+        lda #0
+        sta bad_headers
         lda #90
         sta attempts
 write_other
         lda attempts
         bne write_other_look
-        jmp read_no_sector
+        jmp read_lost
 write_other_look
         dec attempts
         jsr wait_sync
@@ -532,3 +534,23 @@ write_other_again
 write_other_id
         lda #29
         jmp read_fail
+
+; 90 marks have passed without the sector, in a read or in a write's look for it: error 27 when a header of it was bad,
+; else error 20. It stands here because fetch_sector in disk.asm keeps its bytes (ADR-1045). read_lost_bad holds only a
+; jump because read_bad_headers stands in disk.asm, beyond a branch's reach.
+read_lost
+        lda bad_headers
+        bne read_lost_bad
+        jmp read_no_sector
+read_lost_bad
+        jmp read_bad_headers
+
+; A read's header names another track, where the head is. That ends a try, as in a write, and the next one steps from
+; there. The fifth is error 20: no header names the wanted track. The bad headers of the track the head leaves are none
+; of the sector's.
+read_elsewhere
+        lda #0
+        sta bad_headers
+        dec tries
+        beq read_lost
+        jmp read_position
