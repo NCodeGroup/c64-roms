@@ -454,6 +454,7 @@ write_failed
 write_lost
         lda write_pass
         bne write_try_ends
+        lda #0
         sta bad_headers
         lda #90
         sta attempts
