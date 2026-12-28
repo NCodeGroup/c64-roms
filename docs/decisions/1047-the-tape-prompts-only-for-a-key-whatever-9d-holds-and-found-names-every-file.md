@@ -52,6 +52,8 @@
   of several other keys, cuts the ten-second pause short." A program's `LOAD` has no message but the prompt, and on page
   47 opening a file pauses for ten seconds in direct mode and not in a program. *The Commodore 64 Home Companion*, page
   105, says 15 seconds of "some C-64s".
+- No source read says whether the motor runs during the pause. The ROMs stop it: a program's block follows its header
+  by seconds, so with the motor running it would pass under the head unread.
 - The *Commodore 64 User's Guide* of 1982, page 20, has the Commodore key load the program that `FOUND` names, and
   RUN/STOP abandon the loading.
 - *Mapping the Commodore 64 & 64C*, location 183, page 33: tape names "range from 0 to 187 characters in length. If the
