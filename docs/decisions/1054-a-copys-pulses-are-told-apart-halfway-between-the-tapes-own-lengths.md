@@ -41,7 +41,7 @@ The reader measures each copy's pulses on the tape and tells them apart halfway 
    before it, and the first pulse of a search is short unless its count is `$FF`. The 16 short pulses of item 1 of
    ADR-1040 are 16 such pulses in a row, at any speed, and the reader follows a leader whose speed changes. A bit's
    medium pulse is at least 1.37 times its short one, so a block's bytes hold no such run.
-   A count above 204 takes that sum past 255, so the count that is kept wraps to a small one and the run starts anew. A
+   A count above 204 takes that sum past 255, so `$92` wraps to a small count and the run starts anew. A
    short pulse has such a count only on a tape more than about 2.3 times its length, where the timer cannot tell the
    medium pulse from the long one.
 3. **The first byte behind the run sets the two counts for its copy.** The pulse behind the run is taken for the byte's
