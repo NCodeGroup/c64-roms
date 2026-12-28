@@ -371,6 +371,9 @@ for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
       });
       c64.call(0xffa5);
       c64.call(address, { a: device });
+      const at = `the call of $${address.toString(16).toUpperCase()}`;
+      assert.notEqual(accepted, null, `${at}: ACPTR pulls DATA to accept the byte before it`);
+      assert.notEqual(pulled, null, `${at}: the KERNAL pulls ATN after the accept`);
       return pulled - accepted;
     });
     const least = [Math.min(...took)];
@@ -467,6 +470,9 @@ for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
       else if (wait && cpu.sp === wait.sp + 2) wait.took ??= cycles - wait.from;
     });
     c64.call(0xffc3, { a: 15 });
+    assert.notEqual(gap, null, 'CLOSE releases ATN and pulls it again');
+    assert.notEqual(wait, null, 'CLOSE calls iec_delay');
+    assert.notEqual(wait.took, undefined, 'the first iec_delay of CLOSE returns');
     assertCounted(
       ['dos1541.md', 'pulls it again for UNLISTEN, # cycles later or more', [gap]],
       ['iec.md', "# cycles for Tat, a device's answer to ATN", [wait.took]],
