@@ -124,7 +124,7 @@ locations. It uses none of the locations that map leaves to programs: `$02`, `$F
 | `$BD` | | The tape: the byte on its way |
 | `$BE` | | The tape: how many spaces follow a block's bytes, and in a read the mode: `$00` stores the bytes, `$40` compares them and `$80` drops them |
 | `$C0` | | The deck's motor: at 0 [the interrupt](#interrupts) runs it while a key of the deck is down; any other value leaves it to a program |
-| `$C1/$C2`, `$C3/$C4` | | `SAVE`'s start address; `LOAD`'s target address |
+| `$C1/$C2`, `$C3/$C4` | | `SAVE`'s start address; `LOAD`'s target address. [The tape](#the-tape)'s `LOAD` keeps its caller's in `$C1/$C2` |
 | `$C5` | | The key number of the last scan, 64 for none |
 | `$C6` | | How many characters are in the keyboard buffer |
 | `$C7` | | Not 0 while reverse printing is on: `$12` turns it on and is what it holds |
@@ -509,8 +509,9 @@ one that stops inside it.
 
 ## LOAD and SAVE
 
-- **`LOAD`** `$FFD5`, A 0 to load or 1 to verify, X and Y the address to load to when the secondary address is 0:
-  store them in `$93` and `$C3/$C4` and jump through `($0330)` to `load`. Devices 0 and 3 are error 9; 2 is
+- **`LOAD`** `$FFD5`, A 0 to load or 1 to verify, X and Y the address to load to when the secondary address is 0, or,
+  on the tape, as [The Tape](#the-tape) says: store them in `$93` and `$C3/$C4` and jump through `($0330)` to `load`.
+  Devices 0 and 3 are error 9; 2 is
   error 5; an empty name is error 8. Print `SEARCHING FOR` and the name. `LISTEN`, `SECOND` `$F0`, the name,
   `UNLSN`; `TALK`, `TKSA` `$60`; read two bytes with `ACPTR`. Status bit 7 after `LISTEN`, after `SECOND` or after
   `TKSA` is error 5, with nothing more sent. Status bit 1 after either byte is error 4, after `UNTLK` and the close
@@ -548,7 +549,10 @@ the tape's read path. Where
 [ADR-1048](../../decisions/1048-the-tape-prompts-only-for-a-key-whatever-9d-holds-and-found-names-every-file.md), by
 which the tape follows the official KERNAL, differs from ADR-1005, it holds: the prompts, `OK`, the messages and the
 wait behind `FOUND`, a name of up to 187 characters, the search past data files and error 5 at the end-of-tape header.
-`OPEN` on device 1 gives error 5: the tape keeps no data files.
+Where a program loads is as
+[ADR-1049](../../decisions/1049-a-tapes-type-3-program-loads-where-it-was-saved-and-bit-0-of-the-secondary-address-moves-any-other.md)
+says: the header's type and bit 0 of the secondary address decide it. `OPEN` on device 1 gives error 5: the tape keeps
+no data files.
 
 The code is `roms/kernal/tape.asm`, in eight sections. Each is a lease of
 [ADR-1004](../../decisions/1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md), which
@@ -562,9 +566,9 @@ which keeps pieces up to `$F6BB` for the tape, puts them: behind line input, and
 | Lease | From | To | Bytes | Of | Holds |
 | --- | --- | --- | --- | --- | --- |
 | `tape_copy` | `$E4B9` | `$E53D` | 133 | 139 | `tape_read_copy` |
-| `tape_header` | `$E6AD` | `$E70F` | 99 | 105 | `tape_read_header` |
-| `tape_load` | `$E9AD` | `$EA21` | 117 | 132 | `load_tape` and `tape_pause` |
-| `tape_file` | `$EDF8` | `$EEF2` | 251 | 270 | `tape_save`, the end-of-tape header's bytes, `tape_prompt`, `tape_message` and `tape_read_block` |
+| `tape_header` | `$E6AD` | `$E715` | 105 | 105 | `tape_read_header` |
+| `tape_load` | `$E9AD` | `$EA2C` | 128 | 132 | `load_tape` and `tape_pause` |
+| `tape_file` | `$EDF8` | `$EEFB` | 260 | 270 | `tape_save`, the end-of-tape header's bytes, `tape_prompt`, `tape_message`, `tape_read_block` and `tape_target` |
 | `tape_find` | `$F443` | `$F492` | 80 | 90 | `tape_show` and `tape_match` |
 | `tape_motor` | `$F55B` | `$F5A6` | 76 | 90 | `tape_key`, `tape_start` and `tape_end` |
 | `tape_line` | `$F81E` | `$F99E` | 385 | 420 | `tape_pulse`, `tape_edge`, `tape_byte`, `tape_bit`, `tape_block`, `tape_stop`, `tape_read_pulse`, `tape_read_byte` and `tape_read_start` |
@@ -648,9 +652,11 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
 - **`load_tape`** is `LOAD` and `VERIFY`: `ls_check` jumps there for device 1 and takes its own return address off the
   stack, so `load_tape` returns to the caller of `load`. Store the stack pointer in `$97`; `$90` = 0; `tape_prompt` with
   `PRESS PLAY ON TAPE`; print `SEARCHING FOR` and the name's first 16 characters, or `SEARCHING` with an empty one.
-  `tape_start`. Then for each program on the tape: `tape_read_header`, `tape_match`, and `tape_read_block` with the mode
-  that `tape_match` returned. After a program whose name doesn't match, the bytes dropped and any fault in them ignored,
-  go on with the next header. At the end `tape_end`; the status to `$90`, 0 for a program that was read whole or found
+  Keep the caller's address, `$C3/$C4`, in `$C1/$C2`; `tape_start`. Then for each program on the tape: `tape_target`,
+  which puts that address back in `$C3/$C4`, since a program of type `$03` that the search passes leaves its own start
+  there; `tape_read_header`, `tape_match`, and `tape_read_block` with the mode that `tape_match` returned. After a
+  program whose name doesn't match, the bytes dropped and any fault in them ignored, go on with the next header. At the
+  end `tape_end`; the status to `$90`, 0 for a program that was read whole or found
   equal; and return with carry clear and X and Y = `$AE/$AF`, the address after the last byte. A header or a program
   whose two copies fail ends it the same way with the status that `tape_read_block` gives, and so does a `VERIFY` that
   finds a difference, with bit 4: BASIC prints `?LOAD ERROR` or `?VERIFY ERROR`. When the search ends at the end-of-tape
@@ -663,9 +669,9 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   and the routine reads the next one: a data file's header, type `$04`, once `tape_show` has printed its name, also when
   that is the name asked for; the blocks of the file's data, type `$02`, 192 bytes each as a header is; and a block
   whose type no description names. A block of these whose two copies fail ends the search as a header's does. For a
-  program, `$C3/$C4`, the address to load to, stays as `LOAD`'s caller gave it with secondary address 0 and becomes the
-  header's start with any other. `$AE/$AF` becomes that address plus the program's length, which is the header's end
-  less its start.
+  program, `$C3/$C4`, the address to load to, becomes the header's start when the type is `$03`, and for type `$01` when
+  bit 0 of the secondary address is set. Otherwise it stays as `LOAD`'s caller gave it. `$AE/$AF` becomes that address
+  plus the program's length, which is the header's end less its start.
 - **`tape_show`** prints `FOUND` and the header's 16 characters, for every program and data file that the search comes
   to, whether or not its name is the one asked for, as *Mapping the Commodore 64 & 64C* says (location 63276, page 233).
   Like `SEARCHING`, it prints only while bit 7 of `$9D` is set (location 157). For the message it ends the transfer with
@@ -801,6 +807,12 @@ emulator file formats](https://vice-emu.sourceforge.io/vice_17.html), "The raw t
   end-of-tape header. `LOAD` printed `SEARCHING`, `FOUND NOTES`, `FOUND HI` and `LOADING`, and the program listed.
   `LOAD"NONE"`, typed next, came to the end-of-tape header and printed `?DEVICE NOT PRESENT  ERROR`, with `$80` in
   `$90`.
+- **A tape written as published.** On 2026-12-28, on VICE 3.7.1's `x64sc`, on PAL and NTSC, the ROMs played a TAP image
+  that `encodeBlock` made with the pulses, the leaders and the 0.4 seconds of silence that SID Preservation's
+  [Tape Format](https://sidpreservation.6581.org/tape-format/) gives a C64's tape. It holds a data file named `STAR` of
+  two blocks, a program `STAR` of type `$03` saved from `$C000`, and an end-of-tape block. `LOAD"STAR"`, with no
+  secondary address, printed `FOUND STAR` for each of the two files and put the program at `$C000`, where `SYS49152`
+  ran it, with the status 0. `LOAD"NONE"` then printed `?DEVICE NOT PRESENT  ERROR`, and `PRINT ST` gave -128, bit 7.
 
 ## RS-232
 

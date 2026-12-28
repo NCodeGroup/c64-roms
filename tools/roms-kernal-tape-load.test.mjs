@@ -4,14 +4,14 @@
 // Tests LOAD and VERIFY on the tape, device 1 (docs/designs/own-roms/kernal.md, section "The Tape"), on the test
 // machine's deck playing tapes that its encoder made or SAVE wrote: the KERNAL's call and BASIC's statements, the
 // search, the address, both copies, the errors, the prompt, the wait behind FOUND and the STOP key, as ADR-1005,
-// ADR-1033 and ADR-1048 in docs/decisions/ fix them.
+// ADR-1033, ADR-1048 and ADR-1049 in docs/decisions/ fix them.
 // Each test runs on PAL and NTSC.
 
 import assert from 'node:assert/strict';
 import { tokenize } from './basic-tokenize.mjs';
 import { booted, countNmis, direct, kernalReady, label, runClearOfInterrupt, screenRows } from './c64sim/rig.mjs';
 import { TapeDeck } from './c64sim/tape-deck.mjs';
-import { encodeBlock, encodeProgram, tapeHeader } from './c64sim/tape-format.mjs';
+import { LONG, MEDIUM, SHORT, encodeBlock, encodeProgram, tapeHeader } from './c64sim/tape-format.mjs';
 import { romTest as test } from './test-needs.mjs';
 
 const SETLFS = 0xffba;
@@ -26,7 +26,8 @@ const WAIT_KEYS = { 1: 56, 'left arrow': 57, CTRL: CTRL_KEY, 2: 59, SPACE: 60, C
 const NAME = 0xc100;
 const CALLER = 0xc000;
 const RESULT = 0xc200;
-// Where a program is loaded with secondary address 0, and the addresses that the two on TAPE were saved from.
+// Where a program of type 1 is loaded when bit 0 of the secondary address is clear, and the addresses that the two on
+// TAPE were saved from.
 const TARGET = 0x4000;
 const FIRST = { name: 'FIRST', start: 0x2000, bytes: Uint8Array.from({ length: 300 }, (_, at) => (at * 7 + 3) & 0xff) };
 const SECOND = { name: 'SECOND PROGRAM!!', start: 0x3000, bytes: FIRST.bytes.map((byte) => byte ^ 0xff), type: 3 };
@@ -88,11 +89,13 @@ const returned = (m) => m.c64.cpu.pc === CALLER + 11;
 // Runs a LOAD that has begun until FOUND and the name are printed and it waits.
 const waitBehindFound = (m) => m.runUntil(() => m.c64.cpu.pc === label('tape_pause'), LIMIT);
 
-// The name asked for, the secondary address, the program that loads, where it goes, and what is printed first.
+// The name asked for, the secondary address, the program that loads, where it goes, and what is printed first. A
+// program of type 3 goes where it was saved, whatever the secondary address, and one of type 1 only when bit 0 is set.
 const SEARCHES = [
   ['', 0, FIRST, TARGET, [SEARCHING, 'FOUND FIRST']],
   ['', 1, FIRST, FIRST.start, [SEARCHING, 'FOUND FIRST']],
-  ['SEC', 0, SECOND, TARGET, [`${FOR} SEC`, 'FOUND FIRST', `FOUND ${SECOND.name}`]],
+  ['FIR', 16, FIRST, TARGET, [`${FOR} FIR`, 'FOUND FIRST']],
+  ['SEC', 0, SECOND, SECOND.start, [`${FOR} SEC`, 'FOUND FIRST', `FOUND ${SECOND.name}`]],
   ['SECOND PROGRAM!!', 1, SECOND, SECOND.start, [`${FOR} SECOND PROGRAM!!`, 'FOUND FIRST', `FOUND ${SECOND.name}`]],
   // SEARCHING FOR shows 16 characters too: Mapping the Commodore 64 & 64C, location 183.
   ['SECOND PROGRAM!! TOO', 1, SECOND, SECOND.start, [`${FOR} SECOND PROGRAM!!`, 'FOUND FIRST', `FOUND ${SECOND.name}`]],
@@ -138,8 +141,8 @@ for (const ntsc of [false, true]) {
   test(`${machine}: LOAD with bit 7 of $9D clear prints nothing, and passes a program whose copies are damaged`, () => {
     const tape = [...program({ ...FIRST, damageData: 'both' }), ...program(SECOND)];
     const m = setup({ ntsc, tape, name: 'SEC', messages: 0 });
-    assert.deepEqual(load(m), [false, TARGET + SECOND.bytes.length, 0]);
-    assert.deepEqual(memory(m, TARGET, SECOND.bytes.length), SECOND.bytes);
+    assert.deepEqual(load(m), [false, SECOND.start + SECOND.bytes.length, 0]);
+    assert.deepEqual(memory(m, SECOND.start, SECOND.bytes.length), SECOND.bytes);
     assert.equal(m.screenText().trim(), '');
   });
 
@@ -207,6 +210,26 @@ for (const ntsc of [false, true]) {
     }
   });
 
+  test(`${machine}: a program of type 3 that the search passes leaves the caller's address for the next one`, () => {
+    const m = setup({ ntsc, tape: [...program(SECOND), ...program(FIRST)], name: 'FIR' });
+    assert.deepEqual(load(m), [false, TARGET + FIRST.bytes.length, 0]);
+    assert.deepEqual(memory(m, TARGET, FIRST.bytes.length), FIRST.bytes);
+  });
+
+  test(`${machine}: LOAD reads the tape that SID Preservation says a C64 writes`, () => {
+    // Its page "Tape Format" (https://sidpreservation.6581.org/tape-format/): leaders of $6A00 and $1A00 short pulses,
+    // $4F behind the end-of-data marker, so a gap of 80, about 0.4 seconds of silence between a header and its program,
+    // and pulses that a .tap image holds as $30, $42 and $56, of eight cycles each.
+    const header = tapeHeader({ start: FIRST.start, end: FIRST.start + FIRST.bytes.length, name: FIRST.name });
+    const cycles = { [SHORT]: 0x30 * 8, [MEDIUM]: 0x42 * 8, [LONG]: 0x56 * 8 };
+    const block = (bytes, options) => encodeBlock(bytes, { gap: 80, ...options }).map((pulse) => cycles[pulse]);
+    const silence = 400000;
+    const tape = [...block(header, { leader: 0x6a00 }), silence, ...block(FIRST.bytes)];
+    const m = setup({ ntsc, tape, name: 'FIRST' });
+    assert.deepEqual(load(m), [false, TARGET + FIRST.bytes.length, 0]);
+    assert.deepEqual(memory(m, TARGET, FIRST.bytes.length), FIRST.bytes);
+  });
+
   // The prompt and OK whatever $9D holds: Mapping the Commodore 64 & 64C, location 63511. OK ends its row, so a message
   // stands below an empty one: Aron and Aron, Dr. Aron's Guide to [...] Your Commodore 64, page 70.
   for (const [messages, rows] of [[0x80, ['', SEARCHING, 'FOUND FIRST', 'LOADING']], [0, ['', '', '', '']]]) {
@@ -252,7 +275,7 @@ for (const ntsc of [false, true]) {
       assert.equal(deck.position, position);
     }
     m.runUntil(returned, LIMIT);
-    assert.deepEqual(memory(m, TARGET, SECOND.bytes.length), SECOND.bytes);
+    assert.deepEqual(memory(m, SECOND.start, SECOND.bytes.length), SECOND.bytes);
     assert.deepEqual(screenRows(m).slice(1, 6), [`${FOR} SEC`, ...found, 'LOADING', '']);
   });
 
@@ -278,7 +301,7 @@ for (const ntsc of [false, true]) {
     const before = clock(m.c64.ram);
     begin(m);
     m.runUntil(returned, LIMIT);
-    assert.deepEqual(memory(m, TARGET, SECOND.bytes.length), SECOND.bytes);
+    assert.deepEqual(memory(m, SECOND.start, SECOND.bytes.length), SECOND.bytes);
     // The clock stands while a transfer runs, so a wait would show in it.
     const gained = clock(m.c64.ram) - before;
     assert.ok(gained <= 2, `${gained} jiffies`);
