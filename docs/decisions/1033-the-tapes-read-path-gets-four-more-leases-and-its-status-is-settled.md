@@ -1,6 +1,6 @@
 # 1033. The tape's read path gets four more leases, and its status and its STOP check are settled
 
-- **Status:** Accepted (amended by 1040)
+- **Status:** Accepted (amended by 1041)
 - **Date:** 2026-12-27
 - **Deciders:** The maintainers
 - **Amends:** 1004, 1005, 1015, 1022

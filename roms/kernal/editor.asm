@@ -224,7 +224,7 @@ line_ended_end
         rts
 
 ; The tape's file layer, the section tape_file of kernal/tape.asm: a lease of 270 bytes (ADR-1004), the last of this
-; region (ADR-1040). serial.asm, whose anchor ends the region, guards the lease's room.
+; region (ADR-1041). serial.asm, whose anchor ends the region, guards the lease's room.
 tape_file_lease
         .dsection tape_file
 tape_file_end
