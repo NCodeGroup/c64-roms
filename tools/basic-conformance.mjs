@@ -9,7 +9,7 @@
 //   for each keyword.
 // - source: the published description the expected rows come from.
 // - typed: a string is one line typed without a number, short enough for one row of the screen; an array is the lines
-//   of a program, typed and run, each short enough for the editor's 80 characters.
+//   of a program, typed and run, each of at most 79 characters, the most that RETURN enters.
 // - shown: the rows on the screen between RUN, or the line, and READY., the empty ones left out.
 
 const wiki = (page) => `C64-Wiki, https://www.c64-wiki.com/wiki/${page}`;

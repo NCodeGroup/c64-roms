@@ -372,6 +372,10 @@ image or absent.
 - `type(text)` puts PETSCII bytes into the keyboard buffer (`$0277`, count at `$C6`), at most 10 at a time, running
   until the buffer is empty before the next ones: `\r` is 13, the letters `a` to `z` are sent in upper case, and
   every other character is sent as its code, 0 to 255, so `'\x93'` clears the screen and `'\xff'` is BASIC's π.
+- `direct`, `program` and `typedRows`, in `tools/c64sim/rig.mjs`, type whole lines, each with its RETURN. They throw a
+  `RangeError` that names a line of more than 79 characters, before they type anything: the 80th character moves the
+  cursor to a new line, and RETURN enters that one alone, as [the screen editor](kernal.md#the-screen) does with a
+  person's keys. A test of a line of 80 characters types it with `type`, then cursor left, `'\x9d'`, and RETURN.
 - `press(keyNumber, cycles)` adds a key to `keys`, runs, and removes it: the keyboard matrix's own path.
 - `joystick(port, { up, down, left, right, fire })` sets what joystick 1 or 2 pulls.
 - `load(prg)` copies a `.prg` to its load address and, when that is `$0801`, sets `$2D/$2E`, `$2F/$30` and
@@ -436,6 +440,7 @@ The rig is checked by tests of its own, on code and small ROMs the tests write, 
   makes has to be the bus cycle at the place `elapsed` gives it;
 - `tools/c64sim-c64.test.mjs`, `tools/c64sim-drive.test.mjs` and `tools/c64sim-machine.test.mjs` run the memory
   map, the chips, the bus between the two machines and the helpers;
+- `tools/c64sim-rig.test.mjs` types lines of 79 and 80 characters through the helpers of `tools/c64sim/rig.mjs`;
 - `tools/c64sim-tape-format.test.mjs` decodes what the encoder writes, with each damage and the end-of-tape block, the
   layout ADR-1023 gives `SAVE`, a copy with a bad pulse or parity bit, a tape that runs fast or slow and the other
   descriptions' layouts; `tools/c64sim-tape-deck.test.mjs` runs the deck alone and under two programs that time a
