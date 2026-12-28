@@ -228,8 +228,9 @@ set_rate_bits
         rts
 
 ; Reads sector job_sector of track job_track into the 256 bytes job_buffer points at: carry clear when it is there,
-; carry set with the error in the status. A track outside 1 to 35 is error 20.
-read_sector
+; carry set with the error in the status. A track outside 1 to 35 is error 20. Nothing but read_sector in write.asm
+; calls it: read_sector is the read that also keeps the disk's id.
+fetch_sector
         lda job_track
         beq read_bad_track
         cmp #36

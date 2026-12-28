@@ -12,10 +12,12 @@
 //   node tools/vice.mjs [options] <step> [<step>...] starts the C64, waits for READY. and takes the steps in order
 //
 // Options:
-//   --ntsc           an NTSC machine; PAL without it
-//   --tape <file>    a TAP image in the deck, made when the file is missing, and what it holds is printed at the end
-//   --disk <file>    a D64 image, read-only, in a 1541 with this repository's ROM; without it there is no drive
-//   --roms <folder>  the four ROMs; artifacts/roms without it
+//   --ntsc             an NTSC machine; PAL without it
+//   --tape <file>      a TAP image in the deck, made when the file is missing; what it holds is printed at the end
+//   --disk <file>      a D64 image, read-only, in a 1541 with this repository's ROM; without it there is no drive
+//   --disk-out <file>  a file to make: the drive gets a copy of the --disk image that it can write to, and the file is
+//                      that copy as the last step leaves it
+//   --roms <folder>    the four ROMs; artifacts/roms without it
 //
 // Steps, each one argument:
 //   type <line>      types the line and RETURN
@@ -40,6 +42,8 @@ import { findOnPath } from './roms-build.mjs';
 /** What installs x64sc and the display it draws on where no screen is, on Ubuntu, from its multiverse component. */
 export const INSTALL = 'sudo apt-get update && sudo apt-get install -y --no-install-recommends vice xvfb xauth';
 
+// The options that take a path, and the member of parseArguments' answer that holds it.
+const PATHS = { '--tape': 'tape', '--disk': 'disk', '--disk-out': 'diskOut', '--roms': 'roms' };
 const DECK_KEYS = { stop: 0, play: 1, forward: 2, rewind: 3, record: 4 };
 const STEPS = {
   type: true, wait: true, row: true, ready: false, deck: true, run: true, warp: true, screen: false, monitor: true,
@@ -88,14 +92,15 @@ export function parseArguments(argv) {
     const argument = argv[at];
     if (argument === '--ntsc') {
       options.ntsc = true;
-    } else if (['--tape', '--disk', '--roms'].includes(argument)) {
+    } else if (Object.hasOwn(PATHS, argument)) {
       at += 1;
       if (argv[at] === undefined) throw new Error(`${argument} needs a path.`);
-      options[argument.slice(2)] = resolve(argv[at]);
+      options[PATHS[argument]] = resolve(argv[at]);
     } else {
       options.steps.push(parseStep(argument));
     }
   }
+  if (options.diskOut && !options.disk) throw new Error('--disk-out needs --disk, the image to copy.');
   return options;
 }
 
@@ -187,9 +192,12 @@ export function memoryCommand(from, size) {
   return `m c:${from.toString(16)} ${(from + size - 1).toString(16)}`;
 }
 
-/** The bytes in the monitor's answer to an m command, whose rows end with the same bytes as text, three spaces on. */
+/**
+ * The bytes in the monitor's answer to an m command: those of its rows for the C64's memory, which begin >C:, and for
+ * the drive's, which begin >8:. A row ends with the same bytes as text, three spaces on.
+ */
 export function memoryBytes(answer) {
-  const rows = [...answer.matchAll(/^>C:[0-9a-f]{4} +((?:[0-9a-f]{2} {1,2})*[0-9a-f]{2})(?= |$)/gim)];
+  const rows = [...answer.matchAll(/^>[C8]:[0-9a-f]{4} +((?:[0-9a-f]{2} {1,2})*[0-9a-f]{2})(?= |$)/gim)];
   return rows.flatMap((row) => row[1].split(/\s+/)).map((hex) => Number.parseInt(hex, 16));
 }
 
@@ -223,9 +231,13 @@ export function checkRow(rows, text) {
   if (!rows.includes(text.toUpperCase())) throw new Error(`No row is "${text}". The screen:\n${shown(rows)}`);
 }
 
-/** Throws when the disk image or a ROM is missing: x64sc starts without a disk image it can't find. */
-export function checkFiles({ roms, disk }) {
+/**
+ * Throws when the disk image or a ROM is missing, since x64sc starts without a disk image it can't find, and when there
+ * is a file where the written disk is to go, which may be the image itself under another name.
+ */
+export function checkFiles({ roms, disk, diskOut }) {
   if (disk && !existsSync(disk)) throw new Error(`There is no disk image at ${disk}.`);
+  if (diskOut && existsSync(diskOut)) throw new Error(`There is a file at ${diskOut}: --disk-out makes a new one.`);
   for (const name of ['kernal', 'basic', 'chargen', 'dos1541']) {
     if (!existsSync(join(roms, `${name}.rom`))) {
       throw new Error(`${roms} holds no ${name}.rom: run ./build/build.ps1 first.`);
@@ -233,15 +245,36 @@ export function checkFiles({ roms, disk }) {
   }
 }
 
+/** Copies a disk image to a new file, or throws and names both. The copy can be written to when the image can't. */
+export function copyDisk(from, to) {
+  try {
+    writeFileSync(to, readFileSync(from), { flag: 'wx' });
+  } catch (error) {
+    throw new Error(`The disk image ${from} can't be copied to ${to}: ${error.message}`, { cause: error });
+  }
+}
+
+/**
+ * The options x64sc starts with: with --disk-out its disk is a copy of the image in the run's folder, and without it
+ * the options as they are.
+ */
+export function withDiskCopy(options, folder) {
+  if (!options.diskOut) return options;
+  const disk = join(folder, 'disk.d64');
+  copyDisk(options.disk, disk);
+  return { ...options, disk };
+}
+
 /**
  * x64sc's arguments: no settings of the user's, no sound, and no ROM but those of `roms`. There is no -logfile among
- * them: with it, x64sc 3.9 often aborts as it starts.
+ * them: with it, x64sc 3.9 often aborts as it starts. The drive can write to its disk only with --disk-out.
  */
-export function viceArguments({ ntsc, roms, tape, disk }, port) {
+export function viceArguments({ ntsc, roms, tape, disk, diskOut }, port) {
   const rom = (name) => join(roms, `${name}.rom`);
   return ['-default', ntsc ? '-ntsc' : '-pal', '-kernal', rom('kernal'), '-basic', rom('basic'),
     '-chargen', rom('chargen'), '-dos1541', rom('dos1541'),
-    ...(disk ? ['-drive8type', '1541', '-drive8truedrive', '+virtualdev8', '-attach8ro', '-8', disk]
+    ...(disk ? ['-drive8type', '1541', '-drive8truedrive', '+virtualdev8',
+      diskOut ? '-attach8rw' : '-attach8ro', '-8', disk]
       : ['-drive8type', '0']),
     ...(tape ? ['-tapeport1device', '1', '-dstapewobbleamp', '0', '-dstapeerror', '0', '-1', tape] : []),
     '+saveres', '+confirmonexit', '+sound', '-warp',
@@ -428,7 +461,8 @@ async function check(options) {
   const folder = mkdtempSync(join(tmpdir(), 'vice-'));
   let vice;
   try {
-    vice = await Vice.start(options, folder);
+    const started = withDiskCopy(options, folder);
+    vice = await Vice.start(started, folder);
     for (const step of options.steps) {
       console.log(`> ${step.name} ${step.value}`.trimEnd());
       const output = await vice.take(step);
@@ -446,6 +480,13 @@ async function check(options) {
         console.log(`program "${name}": type ${type}, $${start.toString(16)} to $${end.toString(16)}, `
           + `${bytes === null ? 'no sound copy' : `${bytes.length} bytes`}, ${same ? 'the same as' : 'not'} in memory`);
       }
+    }
+    if (options.diskOut) {
+      // As with a tape, taking the image out of the drive writes it to its file.
+      await vice.command('detach 8');
+      await vice.go(POLL_MS);
+      copyDisk(started.disk, options.diskOut);
+      console.log(`> the disk\n${options.diskOut}`);
     }
   } finally {
     try {

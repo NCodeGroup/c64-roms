@@ -31,7 +31,15 @@ atn_drop
         sta spin+1
         jmp main
 
+; The bus's times are counts of this ROM's cycles, and a branch taken across a page costs a cycle more (MCS6500
+; Microcomputer Family Programming Manual, MOS Technology, January 1976, page 67). So each piece the counts come from
+; stands in an .alignblk block, which fills up to the next page with $FF where the piece would cross into it: bus_read
+; to bus_rx_giveup, bus_send to send_end, serve_atn to serve_status and serve_byte to serve_open here, work in
+; dos1541.asm, and find_slot and send_channel in files.asm. Code of another length before a piece then changes none of
+; its counts, which dos1541.md, "The published timings", gives.
+
 ; A the port's value once two reads agree, with its flags.
+        .alignblk 256, $ff
 bus_read
         lda $1800
         cmp $1800
@@ -53,10 +61,8 @@ bus_delay_loop
 ; for 20 us, and a loop that reads until two reads agree takes 20 cycles or more a look, with 4 between its reads. The
 ; read that sees CLK high has the bit too, which the talker set 20 us or more before. In a bit the looks are 16 cycles
 ; apart while the drive waits for CLK high and 14 while it waits for CLK low; the first look for CLK low comes 15
-; cycles after the one that saw CLK high, and the first for CLK high 21 after the one that saw CLK low. A branch taken
-; across a page costs a cycle more, so .alignblk keeps the routine within one page: it fills up to the next page with
-; $FF when the routine would cross one. dos1541.md, "Receiving a byte", gives the reasons.
-        .alignblk 256, $ff
+; cycles after the one that saw CLK high, and the first for CLK high 21 after the one that saw CLK low. dos1541.md,
+; "Receiving a byte", gives the reasons.
 bus_receive
 bus_rx_wait
         lda $1800
@@ -133,6 +139,7 @@ bus_rx_giveup
 ; Sends bus_byte, as the last one when `last` isn't 0: carry clear when the listener took it, carry set when ATN
 ; went low or nobody took it. It looks at ATN in every wait for DATA and once in each bit: that look and the count
 ; after it are the 70 us a bit's DATA is held before CLK is released.
+        .alignblk 256, $ff
 bus_send
         lda $1800
         and #$f7
@@ -239,9 +246,11 @@ send_byte
         jmp send_next
 send_end
         rts
+        .endalignblk
 
 ; ATN is low: release CLK, pull DATA, set ATNA, clear CA1's flag, which this ATN set, and take the command bytes.
 ; Then, with ATN high, what the role asks.
+        .alignblk 256, $ff
 serve_atn
         lda #$12
         sta $1800
@@ -330,8 +339,11 @@ serve_talk_end
 serve_status
         jsr send_status
         jmp serve_talk_end
+        .endalignblk
 
-; A the command byte received under ATN.
+; A the command byte received under ATN. What the drive does with the last one is part of Tdc, so it stands within one
+; page, as the comment above bus_read says.
+        .alignblk 256, $ff
 serve_byte
         cmp #$3f
         bne serve_not_unlisten
@@ -360,7 +372,7 @@ serve_pend
         sta cmd_len
 serve_ret
         rts
-; An open is pending from its UNLISTEN on, as a command is (open_keep in files.asm).
+; An open is pending from its UNLISTEN on, as a command is (open_keep in pending.asm).
 serve_named
         jmp open_keep
 serve_not_unlisten
@@ -411,12 +423,12 @@ serve_secondary
         lda channel
         cmp #15
         beq serve_ret
-; A close is kept until the pending work is whole: close_mark in files.asm marks the slot of its channel, and the work's
-; end frees each marked slot (close_kept there). The work runs here with DATA held as the close's byte left it, after
-; CA1's flag is cleared: with ATN low it is the flag of an ATN that is being served, so ATN pulled again before the
-; clearing waits for the work's end. ATN going low after it drops the work here as anywhere: the C64's CLOSE lets ATN
-; go after this byte and pulls it again for UNLISTEN. The mark stays, so the channel is closed wherever the work then
-; ends. With nothing pending the slot is freed here.
+; A close is kept until the pending work is whole: close_mark in pending.asm marks the slot of its channel, and the
+; work's end frees each marked slot (close_kept in files.asm). The work runs here with DATA held as the close's byte
+; left it, after CA1's flag is cleared: with ATN low it is the flag of an ATN that is being served, so ATN pulled again
+; before the clearing waits for the work's end. ATN going low after it drops the work here as anywhere: the C64's CLOSE
+; lets ATN go after this byte and pulls it again for UNLISTEN. The mark stays, so the channel is closed wherever the
+; work then ends. With nothing pending the slot is freed here.
         jsr close_mark
         lda #$02
         sta $180d
@@ -428,3 +440,4 @@ serve_open
         lda #0
         sta cmd_len
         rts
+        .endalignblk

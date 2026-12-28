@@ -59,7 +59,9 @@ node tools/vice.mjs 'monitor > c000 20 f3 ff 8e 00 c2 8c 01 c2 60' 'type SYS4915
   gets none of it, or only what follows its 80th character. For one key alone, which `GET` takes, use the monitor's own
   command, such as `'monitor keybuf 1'`, or `'monitor keybuf \x0d'` for RETURN.
 - **Memory.** `monitor m c0 c0` prints a byte, `monitor > c0 01` writes one, and every other command of VICE's monitor
-  works the same way. The C64 stands still while the monitor answers and runs on with the next step that waits.
+  works the same way. The C64 stands still while the monitor answers and runs on with the next step that waits. A
+  check that is a program of its own, such as `tools/vice-short-bits.mjs`, takes the bytes out of `m`'s rows with
+  `memoryBytes` of `tools/vice.mjs`, which reads the C64's rows, `>C:`, and the drive's, `>8:`.
 - **A routine without a command.** Its caller stands at `$C000`, 49152, above BASIC's memory, which ends at `$A000`. The
   caller sets the registers and the zero page that the routine reads, stores what the check asks for where `monitor m`
   reads it, and ends with `RTS`, `60`, so BASIC goes on. A step the routine needs, such as `'deck play'`, stands before
@@ -68,6 +70,12 @@ node tools/vice.mjs 'monitor > c000 20 f3 ff 8e 00 c2 8c 01 c2 60' 'type SYS4915
   `$030C` to `$030F` and stores them there, as [basic.md](basic.md#io-statements) says.
 - **Speed.** The C64 runs as fast as it can. Put `warp off` before a step whose result depends on how long it runs, such
   as how far a tape has come, because `run` counts this computer's milliseconds.
+- **The disk.** `--disk` attaches the image read-only, so VICE shows no write to it. With a file to make as well, as
+  in `--disk sample.d64 --disk-out written.d64`, the drive gets a copy that it can write to, and the image stays as it
+  is. After the last step the tool takes the copy out of the drive, which has VICE write to it what the head wrote,
+  and puts it at that path, where no file may be yet. A run whose copy can't be made or read back exits 1, and one
+  whose step fails gives none. On VICE 3.7.1, on 2026-12-28, the disk of a run that only loaded `SAMPLE` was the image
+  byte for byte.
 - **The drive.** With `--disk`, `monitor dev 8:` turns the monitor to the 1541 until `monitor dev c:` turns it back.
   Meanwhile its commands for memory and registers ask the drive, while `monitor keybuf 1` still types on the C64.
   There `monitor io 1c00` prints the registers of the drive's second VIA and the track that its head is on,
@@ -94,6 +102,28 @@ Its `STEPS` hold the directory's rows, those of the disk that `tools/c64sim/samp
 programs print, worked out from the listings in `tools/fixtures/` by BASIC V2's published rules, so a change to a
 listing changes them too. The rows with `RND`'s and `FRE`'s numbers aren't compared. To see a failure from CI on a
 machine with VICE, run `./build/build.ps1` and then the tool.
+
+## Short Bits on the Bus
+
+`node tools/vice-short-bits.mjs` checks that the drive reads the shortest bits the serial bus allows a talker. The table
+"Serial Bus Timing" on page 365 of the Commodore 64 Programmer's Reference Guide, one of
+[the design's references](../own-roms.md#references), gives a talker 20 µs at least of CLK low and of CLK high. The
+check holds each for 20 of the C64's cycles, 20.3 µs on a PAL machine and just under the table's figure, 19.6, on an
+NTSC one, by the clocks on the Guide's page 351. The KERNAL here never sends such bits, as
+[iec.md](iec.md#the-published-timings) says. The check needs 64tass beside VICE and the built ROMs. Run it after a
+change of the drive's `bus_receive`: CI doesn't.
+
+- **The talker** is `tools/fixtures/short-bits.asm`. The tool assembles it and writes it to `$C000` with the monitor's
+  `>`, and `SYS49152` runs it. It prints the drive's status, sends LISTEN, channel 15, a command and UNLISTEN with the
+  screen off, and prints the status again.
+- **The result.** The first status is 73, that of a drive just started. The second is 30, since the command is an `N`
+  whose name is too long, which writes nothing. The tool also compares the command with the bytes in the drive's memory,
+  which `monitor device 8: ; m 200 239 ; device c:` prints. It does all this on PAL and on NTSC, and exits 1 when one of
+  them differs. The drive's annex has [what it showed](dos1541.md#the-published-timings).
+- **Other ROMs.** `--roms <folder>` runs the check on the ROMs of another build. It is the only option the tool takes,
+  since it chooses each run's machine and disk itself.
+
+`tools/vice-short-bits.test.mjs`, which needs no VICE, holds the talker to its 20 cycles on the test machine.
 
 ## The Tape
 
