@@ -287,7 +287,10 @@ read_spinning
         asl a
         ora want_3
         sta want_3
-; The head: out to track 1 when its place is unknown, then to the track, two half tracks for each.
+; The head: out to track 1 when its place is unknown, then to the track, two half tracks for each. The head rests
+; where the stepper's phase is its half track's own, 0 on track 1, so behind the 90 half steps that bring the head
+; against the stop the homing goes on until the phase is 0: with any other the steps inwards end a track short or
+; between two tracks (ADR-1039).
 read_position
         lda head_track
         bne read_seek
@@ -298,6 +301,14 @@ read_home
         jsr step_head
         dec count
         bne read_home
+read_home_phase
+        lda $1c00
+        and #$03
+        beq read_homed
+        lda #3
+        jsr step_head
+        jmp read_home_phase
+read_homed
         lda #1
         sta head_track
 ; From a track's first half step until its second is done the head's track is unknown, 0, and `count` holds it: a
