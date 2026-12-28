@@ -183,13 +183,13 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
   published times of whole programs that name their source.
 - **Counted cycles.** [dos1541.md](own-roms/dos1541.md) and [iec.md](own-roms/iec.md) give cycle figures counted on the
   built ROMs, such as how soon the drive serves ATN. The tests whose names start with "counted cycles", in
-  `tools/roms-dos-bus.test.mjs`, `tools/roms-dos-status.test.mjs` and `tools/roms-kernal-serial-timing.test.mjs`, count
-  figures of the two annexes again and hold each to the annex's own words with `assertCounted` of
-  `tools/annex-figures.mjs`. When a change of the ROMs' code moves one, its test fails and prints what the annex says and
-  what it should say. `node --test --test-name-pattern "^counted cycles" "tools/roms-*.test.mjs"` runs these tests
-  alone, after `./build/build.ps1`. A figure with such a test needs no date. Other tests hold other figures, as the
-  annexes say beside them, and a figure that no test holds, such as the length of a loop, is checked against the
-  routine's instructions by a change of that routine.
+  `tools/roms-dos-bus.test.mjs`, `tools/roms-dos-encode.test.mjs`, `tools/roms-dos-status.test.mjs` and
+  `tools/roms-kernal-serial-timing.test.mjs`, count figures of the two annexes again and hold each to the annex's own
+  words with `assertCounted` of `tools/annex-figures.mjs`. When a change of the ROMs' code moves one, its test fails and
+  prints what the annex says and what it should say. After `./build/build.ps1`,
+  `node --test --test-name-pattern "^counted cycles" "tools/roms-*.test.mjs"` runs these tests alone. A figure with
+  such a test needs no date. Other tests hold other figures, as the annexes say beside them, and a figure that no test
+  holds, such as the length of a loop, is checked against the routine's instructions by a change of that routine.
 - **An emulator.** `./build/test.ps1` runs none, so it needs neither a browser nor VICE. CI's `build-and-test` job plays
   the sample disk on the ROMs in VICE after the tests, on a PAL and an NTSC machine, with `tools/vice-sample-disk.mjs`
   ([ADR-1027](../decisions/1027-ci-plays-the-sample-disk-on-vice-before-a-change-lands.md), by which a change that

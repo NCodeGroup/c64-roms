@@ -6,6 +6,7 @@
 // machine gives what they are to make.
 
 import assert from 'node:assert/strict';
+import { assertCounted } from './annex-figures.mjs';
 import { Drive1541 } from './c64sim/drive1541.mjs';
 import { encodeGcr } from './c64sim/gcr.mjs';
 import { loadRoms } from './c64sim/machine.mjs';
@@ -113,6 +114,64 @@ test('ATN low at any time of an encoding: the drive serves ATN, and the encoding
     assert.deepEqual(ram.slice(RAW, RAW + BLOCK), blockOf(data), `ATN ${cycles} cycles into the encoding`);
   }
   assert.ok(dropped > 64, `${dropped} encodings went on at a group`);
+});
+
+// The cycles from ATN going low now to the drive's write that sets ATNA. The drive is then put back as it was.
+function toServe(drive) {
+  const { bus, cpu, via1, via2 } = drive;
+  const kept = [drive, cpu, via1, via2, bus].map((part) => [part, { ...part }]);
+  const ram = drive.ram.slice();
+  const low = drive.cycles;
+  bus.c64Atn = true;
+  drive.watchBus();
+  while ((drive.read(0x1800) & 0x10) === 0) {
+    assert.ok(drive.cycles - low < LEAVES, `the drive serves ATN within ${LEAVES} cycles`);
+    drive.step();
+  }
+  const took = drive.cycles - low;
+  for (const [part, state] of kept) Object.assign(part, state);
+  drive.ram.set(ram);
+  return took;
+}
+
+// The figures dos1541.md gives for an encoding in place, held to the annex by assertCounted, with ATN pulled before
+// each instruction of the encoding. A nybble's code can lie in the page behind the one gcr_code begins in, where its
+// look takes a cycle more, so zeros take the fewest cycles and $FF the most. The longest group is the last, which also
+// takes the checksum, and is longest with $FF for the sector's last byte and for the checksum.
+test('counted cycles: an encoding in place, and ATN while it runs', () => {
+  const zeros = new Uint8Array(SIZE);
+  const counts = [zeros, zeros.map(() => 0xff), zeros.with(SIZE - 1, 0xff)].map((data) => {
+    const ready = () => {
+      const drive = driveReady();
+      give(drive, RAW, data);
+      drive.cpu.i = false;
+      return drive;
+    };
+    const { cycles } = call(ready(), 'encode_block');
+
+    const drive = ready();
+    const { cpu } = drive;
+    const end = dosLabel('encode_done');
+    cpu.pc = dosLabel('encode_block');
+    let held = 0;
+    let most = 0;
+    for (let sei = 0; cpu.pc !== end;) {
+      most = Math.max(most, toServe(drive));
+      const before = drive.cycles;
+      const off = cpu.i;
+      drive.step();
+      if (!off && cpu.i) sei = before;
+      if (off && !cpu.i) held = Math.max(held, drive.cycles - sei);
+    }
+    return { cycles, held, most };
+  });
+  const held = Math.max(...counts.map((count) => count.held));
+  const most = Math.max(...counts.map((count) => count.most));
+  assertCounted(
+    ['dos1541.md', 'takes # cycles for a sector of zeros and # for one of `$FF`', [counts[0].cycles, counts[1].cycles]],
+    ['dos1541.md', "A group has the CPU's interrupts off for # cycles at most", [held]],
+    ['dos1541.md', 'serves ATN within # cycles at any cycle of an encoding, # at most', [LEAVES, most]],
+  );
 });
 
 test('the header a write looks for is encoded with the job and the id of the disk', () => {
