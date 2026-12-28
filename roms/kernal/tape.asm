@@ -529,14 +529,14 @@ tape_copy_sum
         jsr tape_read_byte
         bcs tape_copy_bad
         eor $a6
-        beq tape_copy_end
+        beq tape_copy_done
         lda #$20
         sec
         rts
 tape_copy_bad
         lda #0
         sec
-tape_copy_end
+tape_copy_done
         rts
 
         .send

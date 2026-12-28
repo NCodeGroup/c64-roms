@@ -6,7 +6,7 @@
 // <lease>_lease before it and <lease>_end behind it, so the two labels give the bytes the lease's section fills.
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { readLabels, ROMS_OUT } from './roms-build.mjs';
 import { romTest as test } from './test-needs.mjs';
 
@@ -48,6 +48,18 @@ function leaseRows(heading) {
   }
   return rows;
 }
+
+test('each lease the KERNAL places has its two labels right around its .dsection', () => {
+  const kernal = new URL('../roms/kernal/', import.meta.url);
+  const source = readdirSync(kernal).filter((file) => file.endsWith('.asm'))
+    .map((file) => readFileSync(new URL(file, kernal), 'utf8')).join('\n');
+  const placed = [...source.matchAll(/^ +\.dsection (\w+)$/gm)].map((match) => match[1]);
+  for (const name of placed) {
+    const labelled = new RegExp(`^${name}_lease\\n +\\.dsection ${name}\\n${name}_end$`, 'm');
+    assert.ok(labelled.test(source), `${name}_lease before and ${name}_end behind the .dsection of ${name}`);
+  }
+  assert.deepEqual(placed.sort(), [...builtLeases().keys()].sort());
+});
 
 test("kernal.md's tables of leases give every lease with the From, To and Bytes of the build", () => {
   const built = [...builtLeases()]
