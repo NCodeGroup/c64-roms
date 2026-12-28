@@ -138,13 +138,25 @@ export function callDrive(machine, address, { a = 0, x = 0, y = 0 } = {}, limit 
   return { a: cpu.a, x: cpu.x, y: cpu.y, carry: cpu.c, cycles: drive.cycles - start };
 }
 
+// The most characters of a line that RETURN enters whole. The screen editor's line holds 80, but the 80th moves the
+// cursor to a new line, and RETURN enters that one, without the 80 before it.
+const LINE_LIMIT = 79;
+
+// A line as the helpers below type it, with its RETURN. Throws for a line longer than LINE_LIMIT.
+function entered(line) {
+  if (line.length > LINE_LIMIT) {
+    throw new RangeError(`a typed line holds at most ${LINE_LIMIT} characters, not ${line.length}: ${line}`);
+  }
+  return `${line}\r`;
+}
+
 // Types one line in direct mode on a cleared screen and runs until READY. shows with the cursor at the start of
 // the row below it. Returns the rows the line printed: those between the typed line and READY., the empty ones
 // left out.
 export function direct(c64, text, limit = 20000000) {
   const { ram } = c64.c64;
   const rows = () => screenRows(c64);
-  c64.type(`\x93${text}\r`);
+  c64.type(`\x93${entered(text)}`);
   c64.runUntil(() => ram[0xd6] > 1 && ram[0xd3] === 0 && rows()[ram[0xd6] - 1] === 'READY.', limit);
   return rows().slice(1, ram[0xd6] - 1).filter((row) => row !== '');
 }
@@ -155,8 +167,9 @@ export function direct(c64, text, limit = 20000000) {
 export function program(c64, lines, limit = 50000000) {
   const { ram } = c64.c64;
   const rows = () => screenRows(c64);
+  const typed = lines.map(entered);
   c64.type('NEW\r');
-  for (const line of lines) c64.type(`${line}\r`);
+  for (const line of typed) c64.type(line);
   c64.type('\x93RUN\r');
   c64.runUntil(() => ram[0xd6] > 1 && ram[0xd3] === 0 && rows()[ram[0xd6] - 1] === 'READY.', limit);
   return rows().slice(1, ram[0xd6] - 1).filter((row) => row !== '');
@@ -194,7 +207,7 @@ export function screenRows(c64) {
 // Types each string with a RETURN, runs until row `ready` is READY. with the cursor on the row below it, and returns
 // the screen's rows.
 export function typedRows(c64, typed, ready) {
-  for (const text of typed) c64.type(`${text}\r`);
+  for (const line of typed.map(entered)) c64.type(line);
   c64.runUntil(() => c64.c64.ram[0xd6] === ready + 1 && screenRows(c64)[ready] === 'READY.', 3000000);
   return screenRows(c64);
 }
