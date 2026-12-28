@@ -67,7 +67,7 @@ new_directory
         lda #1
         jsr new_write
         bcs new_done
-; Track 18, sector 0: where the directory starts and the disk's format, A.
+; Track 18, sector 0: where the directory starts and the disk's format, $41 (A).
         jsr new_zeros
         lda #18
         sta dir_buf
