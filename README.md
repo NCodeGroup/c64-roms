@@ -35,9 +35,9 @@ The sources are in `roms/`, and `./build/build.ps1` builds four files from them:
 | 1541 DOS | `dos1541.rom` | 16384 | The disk drive's ROM: it reads a disk's directory and files over the serial bus. Written here; it doesn't write to a disk yet. |
 
 With them an emulator starts to BASIC's `READY.`, runs machine-code and BASIC programs and loads them from a
-disk. They don't match Commodore's ROMs in everything yet: [docs/designs/own-roms.md](docs/designs/own-roms.md)
-is the design and says how far each phase has come, [roms/NOTICE.md](roms/NOTICE.md) holds the notices that go
-wherever the ROMs go, and
+disk or a tape. They don't match Commodore's ROMs in everything yet:
+[docs/designs/own-roms.md](docs/designs/own-roms.md) is the design and says how far each phase has come,
+[roms/NOTICE.md](roms/NOTICE.md) holds the notices that go wherever the ROMs go, and
 [ADR-1001](docs/decisions/1001-the-roms-are-built-from-this-repository-and-released-as-checksummed-files.md)
 records the decisions.
 

@@ -155,8 +155,9 @@ rs_quiet
         .section rs_tables
 
 ; The hold-off pair of ADR-1006: each routine of the serial bus calls rs_hold first and rs_release last, so no NMI of
-; CIA 2 comes while it reads and writes $DD00. Both keep A, X, Y and the carry, and touch CIA 2 only while ENABL is
-; not 0, so a program's own CIA 2 interrupts are left alone.
+; CIA 2 comes while it reads and writes $DD00. A transfer on the tape calls them in tape_start and tape_end, so none
+; comes while a pulse is timed. Both keep A, X, Y and the carry, and touch CIA 2 only while ENABL is not 0, so a
+; program's own CIA 2 interrupts are left alone.
 ; rs_release reads $DD0D, which drops the interrupts that built up, and writes ENABL's bits back as the mask.
 rs_release
         pha

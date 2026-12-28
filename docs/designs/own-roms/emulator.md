@@ -133,6 +133,10 @@ change of the drive's `bus_receive`: CI doesn't.
   from the tape's start records over. An image that exists is changed by what is recorded on it.
 - **The keys.** `deck` sends the monitor's `tapectrl`: 0 is STOP, 1 PLAY, 2 F.FWD, 3 REWIND and 4 RECORD. Without an
   image, RECORD moves nothing and leaves the sense line at 1. VICE lets a key up itself at the end of the tape.
+- **Winding back.** `'deck stop' 'deck rewind' 'run 3000' 'deck stop'` winds the tape of a short program back to its
+  start, since [the KERNAL's interrupt](kernal.md#interrupts) runs the motor while REWIND is down at BASIC's prompt.
+  Then `'type LOAD' 'wait PRESS PLAY' 'deck play' 'wait LOADING' ready` loads from it. `wait` also finds an earlier
+  prompt that still stands on the screen, so clear the screen before a second one, with `'type PRINT CHR$(147)'`.
 - **The place.** The monitor's `help` lists no command that prints how far the tape has come, on VICE 3.7.1. Of
   `tapectrl`'s other numbers, 5 resets the deck and 6 its counter. The pulses that the tool prints at the end are the
   whole image's, wherever the tape stopped.
@@ -140,7 +144,7 @@ change of the drive's `bus_receive`: CI doesn't.
   `decodeTape` and `decodePrograms` of [the tape format](simulator.md#the-tape-format). It prints the pulses' lengths,
   each copy of a block, and each program with whether the C64's memory holds the same bytes at its addresses.
 
-[What a check of `SAVE` showed](kernal.md#on-an-emulator) is in the KERNAL's annex.
+[What the checks of `SAVE`, `LOAD` and `VERIFY` showed](kernal.md#on-an-emulator) is in the KERNAL's annex.
 
 ## What It Doesn't Settle
 

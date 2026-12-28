@@ -21,14 +21,16 @@ save_entry
         sta $c2
         jmp ($0332)
 
-; The device and the file name: carry clear when both will do, else carry set and the error number in A.
+; The device and the file name: carry clear when both will do, else carry set and the error number in A. Device 1 is the
+; tape: load_tape, in kernal/tape.asm, takes it before the name is looked at, and returns to the caller of load. SAVE's
+; device 1 never comes here.
 ls_check
         lda $ba
         beq ls_illegal
         cmp #3
         beq ls_illegal
         cmp #1
-        beq ls_absent
+        beq ls_tape
         cmp #2
         beq ls_absent
         lda $b7
@@ -47,6 +49,10 @@ ls_missing
         lda #8
         sec
         rts
+ls_tape
+        pla
+        pla
+        jmp load_tape
 
 ; X the offset of a message in ls_words: prints $0D and its words, when bit 7 of $9D is set.
 ls_message
@@ -92,6 +98,12 @@ ls_load_end
         jsr untlk
         lda #$e0
         jmp ls_close
+
+; The tape's match of a name, the section tape_find of kernal/tape.asm: a lease of 90 bytes (ADR-1033).
+tape_find_lease
+        .dsection tape_find
+tape_find_end
+        .cerror * - tape_find_lease > 90, "tape_find passes its lease of 90 bytes"
 
 ; The load: vector $0330, with $93 and $C3/$C4 set by load_entry.
 #anchor $f4a5

@@ -34,8 +34,8 @@ bytes, `$85 $56 $20`, are `STOLD`'s code and what vc64web knows the KERNAL by.
 | `$E38B` | `$E393` | `kernal/basic_init.asm` | `basic_error`, the default of `$0300`, [basic.md](basic.md#errors) |
 | `$E394` | `$E543` | `kernal/basic_init.asm`, `kernal/tape.asm` | `jmp basic_cold`, then BASIC's start-up, [basic.md](basic.md#start-up), and from `$E4B9` the tape's lease `tape_copy` ([The Tape](#the-tape)) |
 | `$E544` | `$E565` | `kernal/screen.asm` | `jmp clear_screen`, then `run_key`, which types `LOAD` and `RUN` for [SHIFT with RUN/STOP](#line-input) |
-| `$E566` | `$E715` | `kernal/screen.asm` | `control_home`, then the cursor's pointers and a row's, opening, blanking and copying a row, clearing, `PLOT`, `SCREEN` and `screen_init`; free from `$E6AD` |
-| `$E716` | `$EA30` | `kernal/screen.asm`, `kernal/irq.asm` | `print_screen`, then the control bytes, the cursor's moves and scrolling, and from `$E993` `irq_deck`, the interrupt's part for [the deck's motor](#interrupts); free from `$E9AD` |
+| `$E566` | `$E715` | `kernal/screen.asm`, `kernal/tape.asm` | `control_home`, then the cursor's pointers and a row's, opening, blanking and copying a row, clearing, `PLOT`, `SCREEN` and `screen_init`, and from `$E6AD` the tape's lease `tape_header` ([The Tape](#the-tape)) |
+| `$E716` | `$EA30` | `kernal/screen.asm`, `kernal/irq.asm`, `kernal/tape.asm` | `print_screen`, then the control bytes, the cursor's moves and scrolling, and from `$E993` `irq_deck`, the interrupt's part for [the deck's motor](#interrupts), and from `$E9AD` the tape's lease `tape_load` ([The Tape](#the-tape)) |
 | `$EA31` | `$EA7D` | `kernal/irq.asm` | The interrupt handler's body |
 | `$EA7E` | `$EA80` | `kernal/irq.asm` | `irq_release`: `lda $DC0D`, and on into `$EA81` |
 | `$EA81` | `$EA86` | `kernal/irq.asm` | `pla`, `tay`, `pla`, `tax`, `pla`, `rti` |
@@ -54,7 +54,7 @@ bytes, `$85 $56 $20`, are `STOLD`'s code and what vc64web knows the KERNAL by.
 | `$F291` | `$F32E` | `kernal/channel.asm` | `close`, then the search for an open file and the errors' ending |
 | `$F32F` | `$F332` | `kernal/channel.asm` | `clall`, and on into `$F333` |
 | `$F333` | `$F349` | `kernal/channel.asm` | `jmp clrchn` |
-| `$F34A` | `$F4A4` | `kernal/channel.asm`, `kernal/loadsave.asm` | `open`, then `load_entry`, `save_entry` and what `LOAD` and `SAVE` share |
+| `$F34A` | `$F4A4` | `kernal/channel.asm`, `kernal/loadsave.asm`, `kernal/tape.asm` | `open`, then `load_entry`, `save_entry` and what `LOAD` and `SAVE` share, and from `$F443` the tape's lease `tape_find` ([The Tape](#the-tape)) |
 | `$F4A5` | `$F5BC` | `kernal/loadsave.asm`, `kernal/tape.asm` | `load`, and from `$F55B` the tape's lease `tape_motor` |
 | `$F5BD` | `$F5EC` | `kernal/loadsave.asm` | `ls_print_name`, and `ls_name` at `$F5C1`, which print the file name |
 | `$F5ED` | `$F6BB` | `kernal/loadsave.asm` | `save`, then the messages |
@@ -171,7 +171,7 @@ locations. It uses none of the locations that map leaves to programs: `$02`, `$F
 | `$02A5` | | Not 0 while the RS-232 channel was the last I/O used |
 | `$02A6` | | 1 on a PAL machine, 0 on NTSC |
 | `$0314`-`$0333` | | [The vectors](#vectors) |
-| `$033C`-`$03FB` | | The tape's buffer: `SAVE` builds a header's first 21 bytes in it |
+| `$033C`-`$03FB` | | The tape's buffer: `SAVE` builds a header's first 21 bytes in it, and `LOAD` and `VERIFY` read a header's 192 bytes into it |
 
 ## Reset
 
@@ -349,7 +349,7 @@ the row where line input began: 1 less each time, unless its bit 7 is set, as it
 While the CTRL key is down, bit 2 of `$028D`, the editor then waits a third of a second, so a listing goes by slowly:
 the Programmer's Reference Guide says at `LIST`, page 58, that CTRL slows it down. The guide gives no time, so the
 third of a second is this ROM's own. `copy_row`, which scrolling and opening a row use, puts `$AC`-`$AF` back as they
-were: `SAVE` has its addresses there while its message scrolls the screen.
+were: `SAVE` and `LOAD` from the tape have addresses there while their messages scroll the screen.
 
 **Clearing** fills the screen with `$20`, colour RAM with `$0286`, sets bit 7 of every `$D9` byte and homes.
 
@@ -444,9 +444,9 @@ first prints `$0D`, `I/O ERROR #` and the number's digit with `print_screen`: no
 240 in A with the carry set is no error: `OPEN` and `CLOSE` return it when they moved the top of memory for
 [RS-232](#rs-232)'s buffers, with their work done, nothing printed and the channels left as they are.
 
-Devices: 0 the keyboard, 2 [RS-232](#rs-232), which sends and does not receive, 3 the screen, 4 and above the
-serial bus. Device 1, the tape, gives error 5, but for `SAVE`, which writes the program on [the tape](#the-tape), and
-so do `LOAD`, `SAVE` and `VERIFY` on device 2.
+Devices: 0 the keyboard, 2 [RS-232](#rs-232), which sends and does not receive, 3 the screen, 4 and above the serial
+bus. On device 1, [the tape](#the-tape), `LOAD`, `SAVE` and `VERIFY` read and write programs, and `open` gives error
+5. `LOAD`, `SAVE` and `VERIFY` on device 2 give error 5 too.
 
 - **`SETLFS`** `$FFBA`: A to `$B8`, X to `$BA`, Y to `$B9`. **`SETNAM`** `$FFBD`: A to `$B7`, X and Y to
   `$BB/$BC`. **`READST`** `$FFB7`: A = `$90`, or [RS-232](#rs-232)'s status while that channel was the last I/O used.
@@ -507,7 +507,7 @@ one that stops inside it.
 ## LOAD and SAVE
 
 - **`LOAD`** `$FFD5`, A 0 to load or 1 to verify, X and Y the address to load to when the secondary address is 0:
-  store them in `$93` and `$C3/$C4` and jump through `($0330)` to `load`. Devices 0 and 3 are error 9; 1 and 2
+  store them in `$93` and `$C3/$C4` and jump through `($0330)` to `load`. Devices 0 and 3 are error 9; 2 is
   error 5; an empty name is error 8. Print `SEARCHING FOR` and the name. `LISTEN`, `SECOND` `$F0`, the name,
   `UNLSN`; `TALK`, `TKSA` `$60`; read two bytes with `ACPTR`. Status bit 7 after `LISTEN`, after `SECOND` or after
   `TKSA` is error 5, with nothing more sent. Status bit 1 after either byte is error 4, after `UNTLK` and the close
@@ -515,7 +515,8 @@ one that stops inside it.
   `VERIFYING`. Then for each byte until status bit 6: `STOP`, which ends the load with error 0; `ACPTR`; store it,
   or compare it and set status bit 4 on a difference; move `$AE/$AF` on. `UNTLK`; close with `LISTEN`, `SECOND`
   `$E0`, `UNLSN`. Return with carry clear and X and Y = `$AE/$AF`. Status bit 1 is set when a read time-out ended the
-  file, as [Channels](#channels) says.
+  file, as [Channels](#channels) says. Device 1 is [the tape](#the-tape), whose name may be empty: `ls_check`, which
+  looks at the device and the name, goes on in `load_tape`.
 - **`SAVE`** `$FFD8`, A the zero-page address of the start pointer, X and Y the address after the last byte:
   store them and jump through `($0332)` to `save`. Device 1 is [the tape](#the-tape), before any other check, so its
   name may be empty. The other devices and the empty name as for `LOAD`. Print `SAVING` and the name. `LISTEN`,
@@ -523,8 +524,8 @@ one that stops inside it.
   `LISTEN`, `SECOND` `$61`; `CIOUT` the start address, low byte first, then each byte, with `STOP` checked as for
   `LOAD`; `UNLSN`; close with `$E1`.
 - **Messages**, printed only while bit 7 of `$9D` is set, each beginning on a new line: `SEARCHING FOR <name>`,
-  `LOADING`, `VERIFYING`, `SAVING <name>` and, on the tape, `PRESS RECORD & PLAY ON TAPE`. Each is a `$0D` and the
-  words: nothing after them.
+  `LOADING`, `VERIFYING`, `SAVING <name>` and, on the tape, `PRESS RECORD & PLAY ON TAPE`, `PRESS PLAY ON TAPE`, `OK`,
+  `SEARCHING` and `FOUND <name>`. Each is a `$0D` and the words: nothing after them.
 - **`$F5C1`** prints the file name `SETNAM` set on the screen, whatever `$9D` holds, for a program that has printed a
   message of its own.
 
@@ -534,16 +535,13 @@ Device 1 is the Datassette. `SAVE` writes a program on it in the published forma
 messages and the STOP key's checks of
 [ADR-1005](../../decisions/1005-programs-on-tape-use-the-published-datassette-format-and-data-files-are-left-out.md),
 which fixes the tape's format, and the leaders and gaps of
-[ADR-1023](../../decisions/1023-save-writes-a-gap-after-each-copy-and-leaders-of-27136-and-6656-pulses.md), which
-fixes what `SAVE` writes around a block's copies. `LOAD`, `VERIFY` and `OPEN` on device 1 give error 5.
-
-The KERNAL also reads a block of a tape, as the bullets from `tape_read_block` on say, with the leases, the failures and
-the STOP check of
+[ADR-1023](../../decisions/1023-save-writes-a-gap-after-each-copy-and-leaders-of-27136-and-6656-pulses.md), which fixes
+what `SAVE` writes around a block's copies. `LOAD` and `VERIFY` read such a tape, with the search, the messages and the
+errors of ADR-1005 and the leases, the failures, the status and the STOP check of
 [ADR-1033](../../decisions/1033-the-tapes-read-path-gets-four-more-leases-and-its-status-is-settled.md), which settles
-the tape's read path. No command calls that reader: `LOAD` and `VERIFY` on device 1 are
-[#200](https://github.com/NCodeGroup/c64-roms/issues/200)'s.
+the tape's read path. `OPEN` on device 1 gives error 5: the tape keeps no data files.
 
-The code is `roms/kernal/tape.asm`, in five sections. Each is a lease of
+The code is `roms/kernal/tape.asm`, in eight sections. Each is a lease of
 [ADR-1004](../../decisions/1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md), which
 shares the KERNAL's free bytes out between the tape and RS-232: the file whose code ends the lease's region places the
 section with `.dsection`, and a `.cerror` behind it fails the build when the section passes its lease. The labels
@@ -555,13 +553,16 @@ which keeps pieces up to `$F6BB` for the tape, puts them: behind line input, and
 | Lease | From | To | Bytes | Of | Holds |
 | --- | --- | --- | --- | --- | --- |
 | `tape_copy` | `$E4B9` | `$E53D` | 133 | 139 | `tape_read_copy` |
+| `tape_header` | `$E6AD` | `$E701` | 85 | 105 | `tape_read_header` |
+| `tape_load` | `$E9AD` | `$E9FC` | 80 | 132 | `load_tape` |
 | `tape_file` | `$EDF8` | `$EEE5` | 238 | 270 | `tape_save`, the end-of-tape header's bytes, `tape_message` and `tape_read_block` |
-| `tape_motor` | `$F55B` | `$F5A1` | 71 | 90 | `tape_key`, `tape_start` and `tape_end` |
+| `tape_find` | `$F443` | `$F488` | 70 | 90 | `tape_match` |
+| `tape_motor` | `$F55B` | `$F5A6` | 76 | 90 | `tape_key`, `tape_start` and `tape_end` |
 | `tape_line` | `$F81E` | `$F99E` | 385 | 420 | `tape_pulse`, `tape_edge`, `tape_byte`, `tape_bit`, `tape_block`, `tape_stop`, `tape_read_pulse`, `tape_read_byte` and `tape_read_start` |
-| `tape_text` | `$FEE8` | `$FF03` | 28 | 70 | The words `PRESS RECORD & PLAY ON TAPE` |
+| `tape_text` | `$FEE8` | `$FF2A` | 67 | 70 | The words `PRESS RECORD & PLAY ON TAPE`, `PRESS PLAY ON TAPE`, `OK`, `SEARCHING` and `FOUND` |
 
-`tape_copy` is one of the four leases that ADR-1033 adds, in a piece of the ROM that had none; the other three are for
-`LOAD` and `VERIFY`.
+`tape_copy`, `tape_header`, `tape_load` and `tape_find` are the four leases that ADR-1033 adds, in pieces of the ROM
+that had none; the last three are `LOAD`'s and `VERIFY`'s.
 
 The work bytes are the ones the published memory map gives the tape (C64-Wiki,
 [Zeropage](https://www.c64-wiki.com/wiki/Zeropage)), and [Memory Locations](#memory-locations) lists them.
@@ -604,16 +605,40 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
 - **`tape_stop`**: `read_stop_row`, then `STOP` `$FFE1`, since nothing else reads the key with interrupts off.
   `tape_key` calls it each time round its wait, `tape_block` after every 256 pulses of a leader but the last, and
   `tape_byte` in every byte, in its long pulse's second half. With the key down: the stack pointer from `$97`,
-  `tape_end`, and error 0 through `io_error`, so `SAVE` returns with carry set and A 0, and BASIC prints `BREAK`.
+  `tape_end`, and error 0 through `io_error`, so `SAVE`, `LOAD` or `VERIFY` returns with carry set and A 0, and BASIC
+  prints `BREAK`.
 - **`tape_start`** begins a transfer: interrupts off; `$D011` with bit 4 clear, which blanks the screen, and bit 7
   clear; `$7F` to `$DC0D`, which masks CIA 1's interrupts, and to `$C0`; `$08` to `$DC0F`, timer B stopped in one-shot
   mode; bit 3 of `$01` clear, the write line low, and bit 5 clear, the motor on. The motor may run already, since the
-  interrupt starts it once the key that `tape_key` waits for is down.
+  interrupt starts it once the key that `tape_key` waits for is down. Before all of it, `tape_start` calls `rs_hold`,
+  which holds off [RS-232](#rs-232)'s interrupts.
 - **`tape_end`** ends one: bit 5 of `$01` set and bit 3 clear; `$D011` with bit 4 set and bit 7 clear; 0 to `$DC0F`;
   a read of `$DC0D`, which clears what built up; `$81` to `$DC0D`, timer A's interrupt; interrupts on. Timer A runs
   on through the transfer with its interrupt masked, so the clock stands still for it and counts on afterwards. The
   motor stays off while the deck's key is still down, because `$C0` isn't 0, and once the key is up
-  [the interrupt](#interrupts) makes `$C0` 0, so the next key runs the motor.
+  [the interrupt](#interrupts) makes `$C0` 0, so the next key runs the motor. Behind all of it, `tape_end` goes on in
+  `rs_release`.
+- **`load_tape`** is `LOAD` and `VERIFY`: `ls_check` jumps there for device 1 and takes its own return address off the
+  stack, so `load_tape` returns to the caller of `load`. Store the stack pointer in `$97`; `$90` = 0; print
+  `PRESS PLAY ON TAPE`; call `tape_key`, which doesn't wait when a key of the deck is down already, with interrupts on;
+  print `OK`, then `SEARCHING FOR` and the name, or `SEARCHING` with an empty one. `tape_start`. Then for each program
+  on the tape: `tape_read_header`, `tape_match`, and `tape_read_block` with the mode that `tape_match` returned. After a
+  program whose name doesn't match, the bytes dropped and any fault in them ignored, go on with the next header. At the
+  end `tape_end`; the status to `$90`, 0 for a program that was read whole or found equal; and return with carry clear
+  and X and Y = `$AE/$AF`, the address after the last byte. A header or a program whose two copies fail ends it the same
+  way with the status that `tape_read_block` gives, and so does a `VERIFY` that finds a difference, with bit 4: BASIC
+  prints `?LOAD ERROR` or `?VERIFY ERROR`. When the search ends at a header that is no program's, the status is `$80`
+  and error 4 goes through `io_error`, so BASIC prints `?FILE NOT FOUND ERROR`.
+- **`tape_read_header`** reads the next block into the 192 bytes at `$B2/$B3`. A type of `$01` or `$03` is a program's
+  header. Every other type ends the search: ADR-1005 names the end-of-tape block's `$05` and a data file's `$02` and
+  `$04`, and the KERNAL takes a type that no description names the same way, since nothing says how long the block
+  behind it is. `$C3/$C4`, the address to load to, stays as `LOAD`'s caller gave it with secondary address 0 and becomes
+  the header's start with any other. `$AE/$AF` becomes that address plus the program's length, which is the header's end
+  less its start.
+- **`tape_match`** compares the name asked for with the header's from the first character on, 16 at most, so a name
+  matches every program whose name begins with it and an empty one the first program that comes. For a match it prints
+  `FOUND` and the header's 16 characters, then `LOADING` or `VERIFYING`, and the read goes on at once. The screen is
+  blank then, so both show when the transfer ends.
 - **`tape_read_block`** reads a block: A the mode, `$00` to store the block's bytes, `$40` to compare them with memory
   and `$80` to drop them, X the zero-page address of the pointer to the first byte and `$AE/$AF` the address after the
   last. Its caller has stored the stack pointer in `$97` and called `tape_start`, leaves interrupts off from one block
@@ -665,7 +690,9 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   `$DC0D`, which the next read takes for a short pulse, and that read finds the block when it begins 16 short pulses or
   more before the countdown. `SAVE`'s shorter leader is 6,656 pulses, so after a block read from its second copy a
   caller has 6,640 short pulses, 2,124,800 cycles on a tape that runs 11 percent fast, and after one read from its first
-  copy the second copy lies between as well.
+  copy the second copy lies between as well. `tape_match`'s messages stand there, and they leave time enough even on a
+  screen that scrolls with the CTRL key down, which slows it: "a scrolling screen with CTRL down leaves LOAD time for
+  the program on a fast tape" in `tools/roms-kernal-tape-load.test.mjs` holds that.
 - **The STOP key in a read.** `tape_read_copy` calls `tape_stop` at each pulse while it looks for a countdown,
   `tape_read_byte` once in each byte, behind its marker, and `tape_read_pulse` each time timer B runs out. So a tape
   that gives no pulse is read until one comes or STOP is pressed, and STOP ends that wait within 65,536 cycles.
@@ -700,6 +727,11 @@ emulator file formats](https://vice-emu.sourceforge.io/vice_17.html), "The raw t
   of 447 to 598 and long ones of 611 or more, and failed between. Those are the lengths that 18 cycles give; the test
   machine, with 17, read them up to 435, from 447 to 597 and from 609. Timer B read `$FFFF`, with `$08` in `$DC0F`,
   after it had run out in one-shot mode.
+- **`LOAD` and `VERIFY`.** On 2026-12-28, on VICE 3.7.1's `x64sc`, on PAL and NTSC, a program of two lines and 25 bytes
+  was typed, saved with `SAVE"HELLO",1` and wound back with REWIND. `VERIFY"HEL",1` found it and printed `OK`. After
+  `NEW`, with the tape wound back again, `LOAD` printed `PRESS PLAY ON TAPE`, `OK` once PLAY was down, `SEARCHING`,
+  `FOUND HELLO` and `LOADING`, and the program listed and ran. The status was 0 after both. With PLAY still down the
+  motor was off and `$C0` was `$7F`, and `TI` counted on.
 
 ## RS-232
 
@@ -764,12 +796,15 @@ and of pages 348 to 359 of the *Commodore 64 Programmer's Reference Guide*, whic
   interrupts that built up, and writes `$80` ORed with `ENABL`, `$02A1`, to it. While `ENABL` is 0 neither touches
   CIA 2, so a program's own CIA 2 interrupts are left alone, and `IOINIT` sets `ENABL` to 0. Both keep A, X, Y and
   the carry. Timer A runs on through a hold-off, and the bits whose interrupts fall into it are not written: the
-  character on its way is stretched, so the other end reads it wrong, and the channel goes on sending behind it.
+  character on its way is stretched, so the other end reads it wrong, and the channel goes on sending behind it. An NMI
+  would stretch a pulse of [the tape](#the-tape) too, so `tape_start` calls `rs_hold` and `tape_end` `rs_release`, and
+  none of the channel's is taken in a transfer.
 - **The status.** While `$02A5` is not 0, `READST` returns RSSTAT, `$0297`, and sets it to 0; otherwise it returns
   `$90`. `$02A5` says that the RS-232 channel was the last I/O used: `rs_hold` sets it to 0, so every serial bus call
   does, `clrchn` leaves it alone, and `CHKOUT` and `CHROUT` on device 2 set it to 2. The byte is the project's
   choice: the published memory map (C64-Wiki, [Page 2](https://www.c64-wiki.com/wiki/Page_2)) gives it to the
-  screen's scrolling as a temporary index, which this KERNAL's screen does not use.
+  screen's scrolling as a temporary index, which this KERNAL's screen does not use. A transfer on the tape sets it to 0
+  too, through `rs_hold`.
 - **BASIC's memory.** BASIC follows each move of the top of memory, behind its two statements and at `$E1C1`, `$E1CC`
   and `$E0F9` ([basic.md](basic.md#io-statements)). That takes 70 bytes of `kernal/basic_io.asm`, where ADR-1006
   estimates 60, and none of the bytes that stay free behind the leases of [the tape](#the-tape) and of RS-232.

@@ -138,10 +138,11 @@ tape_key
         bne tape_key
         rts
 
-; A transfer begins: interrupts off, the screen blank, CIA 1's interrupts masked, timer B stopped in one-shot mode,
-; the write line low and the motor on. $C0 isn't 0 from here until the interrupt finds the deck's keys up, so the
-; motor that tape_end turns off stays off while a key is still down.
+; A transfer begins: RS-232's interrupts held off (ADR-1006), interrupts off, the screen blank, CIA 1's interrupts
+; masked, timer B stopped in one-shot mode, the write line low and the motor on. $C0 isn't 0 from here until the
+; interrupt finds the deck's keys up, so the motor that tape_end turns off stays off while a key is still down.
 tape_start
+        jsr rs_hold
         sei
         lda $d011
         and #$6f
@@ -157,7 +158,7 @@ tape_start
         rts
 
 ; A transfer ends: the motor off, the write line low, the screen on, timer B stopped, CIA 1's flags read, timer A's
-; interrupt on and interrupts on.
+; interrupt on, interrupts on and RS-232's hold-off released.
 tape_end
         lda $01
         and #$f7
@@ -173,7 +174,7 @@ tape_end
         lda #$81
         sta $dc0d
         cli
-        rts
+        jmp rs_release
 
         .send
 
@@ -448,6 +449,18 @@ tape_words
 tape_record
         .text "PRESS RECORD & PLAY ON TAPE"
         .byte 0
+tape_play
+        .text "PRESS PLAY ON TAPE"
+        .byte 0
+tape_ok
+        .text "OK"
+        .byte 0
+tape_searching
+        .text "SEARCHING"
+        .byte 0
+tape_found
+        .text "FOUND "
+        .byte 0
 
         .send
 
@@ -568,6 +581,169 @@ tape_read_block
         rts
 tape_read_done
         lda $9e
+        rts
+
+        .send
+
+        .section tape_load
+
+; LOAD and VERIFY on device 1, from ls_check: $93 is 0 for a load and 1 for a verify, and $C3/$C4 the address to load to
+; when the secondary address is 0. Returns with carry clear, the status in $90 and the address after the last byte in X
+; and Y; or with carry set, with A 4 and bit 7 of the status set when an end-of-tape or a data file's header ends the
+; search, and through tape_stop with A 0. It changes $AC-$AF, $C3/$C4 and what tape_read_block does.
+load_tape
+        tsx
+        stx $97
+        lda #0
+        sta $90
+        ldx #tape_play - tape_words
+        jsr tape_message
+        jsr tape_key
+        ldx #tape_ok - tape_words
+        jsr tape_message
+        lda $b7
+        beq load_tape_any
+        ldx #ls_searching - ls_words
+        jsr ls_message
+        jsr ls_print_name
+        jmp load_tape_start
+load_tape_any
+        ldx #tape_searching - tape_words
+        jsr tape_message
+load_tape_start
+        jsr tape_start
+load_tape_next
+        jsr tape_read_header
+        bcs load_tape_done
+        jsr tape_match
+        ldx #$c3                ; the program's block, stored, compared or, when its name doesn't match, dropped
+        jsr tape_read_block
+        bit $be
+        bmi load_tape_next
+load_tape_done
+        sta $90
+        jsr tape_end
+        lda $90
+        bmi load_tape_none
+        ldx $ae
+        ldy $af
+        clc
+        rts
+load_tape_none
+        lda #4
+        jmp io_error
+
+        .send
+
+        .section tape_header
+
+; Reads the next block as a header into the buffer that $B2/$B3 points to. For a program's header, type $01 or $03, it
+; returns with carry clear, $C3/$C4 the address that the program loads to, which is the header's unless the secondary
+; address is 0, and $AE/$AF the address after its last byte there. Otherwise carry is set and A is the status: what
+; tape_read_block returned when both copies fail, and $80 for a header of any other type. Through tape_stop it returns
+; as that routine says.
+tape_read_header
+        clc
+        lda $b2
+        adc #192
+        sta $ae
+        lda $b3
+        adc #0
+        sta $af
+        lda #0
+        ldx #$b2
+        jsr tape_read_block
+        bcs tape_header_done
+        ldy #0
+        lda ($b2),y
+        and #$fd
+        cmp #1
+        bne tape_header_last
+        ldy #3                  ; $AE/$AF: the program's length
+        sec
+        lda ($b2),y
+        ldy #1
+        sbc ($b2),y
+        sta $ae
+        ldy #4
+        lda ($b2),y
+        ldy #2
+        sbc ($b2),y
+        sta $af
+        lda $b9
+        beq tape_header_target
+        lda ($b2),y
+        sta $c4
+        dey
+        lda ($b2),y
+        sta $c3
+tape_header_target
+        clc
+        lda $ae
+        adc $c3
+        sta $ae
+        lda $af
+        adc $c4
+        sta $af
+        clc
+        rts
+tape_header_last
+        lda #$80
+        sec
+tape_header_done
+        rts
+
+        .send
+
+        .section tape_find
+
+; Compares the name asked for, $B7 characters at ($BB), with the name in the header at ($B2): it matches when the
+; header's begins with it, 16 characters at most. Returns in A the mode in which tape_read_block reads the program: $80
+; for another name. A match prints FOUND and the header's name, then LOADING or VERIFYING, when bit 7 of $9D is set, and
+; returns $00 for a load and $40 for a verify. It changes X, Y and $AC/$AD.
+tape_match
+        clc                     ; $AC/$AD: the name's place in the header
+        lda $b2
+        adc #5
+        sta $ac
+        lda $b3
+        adc #0
+        sta $ad
+        ldy #0
+tape_match_next
+        cpy $b7
+        beq tape_match_found
+        lda ($bb),y
+        cmp ($ac),y
+        bne tape_match_other
+        iny
+        cpy #16
+        bne tape_match_next
+tape_match_found
+        ldx #tape_found - tape_words
+        jsr tape_message
+        ldy #0
+        bit $9d
+        bpl tape_match_named
+tape_match_name
+        lda ($ac),y
+        jsr print_screen
+        iny
+        cpy #16
+        bne tape_match_name
+tape_match_named
+        ldx #ls_loading - ls_words
+        lda $93
+        beq tape_match_say
+        ldx #ls_verifying - ls_words
+        lda #$40
+tape_match_say
+        pha
+        jsr ls_message
+        pla
+        rts
+tape_match_other
+        lda #$80
         rts
 
         .send
