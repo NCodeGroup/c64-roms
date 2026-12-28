@@ -135,9 +135,10 @@ function toServe(drive) {
 }
 
 // The figures dos1541.md gives for an encoding in place, held to the annex by assertCounted, with ATN pulled before
-// each instruction of the encoding. A nybble's code can lie in the page behind the one gcr_code begins in, where its
-// look takes a cycle more, so zeros take the fewest cycles and $FF the most. The longest group is the last, which also
-// takes the checksum, and is longest with $FF for the sector's last byte and for the checksum.
+// each instruction of the encoding. The cycles depend on a sector's bytes only where gcr_code crosses a page: a nybble
+// whose code lies behind the boundary then takes a cycle more to look up, so zeros and $FF are both counted. The
+// block's last group, which also takes the checksum, is the longest, and the third sector gives it $FF for the
+// sector's last byte and for the checksum.
 test('counted cycles: an encoding in place, and ATN while it runs', () => {
   const zeros = new Uint8Array(SIZE);
   const counts = [zeros, zeros.map(() => 0xff), zeros.with(SIZE - 1, 0xff)].map((data) => {
