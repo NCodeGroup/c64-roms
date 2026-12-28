@@ -10,12 +10,13 @@
 // of a ROM that was supplied, nor a pulse of a tape it wrote or the test machine's own error for one, and nothing here
 // writes a file. docs/designs/own-roms/comparison.md says how to use it and to share a report.
 //
-// Usage: node tools/roms-compare.mjs --kernal <file> --basic <file> [--dos1541 <file>] [--ntsc]
+// Usage: node tools/roms-compare.mjs --kernal <file> --basic <file> [--dos1541 <file>] [--ntsc] [--tapes]
 //
 //   --kernal <file>   the KERNAL ROM to compare with, 8192 bytes
 //   --basic <file>    the BASIC ROM to compare with, 8192 bytes
 //   --dos1541 <file>  the 1541's ROM for that machine's drive, 16384 bytes; this repository's without it
 //   --ntsc            NTSC machines; PAL without it
+//   --tapes           both sets also read the tapes that tools/roms-compare-tapes.mjs makes (ADR-1055)
 
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -25,9 +26,10 @@ import { loadRoms, Machine } from './c64sim/machine.mjs';
 import { TapeDeck } from './c64sim/tape-deck.mjs';
 import { writeD64 } from './d64-write.mjs';
 import { DISK, KEYS, PROGRAMS } from './roms-compare-programs.mjs';
+import { TAPES, makeTape, savedPrograms } from './roms-compare-tapes.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
-const USAGE = 'Usage: node tools/roms-compare.mjs --kernal <file> --basic <file> [--dos1541 <file>] [--ntsc]';
+const USAGE = 'Usage: node tools/roms-compare.mjs --kernal <file> --basic <file> [--dos1541 <file>] [--ntsc] [--tapes]';
 
 // The options that name a ROM, the slot of the machine each fills and the bytes it has.
 const ROM_OPTIONS = {
@@ -62,13 +64,13 @@ const TAPE_LIMIT = 180_000_000;
 const DECK_KEY_DELAY = 1_000_000;
 const COMMODORE_KEY = 61;
 
-/** The options of a command line: { ntsc, files }, with a path for each ROM slot named. */
+/** The options of a command line: { ntsc, tapes, files }, with a path for each ROM slot named. */
 export function parseArguments(argv) {
-  const options = { ntsc: false, files: {} };
+  const options = { ntsc: false, tapes: false, files: {} };
   for (let at = 0; at < argv.length; at += 1) {
     const argument = argv[at];
-    if (argument === '--ntsc') {
-      options.ntsc = true;
+    if (argument === '--ntsc' || argument === '--tapes') {
+      options[argument.slice(2)] = true;
     } else if (Object.hasOwn(ROM_OPTIONS, argument)) {
       at += 1;
       if (argv[at] === undefined) throw new Error(`${argument} needs a file.\n${USAGE}`);
@@ -245,8 +247,13 @@ export function loaded({ lines, typed }, screens) {
  * started. Returns { program, found, tapes }. `found` is what `differences` gives, for the lines that save and then for
  * those typed behind each tape, with `tape`, the set that saved it. `tapes` holds { tape, ours, supplied } for each:
  * whether each set loaded it. A set that didn't come back from a line that saves has { tape } alone.
+ *
+ * Then both sets read each tape of `made`, which are of TAPES in tools/roms-compare-tapes.mjs: the programs on the tape
+ * that `ours` saved, laid out anew (ADR-1055). Such a tape has `made`, its name, where another has `tape`, in `found`
+ * and in `tapes`, and { made } alone when the test machine's decoder doesn't find the programs on that tape. Nothing
+ * of the tape that `supplied` saved goes into one.
  */
-export function swap(ours, supplied, program, { ntsc = false } = {}) {
+export function swap(ours, supplied, program, { ntsc = false, made = [] } = {}) {
   const { lines, saved, typed } = program;
   const save = (roms) => {
     const deck = new TapeDeck();
@@ -256,21 +263,30 @@ export function swap(ours, supplied, program, { ntsc = false } = {}) {
   const written = { ours: save(ours), supplied: save(supplied) };
   const found = differences(saved, written.ours.screens, written.supplied.screens);
   const tapes = [];
-  for (const [tape, { screens, pulses }] of Object.entries(written)) {
-    if (screens.length < saved.length) {
-      tapes.push({ tape });
-      continue;
-    }
+  // Has both sets read a tape, which `by` names with `tape` or `made`.
+  const read = (pulses, by) => {
     const [a, b] = [load(ours, pulses), load(supplied, pulses)];
-    found.push(...differences(typed, a, b).map((entry) => ({ ...entry, tape })));
-    tapes.push({ tape, ours: loaded(program, a), supplied: loaded(program, b) });
+    found.push(...differences(typed, a, b).map((entry) => ({ ...entry, ...by })));
+    tapes.push({ ...by, ours: loaded(program, a), supplied: loaded(program, b) });
+  };
+  for (const [tape, { screens, pulses }] of Object.entries(written)) {
+    if (screens.length < saved.length) tapes.push({ tape });
+    else read(pulses, { tape });
+  }
+  const programs = made.length > 0 ? savedPrograms(written.ours.pulses, saved) : null;
+  for (const { name, ...layout } of made) {
+    if (programs) read(makeTape(programs, layout), { made: name });
+    else tapes.push({ made: name });
   }
   return { program, found, tapes };
 }
 
-/** Plays each program on both sets and returns { program, found } for each, and what `swap` gives for one on tape. */
-export function compare(ours, supplied, { ntsc = false, programs = PROGRAMS } = {}) {
-  return programs.map((program) => (program.saved ? swap(ours, supplied, program, { ntsc }) : {
+/**
+ * Plays each program on both sets and returns { program, found } for each, and what `swap` gives for one on tape,
+ * which also reads the tapes of `made`.
+ */
+export function compare(ours, supplied, { ntsc = false, programs = PROGRAMS, made = [] } = {}) {
+  return programs.map((program) => (program.saved ? swap(ours, supplied, program, { ntsc, made }) : {
     program,
     found: differences(program.typed, play(ours, program, { ntsc }), play(supplied, program, { ntsc })),
   }));
@@ -282,16 +298,18 @@ const STOPPED = {
   supplied: 'The supplied ROMs did not come back to wait for a key.',
 };
 
-// The label of a tape in the report, and the width that lines up what follows it: the longest label and a space.
-const tapeLabel = (tape) => `saved by ${SETS[tape]}:`;
-const TAPE_LABEL_WIDTH = Math.max(...Object.keys(SETS).map((tape) => tapeLabel(tape).length)) + 1;
+// The label of a tape in the report: the set that saved it, or the name it was made under.
+const tapeLabel = ({ tape, made }) => (made ? `made ${made}:` : `saved by ${SETS[tape]}:`);
 
-// Which set loaded a tape of `swap`, as a line of the report.
-function tapeLine({ tape, ...sets }) {
-  const by = tapeLabel(tape).padEnd(TAPE_LABEL_WIDTH);
-  if (sets.ours === undefined) return `  ${by}no tape`;
-  const loads = Object.entries(SETS).map(([set, name]) => `${sets[set] ? '' : 'NOT '}loaded by ${name}`);
-  return `  ${by}${loads.join(', ')}`;
+// Which set loaded each tape of `swap`, as lines of the report, lined up behind the longest label and a space.
+function tapeLines(tapes) {
+  const width = Math.max(...tapes.map((entry) => tapeLabel(entry).length)) + 1;
+  return tapes.map((entry) => {
+    const by = tapeLabel(entry).padEnd(width);
+    if (entry.ours === undefined) return `  ${by}no tape`;
+    const loads = Object.entries(SETS).map(([set, name]) => `${entry[set] ? '' : 'NOT '}loaded by ${name}`);
+    return `  ${by}${loads.join(', ')}`;
+  });
 }
 
 /** The report: each program that differs, its lines, both texts of each row that differs, and who loaded each tape. */
@@ -303,8 +321,11 @@ export function report(results, { ntsc = false, drive = false } = {}) {
   const differing = results.filter(({ found }) => found.length > 0);
   for (const { program, found } of differing) {
     lines.push('', program.name, ...(program.lines ?? []).map((line) => `    ${line}`));
-    for (const { line, rows, stopped, tape } of found) {
-      lines.push(tape ? `  ${line} (the tape of ${SETS[tape]})` : `  ${line}`);
+    for (const { line, rows, stopped, tape, made } of found) {
+      let from = '';
+      if (made) from = ` (the tape made ${made})`;
+      else if (tape) from = ` (the tape of ${SETS[tape]})`;
+      lines.push(`  ${line}${from}`);
       if (stopped) lines.push(`    ${STOPPED[stopped]}`);
       for (const { row, ours, supplied } of rows ?? []) {
         lines.push(`    row ${String(row).padStart(2)}  C64 ROMs |${ours}`, `            supplied |${supplied}`);
@@ -312,7 +333,7 @@ export function report(results, { ntsc = false, drive = false } = {}) {
     }
   }
   for (const { program, tapes } of results.filter((result) => result.tapes)) {
-    lines.push('', program.name, ...tapes.map(tapeLine));
+    lines.push('', program.name, ...tapeLines(tapes));
   }
   lines.push('', `${differing.length} of ${results.length} programs differ.`,
     'This report holds the lines typed, the text they left on the screen and which set loaded which tape,',
@@ -323,7 +344,7 @@ export function report(results, { ntsc = false, drive = false } = {}) {
 
 /** Compares the ROMs that a command line names with this repository's and returns the report. */
 export function run(argv) {
-  const { ntsc, files } = parseArguments(argv);
+  const { ntsc, tapes, files } = parseArguments(argv);
   const ours = loadRoms('c64-roms');
   const supplied = { ...ours };
   for (const [slot, file] of Object.entries(files)) supplied[slot] = readRom(slot, file);
@@ -333,7 +354,8 @@ export function run(argv) {
     throw new Error('The supplied ROMs did not come to READY. on the test machine: check that each option names the ' +
       'ROM it asks for, and that the KERNAL and BASIC are a pair.');
   }
-  return report(compare(ours, supplied, { ntsc }), { ntsc, drive: Boolean(files.drive) });
+  const results = compare(ours, supplied, { ntsc, made: tapes ? TAPES : [] });
+  return report(results, { ntsc, drive: Boolean(files.drive) });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
