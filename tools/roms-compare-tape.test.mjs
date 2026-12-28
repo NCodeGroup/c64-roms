@@ -8,8 +8,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadRoms } from './c64sim/machine.mjs';
 import { label } from './c64sim/rig.mjs';
+import { TapeDeck } from './c64sim/tape-deck.mjs';
 import { PROGRAMS } from './roms-compare-programs.mjs';
-import { compare, loaded, report, swap } from './roms-compare.mjs';
+import { compare, loaded, play, report, swap } from './roms-compare.mjs';
 import { romTest } from './test-needs.mjs';
 
 const SHORT = { name: 'a short one', lines: ['10 PRINT 1', '20 END'], saved: ['SAVE "X"'], typed: ['LOAD', 'LIST'] };
@@ -63,6 +64,15 @@ for (const program of PROGRAMS.filter(({ saved }) => saved)) {
     assert.deepEqual(swap(roms, roms, program, { ntsc: true }), { program, found: [], tapes: [
       { tape: 'ours', ours: true, supplied: true }, { tape: 'supplied', ours: true, supplied: true },
     ] });
+  });
+
+  romTest(`NTSC: ${program.name}: every line comes back on the C64 ROMs`, () => {
+    const roms = loadRoms('c64-roms');
+    const { lines, saved, typed } = program;
+    const deck = new TapeDeck();
+    assert.equal(play(roms, { lines, typed: saved }, { ntsc: true, deck }).length, saved.length);
+    const screens = play(roms, { typed }, { ntsc: true, deck: new TapeDeck({ tape: deck.tape }) });
+    assert.equal(screens.length, typed.length);
   });
 }
 

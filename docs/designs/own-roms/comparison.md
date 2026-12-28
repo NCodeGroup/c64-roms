@@ -132,9 +132,9 @@ A program added there reads no ROM, and prints nothing that differs on every run
   `LIST` among those, and keeps each numbered line within a row of the screen, so that `LIST` shows it as typed.
 
 `tools/roms-compare-programs.test.mjs` checks the first two of these and what the last says of a tape in each line's
-text as typed. `tools/roms-compare.test.mjs` checks that every line comes back on this repository's ROMs, and
-`tools/roms-compare-tape.test.mjs` that each of the two tapes loads. A word that the editing keys compose on the screen,
-such as one with a letter deleted from it, is for the review of the program.
+text as typed. `tools/roms-compare.test.mjs` and, for a program on tape, `tools/roms-compare-tape.test.mjs` check that
+every line comes back on this repository's ROMs, and the latter that each of the two tapes loads. A word that the
+editing keys compose on the screen, such as one with a letter deleted from it, is for the review of the program.
 
 ## What It Doesn't Show
 
