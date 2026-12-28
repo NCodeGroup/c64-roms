@@ -1832,3 +1832,61 @@ test("a write's error ends N:name: what is written stands, and the next N:name s
   c.attention();
   assert.equal(c.status(), '00');
 });
+
+// A read-back is whole once its last byte is compared, and the compare stands right behind the instruction that reads
+// the byte under the head, LDA $1C01 (write_sector in write.asm). From there until the place has moved past the write,
+// and from where the interrupts go off for that, ATN drops nothing: the drive serves it with the write whole.
+test("ATN behind a whole read-back of N:name: the sector isn't written again", () => {
+  // An undisturbed command, instruction by instruction: the cycle each begins at, whether the interrupts are off
+  // there, whether it reads the byte under the head, and the command's place.
+  const first = clearing();
+  const start = first.clock();
+  const steps = [];
+  for (; first.pending() !== 0; first.run(1)) {
+    const { cpu } = first.drive;
+    const reads = [0, 1, 2].map((byte) => first.drive.read(cpu.pc + byte)).join() === '173,1,28';
+    steps.push({ at: first.clock() - start, off: cpu.i, reads, place: first.place() });
+  }
+  first.attention();
+  assert.equal(first.status(), '00');
+  const cleared = first.drive.disk;
+  // The moments of each write: from behind the compare of its read-back's last byte, or from where the interrupts go
+  // off for the move when that is earlier, to behind the move. The directory's write is followed by the BAM's.
+  const moments = [];
+  for (const [place, next, follows] of [[2, 3, [0]], [4, 0, []]]) {
+    const moved = steps.findIndex((step, index) => step.place === next && steps[index - 1]?.place === place);
+    const read = steps.findLastIndex((step, index) => index < moved && step.reads);
+    assert.ok(read > 0 && read + 2 <= moved, `the read-back's last byte is read before the place moves from ${place}`);
+    let held = moved;
+    while (steps[held - 1].off) held -= 1;
+    for (let index = Math.min(read + 2, held); index <= moved; index += 1) moments.push([steps[index].at, follows]);
+  }
+  const c = clearing();
+  const begun = c.clock();
+  for (const [cycles, follows] of moments) {
+    c.run(begun + cycles - c.clock());
+    assert.equal(c.clock() - begun, cycles, 'the second command runs as the first');
+    const from = `${cycles} cycles into N:name`;
+    forkDisk(c, () => {
+      const after = written(c, () => {
+        c.bus.c64Clk = true;
+        c.bus.c64Atn = true;
+        c.bus.c64Data = false;
+        served(c.until(() => c.atna()), 'into N:name', cycles);
+        assert.notEqual(c.drive.via2.cb2, false, `the head reads when ATN is served, ${from}`);
+        c.run(LIMIT);
+        c.send(0x49);
+        c.send(0x5f);
+        c.bus.c64Atn = false;
+        c.bus.c64Clk = false;
+        const free = c.until(() => !c.bus.dataLow && !c.bus.clkLow, LIMIT);
+        assert.notEqual(free, null, `the drive lets go of DATA and CLK, ATN ${from}`);
+        assert.notEqual(c.until(() => c.pending() === 0, CLEARS), null, `the command ends, ATN ${from}`);
+        assert.deepEqual(c.drive.disk, cleared, `the same disk, ATN ${from}`);
+        c.attention();
+        assert.equal(c.status(), '00', `ATN ${from}`);
+      });
+      assert.deepEqual(after, follows, `a sector that was read back whole is written again, ATN ${from}`);
+    });
+  }
+});
