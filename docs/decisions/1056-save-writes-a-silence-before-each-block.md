@@ -30,7 +30,7 @@
   programs. On NTSC that KERNAL lost its way between the first program's header and the second's, a stretch that
   begins with a silence on a tape as the descriptions have it and with none on this `SAVE`'s.
 - Without this record `tape_motor` holds 76 of its 90 bytes and `tape_file` 260 of its 270, and an anchor stands behind
-  each, so their growth moves no other code ([kernal.md](../designs/own-roms/kernal.md#the-tape)). RS-232's sections
+  each, so no code outside the two moves ([kernal.md](../designs/own-roms/kernal.md#the-tape)). RS-232's sections
   follow `tape_line`.
 
 ## Decision
@@ -45,7 +45,7 @@
 3. **What this replaces.** Item 4 of ADR-1023. Its other items hold: the leaders, the long pulse and 80 short ones after
    each copy, and the end-of-data marker.
 4. **Bytes.** `tape_quiet` stands in `tape_motor`, which holds 88 of its 90 bytes, and `tape_save` calls it three
-   times, so `tape_file` holds 269 of its 270. No lease's size changes, and no other code moves.
+   times, so `tape_file` holds 269 of its 270. No lease's size changes, and no code outside those two leases moves.
 5. **Reading** stays as it is. A silence ends as one long pulse, which no countdown follows, so `LOAD` and `VERIFY`
    pass it as item 2 of
    [ADR-1040](1040-a-countdown-follows-16-short-pulses-and-a-second-copys-search-ends-at-a-leader.md) says, by which a
