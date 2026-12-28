@@ -8,10 +8,16 @@
 ; nothing: X is at the command's end when new_form finds none.
 ; Without an id it clears a formatted disk. It frees every channel, reads track 18, sector 0, whose header holds the
 ; disk's id (read_sector in write.asm), checks the disk's format there, and writes the directory's first sector and then
-; the BAM, so the directory never lists a file whose sectors the BAM calls free (ADR-1035). An N that ATN drops starts
-; again from here and writes the same bytes: the name waits in cmd_buf, and the header with the id is never written. An
-; error of the read or of a write has set the status, and ends the command there.
+; the BAM, so the directory never lists a file whose sectors the BAM calls free (ADR-1035). An error of the read or of a
+; write has set the status, and ends the command there.
+; The command is made of steps, and cmd_step is its place (ADR-1021). While it is 0 nothing is written, and an N that
+; ATN drops starts again from here. With the read and the checks whole it is 1, and from then on a dropped N goes on at
+; new_next, at the top of the step it left. The name waits in cmd_buf, with pat_at and pat_end as new_form left them,
+; the id in disk_id, and the job's track and buffer as read_dir left them: no other work runs while a command is
+; pending.
 new_disk
+        lda cmd_step
+        bne new_next
         jsr new_form
         bcs new_set
         lda #26
@@ -31,14 +37,62 @@ new_disk
         bcs new_failed
         jsr format_check
         bcs new_set
-; The read left the interrupts off: they go on again for the writes.
+; The read left the interrupts off. The place moves past it, to the first write, and they go on again.
+        inc cmd_step
         cli
-        jsr new_directory
+; The step at cmd_step. 1 builds the directory's first sector in dir_buf, which lists nothing, and 3 the BAM, each from
+; its top, whatever dir_buf holds. Behind it the sector's number, encode_left and the place change in one stretch with
+; the interrupts off. So 2 and 4, the two writes, find the block as a dropped write left it: write_sector goes on at
+; the group its encoding was at, and writes the bytes it wrote before. A write is whole when the place moves past it,
+; and the last one ends the command in the same stretch, so no step that is whole is made again.
+new_next
+        lda cmd_step
+        lsr a
+        bcc new_put
+        beq new_first
+        jsr new_bam
+        lda #0
+        beq new_built
+; Track 18, sector 1: no sector follows it, and its entries are empty.
+new_first
+        jsr new_zeros
+        dec dir_buf+1
+        lda #1
+new_built
+        sei
+        sta job_sector
+        lda #ENCODE_ALL
+        sta encode_left
+        inc cmd_step
+        cli
+new_put
+        jsr write_sector
         bcs new_failed
+; The write restarts the two seconds before the motor goes off, as a read does.
+        sei
+        lda #0
+        sta spin
+        sta spin+1
+        ldx cmd_step
+        cpx #NEW_LAST
+        beq new_set
+        inc cmd_step
+        cli
+        bne new_next
+; The command's two ends, A the status at the first. The place is 0 again in the stretch with the interrupts off in
+; which `pending` is: the next command starts from its top.
 new_set
+        sei
+        ldx #0
+        stx cmd_step
         jmp command_set
 new_failed
+        lda #0
+        sta cmd_step
         jmp command_end
+
+; cmd_step at the command's last step, the BAM's write.
+NEW_LAST = 4
 
 ; The disk's format, for a change that has read track 18, sector 0 into dir_buf and writes to the disk next (ADR-1050):
 ; carry clear when the byte at offset 2 is $41, this DOS's, or 0, or carry set and 73 in A for any other. The caller has
@@ -57,17 +111,10 @@ format_right
         clc
         rts
 
-; Writes the directory's first sector, which lists nothing, and then the BAM of an empty disk, with the name that
-; new_form found and the id in disk_id: carry clear and A 0, or carry set with the error in the status. The caller has
-; job_track at 18 and job_buffer at dir_buf, as read_dir leaves them, and both sectors are built there.
-new_directory
-; Track 18, sector 1: no sector follows it, and its entries are empty.
-        jsr new_zeros
-        dec dir_buf+1
-        lda #1
-        jsr new_write
-        bcs new_done
-; Track 18, sector 0: where the directory starts and the disk's format, $41 (A).
+; Builds in dir_buf the BAM of an empty disk, track 18, sector 0, with the name that new_form found and the id in
+; disk_id.
+new_bam
+; Where the directory starts and the disk's format, $41 (A).
         jsr new_zeros
         lda #18
         sta dir_buf
@@ -125,19 +172,6 @@ new_name
         sta dir_buf+$a5
         lda #$41
         sta dir_buf+$a6
-        lda #0
-
-; A the sector: writes dir_buf to it, on track 18, and restarts the two seconds before the motor goes off. The carry is
-; the write's, and A is 0.
-new_write
-        sta job_sector
-        lda #ENCODE_ALL
-        sta encode_left
-        jsr write_sector
-        lda #0
-        sta spin
-        sta spin+1
-new_done
         rts
 
 ; Fills dir_buf with 0.
