@@ -23,9 +23,10 @@
 - [ADR-1038](1038-open-and-close-return-240-when-rs-232s-buffers-move-the-top-of-memory.md), by which `OPEN` and
   `CLOSE` return 240 when RS-232's buffers move the top of memory
   ([issue #234](https://github.com/NCodeGroup/c64-roms/issues/234)), counts on 6 of those 50 for BASIC's part.
-- Item 2 of ADR-1004 has the 38 bytes at `$F6C7` stay free, beside the pieces it keeps for
-  [#12](https://github.com/NCodeGroup/c64-roms/issues/12). That epic, which places the published addresses, is closed on
-  2026-12-27, and none of its addresses lies in them.
+- Item 2 of ADR-1004 has the 38 bytes at `$F6C7` stay free. None of the published addresses that
+  [#12](https://github.com/NCodeGroup/c64-roms/issues/12) places lies in them. That epic is closed on 2026-12-27, and
+  item 4 of [ADR-1025](1025-the-interrupt-runs-the-decks-motor-while-a-key-is-down.md), which has the interrupt run
+  the deck's motor, has item 2 keep no bytes for it.
 
 ## Decision
 
