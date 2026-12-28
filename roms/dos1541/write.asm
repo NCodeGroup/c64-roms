@@ -36,8 +36,8 @@ GROUPS = 65
 ; their exclusive-or and $00 $00. job_buffer is a channel's buffer, whose bytes stay, or raw_buf itself: the block's
 ; last group comes first, so a group's 4 bytes are read before any 5 are written over them.
 ; The caller sets encode_left to ENCODE_ALL with the job. A group is encoded and counted with the interrupts off, so a
-; caller that ATN drops here calls encode_block again, with job_buffer, encode_left, encode_sum and raw_buf as they
-; were: it goes on at the group it left, and returns at once when the block was whole.
+; call made again behind an ATN drop, with job_buffer, encode_left, encode_sum and raw_buf as they were, goes on at the
+; group it left, and returns at once when the block was whole. The command N starts from its top instead (format.asm).
 ENCODE_ALL = $ff
 encode_block
         lda encode_left
@@ -221,8 +221,8 @@ encode_group
 ; Writes the 256 bytes job_buffer points at to sector job_sector of track job_track and reads them back, as ADR-1018
 ; has it: carry clear when the disk holds them, carry set with the error in the status and the interrupts off, as a
 ; read. The caller sets encode_left to ENCODE_ALL with the job, has the disk's id in disk_id (ADR-1046) and restarts the
-; motor's two seconds as read_job does. A caller that ATN drops calls again with the job, encode_left, encode_sum and
-; raw_buf as they were, and the same bytes are written.
+; motor's two seconds as read_job does. A call made again behind an ATN drop, with the job, encode_left, encode_sum and
+; raw_buf as they were, writes the same bytes. The command N starts from its top instead (format.asm).
 ; The interrupts are the caller's but for the stretch: off from a header's first byte until a byte of it differs, and
 ; behind the wanted header until the head reads again. So ATN never meets a writing head (ADR-1021).
 write_sector

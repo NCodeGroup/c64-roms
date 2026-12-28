@@ -201,8 +201,8 @@ test('write_sector finds the head on another track than it counts, steps to the 
 
 // ATN goes low `cycles` cycles into a write in place, and the cycles the drive takes to serve it are returned. It
 // serves ATN within the 500 cycles of any other time, counted from the end of the stretch when the interrupts are off
-// for one, and the head reads when it does. The write is then called again with the job as it was, as its caller does,
-// and leaves the disk of a write that ATN did not drop.
+// for one, and the head reads when it does. `write_sector` is then called again with the job as it was, and leaves the
+// disk of a write that ATN did not drop.
 function dropped(cycles, whole) {
   const drive = driveReady();
   const { bus, cpu, via2 } = drive;
