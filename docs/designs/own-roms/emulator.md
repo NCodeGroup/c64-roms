@@ -2,10 +2,11 @@
 
 An annex of [the ROMs' design](../own-roms.md). It says how a question that the [test machine](simulator.md) can't
 answer is put to VICE, an emulator with its own models of the C64's chips, the 1541 and the tape deck, whose program for
-the C64 is `x64sc`. Such a check is an agent's work
-([ADR-1026](../../decisions/1026-a-check-an-emulator-can-answer-is-an-agents-work-on-vice.md), by which only a check
-that needs real hardware is a person's). CI plays the sample disk there [before a change lands](#in-ci), and
-`./build/test.ps1` runs none of it.
+the C64 is `x64sc`. Such a check is an agent's work, in the cloud as on a person's own machine
+([ADR-1026](../../decisions/1026-a-check-an-emulator-can-answer-is-an-agents-work-on-vice.md)), and its answer settles
+the question ([ADR-1043](../../decisions/1043-a-check-is-a-persons-only-when-no-session-can-make-it.md), by which a
+check is a person's only when no session can make it). CI plays the sample disk there [before a change lands](#in-ci),
+and `./build/test.ps1` runs none of it.
 
 ## What It Needs
 
@@ -86,6 +87,7 @@ machine with VICE, run `./build/build.ps1` and then the tool.
 
 ## What It Doesn't Settle
 
-- VICE is a model too. Where it and a published description differ, the check's record names both.
+- VICE is a model too, so an answer is recorded as an emulator's. That is no reason to ask for the device, unless the
+  maintainer does. Where VICE and a published description differ, the check's record names both.
 - `x64sc` 3.9 often aborts as it starts when it is given `-logfile`, so the tool doesn't pass it.
 - What a real tape, deck or drive does, such as how a worn tape reads, needs one.
