@@ -600,9 +600,10 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   prompts (Sheldon Leemon, COMPUTE!, locations 63511 and 63544, pages 233 and 234), and
   [ADR-1048](../../decisions/1048-the-tape-prompts-only-for-a-key-whatever-9d-holds-and-found-names-every-file.md)
   has the ROMs follow it.
-- **Where a prompt begins.** `PRESS RECORD & PLAY ON TAPE` begins where the cursor stands, so it follows a typed line,
-  or the last text of a program, on the next row. `PRESS PLAY ON TAPE` has a `$0D` in front of its words in
-  `tape_words`, so there it stands below an empty row. The runs on pages 9-3 to 9-12 of Bruce Presley's
+- **Where a prompt begins.** `PRESS RECORD & PLAY ON TAPE` begins where the cursor stands: behind a typed line, or a
+  `PRINT` that ends its row, on the next row, and behind a `PRINT` that ends in a semicolon on the text's own row.
+  `PRESS PLAY ON TAPE` has a `$0D` in front of its words in `tape_words`, so behind a typed line it stands below an
+  empty row. The runs on pages 9-3 to 9-12 of Bruce Presley's
   [*A Guide to Programming the Commodore Computers*](https://archive.org/details/A_Guide_to_Programming_the_Commodore_Computers)
   show both, and [ADR-1055](../../decisions/1055-saves-prompt-begins-at-the-cursor-and-loads-on-a-new-row.md)
   has the ROMs follow them.
