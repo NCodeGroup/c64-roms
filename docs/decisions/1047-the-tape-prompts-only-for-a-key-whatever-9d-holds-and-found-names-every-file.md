@@ -68,6 +68,30 @@
   `SYS 849` runs once the program is loaded. The guides for users, such as the C2N's, give 16 characters as a name's
   limit.
 - No source read says that `SAVING` cuts a name, or what becomes of a name of more than 187 characters.
+- What an end-of-tape header does to a search. ADR-1005 gives error 4, `?FILE NOT FOUND ERROR`, from the PRG's list of
+  BASIC's error messages, page 400. The *User's Guide*, pages 116 and 150, and Commodore's guide to the C2N, page 14,
+  say the same. Other sources give error 5, `?DEVICE NOT PRESENT ERROR`:
+  - The PRG itself, page 66, of `OPEN`: the marker "prevents accidentally reading past the end of data which results in
+    the BASIC error message ?DEVICE NOT PRESENT".
+  - West, page 466: "When LOAD finds such a marker, it prints a message which should be ?END OF TAPE, but is instead
+    ?DEVICE NOT PRESENT ERROR." Pages 69 and 70 say so under both messages, and of `?FILE NOT FOUND` that "Tape gives
+    ?DEVICE NOT PRESENT if the end of the tape is reached before the specified file is found".
+  - Larry Isaacs, COMPUTE! 42, page 238, prints a C64 program and what it did. It writes the data file `TEST` with an
+    end-of-tape marker behind it, winds back and opens `NOFILE`, and "quits with the message ?DEVICE NOT PRESENT ERROR
+    IN 300". So the search passed a data file, its header and its data, on the way to the marker.
+  - Bruce Bayley's *Commodore 64 Exposed*, page 36, for a search behind a `SAVE` with the marker; Frederick E. Mosher
+    and David I. Schneider's *Handbook of BASIC for the Commodore 64*, page 158, for an `OPEN`; and the C64-Wiki's
+    *Datassette Encoding*.
+  - Of the VIC 20, the C64's sister, Commodore's *VIC-20 Programmer's Reference Guide*, page 11. Two letters in Popular
+    Computing Weekly, of 16 December 1982 and 13 January 1983, both on page 7, note that the VIC gives this message
+    where "File not found" is expected.
+- What a data file does to it. No source read has one end the search. The PRG, page 59: with no name given "the next
+  program file on the tape will be read". West, page 42, quoted above: behind a header that isn't taken, "the process of
+  searching goes on". The *VIC-20 Programmer's Reference Guide*, page 8: `LOAD` "will show any other programs or files
+  that it sees on the tape with the message: FOUND name", and "will only LOAD the correct program, and will not LOAD a
+  data file on that tape". *Mapping the Commodore 64 & 64C*, location 63276, has the routine read "until it finds a file
+  header block", and location 828, page 77, calls the blocks of type 2 a data file's data, no header, and has type 5
+  alone signal the KERNAL "not to search past this point".
 - The maintainers want the ROMs fully compatible with the originals
   ([#284](https://github.com/NCodeGroup/c64-roms/issues/284)).
 
@@ -84,7 +108,7 @@ The tape's messages are the official KERNAL's as published:
 3. **The prompts and their `OK` print whatever `$9D` holds,** so also from a running program. `SEARCHING`, `FOUND`,
    `LOADING`, `VERIFYING` and `SAVING` stay under bit 7 of `$9D`.
 4. **`FOUND` names every file whose header the search reads:** each program, also one whose name isn't the one asked
-   for, and a data file, whose header then ends the search with error 4 as item 3 of ADR-1005 says.
+   for, and each data file.
 5. **`FOUND` stands on the screen for ten seconds,** or until a key is pressed. For each `FOUND` that prints, the motor
    stops and the screen is on. A key of the STOP key's row ends the wait: the Commodore key, CTRL, the left arrow, the
    space bar, 1, 2 or Q. Then the screen is blank again, and the load, the comparison or the search goes on. STOP itself
@@ -93,9 +117,13 @@ The tape's messages are the official KERNAL's as published:
    name, and `LOAD` and `VERIFY` read them into the tape's buffer. A longer name loses the rest, for which a header has
    no room. `SEARCHING FOR` and `FOUND` show the first 16 characters, and `LOAD` and `VERIFY` compare 16 at most, as
    item 3 of ADR-1005 says. `SAVING` shows the whole name.
+7. **An end-of-tape header alone ends the search,** with error 5, `?DEVICE NOT PRESENT ERROR`, and bit 7 of the status.
+   The search passes a data file, also one with the name asked for: its header, once `FOUND` has named it, and its
+   blocks of data. It passes a block whose type no description names the same way, and takes the block behind each for
+   the next header.
 
-These replace in item 2 of ADR-1005 the 16 characters that a header's name has, the sentence of its item 3 by which
-`FOUND` prints once, and in its item 6 the prompt with a key down, the missing `OK` of `SAVE`, the two sentences by
+These replace in item 2 of ADR-1005 the 16 characters that a header's name has; in its item 3 the sentence by which
+`FOUND` prints once and the two by which a `$02`, `$04` or `$05` block ends the search with error 4; and in its item 6 the prompt with a key down, the missing `OK` of `SAVE`, the two sentences by
 which the transfer goes on at once after `FOUND`, and the last sentence, by which `$9D` governs every message. Item 6's
 words, their order and the rest of the three items stay.
 
@@ -121,6 +149,11 @@ words, their order and the rest of the three items stay.
   and West describe, would load without it. Rejected.
 - **A comparison of the whole name.** West says `LOAD` checks 16 characters, and no source read says otherwise.
   Rejected.
+- **Error 4 at an end-of-tape header, as ADR-1005 has it.** The sources for it are Commodore's lists of messages and one
+  sentence each in two guides, and the PRG contradicts its own list. For error 5 stand a program with its result on a
+  C64, and a book that says the message isn't the one a reader expects. Rejected.
+- **A data file that ends the search, with error 4 or 5.** It was the project's own reading, for want of a source, and a
+  program behind a data file couldn't be loaded. Rejected.
 - **`SAVING` cut to 16 characters too.** The book names `SEARCHING` and `FOUND` alone, and location 63119, page 232, has
   the routine print "SAVING and Filename". Rejected.
 
@@ -135,7 +168,12 @@ words, their order and the rest of the three items stay.
   it sooner presses the Commodore key. A program that loads another takes no longer.
 - `tape_prompt` and `tape_show` in `roms/kernal/tape.asm` take 13, 7 and 10 bytes more in `tape_file`, `tape_header` and
   `tape_find`, inside their leases. In `tape_load`, `load_tape` takes 8 more and the wait, `tape_pause`, 29. The new row
-  behind `OK` is one byte more in `tape_text`, 68 of its 70.
+  behind `OK` is one byte more in `tape_text`, 68 of its 70. The way past a data file is 7 bytes more in `tape_header`,
+  99 of its 105.
+- A program behind a data file on the same tape loads, and a `LOAD` without a name takes the next program, whatever
+  stands before it. A block of a data file whose two copies fail ends the search with `?LOAD ERROR`, as a header's
+  does by item 3 of ADR-1005: no source read says what the original does there.
+- A program that looks for error 4 behind a search of the tape finds 5, as it does on the original.
 - `SAVE` overwrites the whole of the tape's buffer, 192 bytes, so code that a program keeps there is gone after a
   `SAVE` to the tape, as it is after a `LOAD` from it.
 
@@ -145,9 +183,20 @@ words, their order and the rest of the three items stay.
 - Read on 2026-12-28: Sheldon Leemon, *Mapping the Commodore 64 & 64C* (COMPUTE! Publications),
   <https://archive.org/details/Compute_s_Mapping_the_64_and_64C>, locations 145, 157, 183, 828, 58592, 61629, 62885,
   63119, 63276, 63511, 63544 and 65048.
+- Read on 2026-12-28: Larry Isaacs, "64 Explorer: The STATUS Variable Part 2", COMPUTE! 42, November 1983,
+  <https://archive.org/details/Compute_Issue_042_Vol._5_No_11_November_1983>, page 238.
+- Read on 2026-12-28: Bruce Bayley, *Commodore 64 Exposed* (Melbourne House, 1983),
+  <https://archive.org/details/commodore-64-exposed>, page 36.
+- Read on 2026-12-28: Frederick E. Mosher and David I. Schneider, *Handbook of BASIC for the Commodore 64* (Robert J.
+  Brady, 1984), <https://archive.org/details/Handbook_of_Basic_for_the_Commodore_64>, page 158.
+- Read on 2026-12-28: *VIC-20 Programmer's Reference Guide* (Commodore, 1982),
+  <https://archive.org/details/vic-20-programmers-reference-guide>, pages 8 and 11.
+- Read on 2026-12-28: letters in Popular Computing Weekly, 16 December 1982,
+  <https://archive.org/details/NH2021_Popular_Computing_Weekly_Issue821216.pdf>, and 13 January 1983,
+  <https://archive.org/details/NH2021_Popular_Computing_Weekly_Issue830113.pdf>, page 7 of each.
 - Read on 2026-12-28: Raeto Collin West, *Programming the Commodore 64: The Definitive Guide* (COMPUTE! Publications,
-  1985), <https://archive.org/details/compute-s-programming-the-commodore-64-the-definitive-guide>, pages 42, 47, 466,
-  467 and 481.
+  1985), <https://archive.org/details/compute-s-programming-the-commodore-64-the-definitive-guide>, pages 42, 47, 69,
+  70, 466, 467 and 481.
 - Read on 2026-12-28: Jim Butterfield's answer to "64 Tape LOADs With Supermon", COMPUTE! 46, March 1984, p. 10,
   <https://www.atarimagazines.com/compute/issue46/005_1_READERS_FEEDRACK_64_Tape_LOADs_With_Supermon.php>.
 - Read on 2026-12-28: George Beekman, *The Commodore 64 Home Companion* (DATAMOST, 1984),
@@ -158,12 +207,12 @@ words, their order and the rest of the three items stay.
   Commodore 64* (Hayden, 1984),
   <https://archive.org/details/doctor-arons-guide-to-the-care-feeding-and-training-of-your-commodore-64>, page 70.
 - Read on 2026-12-28: *Commodore 64 User's Guide* (Commodore, 1982),
-  <https://archive.org/details/commodore-64-user-guide>, page 20.
+  <https://archive.org/details/commodore-64-user-guide>, pages 20, 116 and 150.
 - Read on 2026-12-28: *Commodore 1530 Datassette Unit Model C2N Operating Instructions* (Commodore, 1983),
   <https://archive.org/details/commodore-1530-datassette-unit-model-c2n-operating-instructions>, the steps to `SAVE` and
-  `LOAD` a program.
+  `LOAD` a program, and page 14.
 - Read on 2026-12-28: "Commodore 64 cassette problems", Vintage Computer Federation Forums,
   <https://forum.vcfed.org/index.php?threads/commodore-64-cassette-problems.6258/>, the test with PLAY down.
 - The Programmer's Reference Guide (Commodore, 1982), <https://archive.org/details/c64-programmer-ref>, the account of
-  `SETMSG` and pages 59, 60 and 91.
+  `SETMSG` and pages 59, 60, 66, 91 and 400.
 - [docs/designs/own-roms/kernal.md](../designs/own-roms/kernal.md#the-tape), the routines.

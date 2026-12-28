@@ -555,7 +555,7 @@ which keeps pieces up to `$F6BB` for the tape, puts them: behind line input, and
 | Lease | From | To | Bytes | Of | Holds |
 | --- | --- | --- | --- | --- | --- |
 | `tape_copy` | `$E4B9` | `$E53D` | 133 | 139 | `tape_read_copy` |
-| `tape_header` | `$E6AD` | `$E708` | 92 | 105 | `tape_read_header` |
+| `tape_header` | `$E6AD` | `$E70F` | 99 | 105 | `tape_read_header` |
 | `tape_load` | `$E9AD` | `$EA21` | 117 | 132 | `load_tape` and `tape_pause` |
 | `tape_file` | `$EDF8` | `$EEF2` | 251 | 270 | `tape_save`, the end-of-tape header's bytes, `tape_prompt`, `tape_message` and `tape_read_block` |
 | `tape_find` | `$F443` | `$F492` | 80 | 90 | `tape_show` and `tape_match` |
@@ -646,14 +646,19 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   go on with the next header. At the end `tape_end`; the status to `$90`, 0 for a program that was read whole or found
   equal; and return with carry clear and X and Y = `$AE/$AF`, the address after the last byte. A header or a program
   whose two copies fail ends it the same way with the status that `tape_read_block` gives, and so does a `VERIFY` that
-  finds a difference, with bit 4: BASIC prints `?LOAD ERROR` or `?VERIFY ERROR`. When the search ends at a header that
-  is no program's, the status is `$80` and error 4 goes through `io_error`, so BASIC prints `?FILE NOT FOUND ERROR`.
+  finds a difference, with bit 4: BASIC prints `?LOAD ERROR` or `?VERIFY ERROR`. When the search ends at the end-of-tape
+  header, the status is `$80` and error 5 goes through `io_error`, so BASIC prints `?DEVICE NOT PRESENT ERROR`, the
+  official KERNAL's answer: item 7 of
+  [ADR-1047](../../decisions/1047-the-tape-prompts-only-for-a-key-whatever-9d-holds-and-found-names-every-file.md),
+  which has the tape follow the official KERNAL, and its context have the sources, on both sides.
 - **`tape_read_header`** reads the next block into the 192 bytes at `$B2/$B3`. A type of `$01` or `$03` is a program's
-  header. Every other type ends the search: ADR-1005 names the end-of-tape block's `$05` and a data file's `$02` and
-  `$04`, and the KERNAL takes a type that no description names the same way, since nothing says how long the block
-  behind it is. For a data file's header, type `$04`, `tape_show` prints its name first. `$C3/$C4`, the address to load
-  to, stays as `LOAD`'s caller gave it with secondary address 0 and becomes the header's start with any other. `$AE/$AF`
-  becomes that address plus the program's length, which is the header's end less its start.
+  header, and `$05` the end-of-tape header, which ends the search. Every other block is passed, as the same item says,
+  and the routine reads the next one: a data file's header, type `$04`, once `tape_show` has printed its name, also when
+  that is the name asked for; the blocks of the file's data, type `$02`, 192 bytes each as a header is; and a block
+  whose type no description names. A block of these whose two copies fail ends the search as a header's does. For a
+  program, `$C3/$C4`, the address to load to, stays as `LOAD`'s caller gave it with secondary address 0 and becomes the
+  header's start with any other. `$AE/$AF` becomes that address plus the program's length, which is the header's end
+  less its start.
 - **`tape_show`** prints `FOUND` and the header's 16 characters, for every program and data file that the search comes
   to, whether or not its name is the one asked for, as *Mapping the Commodore 64 & 64C* says (location 63276, page 233).
   Like `SEARCHING`, it prints only while bit 7 of `$9D` is set (location 157). For the message it ends the transfer with
@@ -784,6 +789,11 @@ emulator file formats](https://vice-emu.sourceforge.io/vice_17.html), "The raw t
 - **The row of `OK`.** On 2026-12-28, on VICE 3.9's `x64sc`, on PAL and NTSC, a program of `SAVE"HI",1` and
   `PRINT"DONE"`, run with no key down, printed `PRESS RECORD & PLAY ON TAPE`, `OK` once RECORD was down, and `DONE` on a
   row of its own. `LOAD` then read the program back from the rewound tape.
+- **A data file and the end of the tape.** On 2026-12-28, on VICE 3.9's `x64sc`, on PAL and NTSC, a TAP image that the
+  test machine's encoder made held a data file, its header `NOTES` and two blocks of data, then a program `HI` and an
+  end-of-tape header. `LOAD` printed `SEARCHING`, `FOUND NOTES`, `FOUND HI` and `LOADING`, and the program listed.
+  `LOAD"NONE"`, typed next, came to the end-of-tape header and printed `?DEVICE NOT PRESENT  ERROR`, with `$80` in
+  `$90`.
 
 ## RS-232
 

@@ -168,13 +168,41 @@ for (const ntsc of [false, true]) {
     }
   });
 
-  test(`${machine}: an end-of-tape block or a data file's ends the search with error 4 and bit 7 of the status`, () => {
-    const data = (type) => [...program(FIRST), ...encodeBlock(tapeHeader({ type, name: 'DATA' }), { leader: 1000 })];
-    // FOUND names each file whose header is read, a data file's too: Mapping the Commodore 64 & 64C, location 63276.
-    for (const [tape, found] of [[TAPE, `FOUND ${SECOND.name}`], [data(2), ''], [data(4), 'FOUND DATA']]) {
-      const m = setup({ ntsc, tape, name: 'THIRD' });
-      assert.deepEqual(load(m), [true, 4, 0x80]);
-      assert.deepEqual(screenRows(m).slice(1, 5), [`${FOR} THIRD`, 'FOUND FIRST', found, '']);
+  // Raeto Collin West, Programming the Commodore 64, page 466, and a program's run in Larry Isaacs' "64 Explorer",
+  // COMPUTE! 42, page 238.
+  test(`${machine}: an end-of-tape header ends the search with error 5 and bit 7 of the status`, () => {
+    for (const verify of [0, 1]) {
+      const m = setup({ ntsc, name: 'THIRD' });
+      assert.deepEqual(load(m, verify), [true, 5, 0x80]);
+      const rows = [`${FOR} THIRD`, 'FOUND FIRST', `FOUND ${SECOND.name}`, ''];
+      assert.deepEqual(screenRows(m).slice(1, 5), rows);
+      assertGoesOn(m, ntsc);
+    }
+  });
+
+  // FOUND names a data file too, which LOAD doesn't load, and the search goes on: the same book, page 42, and Mapping
+  // the Commodore 64 & 64C, location 63276 and, for the types of the blocks, 828. The last block's type has no meaning.
+  test(`${machine}: LOAD and VERIFY name a data file and pass it, also one with the name asked for`, () => {
+    const block = (type) => encodeBlock(new Uint8Array(192).fill(0x41).with(0, type), { leader: 1000 });
+    const header = encodeBlock(tapeHeader({ type: 4, name: 'DATA' }), { leader: 1000 });
+    const data = [...header, ...block(2), ...block(2), ...block(0)];
+    const tape = [...data, ...program({ ...FIRST, endOfTape: true })];
+    const both = ['FOUND DATA', 'FOUND FIRST'];
+    const end = TARGET + FIRST.bytes.length;
+    for (const [name, messages, result, rows] of [
+      ['', 0x80, [false, end, 0], [SEARCHING, ...both]], ['FIR', 0x80, [false, end, 0], [`${FOR} FIR`, ...both]],
+      ['', 0, [false, end, 0], []], ['DATA', 0x80, [true, 5, 0x80], [`${FOR} DATA`, ...both]],
+    ]) {
+      const m = setup({ ntsc, tape, name, messages });
+      const loads = !result[0];
+      for (const [verify, word] of [[0, 'LOADING'], [1, 'VERIFYING']]) {
+        m.call(0xffd2, { a: 0x93 });
+        m.c64.deck.rewind();
+        assert.deepEqual(load(m, verify), result, `"${name}", ${messages}, ${word}`);
+        if (loads) assert.deepEqual(memory(m, TARGET, FIRST.bytes.length), FIRST.bytes);
+        const printed = screenRows(m).slice(1, 6).filter((row) => row !== '');
+        assert.deepEqual(printed, loads && messages ? [...rows, word] : rows);
+      }
       assertGoesOn(m, ntsc);
     }
   });
@@ -396,7 +424,10 @@ for (const ntsc of [false, true]) {
     for (const [typed, tape, rows] of [
       ['LOAD', basic('HELLO', HELLO, { damageData: 'both' }), [...found, '?LOAD  ERROR']],
       ['LOAD', basic('HELLO', HELLO, { damageHeader: 'both' }), [SEARCHING, '?LOAD  ERROR']],
-      ['LOAD"X"', basic('HELLO', HELLO, { endOfTape: true }), [`${FOR} X`, 'FOUND HELLO', '?FILE NOT FOUND  ERROR']],
+      [
+        'LOAD"X"', basic('HELLO', HELLO, { endOfTape: true }),
+        [`${FOR} X`, 'FOUND HELLO', '?DEVICE NOT PRESENT  ERROR'],
+      ],
     ]) {
       const m = atReady(ntsc, tape);
       assert.deepEqual(direct(m, typed, LIMIT), rows);
