@@ -344,7 +344,7 @@ read_stepped
 read_rate
         jsr set_rate
 ; Up to 90 syncs: a header block that is the sector's, then the data block that follows it. read_lost in write.asm ends
-; a look without one.
+; a look without one, and read_elsewhere there a try whose header names another track.
 read_attempt
         lda #90
         sta attempts
@@ -437,7 +437,7 @@ read_raw_high
         cmp #36
         bcs read_bad_header
         sta head_track
-        jmp read_position
+        jmp read_elsewhere
 read_bad_header
         inc bad_headers
         lda bad_headers
@@ -493,7 +493,7 @@ read_err_22
         bne read_retry
 read_err_23
         lda #23
-; The error stands after 5 tries.
+; The error stands after 5 tries, those that read_elsewhere in write.asm ends among them.
 read_retry
         dec tries
         beq read_fail

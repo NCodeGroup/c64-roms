@@ -450,10 +450,11 @@ write_failed
 ; 90 marks without the wanted header. A read-back's try ends. A write looks at up to 90 more for the sector as step 3
 ; of a read does, by the ten bits of its number, and decodes the header at once, since it reads no block behind it: 20,
 ; 21, 27 or 74 as a read, and 29 for another id than the disk's. With the disk's id the try ends, and the head is on the
-; track the header names.
+; track the header names. The bad headers count from 0, since those of an earlier try can be another track's.
 write_lost
         lda write_pass
         bne write_try_ends
+        sta bad_headers
         lda #90
         sta attempts
 write_other
@@ -541,3 +542,13 @@ read_lost
         jmp read_no_sector
 read_lost_bad
         jmp read_bad_headers
+
+; A read's header names another track, where the head is. That ends a try, as in a write, and the next one steps from
+; there. The fifth is error 20: no header names the wanted track. The bad headers of the track the head leaves are none
+; of the sector's.
+read_elsewhere
+        lda #0
+        sta bad_headers
+        dec tries
+        beq read_lost
+        jmp read_position
