@@ -465,7 +465,7 @@ tape_play
         .text "PRESS PLAY ON TAPE"
         .byte 0
 tape_ok
-        .text "OK", $0d         ; a program's next text begins on a row of its own (ADR-1047)
+        .text "OK", $0d         ; a program's next text begins on a row of its own (ADR-1048)
         .byte 0
 tape_searching
         .text "SEARCHING"
@@ -601,7 +601,7 @@ tape_read_done
 
 ; LOAD and VERIFY on device 1, from ls_check: $93 is 0 for a load and 1 for a verify, and $C3/$C4 the address to load to
 ; when the secondary address is 0. Returns with carry clear, the status in $90 and the address after the last byte in X
-; and Y; or with carry set, with A 5 and bit 7 of the status set when an end-of-tape header ends the search (ADR-1047),
+; and Y; or with carry set, with A 5 and bit 7 of the status set when an end-of-tape header ends the search (ADR-1048),
 ; and through tape_stop with A 0. It changes $AC-$AF, $C3/$C4 and what tape_read_block does.
 load_tape
         tsx
@@ -616,7 +616,7 @@ load_tape
         jsr ls_message
         bit $9d
         bpl load_tape_start
-        ldy #0                  ; the name asked for, of which the message shows 16 characters (ADR-1047)
+        ldy #0                  ; the name asked for, of which the message shows 16 characters (ADR-1048)
 load_tape_name
         lda ($bb),y
         jsr print_screen
@@ -654,7 +654,7 @@ load_tape_none
 
 ; The wait behind FOUND, with the screen on and the motor off as tape_end leaves them: until a key of the STOP key's row
 ; is down, whose state is in $91, the Commodore key, CTRL, the left arrow, SPACE, 1, 2 or Q, or until ten seconds have
-; passed (ADR-1047). $9B counts 150 steps of 4 jiffies each, and one that the first look may count at once; not $AB,
+; passed (ADR-1048). $9B counts 150 steps of 4 jiffies each, and one that the first look may count at once; not $AB,
 ; which RS-232's receiver has, whose interrupts are on here. It looks at the STOP key all the while, begins the
 ; transfer again and changes A, X, $9B and $A5.
 tape_pause
@@ -680,7 +680,7 @@ tape_pause_over
         .section tape_header
 
 ; Reads blocks into the buffer that $B2/$B3 points to until one is a program's header or the end-of-tape header
-; (ADR-1047). A data file's header, type $04, prints FOUND and its name, as tape_show does, and is passed like the
+; (ADR-1048). A data file's header, type $04, prints FOUND and its name, as tape_show does, and is passed like the
 ; file's blocks and every other block that is no header. For a program's header, type $01 or $03, it returns with carry
 ; clear, $C3/$C4 the address that the program loads to, which is the header's unless the secondary address is 0, and
 ; $AE/$AF the address after its last byte there. Otherwise carry is set and A is the status: what tape_read_block

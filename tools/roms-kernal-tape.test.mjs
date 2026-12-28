@@ -3,7 +3,7 @@
 
 // Tests the KERNAL's SAVE on the tape, device 1 (docs/designs/own-roms/kernal.md, section "The Tape"), on the test
 // machine with its tape deck: the tape SAVE writes, as the test machine's decoder reads it and beside the tape its
-// encoder writes, the prompt and its OK as ADR-1047 in docs/decisions/ fixes them, the STOP key, and the machine
+// encoder writes, the prompt and its OK as ADR-1048 in docs/decisions/ fixes them, the STOP key, and the machine
 // after a transfer. Each test runs on PAL and NTSC.
 
 import assert from 'node:assert/strict';

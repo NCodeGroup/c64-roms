@@ -1,4 +1,4 @@
-# 1047. The tape prompts only for a key, whatever $9D holds, and FOUND names every file
+# 1048. The tape prompts only for a key, whatever $9D holds, and FOUND names every file
 
 - **Status:** Accepted
 - **Date:** 2026-12-28

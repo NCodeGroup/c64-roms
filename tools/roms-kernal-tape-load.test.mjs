@@ -4,7 +4,7 @@
 // Tests LOAD and VERIFY on the tape, device 1 (docs/designs/own-roms/kernal.md, section "The Tape"), on the test
 // machine's deck playing tapes that its encoder made or SAVE wrote: the KERNAL's call and BASIC's statements, the
 // search, the address, both copies, the errors, the prompt, the wait behind FOUND and the STOP key, as ADR-1005,
-// ADR-1033 and ADR-1047 in docs/decisions/ fix them.
+// ADR-1033 and ADR-1048 in docs/decisions/ fix them.
 // Each test runs on PAL and NTSC.
 
 import assert from 'node:assert/strict';

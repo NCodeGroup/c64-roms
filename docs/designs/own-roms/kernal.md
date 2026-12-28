@@ -542,7 +542,7 @@ what `SAVE` writes around a block's copies. `LOAD` and `VERIFY` read such a tape
 ADR-1005 and the leases, the failures, the status and the STOP check of
 [ADR-1033](../../decisions/1033-the-tapes-read-path-gets-four-more-leases-and-its-status-is-settled.md), which settles
 the tape's read path. Where
-[ADR-1047](../../decisions/1047-the-tape-prompts-only-for-a-key-whatever-9d-holds-and-found-names-every-file.md), by
+[ADR-1048](../../decisions/1048-the-tape-prompts-only-for-a-key-whatever-9d-holds-and-found-names-every-file.md), by
 which the tape follows the official KERNAL, differs from ADR-1005, it holds: the prompts, `OK`, the messages and the
 wait behind `FOUND`, a name of up to 187 characters, the search past data files and error 5 at the end-of-tape header.
 `OPEN` on device 1 gives error 5: the tape keeps no data files.
@@ -588,7 +588,7 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   This, but for the end of the row, is what
   [*Mapping the Commodore 64 & 64C*](https://archive.org/details/Compute_s_Mapping_the_64_and_64C) says of the two
   prompts (Sheldon Leemon, COMPUTE!, locations 63511 and 63544, pages 233 and 234), and
-  [ADR-1047](../../decisions/1047-the-tape-prompts-only-for-a-key-whatever-9d-holds-and-found-names-every-file.md)
+  [ADR-1048](../../decisions/1048-the-tape-prompts-only-for-a-key-whatever-9d-holds-and-found-names-every-file.md)
   has the ROMs follow it.
 - **`tape_save`**, from `save` when `$BA` is 1. Store the stack pointer in `$97`. `tape_prompt` with
   `PRESS RECORD & PLAY ON TAPE`. `$90` = 0; print `SAVING` and the name. Build the header in the buffer `$B2/$B3` points
@@ -604,7 +604,7 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   `LOAD` leaves them in the buffer from `$0341` on, so code behind the name's 16th character stands at `$0351`, 849.
   `SEARCHING FOR` and `FOUND` show 16 characters, `LOAD` and `VERIFY` compare 16, and `SAVING` shows the whole name.
   Item 6 of
-  [ADR-1047](../../decisions/1047-the-tape-prompts-only-for-a-key-whatever-9d-holds-and-found-names-every-file.md),
+  [ADR-1048](../../decisions/1048-the-tape-prompts-only-for-a-key-whatever-9d-holds-and-found-names-every-file.md),
   which has the tape follow the official KERNAL, gives this and its context the sources: location 183 of *Mapping the
   Commodore 64 & 64C*, page 33, and pages 467 and 481 of Raeto Collin West's [*Programming the Commodore 64*][west].
 - **`tape_block`**, A the leader in units of 256 short pulses, X the zero-page address of the pointer to the first
@@ -653,7 +653,7 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   finds a difference, with bit 4: BASIC prints `?LOAD ERROR` or `?VERIFY ERROR`. When the search ends at the end-of-tape
   header, the status is `$80` and error 5 goes through `io_error`, so BASIC prints `?DEVICE NOT PRESENT ERROR`, the
   official KERNAL's answer: item 7 of
-  [ADR-1047](../../decisions/1047-the-tape-prompts-only-for-a-key-whatever-9d-holds-and-found-names-every-file.md),
+  [ADR-1048](../../decisions/1048-the-tape-prompts-only-for-a-key-whatever-9d-holds-and-found-names-every-file.md),
   which has the tape follow the official KERNAL, and its context have the sources, on both sides.
 - **`tape_read_header`** reads the next block into the 192 bytes at `$B2/$B3`. A type of `$01` or `$03` is a program's
   header, and `$05` the end-of-tape header, which ends the search. Every other block is passed, as the same item says,
@@ -673,7 +673,7 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   the row holds the Commodore key, CTRL, the left arrow, SPACE, 1, 2 and Q beside STOP (location 145, pages 27 and 28).
   STOP ends `LOAD` or `VERIFY` with error 0. Then `tape_start` blanks the screen and runs the motor again. A program
   that the search passes is shown as long as the one it takes. Item 5 of
-  [ADR-1047](../../decisions/1047-the-tape-prompts-only-for-a-key-whatever-9d-holds-and-found-names-every-file.md),
+  [ADR-1048](../../decisions/1048-the-tape-prompts-only-for-a-key-whatever-9d-holds-and-found-names-every-file.md),
   which has the tape's messages follow the official KERNAL's, gives the wait, and its context the sources: page 59 of
   the Programmer's Reference Guide for the screen and four of the keys, and page 42 of Raeto Collin West's
   [*Programming the Commodore 64*][west] for the ten seconds.
