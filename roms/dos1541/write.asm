@@ -536,7 +536,8 @@ write_other_id
         jmp read_fail
 
 ; 90 marks have passed without the sector, in a read or in a write's look for it: error 27 when a header of it was bad,
-; else error 20. It stands here because fetch_sector in disk.asm keeps its bytes (ADR-1045).
+; else error 20. It stands here because fetch_sector in disk.asm keeps its bytes (ADR-1045). read_lost_bad holds only a
+; jump because read_bad_headers stands in disk.asm, beyond a branch's reach.
 read_lost
         lda bad_headers
         bne read_lost_bad
