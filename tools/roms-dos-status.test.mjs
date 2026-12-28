@@ -7,6 +7,7 @@
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { assertCounted } from './annex-figures.mjs';
 import { booted, direct, label, program } from './c64sim/rig.mjs';
 import { sampleDisk } from './c64sim/sample-disk.mjs';
 import { romTest as test } from './test-needs.mjs';
@@ -333,5 +334,161 @@ for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
     assert.deepEqual(direct(c64, 'OPEN 2,9:PRINT#2,"A"'), ['?DEVICE NOT PRESENT  ERROR']);
     assert.equal(took.length, 1);
     assert.ok(took[0] < 100, `${took[0]} cycles`);
+  });
+}
+
+// The cycle figures dos1541.md and iec.md give for the KERNAL beside the drive, counted here and held to the annexes
+// by assertCounted. watch calls see(cycles) after each instruction of the C64, with its CPU's cycles: a stop of the
+// screen isn't among them.
+function watch({ c64 }, see) {
+  const step = c64.step.bind(c64);
+  c64.step = () => {
+    const added = step();
+    see(c64.cpu.cycles);
+    return added;
+  };
+}
+
+for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
+  // A machine whose drive has been told to send its status.
+  const talking = (c64 = booted({ ntsc, drive: true, disk })) => {
+    c64.call(0xffb4, { a: 8 });
+    c64.call(0xff96, { a: 0x6f });
+    return c64;
+  };
+
+  test(`counted cycles, ${name}: from ACPTR's accept to the ATN of the next call`, () => {
+    const took = [[0xffab, 0], [0xffae, 0], [0xffb4, 8], [0xffb1, 8]].map(([address, device]) => {
+      const c64 = talking();
+      const { bus } = c64.c64;
+      let accepted = null;
+      let pulled = null;
+      let data = true;
+      watch(c64, (cycles) => {
+        if (bus.c64Data && !data) accepted ??= cycles;
+        if (bus.c64Atn && accepted !== null) pulled ??= cycles;
+        data = bus.c64Data;
+      });
+      c64.call(0xffa5);
+      c64.call(address, { a: device });
+      return pulled - accepted;
+    });
+    const least = [Math.min(...took)];
+    assertCounted(
+      ['dos1541.md', '# for `UNTLK`, # for `UNLSN`, # for `TALK` and # for `LISTEN`', took],
+      ['dos1541.md', '`LISTEN` pull ATN # cycles or more after `ACPTR` pulls DATA', least],
+      ['iec.md', "or a command's ATN comes, # cycles or more after the accept", least],
+    );
+  });
+
+  test(`counted cycles, ${name}: from ACPTR's accept to the ATN of RESTORE with the STOP key down`, () => {
+    const warm = label('basic_warm');
+    const took = [];
+    // CLRCHN sends UNTALK for the input device in $99, and UNLISTEN for the output device in $9A.
+    for (const [output, input] of [[3, 8], [8, 0]]) {
+      const c64 = booted({ ntsc, drive: true, disk });
+      const { bus, cpu, keys, ram } = c64.c64;
+      // jsr $FFA5; jmp $C003
+      ram.set([0x20, 0xa5, 0xff, 0x4c, 0x03, 0xc0], 0xc000);
+      keys.add(STOP_KEY);
+      for (let after = 0; after < 26; after += 1) {
+        talking(c64);
+        ram[0x9a] = output;
+        ram[0x99] = input;
+        cpu.pc = 0xc000;
+        c64.runUntil(() => !bus.c64Data, 10000);
+        c64.runUntil(() => bus.c64Data, 10000);
+        const accepted = cpu.cycles;
+        for (let i = 0; i < after; i += 1) c64.step();
+        c64.restoreKey();
+        c64.runUntil(() => bus.c64Atn, 200000);
+        took.push(cpu.cycles - accepted);
+        c64.runUntil(() => cpu.pc === warm, 200000);
+      }
+    }
+    assert.deepEqual(took.filter((cycles) => cycles <= took[0]), [took[0]], 'the shortest is at the accept alone');
+    assertCounted(['dos1541.md', 'to a serial device: # cycles or more after `ACPTR` pulls DATA', [took[0]]]);
+  });
+
+  test(`counted cycles, ${name}: RESTORE with the STOP key up, beside a bit the drive sends`, () => {
+    const c64 = booted({ ntsc, drive: true, disk });
+    const { cpu } = c64.c64;
+    c64.idle(100);
+    cpu.i = true;
+    const { sp, cycles } = cpu;
+    c64.restoreKey();
+    c64.step();
+    c64.runUntil(() => cpu.sp === sp, 10000);
+    const handler = cpu.cycles - cycles;
+
+    // The drive's CLK releases, each up to its next pull: the one before the byte, then one for each bit.
+    const sends = talking();
+    const { drive } = sends;
+    const high = [];
+    let released = null;
+    const step = drive.step.bind(drive);
+    drive.step = () => {
+      const added = step();
+      if (!drive.bus.driveClk) {
+        released ??= drive.cycles;
+      } else if (released !== null) {
+        high.push(drive.cycles - released);
+        released = null;
+      }
+      return added;
+    };
+    sends.call(0xffa5);
+    assert.equal(high.length, 9, 'the releases of CLK for a byte');
+    assertCounted(
+      ['iec.md', "With the STOP key up the KERNAL's handler takes # cycles", [handler]],
+      ['iec.md', "and the drive's ROM here holds CLK high for # cycles of a bit", [...new Set(high.slice(1))]],
+    );
+  });
+
+  test(`counted cycles, ${name}: a CLOSE's gap between two ATNs, and the wait after ATN`, () => {
+    const c64 = booted({ ntsc, drive: true, disk });
+    const { bus, cpu } = c64.c64;
+    const delay = label('iec_delay');
+    // OPEN 15,8,15 and CLOSE 15, with CIA 1's interrupts off.
+    c64.c64.write(0xdc0d, 0x7f);
+    c64.call(0xffba, { a: 15, x: 8, y: 15 });
+    c64.call(0xffbd);
+    c64.call(0xffc0);
+    let atn = false;
+    let released = null;
+    let gap = null;
+    let wait = null;
+    watch(c64, (cycles) => {
+      if (atn && !bus.c64Atn) released = cycles;
+      if (!atn && bus.c64Atn && released !== null) gap ??= cycles - released;
+      atn = bus.c64Atn;
+      // The first delay is LISTEN's, with ATN low. The jsr that led to it took 6 cycles.
+      if (cpu.pc === delay) wait ??= { units: cpu.a, sp: cpu.sp, from: cycles - 6 };
+      else if (wait && cpu.sp === wait.sp + 2) wait.took ??= cycles - wait.from;
+    });
+    c64.call(0xffc3, { a: 15 });
+    assertCounted(
+      ['dos1541.md', 'pulls it again for UNLISTEN, # cycles later or more', [gap]],
+      ['iec.md', "# cycles for Tat, a device's answer to ATN", [wait.took]],
+      ['iec.md', 'the # are the wait of `iec_delay` that `iec_command` makes with #', [wait.took, wait.units]],
+    );
+  });
+
+  test(`counted cycles, ${name}: the wait for a listener's accept`, () => {
+    // With no drive on the bus DATA is high: each byte finds "ready for data", and nobody accepts it.
+    const c64 = booted({ ntsc });
+    const look = label('iec_send_taken');
+    const looks = [];
+    watch(c64, (cycles) => {
+      if (c64.c64.cpu.pc === look) looks.push(cycles);
+    });
+    c64.call(0xffa8, { a: 1 });
+    c64.call(0xffa8, { a: 2 });
+    const apart = looks[1] - looks[0];
+    const all = looks.length * apart;
+    assertCounted(
+      ['iec.md', "and # cycles or more for Tf, the listener's accept", [all]],
+      ['iec.md', 'and the # the # looks of `iec_send_taken`, # cycles apart', [all, looks.length, apart]],
+    );
   });
 }

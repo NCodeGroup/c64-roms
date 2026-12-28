@@ -1,8 +1,10 @@
 # C64 ROMs: the Serial Bus
 
 An annex of [the ROMs' design](../own-roms.md). It specifies the Commodore serial bus as the KERNAL in
-`roms/kernal/serial.asm` and the drive's ROM in `roms/dos1541/` speak it: the standard protocol, at standard speed,
-so each side also works with another maker's ROM on the other end.
+`roms/kernal/serial.asm` and the drive's ROM in `roms/dos1541/` speak it: the standard protocol, at standard speed, so
+each side also works with another maker's ROM on the other end. The tests whose names start with "counted cycles" count
+the cycle figures of the built ROMs below that no other test named here holds, as
+[the design](../own-roms.md#verification) says, and fail when a change of the ROMs' code moves one.
 
 ## The Lines
 
@@ -161,18 +163,18 @@ status bit 1.
 The wait of step 1 needs no limit: the talker's CLK stays high until the C64 releases DATA, so nothing hides it, and
 interrupts are served until it comes. From step 2 on `ACPTR` keeps interrupts off so that it sees every bit, but the
 RESTORE key's NMI isn't masked. With the STOP key up the KERNAL's handler takes 128 cycles, and the drive's ROM here
-holds CLK high for 97 cycles of a bit, so an NMI can hide a whole bit. Both were counted on 2026-12-27 on the test
-machine, and they change with the ROMs' code: the 128 from `restoreKey()` between two instructions of a program to the
-program's next instruction, less the 40 cycles of the screen's stop when it falls in them, and the 97 at each bit of the
-status text's first byte, from the drive's write that releases CLK to the one that pulls it. `ACPTR` is then a bit
-behind: the talker has sent its eight bits and waits for the accept, and `ACPTR` waits for one more bit. The count of
-step 4 ends that byte. A look reads the port once and takes 13 cycles while CLK is low and 11 while it is high, so a
-bit's 255 looks take 2805 to 3315 cycles, 2.8 to 3.4 ms on a PAL machine and 2.7 to 3.2 ms on an NTSC one, and longer
-where the screen stops the CPU. A talker gives up on its byte before the last one: the drive's ROM here 1406 cycles
-after its first look for the accept, as [dos1541.md](dos1541.md#sending-a-byte) says. So when `ACPTR` returns 13 the
-talker has let go of the bus. `ACPTR` leaves DATA released as well, since DATA low would accept a byte it didn't read:
-the talker counts the byte as not accepted and sends it again when it is next asked to talk. The status gets bit 6
-beside bit 1, as in step 3, so a program that reads to the end of the file stops there.
+holds CLK high for 97 cycles of a bit, so an NMI can hide a whole bit. On the test machine the handler's cycles run from
+`restoreKey()` between two instructions of a program to the program's next instruction, less the 40 cycles of the
+screen's stop when it falls in them, and the bit's, at each bit of the status text's first byte, from the drive's write
+that releases CLK to the one that pulls it. `ACPTR` is then a bit behind: the talker has sent its eight bits and waits
+for the accept, and `ACPTR` waits for one more bit. The count of step 4 ends that byte. A look reads the port once and
+takes 13 cycles while CLK is low and 11 while it is high, so a bit's 255 looks take 2805 to 3315 cycles, 2.8 to 3.4 ms
+on a PAL machine and 2.7 to 3.2 ms on an NTSC one, and longer where the screen stops the CPU. A talker gives up on its
+byte before the last one: the drive's ROM here 1406 cycles after its first look for the accept, as
+[dos1541.md](dos1541.md#sending-a-byte) says. So when `ACPTR` returns 13 the talker has let go of the bus. `ACPTR`
+leaves DATA released as well, since DATA low would accept a byte it didn't read: the talker counts the byte as not
+accepted and sends it again when it is next asked to talk. The status gets bit 6 beside bit 1, as in step 3, so a
+program that reads to the end of the file stops there.
 
 No published figure limits a bit: the table "Serial Bus Timing" on page 365 of the Commodore 64 Programmer's Reference
 Guide, one of [the design's references](../own-roms.md#references), gives the talker's bit set-up and data valid times a
@@ -249,15 +251,15 @@ KERNAL reads a talker whose Ts is 20 µs with the screen off alone.
 
 The table's other rows are the other side's, or ask nothing of the KERNAL that a row above doesn't. Of the other side's,
 the KERNAL waits without limit for Th, "ready for data", 1138 cycles for Tat, a device's answer to ATN, and 1240 cycles
-or more for Tf, the listener's accept, where the table allows 1000 µs for each of the last two. Those two were counted
-on 2026-12-27 from the KERNAL's instructions in `roms/kernal/serial.asm`, and they change with its code: the 1138 are
-the wait of `iec_delay` that `iec_command` makes with 225, and the 1240 the 40 looks of `iec_send_taken`, 31 cycles
-apart. The screen's stops add to them. Tdc and Tda, a device's answer in [the turnaround](#the-turnaround) and its hold,
-are the talker's to be, and [dos1541.md](dos1541.md#the-published-timings) gives the drive's. Tfr, from the last byte's
-accept to the release of the lines, is no shorter than Tbb where the KERNAL talks, since CLK stays low until its next
-byte, and where it listens DATA stays low until the talker releases CLK or a command's ATN comes, 124 cycles or more
-after the accept, as [dos1541.md](dos1541.md#sending-a-byte) says. The figure draws no Tpr, "byte-acknowledge", which
-note 4 gives to the talker: the KERNAL changes no line for 182 cycles after an accept.
+or more for Tf, the listener's accept, where the table allows 1000 µs for each of the last two. In
+`roms/kernal/serial.asm` the 1138 are the wait of `iec_delay` that `iec_command` makes with 225, and the 1240 the 40
+looks of `iec_send_taken`, 31 cycles apart. The screen's stops add to them. Tdc and Tda, a device's answer in
+[the turnaround](#the-turnaround) and its hold, are the talker's to be, and
+[dos1541.md](dos1541.md#the-published-timings) gives the drive's. Tfr, from the last byte's accept to the release of the
+lines, is no shorter than Tbb where the KERNAL talks, since CLK stays low until its next byte, and where it listens DATA
+stays low until the talker releases CLK or a command's ATN comes, 124 cycles or more after the accept, as
+[dos1541.md](dos1541.md#sending-a-byte) says. The figure draws no Tpr, "byte-acknowledge", which note 4 gives to the
+talker: the KERNAL changes no line for 182 cycles after an accept.
 
 ## Status
 
