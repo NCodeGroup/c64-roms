@@ -153,3 +153,41 @@ for (const ntsc of [false, true]) {
     assert.deepEqual([ram[0xfb], ram[0x98]], [0xfc, 0]);
   });
 }
+
+for (const ntsc of [false, true]) {
+  const machine = ntsc ? 'NTSC' : 'PAL';
+  // The length of a bit at 300 baud, code 6: 2 * (value + 100), with the value of ADR-1006's table.
+  const cell = 2 * ((ntsc ? 0x0645 : 0x0606) + 100);
+
+  test(`OPEN 2,2,0,CHR$(6) opens the channel, a second OPEN keeps its memory and CLOSE ends it (${machine})`, () => {
+    const c64 = booted({ ntsc });
+    const { ram } = c64.c64;
+    const rows = program(c64, [
+      '10 A=5:OPEN 2,2,0,CHR$(6)',
+      '20 PRINT A;PEEK(56);PEEK(659);PEEK(665)+256*PEEK(666)',
+      '30 A=6:OPEN 3,2,0,CHR$(6):PRINT A;PEEK(56)',
+      '40 A$="X"+"Y":CLOSE 2:PRINT A$;PEEK(56):CLOSE 3:PRINT PEEK(56)',
+    ]);
+    assert.deepEqual(rows, [` 0  158  6  ${cell}`, ' 0  158', 'XY 160', ' 160']);
+    assert.deepEqual([word(ram, MEMTOP), word(ram, MEMSIZ), ram[0x98]], [0xa000, 0xa000, 0]);
+    // CLR drops the file and leaves the buffers, so the next OPEN takes no more memory.
+    assert.deepEqual(direct(c64, 'OPEN 2,2:CLR:OPEN 2,2:PRINT PEEK(56)'), [' 158']);
+    assert.deepEqual(direct(c64, 'CLOSE 2:PRINT PEEK(56);ST'), [' 160  0']);
+  });
+
+  test(`PRINT# and GET# on device 2 print their errors, and so do LOAD, SAVE and VERIFY (${machine})`, () => {
+    const c64 = booted({ ntsc });
+    assert.deepEqual(direct(c64, 'OPEN 2,2,0,CHR$(6)'), []);
+    assert.deepEqual(direct(c64, 'PRINT#2,"A"'), ['?NOT OUTPUT FILE  ERROR']);
+    for (const line of ['LOAD"X",2', 'SAVE"X",2', 'VERIFY"X",2']) {
+      assert.deepEqual(direct(c64, line), ['?DEVICE NOT PRESENT  ERROR'], line);
+    }
+    assert.deepEqual(program(c64, ['10 OPEN 2,2,0,CHR$(6)', '20 GET#2,A$']), ['?NOT INPUT FILE  ERROR IN 20']);
+  });
+
+  test(`$E1C1, $E1CC and $E0F9 with 240 do for device 2 what OPEN and CLOSE do (${machine})`, () => {
+    const c64 = booted({ ntsc });
+    addressesFollow(c64);
+    assert.equal(c64.c64.ram[0x98], 0);
+  });
+}
