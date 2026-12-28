@@ -156,11 +156,20 @@ or `null` for no disk, and `writeProtected` whether the disk's write-protect tab
   the port's latch, is set (`$1C0B`). With the bit clear it reads `$00`: a real port then follows the bits passing the
   head, so a ROM that reads it without the latch reads no byte, and the test machine makes that plain. The bits port A
   drives, `ora & ddra`, are the byte the head writes next.
-- The head: `halfTrack` runs from 0 (track 1) to 83 and starts at 34 (track 18). Writing a phase one more than the
-  last, modulo 4, moves it up one; one less moves it down one; it stops at both ends. The last phase is the one
-  port B drove before the write, 0 when the drive is made and after `reset()`. A write that leaves the phase as it
-  is, or moves it by two, moves nothing, and so does a step at either end; the phase written is the last one all
-  the same. An odd `halfTrack` is between tracks and reads nothing, and so does one above 68 (track 35).
+- The head: `halfTrack` runs from 0 (track 1) to 83 and starts at 34 (track 18). It rests where the stepper's phase is
+  its half track's own, `halfTrack & 3`: 0 on track 1 and every other odd track, 2 on every even one, such as 18, and
+  1 and 3 between tracks. Writing the phase one more than the head's half track has, modulo 4, moves it up one; one
+  less moves it down one. Writing the phase its half track has, or the opposite one, moves nothing, and neither does a
+  step into the stop at either end: the head then keeps a half track whose phase isn't the one written, and moves
+  again when a write names a phase next to its own. So the phase, not the count of the steps, says where a homing
+  ends: against the stop of track 1 the head stays for the phases 3 and 2, moves in half a track for 1 and back for 0,
+  and after 90 half steps outwards it is on track 1 with that track's phase only when the last phase is 0. `reset()`
+  leaves the head where it is. The phases are those *Inside Commodore DOS* prints for a 1541's tracks, and five
+  homings end where VICE's do:
+  [ADR-1039](../../decisions/1039-the-homing-ends-on-phase-0-and-the-test-machines-head-follows-the-phase.md), by which the
+  homing ends on phase 0 and this head follows the phase, has both, and says what no published document does: where
+  the head goes for the opposite phase and against a stop. An odd `halfTrack` is between tracks and reads nothing, and
+  so does one above 68 (track 35).
 - The disk turns while the motor bit is set, and stands still, with port A and the sync bit as they are, while it
   is clear. `position` counts the bytes that have passed the head, from 0: the byte that passes at position `p` is
   byte `p` modulo the ring's length of the ring under the head.

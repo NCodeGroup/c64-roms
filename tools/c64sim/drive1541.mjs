@@ -44,7 +44,6 @@ export class Drive1541 {
     this.via1.reset();
     this.via2.reset();
     this.cycles = 0;
-    this.lastPhase = 0;
     this.motor = false;
     this.led = false;
     this.bitRate = 0;
@@ -97,10 +96,11 @@ export class Drive1541 {
   }
 
   writePortB2(value) {
-    const phase = value & 3;
-    if (phase === ((this.lastPhase + 1) & 3)) this.halfTrack = Math.min(this.halfTrack + 1, MAX_HALF_TRACK);
-    else if (phase === ((this.lastPhase + 3) & 3)) this.halfTrack = Math.max(this.halfTrack - 1, 0);
-    this.lastPhase = phase;
+    // The head rests where the phase is its half track's own, the half track modulo 4: a phase one more takes it up
+    // one, one less down one, and it stays for the opposite phase and where a stop is in its way.
+    const turn = (value - this.halfTrack) & 3;
+    if (turn === 1 && this.halfTrack < MAX_HALF_TRACK) this.halfTrack += 1;
+    else if (turn === 3 && this.halfTrack > 0) this.halfTrack -= 1;
     this.motor = (value & 0x04) !== 0;
     this.led = (value & 0x08) !== 0;
     this.bitRate = (value >> 5) & 3;

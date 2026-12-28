@@ -193,29 +193,67 @@ test("VIA 2's port B steps the head and switches the motor and the LED", () => {
   d.write(0x1c02, 0x6f);
   assert.equal(d.read(0x1c00), 0x80);
   assert.equal(drive({ disk: diskFromD64(SAMPLE) }).read(0x1c00), 0xff);
-  const phases = [1, 2, 3, 0, 3, 2, 1, 0, 2, 3, 2, 2, 0];
-  const expected = [35, 36, 37, 38, 37, 36, 35, 34, 34, 35, 34, 34, 34];
+  // Half track 34 has phase 2: a phase one more than the head's half track has takes the head up one, one less
+  // down one, and the opposite phase and the same one move nothing.
+  const phases = [3, 0, 1, 2, 1, 0, 3, 2, 0, 1, 0, 0, 2];
+  const expected = [35, 36, 37, 38, 37, 36, 35, 34, 34, 33, 32, 32, 32];
   phases.forEach((phase, i) => {
     d.write(0x1c00, phase);
     assert.equal(d.halfTrack, expected[i], `phase write ${i}`);
   });
   for (let i = 0; i < 40; i += 1) d.write(0x1c00, (3 - i) & 3);
   assert.equal(d.halfTrack, 0);
-  for (let i = 0; i < 90; i += 1) d.write(0x1c00, (1 + i) & 3);
+  for (let i = 0; i < 91; i += 1) d.write(0x1c00, (1 + i) & 3);
   assert.equal(d.halfTrack, 83);
-  const flags = [[0x06, true, false], [0x0a, false, true], [0x0e, true, true], [0x02, false, false]];
+  const flags = [[0x07, true, false], [0x0b, false, true], [0x0f, true, true], [0x03, false, false]];
   for (const [value, motor, led] of flags) {
     d.write(0x1c00, value);
     assert.equal(d.motor, motor);
     assert.equal(d.led, led);
     assert.equal(d.halfTrack, 83);
   }
-  d.write(0x1c00, 0x0e);
+  d.write(0x1c00, 0x0f);
   d.reset();
   assert.equal(d.motor, false);
   assert.equal(d.led, false);
   assert.equal(d.halfTrack, 83);
   assert.equal(d.cycles, 0);
+});
+
+test("the head rests where the stepper's phase is its half track's, and the stops hold it", () => {
+  // A half track's phase is its number modulo 4: 0 on track 1, half track 0, and 2 on track 18, half track 34.
+  const at = (halfTrack, phase) => {
+    const d = drive();
+    d.write(0x1c02, 0x6f);
+    d.halfTrack = halfTrack;
+    d.write(0x1c00, phase);
+    return d;
+  };
+  for (const [halfTrack, phase, expected] of [[0, 0, 0], [34, 2, 34], [34, 0, 34], [35, 3, 35], [35, 2, 34],
+    [35, 0, 36], [35, 1, 35], [36, 0, 36], [36, 3, 35], [36, 1, 37], [68, 0, 68], [0, 3, 0], [83, 0, 83]]) {
+    assert.equal(at(halfTrack, phase).halfTrack, expected, `half track ${halfTrack}, phase ${phase}`);
+  }
+  // 90 half steps outwards from the half tracks 34 to 37: against the stop of track 1 the head stays for the phases
+  // 3 and 2, hops in half a track for 1 and back for 0, so it ends on track 1 with that track's phase only when
+  // the last phase is 0.
+  for (const [first, rest, phase] of [[34, 0, 0], [35, 1, 1], [36, 0, 2], [37, 0, 3]]) {
+    const d = at(first, first & 3);
+    for (let i = 1; i <= 90; i += 1) d.write(0x1c00, (first - i) & 3);
+    assert.equal(d.read(0x1c00) & 3, phase, `from half track ${first}: the last phase`);
+    assert.equal(d.halfTrack, rest, `from half track ${first}: the half track`);
+  }
+  // A head left on track 1 with phase 2 loses the first two half steps inwards: it is a track short from then on.
+  const short = at(0, 2);
+  [[3, 0], [0, 0], [1, 1], [2, 2]].forEach(([phase, expected], i) => {
+    short.write(0x1c00, phase);
+    assert.equal(short.halfTrack, expected, `from the stop, phase write ${i}`);
+  });
+  // The stop of the other end, half track 83, whose phase is 3.
+  const top = at(83, 3);
+  [[0, 83], [1, 83], [2, 82], [3, 83]].forEach(([phase, expected], i) => {
+    top.write(0x1c00, phase);
+    assert.equal(top.halfTrack, expected, `at the far stop, phase write ${i}`);
+  });
 });
 
 test('a ROM reads header blocks from the track under the head', () => {
@@ -244,7 +282,7 @@ test('no sync is seen with the wrong bit rate, no motor, no disk or between trac
   assert.ok(never('$64', SAMPLE).position > 14000);
   assert.equal(never('$40', SAMPLE).position, 0);
   never('$44');
-  never('$44', SAMPLE, (d) => { d.halfTrack = 35; });
+  never('$47', SAMPLE, (d) => { d.halfTrack = 35; });
   never('$04', SAMPLE, (d) => { d.halfTrack = 70; });
   const wrong = never('$24', SAMPLE);
   assert.equal(wrong.read(0x1c01), 0);
