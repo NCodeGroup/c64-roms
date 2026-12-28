@@ -232,14 +232,14 @@ for (const ntsc of [false, true]) {
     const m = kernalReady({ ntsc });
     const { c64 } = m;
     const { ram, cia2 } = c64;
-    // OPEN puts rs_nmi in $0318, masks CIA 2's interrupts, stops timer A and sets ENABL to 0. It leaves timer B.
+    // OPEN puts rs_nmi in $0318, masks CIA 2's interrupts, stops both timers and sets ENABL to 0.
     c64.write(0xdd0d, 0x83);
     c64.write(0xdd0e, 0x01);
     c64.write(0xdd0f, 0x08);
     ram[ENABL] = 0x01;
     assert.equal(openRs(m, 2), 240);
     assert.deepEqual(
-      [cia2.mask, cia2.cra, cia2.crb, ram[ENABL], word(ram, 0x0318)], [0, 0, 0x08, 0, label('rs_nmi')],
+      [cia2.mask, cia2.cra, cia2.crb, ram[ENABL], word(ram, 0x0318)], [0, 0, 0, 0, label('rs_nmi')],
     );
     // RESTORE's NMI goes through rs_nmi to the default handler, which RUN/STOP with RESTORE puts back in $0318.
     const warm = label('basic_warm');

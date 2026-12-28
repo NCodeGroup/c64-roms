@@ -135,19 +135,62 @@ rs_close
         sta $fa
         beq rs_moved
 
-; Ends at once what the channel sends: CIA 2's interrupts are masked, timer A stops, ENABL and BITTS, $B4, get 0, and
-; NXTBIT, $B5, and Sout, bit 2 of $DD00, go high, as between two characters.
+; Ends at once what the channel sends and receives. ENABL gets 0 first: behind that an NMI of CIA 2 changes nothing,
+; so none undoes what follows. Both timers stop, BITTS, $B4, gets 0, CIA 2's interrupts are masked, and NXTBIT, $B5,
+; and Sout, bit 2 of $DD00, go high, as between two characters.
 rs_quiet
+        lda #0
+        sta $02a1
+        sta $dd0e
+        sta $dd0f
+        sta $b4
         lda #$7f
         sta $dd0d
-        lda #0
-        sta $dd0e
-        sta $02a1
-        sta $b4
         lda #$04
         sta $b5
         ora $dd00
         sta $dd00
+        rts
+
+; CHKIN on device 2, behind chkin in kernal/channel.asm, which has made it the input device. The first one turns the
+; receiver on (ADR-1006): bit 4 of ENABL gets 1 and FLAG's interrupt is let through, so that the next falling edge of
+; Sin is a start bit for rs_nmi. A flag that an earlier edge left makes one false start at most, which the first sample
+; ends. Nothing is turned on while bit 4 or bit 1 of ENABL is 1, since the receiver is on then, or while $0319 holds the
+; page of the default handler, $FE47: RUN/STOP with RESTORE puts it there, and an NMI of CIA 2 would act as RESTORE.
+; That page is the KERNAL's, so no handler of a program's own stands in it.
+rs_chkin
+        lda $02a1
+        and #$12
+        bne rs_chkin_end
+        lda $0319
+        cmp #>nmi_entry
+        beq rs_chkin_end
+        lda #$10
+        jsr rs_turn
+        lda #$90
+        sta $dd0d
+rs_chkin_end
+        clc
+        rts
+        .cerror (>rs_nmi) == (>nmi_entry), "rs_nmi is in the default handler's page, which rs_chkin and rs_chrout test"
+
+; Turns bits of ENABL round: rs_flip bits 4 and 1, between waiting for a start bit and receiving, and rs_turn the bits
+; in A. The sender changes bit 0 with inc and dec, which no NMI comes inside, but this read and this write are two
+; instructions. The sender's last NMI, which sets bit 0 to 0 and stops timer A, can come between them, and the write
+; then sets bit 0 again, with no sender left to clear it. So while timer A doesn't run, bit 0 gets 0 behind the write:
+; rs_chrout starts the timer before it sets the bit. No NMI of CIA 2 comes inside that, since timer A is stopped and
+; every caller has FLAG's interrupt masked and timer B stopped.
+rs_flip
+        lda #$12
+rs_turn
+        eor $02a1
+        sta $02a1
+        lda $dd0e
+        lsr a
+        bcs rs_turned
+        lsr $02a1
+        asl $02a1
+rs_turned
         rts
 
         .send
@@ -196,7 +239,8 @@ rs_rates_high
 ; CIA 2 did not ask: the NMI goes on at nmi_passed, behind the default handler's own read of $DD0D and with A on the
 ; stack as that handler has it there, so RESTORE works as with no channel open. One NMI reads $DD0D once (ADR-1047): a
 ; second read would clear the bit of a timer A that ran out since the first, and nothing would write the next bit.
-; Otherwise the handler works on the bits that are also set in ENABL, $02A1: bit 0 is timer A, the sender's.
+; Otherwise the handler works on the bits that are also set in ENABL, $02A1, and keeps them on the stack: bit 0 is
+; timer A, the sender's, and bits 4 and 1 are the receiver's, whose part follows the sender's at rs_nmi_done.
 rs_nmi
         pha
         lda $dd0d
@@ -204,6 +248,7 @@ rs_nmi
         jmp nmi_passed
 rs_nmi_cia
         and $02a1
+        pha
         lsr a
         bcc rs_nmi_done
 ; A bit's length has passed. NXTBIT, $B5, which is $04 or 0, goes to Sout, bit 2 of $DD00: the same instructions write
@@ -245,6 +290,9 @@ rs_nmi_ready
         eor $bd
         sta $bd
 rs_nmi_done
+        pla
+        and #$12
+        bne rs_in
         pla
         rti
 ; The last data bit or a parity bit or the first of two stop bits is on the line, and A is BITTS. At 2 the parity bit
@@ -292,14 +340,11 @@ rs_nmi_next
         lda #0
         sta $dd0e
         sta $b4
-        lda $02a1
-        and #$fe
-        sta $02a1
+        dec $02a1
 rs_nmi_y
         pla
         tay
-        pla
-        rti
+        jmp rs_nmi_done
 ; The next character comes out of ROBUF at RODBS, and its start bit is next.
 rs_nmi_take
         lda ($f9),y
@@ -310,6 +355,93 @@ rs_nmi_take
         lda #11
         sta $b4
         bne rs_nmi_y
+
+; The receiver (ADR-1006), behind the sender's part, on the bits that this NMI found. The read of $DD0D let CIA 2's
+; line go, so an NMI of the sender's can come inside this part, as one of the receiver's can inside the sender's.
+; Bit 4 is FLAG, the falling edge of Sin that begins a start bit. FLAG's interrupt is masked, bit 4 of ENABL gives way
+; to bit 1, and BITCI, $A8, which counts the samples down, gets 9. Then timer B starts with half the length of a bit,
+; BAUDOF at $0299/$029A, less 128 cycles, about what the two NMIs take up to the read of Sin: the first sample falls
+; near the middle of the start bit. The timer runs on, and its latch gets BAUDOF, which a running timer takes when it
+; next runs out (the Programmer's Reference Guide, page 430), so each later sample comes a bit's length and one cycle
+; behind the one before. The latch's high byte is written first: when an NMI of the sender's holds the low byte back
+; until the timer has run out, the timer counts 256 cycles or more, never just a few. A bit of fewer than 256 cycles,
+; a user value below 28, is not received.
+rs_in
+        and #$10
+        beq rs_in_tick
+        sta $dd0d
+        jsr rs_flip
+        lda #9
+        sta $a8
+        lda $029a
+        sec
+        sbc #1
+        lsr a
+        sta $dd07
+        lda $0299
+        ror a
+        sta $dd06
+        lda #$11
+        sta $dd0f
+        lda $029a
+        sta $dd07
+        lda $0299
+        sta $dd06
+        lda #$82
+        sta $dd0d
+        pla
+        rti
+; Bit 1 is timer B: Sin, bit 0 of $DD01, is sampled into the carry. The first sample is the start bit's, and a high
+; line was none. The next eight are the data bits, bit 0 first, which RIDATA, $AA, takes in at its top. The tenth is
+; the stop bit's, where BITCI is $FF: its level isn't looked at.
+rs_in_tick
+        lda $dd01
+        lsr a
+        dec $a8
+        bmi rs_in_await
+        lda $a8
+        eor #8
+        beq rs_in_first
+        ror $aa
+rs_in_out
+        pla
+        rti
+rs_in_first
+        bcc rs_in_out
+; Back to waiting for a start bit, before the character is stored, so that the next one's edge finds the receiver
+; ready: timer B stops, bit 1 of ENABL gives way to bit 4, and FLAG's interrupt is let through. The overflow flag,
+; which nothing here changes, keeps bit 6 of BITCI: 1 behind a stop bit and 0 where there was no start bit.
+rs_in_await
+        bit $a8
+        lda #0
+        sta $dd0f
+        jsr rs_flip
+        lda #$90
+        sta $dd0d
+        bvc rs_in_out
+; The character goes into RIBUF at RIDBE, $029B, a place that is always free, and RIDBE moves on, unless the next place
+; is RIDBS, $029C: the buffer is full with 255 characters, this one is lost, and bit 2 of RSSTAT, $0297, gets 1. While
+; $F8 is 0 there is no buffer, and the character is dropped.
+        lda $f8
+        beq rs_in_out
+        tya
+        pha
+        ldy $029b
+        lda $aa
+        sta ($f7),y
+        iny
+        cpy $029c
+        bne rs_in_room
+        lda $0297
+        ora #$04
+        sta $0297
+        dey
+rs_in_room
+        sty $029b
+        pla
+        tay
+        pla
+        rti
 
         .send
 
@@ -330,21 +462,18 @@ rs_chrout_room
         beq rs_chrout_room
         sty $029e
 ; While bit 0 of ENABL is 1 the channel is sending, and rs_nmi takes the character. Otherwise timer A starts, unless
-; $0318 holds its default, $FE47. After RUN/STOP with RESTORE, which puts it there, the characters stay in the buffer
-; unsent (ADR-1006), and the next OPEN or CLOSE on device 2 drops them. Only when a program puts a handler of its own
-; that goes on to rs_nmi in $0318 before that are they sent: the next CHROUT that finds room starts the timer.
+; $0319 holds the page of the default handler, $FE47, which rs_chkin tests for too. After RUN/STOP with RESTORE, which
+; puts that handler in $0318, the characters stay in the buffer unsent (ADR-1006), and the next OPEN or CLOSE on device
+; 2 drops them. Only when a program puts a handler of its own that goes on to rs_nmi in $0318 before that are they
+; sent: the next CHROUT that finds room starts the timer.
 ; The latch is BAUDOF, $0299/$029A, less 1, since the timer counts from its latch to 0 (the Programmer's Reference
 ; Guide, page 430). The timer runs on, bit 0 of ENABL gets 1 and the timer's interrupt is let through.
         lda $02a1
         lsr a
         bcs rs_chrout_end
-        lda $0318
-        cmp #<nmi_entry
-        bne rs_chrout_start
         lda $0319
         cmp #>nmi_entry
         beq rs_chrout_end
-rs_chrout_start
         sec
         lda $0299
         sbc #1
@@ -354,13 +483,36 @@ rs_chrout_start
         sta $dd05
         lda #$11
         sta $dd0e
-        lda $02a1
-        ora #$01
-        sta $02a1
+        inc $02a1
         lda #$81
         sta $dd0d
 rs_chrout_end
         rts
+
+; GETIN on device 2, behind getin and chrin in kernal/channel.asm, which keep X and Y for their callers. A is the
+; character in RIBUF at RIDBS, $029C, which moves on, and bit 3 of RSSTAT, $0297, gets 0. With RIDBS at RIDBE, $029B,
+; the buffer is empty, and while $F8 is 0 there is none: A is 0 and bit 3 gets 1. The zero flag is set for a 0. RIDBS
+; moves before RSSTAT is written, so a character that arrives between the two finds room.
+rs_getin
+        lda $f8
+        beq rs_getin_none
+        ldy $029c
+        cpy $029b
+        beq rs_getin_none
+        lda ($f7),y
+        tax
+        inc $029c
+        lda #$f7
+        and $0297
+rs_getin_status
+        sta $0297
+        txa
+        rts
+rs_getin_none
+        ldx #0
+        lda #$08
+        ora $0297
+        bne rs_getin_status
 
 ; rs_hold goes on here while ENABL is not 0: A is ENABL, and the caller's A is on the stack. While bit 0 of ENABL is 1
 ; the channel sends, and a hold-off must not begin inside a character, whose bits rs_nmi could then not write. So a
