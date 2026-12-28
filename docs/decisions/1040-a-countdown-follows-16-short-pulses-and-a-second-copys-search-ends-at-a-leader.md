@@ -1,6 +1,6 @@
 # 1040. A countdown follows 16 short pulses, and a second copy's search ends at a leader
 
-- **Status:** Accepted
+- **Status:** Accepted (amended by 1054)
 - **Date:** 2026-12-27
 - **Deciders:** The maintainers
 - **Amends:** 1023, 1033
