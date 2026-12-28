@@ -55,9 +55,10 @@ node tools/vice.mjs --disk sample.d64 'type LOAD"SAMPLE",8' 'wait LOADING' ready
   as how far a tape has come, because `run` counts this computer's milliseconds.
 - **The drive.** `monitor m 8:1c00 1c00` prints a byte of the drive's memory, and
   `'monitor device 8: ; io 1c00 ; device c:'` its second VIA with the track the head is on. End such a step with
-  `device c:`, because the tool waits for the prompt of the C64's memory. `monitor trace exec 8:c508` prints a line each
-  time the drive's CPU comes to that address, which the tool drops: `'monitor logname "head.log"'` and `monitor log on`
-  before it keep the lines in a file. [The check of the homing](dos1541.md#the-homing-on-an-emulator) is made this way.
+  `device c:`, because the tool waits for the prompt of the C64's memory. `monitor trace exec 8:c508` prints two lines
+  each time the drive's CPU comes to that address, which the tool drops: `'monitor logname "head.log"'` and
+  `monitor log on` before it keep them in a file, among the monitor's other answers.
+  [The check of the homing](dos1541.md#the-homing-on-an-emulator) is made this way.
 
 ## In CI
 
