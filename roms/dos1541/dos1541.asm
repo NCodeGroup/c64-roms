@@ -71,6 +71,11 @@ pending         .byte ?
 ; The kept closes: not 0 for a slot whose channel a close has asked to free. The pending command's end frees the slot
 ; (close_kept in files.asm).
 slot_closing    .fill 3
+; Writing a sector (write.asm): the disk's id, its second byte first, as a header holds it; the groups of a data block
+; still to encode, 0 once it is whole; and the exclusive-or of the block's 256 bytes.
+disk_id         .fill 2
+encode_left     .byte ?
+encode_sum      .byte ?
         .cerror * > $0100, "the variables run past the zero page"
         .endv
 
@@ -86,7 +91,20 @@ cmd_buf         .fill CMD_MAX + 1
 ; The status text.
         .virtual $0240
 text_buf        .fill 31
-        .cerror * > $0260, "the status text runs past $025F"
+        .cerror * > bam, "the status text runs past $025F"
+        .endv
+
+; The BAM's entries, four bytes for each of the 35 tracks (ADR-1034).
+        .virtual $0260
+bam             .fill 140
+        .cerror * > raw_buf, "the BAM runs into the raw buffer"
+        .endv
+
+; The header a write looks for, as the disk holds it: behind the raw buffer's 325 bytes and before the raw header.
+        .virtual $0445
+want_hdr        .fill 10
+        .cerror want_hdr < raw_buf + 325, "the raw buffer runs into the header a write looks for"
+        .cerror * > hdr_raw, "the header a write looks for runs into the raw header"
         .endv
 
         * = $c000
