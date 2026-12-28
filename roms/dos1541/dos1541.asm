@@ -5,7 +5,7 @@
 ; command channel and the status text are here; everything that touches the serial bus after reset is in bus.asm and
 ; the reading of a sector in disk.asm, the directory, files and channels in files.asm, the form of the command N in
 ; commands.asm, a sector's write, with what it stands on, in write.asm, how a close and an open are kept as pending work
-; in pending.asm, and the command N, which clears a disk, in format.asm.
+; in pending.asm, the command N, which clears a disk, in format.asm, and a track's write in track.asm.
 
         .cpu "6502"
 
@@ -86,6 +86,9 @@ open_len        .byte ?
 refused         .byte ?
 ; The pending command's place among its steps, 0 until its first write begins (new_disk in format.asm, ADR-1021).
 cmd_step        .byte ?
+; A track's write (track.asm): the count of its sectors, and the place in its headers of the sector at work.
+track_sectors   .byte ?
+track_at        .byte ?
         .cerror * > $0100, "the variables run past the zero page"
         .endv
 
@@ -115,6 +118,13 @@ bam             .fill 140
 want_hdr        .fill 10
         .cerror want_hdr < raw_buf + 325, "the raw buffer runs into the header a write looks for"
         .cerror * > hdr_raw, "the header a write looks for runs into the raw header"
+        .endv
+
+; The headers of a track that a format writes, 10 bytes for each of up to 21 sectors: the buffer of the third channel
+; slot, which a format's command frees first (ADR-1034).
+        .virtual $0700
+track_hdrs      .fill 210
+        .cerror * > $0800, "a track's headers run past the RAM"
         .endv
 
         * = $c000
@@ -411,6 +421,7 @@ BUS_START = $c260
         .include "write.asm"
         .include "pending.asm"
         .include "format.asm"
+        .include "track.asm"
 
 ; The messages stand behind the code, at a fixed place in their page, so make_text takes the same cycles for a status
 ; whatever the code grows by: msg_map lies within a page, and `messages` begins at its byte $CE.

@@ -179,6 +179,16 @@ node tools/vice.mjs --rs232 1200 'type OPEN2,2,0,CHR$(8):PRINT#2,"HELLO"' 'sent 
     'feed 41 00 ff 0d' 'sent 41 00 ff 0d'
   ```
 
+- **Both directions through the KERNAL.** This loop of 32 bytes reads a character with `CHKIN`, `GETIN` and `READST`
+  and sends it back with `CHKOUT` and `CHROUT`, until the machine is reset, so each byte that is fed comes back
+  through [the channel's](kernal.md#rs-232) two buffers. No step that waits for BASIC works behind it:
+
+  ```shell
+  node tools/vice.mjs --rs232 1200 \
+    'monitor > c000 a2 02 20 c6 ff 20 e4 ff 48 20 b7 ff 29 08 d0 0c a2 02 20 c9 ff 68 20 d2 ff 4c 00 c0 68 4c 00 c0' \
+    'type OPEN2,2,0,CHR$(8):SYS49152' 'run 1500' 'feed 41 00 ff 0d' 'sent 41 00 ff 0d'
+  ```
+
 - **What it doesn't show.** The tool gets bytes and no levels, so it tells nothing of a stop bit that is too short or of
   the time between two characters. [The test machine's peer](simulator.md#the-rs-232-peer) reads the bits themselves.
 - **Bit lengths.** A routine of a check's own counts on VICE how many bit lengths the channel takes to send, without

@@ -1,6 +1,6 @@
 # 1018. The drive encodes a sector before it writes it and reads every write back
 
-- **Status:** Accepted (amended by 1046)
+- **Status:** Accepted (amended by 1046 and 1057)
 - **Date:** 2026-12-22
 - **Deciders:** The maintainers
 
