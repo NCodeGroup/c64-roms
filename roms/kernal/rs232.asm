@@ -20,6 +20,94 @@ readst_rs
         pla
         rts
 
+; OPEN on device 2, behind open in kernal/channel.asm, which has put the file into the table. The name's first four
+; characters go to $0293-$0296: the control register, the command register and the user rate, low byte first. A
+; character the name lacks is 0, and so are RSSTAT and the locations behind it, up to the buffers' four indices at
+; $029B-$029E: both buffers are empty.
+rs_open
+        ldy #11
+rs_open_store
+        lda #0
+        cpy #4
+        bcs rs_open_none
+        cpy $b7
+        bcs rs_open_none
+        lda ($bb),y
+rs_open_none
+        sta $0293,y
+        dey
+        bpl rs_open_store
+; $0298, the word length: 8 less the number in bits 6 and 5 of the control register, 0 to 3. The two shifts and the two
+; turns bring it down to bits 1 and 0 and leave the carry clear.
+        lda $0293
+        and #$60
+        asl a
+        asl a
+        rol a
+        rol a
+        eor #3
+        adc #5
+        sta $0298
+; The rate's value, its low byte to A and its high byte to Y. Bits 3-0 of the control register are its code: 1 to 8 are
+; the standard rates of rs_rates_low and rs_rates_high, 8 for NTSC and then 8 for PAL, 0 is the user rate when the name
+; has more than two characters, and every other code is 50 baud, the first of the 8 (ADR-1006).
+        lda $0293
+        and #$0f
+        tax
+        dex
+        cpx #8
+        bcc rs_open_rate
+        inx
+        bne rs_open_fifty
+        lda $0295
+        ldy $0296
+        ldx $b7
+        cpx #3
+        bcs rs_open_cell
+rs_open_fifty
+        ldx #0
+rs_open_rate
+        lda $02a6
+        beq rs_open_look
+        txa
+        ora #8
+        tax
+rs_open_look
+        lda rs_rates_low,x
+        ldy rs_rates_high,x
+; $0299/$029A, the length of a bit: 2 * (value + 100) cycles, in 16 bits.
+rs_open_cell
+        clc
+        adc #100
+        bcc rs_open_double
+        iny
+rs_open_double
+        asl a
+        sta $0299
+        tya
+        rol a
+        sta $029a
+; The buffers: while $F8 is 0 there are none, and the 512 bytes below the top of memory become RIBUF, $F7/$F8, and below
+; it ROBUF, $F9/$FA. A call that moves the top of memory returns 240 with the carry set (ADR-1038).
+        lda $f8
+        bne rs_unmoved
+        ldx $0284
+        dex
+        stx $f8
+        dex
+        stx $fa
+        stx $0284
+        lda $0283
+        sta $f7
+        sta $f9
+rs_moved
+        lda #240
+        sec
+        rts
+rs_unmoved
+        clc
+        rts
+
         .send
 
         .section rs_tables
