@@ -153,6 +153,32 @@ test('read_sector answers error 20 for a sector whose header has gone', () => {
   assert.equal(status, 20);
 });
 
+test('a read whose header names another track ends in error 20 after five tries', () => {
+  // The header says 17, so each step to track 18 leads the head off it again.
+  assert.equal(errorOf((ring, at) => ring.set(headerOf(17, 1), at - TO_HEADER)), 20);
+});
+
+test("a bad header of another track leaves a read's error for a missing header at 20", () => {
+  const c64 = driveReady({ disk: image });
+  const { drive } = c64;
+  const { ram } = drive;
+  assert.equal(read(c64, 10, 0).carry, false);
+  // The head stands on track 10 and the drive counts 11. On 10 the header of sector 1 is bad once and then right, so
+  // the head steps to 11, where the header of sector 1 has gone.
+  ram[dosLabel('head_track')] = 11;
+  const at = SECTOR + SYNC;
+  drive.disk[9].set(headerOf(10, 1, 0x01), at);
+  drive.disk[10].fill(0x55, SECTOR, at + 10);
+  const bad = dosLabel('bad_headers');
+  const step = drive.step.bind(drive);
+  drive.step = () => {
+    if (ram[bad] === 1) drive.disk[9].set(headerOf(10, 1), at);
+    return step();
+  };
+  assert.equal(read(c64, 11, 1).carry, true);
+  assert.deepEqual([ram[dosLabel('status')], drive.halfTrack], [20, 20], 'the error is 20, on track 11');
+});
+
 test('read_sector answers error 21 when no sync mark comes behind one it has seen', () => {
   const c64 = driveReady({ disk: image });
   const { drive } = c64;
