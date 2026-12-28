@@ -17,7 +17,6 @@ device          .byte ?
 role            .byte ?
 channel         .byte ?
 opening         .byte ?
-run             .byte ?
 under_atn       .byte ?
 last            .byte ?
 bus_byte        .byte ?
@@ -65,12 +64,15 @@ free            .word ?
 spin            .word ?
 ; Not 0 once the disk is up to speed (disk.asm).
 speed           .byte ?
-; The pending command: 0 when there is none, else the count of its characters in cmd_buf, and more than CMD_MAX for a
-; command that is too long.
+; The pending work: 0 when there is none. For a command, the count of its characters in cmd_buf, and more than CMD_MAX
+; for a command that is too long. For an open, $80, and $c0 once a close of its channel is kept with it.
 pending         .byte ?
-; The kept closes: not 0 for a slot whose channel a close has asked to free. The pending command's end frees the slot
+; The kept closes: not 0 for a slot whose channel a close has asked to free. The pending work's end frees the slot
 ; (close_kept in files.asm).
 slot_closing    .fill 3
+; The pending open's channel and the count of its name's bytes in cmd_buf, as cmd_len counted them.
+open_chan       .byte ?
+open_len        .byte ?
         .cerror * > $0100, "the variables run past the zero page"
         .endv
 
@@ -139,8 +141,8 @@ dos_clear
         lda #73
         sta status
 
-; The main loop: serve ATN when it is low. Otherwise count the polls; every 256th, about 4 ms, run the pending command
-; when there is one, turn the motor off two seconds after the last sector was read, and set the LED: blinking while
+; The main loop: serve ATN when it is low. Otherwise count the polls; every 256th, about 4 ms, run the pending work
+; when there is some, turn the motor off two seconds after the last sector was read, and set the LED: blinking while
 ; the status is an error, else on while a channel is open, else off.
 main
         lda $1800
@@ -198,13 +200,15 @@ set_error
         sta status_sector
         rts
 
-; Runs the pending command, when there is one, with the interrupts on: ATN going low drops it (atn_irq in bus.asm), and
-; the next run starts it from its top. It returns with the interrupts off, and no command is pending.
+; Runs the pending work, when there is some, with the interrupts on: ATN going low drops it (atn_irq in bus.asm), and
+; the next run starts it from its top. Bit 7 of `pending` tells an open (open_channel in files.asm) from a command,
+; whose code stands right behind. It returns with the interrupts off, and nothing is pending.
 work
         lda pending
         beq work_none
         cli
-        jmp command
+        bpl command
+        jmp open_channel
 work_none
         rts
 

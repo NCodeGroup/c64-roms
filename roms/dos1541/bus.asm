@@ -11,10 +11,10 @@ dos_rti
         rti
 
 ; The interrupt: ATN went low, CA1's active edge, while the interrupts were on, which they are only while a channel's
-; buffer is filled from the disk (files.asm) and while the pending command runs (work in dos1541.asm). With ATN still
-; low the filling or the command is dropped where it is: the stack is emptied, the two seconds before the motor goes
+; buffer is filled from the disk (files.asm) and while the pending work runs (work in dos1541.asm). With ATN still
+; low the filling or the work is dropped where it is: the stack is emptied, the two seconds before the motor goes
 ; off start again, and the main loop serves ATN, with the interrupts off as the interrupt left them. With ATN high
-; again the filling or the command goes on, and only A was used.
+; again the filling or the work goes on, and only A was used.
 atn_irq
         pha
         lda #$02
@@ -249,8 +249,6 @@ serve_atn
         sta $180d
         lda #$80
         sta under_atn
-        lda #0
-        sta run
 serve_next
         jsr bus_receive
         bcs serve_end
@@ -266,31 +264,12 @@ serve_end
         beq serve_talk
         lda #0
         sta $1800
-        lda run
-        beq serve_work
-        lda channel
-        cmp #15
-        beq serve_clear
-        lda opening
-        beq serve_clear
-; An open is taken as work once the pending command is whole. After a name's first byte it is, and before an open
-; with no name it runs here, with the interrupts off as the open runs.
-        lda pending
-        beq serve_opens
-        jsr command
-serve_opens
-        jsr open_channel
-serve_clear
-        lda #0
-        sta cmd_len
-        sta opening
-; Neither listening nor talking, and ATN is high: the pending command runs on the way back to the main loop.
-serve_work
+; Neither listening nor talking, and ATN is high: the pending work runs on the way back to the main loop.
         jmp work
 serve_done
         rts
 
-; Listening: DATA held, ATNA clear, and the pending command is whole before the first byte. Then the bytes are a name
+; Listening: DATA held, ATNA clear, and the pending work is whole before the first byte. Then the bytes are a name
 ; or a command until ATN goes low.
 serve_listen
         lda #$02
@@ -319,7 +298,7 @@ serve_count
         inc cmd_len
         jmp serve_get
 
-; About to talk: once the C64 has released CLK, CLK held for 200 us, then a look at ATN, then the pending command, whole
+; About to talk: once the C64 has released CLK, CLK held for 200 us, then a look at ATN, then the pending work, whole
 ; before the first byte while CLK stays held, then the channel's bytes. Until the C64 releases CLK it is the talker and
 ; the drive holds DATA by its own output, with ATNA clear; ATN going low ends that wait.
 serve_talk
@@ -361,14 +340,12 @@ serve_byte
         bne serve_ret
         lda #0
         sta role
-        lda #1
-        sta run
 ; A command is pending from its UNLISTEN on, whatever the bytes after it under this ATN do to the channel: its length
 ; is kept in a variable of its own, and cmd_len starts again. One $0D at its end is no part of it, so a command of that
 ; byte alone leaves none pending. A count of CMD_MAX + 2 is too long whatever the command ends with.
         lda channel
         cmp #15
-        bne serve_ret
+        bne serve_named
         ldx cmd_len
         beq serve_ret
         cpx #CMD_MAX + 2
@@ -383,6 +360,9 @@ serve_pend
         sta cmd_len
 serve_ret
         rts
+; An open is pending from its UNLISTEN on, as a command is (open_keep in files.asm).
+serve_named
+        jmp open_keep
 serve_not_unlisten
         cmp #$5f
         bne serve_not_untalk
@@ -431,17 +411,13 @@ serve_secondary
         lda channel
         cmp #15
         beq serve_ret
-; A close is kept until the pending command is whole: the slot of its channel is marked, and the command's end frees
-; each marked slot (close_kept in files.asm). The command runs here with DATA held as the close's byte left it, after
+; A close is kept until the pending work is whole: close_mark in files.asm marks the slot of its channel, and the work's
+; end frees each marked slot (close_kept there). The work runs here with DATA held as the close's byte left it, after
 ; CA1's flag is cleared: with ATN low it is the flag of an ATN that is being served, so ATN pulled again before the
-; clearing waits for the command's end. ATN going low after it drops the command here as anywhere: the C64's CLOSE lets
-; ATN go after this byte and pulls it again for UNLISTEN. The mark stays, so the channel is closed wherever the command
-; then ends. With no command pending the slot is freed here.
-        jsr find_slot
-        bcs serve_close
-        lda #1
-        sta slot_closing,x
-serve_close
+; clearing waits for the work's end. ATN going low after it drops the work here as anywhere: the C64's CLOSE lets ATN
+; go after this byte and pulls it again for UNLISTEN. The mark stays, so the channel is closed wherever the work then
+; ends. With nothing pending the slot is freed here.
+        jsr close_mark
         lda #$02
         sta $180d
         jsr work

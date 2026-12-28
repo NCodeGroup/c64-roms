@@ -569,16 +569,88 @@ test('ATN low for an instant while the drive fills a buffer from the disk: the f
   }
 });
 
-test('ATN low during an open: the drive serves ATN when the open ends, and the file is open', () => {
-  for (const cycles of [100000, 500000]) {
-    const c = controller(DISK);
-    interrupted(c, cycles, () => c.open('TWO'));
-    assert.equal(c.until(() => c.atna()), null, `the drive is in the open, ATN ${cycles} cycles after its LISTEN`);
-    assert.notEqual(c.until(() => c.atna(), OPENS), null, `the drive serves ATN, ${cycles} cycles after the LISTEN`);
-    c.run(LIMIT);
-    c.attention();
-    c.talk(2);
-    assert.equal(c.receive(), FILE[0], `byte 0, ATN ${cycles} cycles after the open's LISTEN`);
+// An open as the drive's pending work ("The pending open" in dos1541.md): ATN drops it, it starts again from its top,
+// and the drive holds the bus where the C64 asks for what needs the open whole. NINE is a disk whose ninth file is in
+// the directory's second sector, behind eight files of three bytes.
+const NINE = diskFromD64(writeD64({
+  name: 'TEST',
+  id: 'TD',
+  files: [
+    ...Array.from({ length: 8 }, (_, index) => ({ name: `F${index}`, data: FILE.subarray(0, 3) })),
+    { name: 'NINTH', data: FILE },
+  ],
+}));
+
+// LISTEN, the open of `channel` with `name`, for each byte of which the drive is ready within `limit` cycles, and
+// UNLISTEN, which leaves the open as the drive's pending work. It ends with the bus released.
+function opening(c, name, channel = 2, limit = LIMIT) {
+  c.attention();
+  c.send(0x28);
+  c.send(0xf0 + channel);
+  c.bus.c64Atn = false;
+  c.run(LIMIT);
+  for (const letter of name) c.send(letter.charCodeAt(0), limit);
+  c.attention();
+  c.send(0x3f);
+  c.bus.c64Atn = false;
+  c.bus.c64Clk = false;
+  c.bus.c64Data = false;
+}
+
+// The opens of channel 2 that ATN is pulled across: what is opened, the disk, the channels that hold the file TWO
+// before, the name, the bytes the channel then sends first, or null when the open ends in an error, and the first two
+// characters of the status the whole open leaves.
+const OPENINGS = [
+  ["a file in the directory's first sector", DISK, [], 'TWO', [FILE[0], FILE[1]], '00'],
+  ["a file in the directory's second sector", NINE, [], 'NINTH', [FILE[0], FILE[1]], '00'],
+  ['the listing', DISK, [], '$', [0x01, 0x04, 0x01, 0x01], '00'],
+  ["a name the disk doesn't have", DISK, [], 'NONE', null, '62'],
+  ['a file with no disk in the drive', null, [], 'TWO', null, '74'],
+  ['a channel that is open already', DISK, [2], '$', [0x01, 0x04], '00'],
+  ['a file with no buffer free', DISK, [3, 4, 5], 'TWO', null, '70'],
+];
+
+// A drive that has opened TWO on each channel of `before`, then has status 1, which no open leaves, and has taken the
+// UNLISTEN of the open of channel 2 with `name`.
+function opened(disk, before, name) {
+  const c = controller(disk);
+  for (const channel of before) {
+    opening(c, 'TWO', channel);
+    assert.notEqual(c.until(() => c.at('main_idle'), OPENS), null, `the drive opens channel ${channel}`);
+  }
+  c.setStatus(1);
+  opening(c, name);
+  return c;
+}
+
+test('ATN low at any time of an open: the drive serves ATN, and the open then ends as it does undisturbed', () => {
+  for (const [title, disk, before, name, bytes, status] of OPENINGS) {
+    const from = `into the open of ${title}`;
+    const first = opened(disk, before, name);
+    const whole = first.until(() => first.at('main_idle'), OPENS);
+    assert.notEqual(whole, null, `the drive ends the open of ${title}`);
+    for (const cycles of moments(whole, 49999)) {
+      const c = opened(disk, before, name);
+      interrupted(c, cycles, () => c.run(OPENS));
+      served(c.until(() => c.atna()), from, cycles);
+      // While the open is pending it has set no status and taken no channel.
+      if (c.memory('pending', 1)[0] !== 0) {
+        assert.equal(c.memory('status', 1)[0], 1, `the status is as it was, ATN ${cycles} cycles ${from}`);
+        const open = c.memory('slot_state', 3).filter((state) => state !== 0).length;
+        assert.ok(open <= before.length, `no channel is half open, ATN ${cycles} cycles ${from}`);
+      }
+      c.run(LIMIT);
+      c.talk(2);
+      assert.notEqual(c.until(() => !c.bus.clkLow, OPENS), null, `the open ends, ATN ${cycles} cycles ${from}`);
+      if (bytes === null) {
+        c.bus.c64Data = false;
+        assert.equal(c.until(() => c.bus.clkLow), null, `the channel sends nothing, ATN ${cycles} cycles ${from}`);
+      } else {
+        for (const byte of bytes) assert.equal(c.receive(), byte, `ATN ${cycles} cycles ${from}`);
+      }
+      c.attention();
+      assert.equal(c.status(), status, `ATN ${cycles} cycles ${from}`);
+    }
   }
 });
 

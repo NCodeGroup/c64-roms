@@ -55,16 +55,7 @@ find_found
         clc
         rts
 
-; Frees the slot of `channel`, when it has one. Not an error when it has none.
-close_channel
-        jsr find_slot
-        bcs close_done
-        lda #0
-        sta slot_state,x
-close_done
-        rts
-
-; Frees each slot a close marked (serve_byte in bus.asm) and takes the marks off, with the interrupts off. With no
+; Frees each slot a close marked (close_mark, open_take) and takes the marks off, with the interrupts off. With no
 ; slot marked, as at the end of nearly every command, it ends before its loop: ATN waits through a command's end.
 close_kept
         lda slot_closing
@@ -84,15 +75,31 @@ close_kept_next
 close_kept_done
         rts
 
-; Opens `channel` with the name in cmd_buf, cmd_len bytes of it: the ten steps of the annex's "Opening", in order.
+; The pending open: opens the channel open_chan with the name in cmd_buf, open_len bytes of it, by the ten steps of the
+; annex's "Opening", in order. It runs with the interrupts on (work in dos1541.asm), and ATN going low drops it at any
+; instruction but those behind a read and those of its end. Until that end it writes only its working variables, the
+; buffer and the variables of a slot that is free, and it frees the slot its channel had: a read or a close of that
+; channel waits for the open's end. At its end and nowhere else it takes the slot, writes the status, clears `pending`
+; and frees the slots of the closes kept for it, with the interrupts off, and it returns with them off.
 open_channel
-        lda cmd_len
+        lda open_len
         cmp #CMD_MAX + 1
         bcc open_close
         lda #32
-        jmp set_error
+        jmp open_set
 open_close
-        jsr close_channel
+        ldx #2
+open_old
+        lda slot_state,x
+        beq open_old_next
+        lda slot_channel,x
+        cmp open_chan
+        bne open_old_next
+        lda #0
+        sta slot_state,x
+open_old_next
+        dex
+        bpl open_old
 ; The name's parts: pat_at the pattern's first byte, pat_end where the name's first part ends, then the type letter
 ; after the first comma and the mode letter after the second.
         lda #0
@@ -101,7 +108,7 @@ open_close
         sta mode
         ldx #0
 open_walk
-        cpx cmd_len
+        cpx open_len
         beq open_walk_end
         lda cmd_buf,x
         cmp #$2c
@@ -117,10 +124,10 @@ open_walk_next
         jmp open_walk
 open_walk_end
         stx pat_end
-        cpx cmd_len
+        cpx open_len
         beq open_parts_done
         inx
-        cpx cmd_len
+        cpx open_len
         beq open_parts_done
         lda cmd_buf,x
         cmp #$2c
@@ -128,20 +135,20 @@ open_walk_end
         sta want_type
 open_walk_type
         inx
-        cpx cmd_len
+        cpx open_len
         beq open_parts_done
         lda cmd_buf,x
         cmp #$2c
         bne open_walk_type
 open_second
         inx
-        cpx cmd_len
+        cpx open_len
         beq open_parts_done
         lda cmd_buf,x
         sta mode
 open_parts_done
 ; Step 4: channel 1, and the modes W and A, write.
-        lda channel
+        lda open_chan
         cmp #1
         beq open_protect
         lda mode
@@ -151,14 +158,14 @@ open_parts_done
         bne open_named
 open_protect
         lda #26
-        jmp set_error
+        jmp open_set
 ; Step 5: a name, and a pattern in it unless it is the directory's.
 open_named
-        lda cmd_len
+        lda open_len
         bne open_pattern
 open_syntax
         lda #34
-        jmp set_error
+        jmp open_set
 open_pattern
         lda cmd_buf
         cmp #$24
@@ -175,7 +182,7 @@ open_free
         dex
         bpl open_free
         lda #70
-        jmp set_error
+        jmp open_set
 open_slot_found
         stx slot
         jsr set_buf
@@ -193,8 +200,10 @@ open_search
 open_read
         jsr read_dir
         bcc open_scan
-        rts
+        jmp open_end
+; The read left the interrupts off: they go on again for the search and the reads that follow.
 open_scan
+        cli
         lda #0
         sta entry
 open_entry
@@ -212,7 +221,7 @@ open_next_entry
         lda dir_buf
         bne open_chain
         lda #62
-        jmp set_error
+        jmp open_set
 open_chain
         sta job_track
         lda dir_buf+1
@@ -230,7 +239,7 @@ open_found
         cmp want_type
         beq open_start
         lda #64
-        jmp set_error
+        jmp open_set
 ; Step 10: the file's first sector.
 open_start
         ldx entry
@@ -240,16 +249,33 @@ open_start
         lda dir_buf+4,x
         sta slot_sector,y
         jsr fill_file
-        bcc open_done
-        rts
-open_done
-        ldx slot
+        bcs open_end
         lda #1
+; The open's end, in one stretch with the interrupts off. A is the state of the slot that the channel takes. A close
+; kept with the open marks the slot, and close_kept frees it again. Then the status, which open_set writes for an error
+; too, with A the number; a read that failed has set it, and comes to open_end. Last the interrupts go on for one
+; instruction, with the open whole: ATN that went low in this stretch interrupts there, before the caller goes on.
+open_take
+        sei
+        ldx slot
         sta slot_state,x
-        lda channel
+        lda open_chan
         sta slot_channel,x
+        lda pending
+        and #$40
+        sta slot_closing,x
         lda #0
-        jmp set_error
+open_set
+        sei
+        jsr set_error
+open_end
+        lda #0
+        sta pending
+        jsr close_kept
+        cli
+        nop
+        sei
+        rts
 
 ; The letter of each type's low three bits that `,S`, `,P` and `,U` name; 0 for the others.
 type_letters
@@ -350,8 +376,10 @@ open_listing
         sta job_sector
         jsr read_dir
         bcc listing_go
-        rts
+        jmp open_end
+; The header line is made with the interrupts on.
 listing_go
+        cli
         ldy #0
 listing_head
         lda listing_start,y
@@ -404,11 +432,7 @@ listing_id_put
         lda #1
         sta slot_sector,x
         lda #2
-        sta slot_state,x
-        lda channel
-        sta slot_channel,x
-        lda #0
-        jmp set_error
+        jmp open_take
 
 ; The load address and the start of the header line.
 listing_start
@@ -707,3 +731,53 @@ send_sent
 send_step
         inc slot_at,x
         jmp send_loop
+
+; A close's byte (serve_byte in bus.asm): marks the slot of `channel`, when it has one. A close of the channel that the
+; pending open opens is kept with the open, in bit 6 of `pending`: that channel has no slot yet, or one the open frees,
+; and the open's end marks the slot it takes (open_take).
+close_mark
+        jsr find_slot
+        bcs close_mark_open
+        lda #1
+        sta slot_closing,x
+close_mark_open
+        lda pending
+        bpl close_mark_done
+        lda channel
+        cmp open_chan
+        bne close_mark_done
+        lda #$c0
+        sta pending
+close_mark_done
+        rts
+
+; The UNLISTEN of an open (serve_byte in bus.asm): the open is pending from here on, as a command is. Bit 7 of `pending`
+; is set, the channel and the count of the name's bytes are kept in variables of their own, and the bytes stay in
+; cmd_buf. A name's first byte has waited for the work that was pending (serve_listen in bus.asm). An open with no name
+; has no byte to wait at, so the work its UNLISTEN finds pending runs here to its end, with CA1's interrupt off: ATN
+; going low then drops nothing, and is served when that work is whole. CA1's flag is cleared before its interrupt goes
+; on again: with ATN low it is the flag of an ATN that is being served.
+open_keep
+        lda opening
+        beq open_forget
+        lda pending
+        beq open_kept
+        lda #$02
+        sta $180e
+        jsr work
+        lda #$02
+        sta $180d
+        lda #$82
+        sta $180e
+open_kept
+        lda channel
+        sta open_chan
+        lda cmd_len
+        sta open_len
+        lda #$80
+        sta pending
+open_forget
+        lda #0
+        sta cmd_len
+        sta opening
+        rts
