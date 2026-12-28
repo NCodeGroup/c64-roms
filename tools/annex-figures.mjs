@@ -1,7 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: MIT
 
-// Holds the cycle figures of the ROMs' annexes in docs/designs/own-roms/ to what a test counts on the built ROMs
+// Holds cycle figures of the ROMs' annexes in docs/designs/own-roms/ to what a test counts on the built ROMs
 // ("Verification" in docs/designs/own-roms.md). A test whose name starts with "counted cycles" gives its counts to
 // assertCounted with the annex's own words, so a change of the ROMs' code that moves one fails the test until the annex
 // says the new count.
