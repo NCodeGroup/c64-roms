@@ -357,8 +357,8 @@ ships in no release.
    programs on both sets and reports each difference: `node tools/roms-compare.mjs`, as
    [comparison.md](own-roms/comparison.md) says. No Commodore ROM enters the repository for it, and
    [ADR-1028](../decisions/1028-a-comparison-records-what-was-typed-and-shown-and-nothing-else-of-a-rom.md)
-   decides that its report holds the typed lines and the text they leave, and nothing else of a ROM. It also saves a
-   program on tape with each set and loads each tape with both
+   decides that its report holds the typed lines and the text they leave, and nothing else of a ROM. The tool also
+   saves a program on tape with each set and loads each tape with both
    ([ADR-1052](../decisions/1052-the-comparison-swaps-a-tape-and-says-which-set-loaded-it.md), by which the report says
    which set loaded which tape). The story is [#15](https://github.com/NCodeGroup/c64-roms/issues/15).
 

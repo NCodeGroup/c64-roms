@@ -30,7 +30,7 @@ says for each tape which sets loaded it.
    tape too, which tells a tape that the other set can't read from a ROM whose tape the test machine doesn't run.
 2. **What the report adds.** For each tape, the set that saved it and, for each set, whether it loaded it: yes when
    `LIST`, typed behind the `LOAD`, shows the program's lines. These lines are in every report, also when no row
-   differs. A line behind a `LOAD` whose rows differ names the set that saved the tape.
+   differs. A line typed to load a tape, or behind that, whose rows differ names the set that saved the tape.
 3. **What stays out.** No pulse, no length or number of pulses, no time, and no byte of a header or a block. The tapes
    stay in memory, and the tool still writes no file.
 4. **The program** keeps to item 3 of ADR-1028, in its `saved` lines too, which the same test checks. Without `POKE`,

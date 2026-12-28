@@ -94,7 +94,8 @@ a program swapped on tape
   "loaded by the C64 ROMs" in the second the reverse. The other two are each set's own tape. When a set doesn't load
   that one, the test machine may lack what the ROM needs, and the swap says nothing of the format.
 - "no tape" stands for a set that didn't come back from its `SAVE`.
-- A line behind a `LOAD` whose rows differ names its tape, such as `LOAD "THIRD" (the tape of the supplied ROMs)`.
+- A line typed to load a tape, or behind that, whose rows differ names the tape, such as
+  `LOAD "THIRD" (the tape of the supplied ROMs)`.
 
 The report holds nothing else of a tape: no pulse, no count or time of them, and no byte.
 
