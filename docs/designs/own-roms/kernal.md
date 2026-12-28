@@ -710,8 +710,9 @@ those of the record and of pages 348 to 359 of the *Commodore 64 Programmer's Re
 - **`OPEN`.** `open` puts the file into the table and goes on in `rs_open`, which ignores the secondary address. The
   name's first four characters go to `$0293` to `$0296` (Leemon, *Mapping the Commodore 64*, page 62): the control
   register, the command register and the user rate, low byte first. A character the name lacks is 0, and the ones
-  behind the fourth are ignored. `$0298` gets the word length, 8, 7, 6 or 5 bits for 0 to 3 in bits 6 and 5 of the
-  control register, its bit 7 the second stop bit and bits 7 to 5 of the command register the parity. RSSTAT, `$0297`,
+  behind the fourth are ignored. `$0298` gets the word length: 8, 7, 6 or 5 bits for 0 to 3 in bits 6 and 5 of the
+  control register. The number of stop bits, bit 7 of that register, and the parity, bits 7 to 5 of the command
+  register, stay in `$0293` and `$0294` alone. RSSTAT, `$0297`,
   and the four indices at `$029B` to `$029E` get 0, so the status is clear and both buffers are empty. `$0318`,
   `ENABL` and CIA 2 stay as they are, so [RESTORE](#interrupts) works as with no channel open.
 - **The length of a bit** in cycles, `2 * (value + 100)`, goes to `$0299/$029A`. Bits 3 to 0 of the control register
