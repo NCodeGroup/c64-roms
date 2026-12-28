@@ -190,6 +190,57 @@ for (const ntsc of [false, true]) {
     assert.deepEqual(program(c64, ['10 OPEN 2,2,0,CHR$(6)', '20 GET#2,A$']), ['?NOT INPUT FILE  ERROR IN 20']);
   });
 
+  // A machine with a peer that listens at 300 baud in `format`, and what the peer has, as text.
+  const listening = (format = {}) => {
+    const c64 = booted({ ntsc });
+    const peer = new Rs232Peer({ bitCycles: cell, ...format });
+    c64.c64.peer = peer;
+    return { c64, peer, text: () => String.fromCharCode(...peer.received) };
+  };
+
+  // The statements of the Commodore 64 Programmer's Reference Guide, https://archive.org/details/c64-programmer-ref,
+  // page 356: the OPEN of 300 baud, 7 data bits and mark parity, and the loop that waits until all characters are out.
+  const GUIDE_OPEN = '10 OPEN 2,2,3,CHR$(6+32)+CHR$(32+128)';
+  const GUIDE_LOOP = '30 IF (PEEK(673) AND 1) THEN 30';
+  const GUIDE_FORMAT = { dataBits: 7, parity: 'mark' };
+
+  test(`the guide's loop waits until every character has gone, CLOSE alone drops the rest (${machine})`, () => {
+    const whole = listening(GUIDE_FORMAT);
+    const lines = [GUIDE_OPEN, '20 PRINT#2,"HELLO WORLD"'];
+    assert.deepEqual(program(whole.c64, [...lines, GUIDE_LOOP, '40 CLOSE 2:PRINT PEEK(673)']), [' 0']);
+    assert.deepEqual([whole.text(), whole.peer.parityErrors, whole.peer.framingErrors], ['HELLO WORLD\r', 0, 0]);
+    // Page 354: CLOSE discards what the buffers hold, sent or not, and stops all sending.
+    const cut = listening(GUIDE_FORMAT);
+    assert.deepEqual(program(cut.c64, [...lines, '40 CLOSE 2:PRINT PEEK(673)']), [' 0']);
+    cut.c64.run(30 * cell);
+    assert.ok(cut.peer.received.length < 3, `${cut.peer.received.length} characters behind the CLOSE`);
+    assert.equal(cut.c64.c64.sout, true);
+  });
+
+  test(`a file number above 127 sends a line feed behind each carriage return, and 127 none (${machine})`, () => {
+    for (const [number, end] of [[127, '\r'], [128, '\r\n']]) {
+      const { c64, text } = listening();
+      const rows = program(c64, [
+        `10 OPEN ${number},2,0,CHR$(6)`,
+        `20 PRINT#${number},"HI":PRINT#${number}`,
+        GUIDE_LOOP,
+        `40 CLOSE ${number}`,
+      ]);
+      assert.deepEqual([rows, text()], [[], `HI${end}${end}`], `file ${number}`);
+    }
+  });
+
+  test(`CMD sends a listing, and PRINT# gives the screen the output back (${machine})`, () => {
+    const { c64, peer, text } = listening();
+    const typed = ['NEW', '10 PRINT"HI"', '20 GOTO 10', '\x93OPEN 2,2,0,CHR$(6):CMD 2:LIST'];
+    for (const line of typed) c64.type(`${line}\r`);
+    const listing = '\r10 PRINT"HI"\r20 GOTO 10\r';
+    c64.runUntil(() => text().includes(listing) && (c64.c64.ram[0x02a1] & 1) === 0, 20000000);
+    assert.equal(peer.framingErrors, 0);
+    assert.doesNotMatch(c64.screenText(), /GOTO/);
+    assert.deepEqual(direct(c64, 'PRINT#2:CLOSE 2:PRINT 5'), [' 5']);
+  });
+
   test(`$E1C1, $E1CC and $E0F9 with 240 do for device 2 what OPEN and CLOSE do (${machine})`, () => {
     const c64 = booted({ ntsc });
     addressesFollow(c64);
