@@ -1350,3 +1350,36 @@ test('a close as the KERNAL sends it while an open is pending: the channel close
     assert.equal(c.status(), '00', `the status of the whole open, ${at}`);
   }
 });
+
+// The KERNAL's LOAD from the drive, which holds no disk, with the screen off and no interrupt: the cycles from the
+// write that lets ATN go behind the open's UNLISTEN to the write that pulls it for TALK. The name X stands at $C000.
+function loadGap(ntsc) {
+  const m = kernalReady({ ntsc, drive: true });
+  const { c64 } = m;
+  const { bus, ram } = c64;
+  undisturbed(m);
+  const gaps = [];
+  let atn = bus.c64Atn;
+  let released = null;
+  const step = c64.step.bind(c64);
+  c64.step = () => {
+    const added = step();
+    if (atn && !bus.c64Atn) released = c64.cycles;
+    if (!atn && bus.c64Atn && released !== null) gaps.push(c64.cycles - released);
+    atn = bus.c64Atn;
+    return added;
+  };
+  ram[0xc000] = 0x58;
+  m.call(0xffbd, { a: 1, x: 0x00, y: 0xc0 });
+  m.call(0xffba, { a: 1, x: 8, y: 0 });
+  m.call(0xffd5, { a: 0, x: 0x01, y: 0x08 }, OPENS);
+  // ATN is high twice before TALK: behind the open's secondary address, and behind its UNLISTEN.
+  return gaps[1];
+}
+
+test("from an open's UNLISTEN to TALK the KERNAL's LOAD takes BEHIND cycles", () => {
+  for (const ntsc of [false, true]) assert.equal(loadGap(ntsc), BEHIND, ntsc ? 'NTSC' : 'PAL');
+  for (const figure of designFigures('dos1541.md', /pulls ATN for TALK (\d+) cycles or more/g)) {
+    assert.equal(BEHIND, figure, "the KERNAL's cycles, then dos1541.md's");
+  }
+});
