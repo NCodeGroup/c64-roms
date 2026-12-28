@@ -311,8 +311,9 @@ the encoder writes one of them and the decoder reads them all.
   [ADR-1023](../../decisions/1023-save-writes-a-gap-after-each-copy-and-leaders-of-27136-and-6656-pulses.md) gives
   `SAVE` the same leaders and a gap of 80, and
   [ADR-1056](../../decisions/1056-save-writes-a-silence-before-each-block.md), which has `SAVE` write a silence
-  before each block, a silence that the encoder leaves out: a test puts one on a tape as one long pulse.
-  `damageHeader` and `damageData` are the `damage` of the two blocks.
+  before each block, a silence that the encoder leaves out. `QUIET` is its length in cycles, which a test adds to
+  the last pulse of the gap before a block, where `SAVE`'s silence stands. `damageHeader` and `damageData` are the
+  `damage` of the two blocks.
 - `endOfTape: true` adds the end-of-tape block that `SAVE` writes with secondary address 2 or 3: a header of type 5,
   its addresses 0 and its name blank, with `leader` short pulses before it, as ADR-1023 has it. SID Preservation calls
   it an empty header, one whose name and body bytes are all `$20`. No description gives its addresses, so the 0s are
