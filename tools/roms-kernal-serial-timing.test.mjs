@@ -431,7 +431,7 @@ test("counted cycles: the KERNAL's columns in the table of the published timings
     ['iec.md', `| ${row} | ${offText} | ${onText} |`, [...offOf(off[name]), ...onOf(on[name])]]
   ));
   // The prose beside the tables gives some of these times again: step 3 of "A Byte" Tne, with the screen off and on
-  // together, and other paragraphs Try's longest, Ts's and Tv's shortest and Tr.
+  // together, and other paragraphs Try's longest, Ts's and Tv's shortest, Tr, and Tye and Tei with the screen off.
   assertCounted(
     ...rows,
     ['iec.md', 'says, and the KERNAL # to #, as', [off.TNE[0], on.TNE[1]]],
@@ -439,5 +439,8 @@ test("counted cycles: the KERNAL's columns in the table of the published timings
     ['iec.md', '# cycles for a bit that changes DATA', [off.TS[0]]],
     ['iec.md', 'changes no line for # cycles after an accept', [off.TR[0]]],
     ['dos1541.md', '# cycles or more low and # or more high', [off.TS[0], off.TV[0]]],
+    ['iec.md', '`ACPTR` pulls DATA # cycles after it released it, about', [off.TYE[0]]],
+    ['iec.md', 'and holds DATA #, as [the C64 listening]', [off.TEI[0]]],
+    ['iec.md', '`ACPTR` holds DATA # cycles, about', [off.TEI[0]]],
   );
 });
