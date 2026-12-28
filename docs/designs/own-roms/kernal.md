@@ -539,7 +539,9 @@ which fixes the tape's format, and the leaders and gaps of
 what `SAVE` writes around a block's copies. `LOAD` and `VERIFY` read such a tape, with the search, the messages and the
 errors of ADR-1005 and the leases, the failures, the status and the STOP check of
 [ADR-1033](../../decisions/1033-the-tapes-read-path-gets-four-more-leases-and-its-status-is-settled.md), which settles
-the tape's read path. `OPEN` on device 1 gives error 5: the tape keeps no data files.
+the tape's read path, and take a header as
+[ADR-1048](../../decisions/1048-load-and-save-treat-a-tapes-header-as-a-c64-does.md) says, by which they and `SAVE`
+treat it as a C64 does. `OPEN` on device 1 gives error 5: the tape keeps no data files.
 
 The code is `roms/kernal/tape.asm`, in eight sections. Each is a lease of
 [ADR-1004](../../decisions/1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md), which
@@ -553,8 +555,8 @@ which keeps pieces up to `$F6BB` for the tape, puts them: behind line input, and
 | Lease | From | To | Bytes | Of | Holds |
 | --- | --- | --- | --- | --- | --- |
 | `tape_copy` | `$E4B9` | `$E53D` | 133 | 139 | `tape_read_copy` |
-| `tape_header` | `$E6AD` | `$E701` | 85 | 105 | `tape_read_header` |
-| `tape_load` | `$E9AD` | `$E9FC` | 80 | 132 | `load_tape` |
+| `tape_header` | `$E6AD` | `$E70C` | 96 | 105 | `tape_read_header` |
+| `tape_load` | `$E9AD` | `$E9FE` | 82 | 132 | `load_tape` |
 | `tape_file` | `$EDF8` | `$EEE5` | 238 | 270 | `tape_save`, the end-of-tape header's bytes, `tape_message` and `tape_read_block` |
 | `tape_find` | `$F443` | `$F488` | 70 | 90 | `tape_match` |
 | `tape_motor` | `$F55B` | `$F5A6` | 76 | 90 | `tape_key`, `tape_start` and `tape_end` |
@@ -627,14 +629,14 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   end `tape_end`; the status to `$90`, 0 for a program that was read whole or found equal; and return with carry clear
   and X and Y = `$AE/$AF`, the address after the last byte. A header or a program whose two copies fail ends it the same
   way with the status that `tape_read_block` gives, and so does a `VERIFY` that finds a difference, with bit 4: BASIC
-  prints `?LOAD ERROR` or `?VERIFY ERROR`. When the search ends at a header that is no program's, the status is `$80`
-  and error 4 goes through `io_error`, so BASIC prints `?FILE NOT FOUND ERROR`.
-- **`tape_read_header`** reads the next block into the 192 bytes at `$B2/$B3`. A type of `$01` or `$03` is a program's
-  header. Every other type ends the search: ADR-1005 names the end-of-tape block's `$05` and a data file's `$02` and
-  `$04`, and the KERNAL takes a type that no description names the same way, since nothing says how long the block
-  behind it is. `$C3/$C4`, the address to load to, stays as `LOAD`'s caller gave it with secondary address 0 and becomes
-  the header's start with any other. `$AE/$AF` becomes that address plus the program's length, which is the header's end
-  less its start.
+  prints `?LOAD ERROR` or `?VERIFY ERROR`. When the search comes to an end-of-tape header, the status is 0 and error 5
+  goes through `io_error`, so BASIC prints `?DEVICE NOT PRESENT ERROR`.
+- **`tape_read_header`** reads blocks into the 192 bytes at `$B2/$B3` until one is a program's header, whose type is
+  `$01` or `$03`, or the end of the tape, whose type is `$05`. It passes every other block: a data file's header, type
+  `$04`, its blocks, type `$02`, which are 192 bytes too, and a type that no description names. `$C3/$C4`, the address
+  to load to, becomes the header's start for a program of type `$03`, and for one of type `$01` when bit 0 of the
+  secondary address is set. Otherwise it stays as `LOAD`'s caller gave it. `$AE/$AF` becomes that address plus the
+  program's length, which is the header's end less its start.
 - **`tape_match`** compares the name asked for with the header's from the first character on, 16 at most, so a name
   matches every program whose name begins with it and an empty one the first program that comes. For a match it prints
   `FOUND` and the header's 16 characters, then `LOADING` or `VERIFYING`, and the read goes on at once. The screen is

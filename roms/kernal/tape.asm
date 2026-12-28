@@ -587,10 +587,10 @@ tape_read_done
 
         .section tape_load
 
-; LOAD and VERIFY on device 1, from ls_check: $93 is 0 for a load and 1 for a verify, and $C3/$C4 the address to load to
-; when the secondary address is 0. Returns with carry clear, the status in $90 and the address after the last byte in X
-; and Y; or with carry set, with A 4 and bit 7 of the status set when an end-of-tape or a data file's header ends the
-; search, and through tape_stop with A 0. It changes $AC-$AF, $C3/$C4 and what tape_read_block does.
+; LOAD and VERIFY on device 1, from ls_check: $93 is 0 for a load and 1 for a verify, and $C3/$C4 the address to load a
+; program of type $01 to when bit 0 of the secondary address is clear. Returns with carry clear, the status in $90 and
+; the address after the last byte in X and Y; or with carry set, with A 5 and the status 0 when an end-of-tape header
+; ends the search (ADR-1048), and through tape_stop with A 0. It changes $AC-$AF, $C3/$C4 and what tape_read_block does.
 load_tape
         tsx
         stx $97
@@ -621,27 +621,30 @@ load_tape_next
         bit $be
         bmi load_tape_next
 load_tape_done
+        pha
+        and #$7f                ; bit 7 marks the end of the tape for the bmi alone
         sta $90
         jsr tape_end
-        lda $90
+        pla
         bmi load_tape_none
         ldx $ae
         ldy $af
         clc
         rts
 load_tape_none
-        lda #4
+        lda #5
         jmp io_error
 
         .send
 
         .section tape_header
 
-; Reads the next block as a header into the buffer that $B2/$B3 points to. For a program's header, type $01 or $03, it
-; returns with carry clear, $C3/$C4 the address that the program loads to, which is the header's unless the secondary
-; address is 0, and $AE/$AF the address after its last byte there. Otherwise carry is set and A is the status: what
-; tape_read_block returned when both copies fail, and $80 for a header of any other type. Through tape_stop it returns
-; as that routine says.
+; Reads blocks as headers into the buffer that $B2/$B3 points to, until one is a program's or the end of the tape. For a
+; program's, type $01 or $03, it returns with carry clear, $C3/$C4 the address that the program loads to, and $AE/$AF
+; the address after its last byte there. The program loads to the header's address when its type is $03 or bit 0 of the
+; secondary address is set, and else to the caller's. Otherwise carry is set and A is $80 for the end of the tape, type
+; $05, or what tape_read_block returned when both copies fail. Any other type is a data file's header or block, and the
+; next block is read. Through tape_stop it returns as that routine says.
 tape_read_header
         clc
         lda $b2
@@ -656,9 +659,11 @@ tape_read_header
         bcs tape_header_done
         ldy #0
         lda ($b2),y
+        cmp #5
+        beq tape_header_last
         and #$fd
         cmp #1
-        bne tape_header_last
+        bne tape_read_header
         ldy #3                  ; $AE/$AF: the program's length
         sec
         lda ($b2),y
@@ -670,13 +675,18 @@ tape_read_header
         ldy #2
         sbc ($b2),y
         sta $af
-        lda $b9
-        beq tape_header_target
+        ldy #0                  ; bit 1 of the type or bit 0 of the secondary address: the header's address
         lda ($b2),y
-        sta $c4
-        dey
+        lsr a
+        ora $b9
+        lsr a
+        bcc tape_header_target
+        iny
         lda ($b2),y
         sta $c3
+        iny
+        lda ($b2),y
+        sta $c4
 tape_header_target
         clc
         lda $ae
