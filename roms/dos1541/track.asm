@@ -1,8 +1,8 @@
 ; Copyright © NCode Group
 ; SPDX-License-Identifier: MIT
 ; A track's write and its read-back, of which a format is made: docs/designs/own-roms/dos1541.md, section "Writing a
-; track". No command calls write_track. This file is included last, behind the code that is timed where it stands, so
-; it moves none of it (ADR-1045).
+; track". The command N calls write_track, at new_lay in format.asm. This file is included last, behind the code that is
+; timed where it stands, so it moves none of it (ADR-1045).
 
 ; The bytes of a sync mark, of the gap behind a header and behind a data block, and of what a track's write begins
 ; with, in front of sector 0 (ADR-1019).
@@ -78,8 +78,9 @@ track_copy
 ; The motor, the LED and the head for track job_track, at its bit rate, as fetch_sector in disk.asm has them: 300 ms
 ; for the disk to come up to speed, the homing when head_track is 0, and two half steps for each track. The code is a
 ; copy of fetch_sector's, which is no subroutine and keeps its bytes (ADR-1045), and write_sector in write.asm has
-; another: a change of one goes into all three.
-head_ready
+; another: a change of one goes into all three. motor_ready is its first part, the motor and the LED, which the command
+; N calls before it looks whether the disk is protected (new_format in format.asm).
+motor_ready
         lda $1c00
         and #$04
         beq head_spin_up
@@ -100,6 +101,9 @@ head_spinning
         lda $1c00
         ora #$08
         sta $1c00
+        rts
+head_ready
+        jsr motor_ready
         lda head_track
         bne head_seek
         lda #90
