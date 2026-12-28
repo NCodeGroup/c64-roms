@@ -9,8 +9,8 @@
 
 - [ADR-1048](1048-the-tape-prompts-only-for-a-key-whatever-9d-holds-and-found-names-every-file.md), by which the tape
   prompts only while no key of the deck is down, gives the prompts' words and what stands behind `OK`. It doesn't say on
-  which row a prompt begins. The ROMs begin each on a new row, so behind a typed line, which moves the cursor down
-  itself, an empty row stands before it.
+  which row a prompt begins. A prompt that begins on a new row has an empty row before it behind a typed line, which
+  moves the cursor down itself.
 - [Issue #321](https://github.com/NCodeGroup/c64-roms/issues/321) reports from a comparison that the supplied KERNAL has
   that row before the prompt of `LOAD` and `VERIFY` and not before `SAVE`'s. By
   [ADR-1028](1028-a-comparison-records-what-was-typed-and-shown-and-nothing-else-of-a-rom.md), which limits what a
@@ -18,7 +18,7 @@
 - Bruce Presley's *A Guide to Programming the Commodore Computers* prints programs for the C64 and the VIC 20 that open
   files on the tape, each beside its run. The runs fill more than the VIC 20's 22 columns.
   - `PRESS RECORD & PLAY ON TAPE` stands on the row right below `RUN` when the program's first statement opens the file
-    (pages 9-3, 9-10 and 9-11), and right below the text of the last `PRINT` (page 9-12). Behind a `PRINT` without a
+    (pages 9-3 and 9-11), and right below the text of the last `PRINT` (page 9-12). Behind a `PRINT` without a
     text it stands below one empty row, which is that `PRINT`'s (pages 9-6 and 9-8).
   - `PRESS PLAY ON TAPE` stands below an empty row behind `RUN` (pages 9-4 to 9-8 and 9-12), and behind the answer to an
     `INPUT` (page 9-10), with no `PRINT` between.
@@ -30,12 +30,13 @@
 - Charles D. Sternberg's *Commodore 64 Programs for the Home* differs with itself. The prompt to write stands right
   below the answer to an `INPUT` on pages 119 and 150, and below an empty row on page 115, where the listing on page 113
   has no `PRINT` between either. The one to read stands right below the answer on page 78.
-- Two books show an empty row before neither prompt: Mosher and Schneider's handbook, pages 26 and 155, and West, pages
-  466 and 467.
-- Those runs open data files. Sheldon Leemon's *Mapping the Commodore 64 & 64C*, location 63544, page 234, gives one
-  routine for the prompt of a tape write, "Test Cassette Buttons and Handle Messages for Tape Write", whatever is
-  written.
-- In each of these runs the cursor is in the first column when a prompt comes.
+- Two books show no empty row before the prompt to read either: Mosher and Schneider's handbook, page 155, behind a
+  typed `CONT`, and West, pages 466 and 467. On page 26 of the handbook a `PRINT` that ends in a semicolon leaves the
+  cursor behind its text, and the prompt to read stands on the row right below.
+- Those runs open data files. Sheldon Leemon's *Mapping the Commodore 64 & 64C*, location 63544, page 234, lists one
+  routine for the prompt of a tape write, "Test Cassette Buttons and Handle Messages for Tape Write", and none apart for
+  a data file.
+- In each of these runs but the handbook's on page 26 the cursor is in the first column when a prompt comes.
 
 ## Decision
 
@@ -48,8 +49,9 @@ that record.
 
 ## Options considered
 
-- **A new row before both prompts.** Sternberg's page 115 alone shows one before the prompt to write, two other runs of
-  that book show none, and neither does any run that Presley prints. Rejected.
+- **A new row before both prompts.** Before the prompt to write, no run that Presley prints has an empty row that the
+  program's `PRINT`s don't account for, and neither has the Italian book's. Sternberg's page 115 has one, and two other
+  runs of that book have none. Rejected.
 - **A new row before neither,** as in West's and Mosher and Schneider's displays. Presley's runs, the Arons' and the
   Italian book's show the one before `PRESS PLAY ON TAPE`. Rejected.
 - **A new row before `SAVE`'s prompt only when the cursor isn't in the first column.** It would keep the prompt off a
@@ -61,7 +63,7 @@ that record.
 - A program whose last `PRINT` ends in a semicolon has `SAVE`'s prompt behind its text, on the same row. One that wants
   it on a row of its own ends the row first.
 - The `$0D` of `PRESS PLAY ON TAPE` stands in front of its words in `tape_text`, which has 69 of its 70 bytes.
-  `tape_prompt` prints a prompt's text as it stands there, in as many bytes as before.
+  `tape_prompt` prints a prompt's text as it stands there, through `tape_print_words`.
 - `tools/roms-kernal-tape.test.mjs` holds the rows of both prompts to Presley's runs.
 
 ## References

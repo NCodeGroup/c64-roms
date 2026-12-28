@@ -266,7 +266,7 @@ for (const ntsc of [false, true]) {
   });
 
   // A Guide to Programming the Commodore Computers by Bruce Presley, whose programs open files, prints each beside its
-  // run: the prompt to write stands right below RUN on page 9-3 and below a program's last line on page 9-12, and below
+  // run: the prompt to write stands right below RUN on page 9-3 and below the last PRINT's text on page 9-12, and below
   // the row of a PRINT without a text on page 9-6. The one to read stands below an empty row on page 9-4.
   test(`${machine}: SAVE's prompt begins on the cursor's row, and LOAD's on a row of its own below it`, () => {
     for (const [program, prompt, above] of [
