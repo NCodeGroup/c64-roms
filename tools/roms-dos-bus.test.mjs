@@ -7,12 +7,17 @@
 // so it can give up on a byte at any cycle of it, which the KERNAL does only when a byte goes wrong.
 
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Drive1541 } from './c64sim/drive1541.mjs';
 import { diskFromD64 } from './c64sim/gcr.mjs';
 import { loadRoms } from './c64sim/machine.mjs';
 import { dosLabel } from './c64sim/rig.mjs';
 import { writeD64 } from './d64-write.mjs';
-import { romTest as test } from './test-needs.mjs';
+import { findTass, readLabels } from './roms-build.mjs';
+import { romTest as test, tassTest } from './test-needs.mjs';
 
 // The cycles iec.md gives a device to answer on the bus, the cycles within which the drive's ROM leaves a byte or
 // serves ATN, the cycles the drive gets to make its status text, the cycles a byte takes from the talker's "ready to
@@ -788,6 +793,43 @@ test('serial bus timing: the drive takes the role of the talker and talks within
   add('TDA', c.until(() => !c.bus.driveClk));
   assert.deepEqual(outside(), [], 'the times outside the table');
   assert.deepEqual(times, COUNTS, 'the shortest and the longest of each time');
+});
+
+// The pieces of the DOS that COUNTS and the counts of the last byte come from, each as its first label and its last.
+const PIECES = [
+  ['bus_read', 'bus_rx_giveup'], ['bus_send', 'send_end'], ['serve_atn', 'serve_status'],
+];
+
+// The lines of dos1541.asm that code of another length is put before: all of the code, and the files behind the bus's.
+const PLACES = ['        * = $c000\n        .byte $97, $aa, $aa\n', '        .include "disk.asm"\n'];
+
+// A branch taken across a page costs a cycle more, so a piece within one page takes the same cycles wherever it stands.
+// Each number of bytes up to a page is put before the code in turn, which moves it to every place in a page.
+tassTest('serial bus timing: each piece of the bus code stands within one page, whatever stands before it', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dos1541-'));
+  try {
+    cpSync(new URL('../roms/dos1541/', import.meta.url), folder, { recursive: true });
+    const source = readFileSync(join(folder, 'dos1541.asm'), 'utf8');
+    const crossing = new Set();
+    for (const place of PLACES) {
+      assert.equal(source.split(place).length, 2, `dos1541.asm holds this once: ${place}`);
+      for (let bytes = 0; bytes < 256; bytes += 1) {
+        writeFileSync(join(folder, 'dos1541.asm'), source.replace(place, `${place}        .fill ${bytes}, $ff\n`));
+        execFileSync(findTass(), [
+          '--quiet', '--case-sensitive', '-b', '--labels', join(folder, 'dos.lbl'), '--output', join(folder, 'dos.bin'),
+          join(folder, 'dos1541.asm'),
+        ]);
+        const labels = readLabels(readFileSync(join(folder, 'dos.lbl'), 'utf8'));
+        for (const [first, last] of PIECES) {
+          assert.ok(labels.has(first) && labels.has(last), `the DOS has ${first} and ${last}`);
+          if (labels.get(first) >> 8 !== labels.get(last) >> 8) crossing.add(first);
+        }
+      }
+    }
+    assert.deepEqual([...crossing], [], 'the pieces that cross a page at some place');
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 });
 
 test('serial bus timing: the drive pulls CLK for the turnaround only once the C64 has released it', () => {
