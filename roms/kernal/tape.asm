@@ -412,8 +412,8 @@ tape_read_told
         rts
 
 ; A the count of a pulse that read short in a search: the next pulse is short when its count is less than a quarter
-; above this one, whatever the tape's speed (ADR-1054). It keeps the count in $A4 for tape_read_first, and changes A and
-; $92.
+; above this one, whatever the tape's speed (ADR-1054). A count above 204 wraps the sum, which starts the run anew: no
+; tape that reads has so long a short pulse. It keeps the count in $A4 for tape_read_first, and changes A and $92.
 tape_read_leader
         sta $a4
         lsr a
@@ -522,13 +522,13 @@ tape_found
 ; which is the next block's leader. Returns with carry clear, A 0 and $9E 0, or $10 when a byte differed from memory;
 ; or with carry set and A $20 when the checksum is wrong, 0 when a byte could not be read or no second copy came. It
 ; looks at the STOP key at each pulse before the countdown and once in each byte, and changes A, X, Y, $A5, $A6, $AB,
-; $AC/$AD and what tape_read_byte does. In the search a pulse is short as tape_read_leader says, and the first one
-; always is, with $FF in $92 and $B1; the pulse behind the run begins the countdown's first byte, which tape_read_first
-; reads. So it also changes $92 and $B1.
+; $AC/$AD and what tape_read_byte does. In the search a pulse is short as tape_read_leader says, and the first one is
+; too, with $FF in $92 and $B1, unless its count is $FF; the pulse behind the run begins the countdown's first byte,
+; which tape_read_first reads. So it also changes $92 and $B1.
 tape_read_copy
         sta $a5
 tape_copy_seek
-        ldx #$ff                ; the next pulse reads short, whatever its count
+        ldx #$ff                ; the next pulse reads short unless it counts $FF
         stx $92
         stx $b1
         inx

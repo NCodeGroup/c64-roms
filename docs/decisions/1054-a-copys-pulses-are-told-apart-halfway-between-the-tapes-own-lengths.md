@@ -27,8 +27,7 @@
   more than two short pulses in a row;
   [ADR-1040](1040-a-countdown-follows-16-short-pulses-and-a-second-copys-search-ends-at-a-leader.md), by which a
   countdown follows 16 short pulses, builds on that.
-- Of their leases, `tape_line` holds 385 of 420 bytes and `tape_copy` 133 of 139
-  ([kernal.md](../designs/own-roms/kernal.md#the-tape)).
+- Without this record, `tape_line` holds 385 of its 420 bytes and `tape_copy` 133 of its 139.
 
 ## Decision
 
@@ -39,9 +38,12 @@ The reader measures each copy's pulses on the tape and tells them apart halfway 
    between. A pulse for which the timer counted 1,024 cycles or more, and the one that ends a wait of 65,536, has the
    count `$FF` and is long.
 2. **In the search for a countdown** a pulse is short when its count is less than a quarter above the count of the pulse
-   before it, and the first pulse of a search is short whatever its length. The 16 short pulses of item 1 of ADR-1040
-   are 16 such pulses in a row, at any speed, and the reader follows a leader whose speed changes. A bit's medium pulse
-   is at least 1.37 times its short one, so a block's bytes hold no such run.
+   before it, and the first pulse of a search is short unless its count is `$FF`. The 16 short pulses of item 1 of
+   ADR-1040 are 16 such pulses in a row, at any speed, and the reader follows a leader whose speed changes. A bit's
+   medium pulse is at least 1.37 times its short one, so a block's bytes hold no such run.
+   A count above 204 takes that sum past 255, so the count that is kept wraps to a small one and the run starts anew. A
+   short pulse has such a count only on a tape more than about 2.3 times its length, where the timer cannot tell the
+   medium pulse from the long one.
 3. **The first byte behind the run sets the two counts for its copy.** The pulse behind the run is taken for the byte's
    long pulse, whatever its count, and the next one for its medium pulse. `$92` becomes the count halfway between the
    run's last pulse and the medium one, and `$B1` the count halfway between the medium one and the long one. They stay

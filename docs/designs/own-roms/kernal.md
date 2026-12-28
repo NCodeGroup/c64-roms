@@ -736,14 +736,14 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   [ADR-1054](../../decisions/1054-a-copys-pulses-are-told-apart-halfway-between-the-tapes-own-lengths.md), by which the
   reader measures each copy, has the rule. While `tape_read_copy` looks for a countdown, `$B1` is `$FF` and
   `tape_read_leader` sets `$92` a quarter above the count of each pulse that reads short, so the next pulse is short
-  when it is less than a quarter longer, and the first one of a search always is, with `$FF` in `$92`. A bit's medium
-  pulse is at least 1.37 times its short one, so a leader's or a gap's pulses make the 16 in a row, at any speed and
-  while the speed changes, and a block's bytes don't. The pulse behind them is taken for a byte's long pulse:
-  `tape_read_first` reads the medium pulse behind it, sets `$92` halfway between the count of the run's last pulse and
-  the medium one's and `$B1` halfway between the medium one's and the long one's, and goes on with the byte's bits. Both
-  stay for the copy. For pulses of 360, 524 and 688 cycles they stand for 442 and 606 cycles, the thresholds of item 4
-  of ADR-1005, and for the 384, 528 and 688 that SID Preservation's
-  [Tape Format](https://sidpreservation.6581.org/tape-format/) gives a `.tap` image for 456 and 608. A search passes the
+  when it is less than a quarter longer, and the first one of a search is too, with `$FF` in `$92`, unless its count is
+  `$FF`. A bit's medium pulse is at least 1.37 times its short one, so a leader's or a gap's pulses make the 16 in a
+  row, at any speed and while the speed changes, and a block's bytes don't. The pulse behind them is taken for a byte's
+  long pulse: `tape_read_first` reads the medium pulse behind it, sets `$92` halfway between the count of the run's last
+  pulse and the medium one's and `$B1` halfway between the medium one's and the long one's, and goes on with the byte's
+  bits. Both stay for the copy. For pulses of 360, 524 and 688 cycles they stand for 442 and 606 cycles, the thresholds
+  of item 4 of ADR-1005, and for the 384, 528 and 688 that SID Preservation's [Tape
+  Format](https://sidpreservation.6581.org/tape-format/) gives a `.tap` image for 456 and 608. A search passes the
   pulses that are cut short as it begins or that come while it catches up, so a read finds a block when it begins 24
   short pulses or more before the countdown. `tools/roms-kernal-tape-read.test.mjs` holds a block to tapes from 30
   percent fast to 40 percent slow with either set of lengths, to a second copy at another speed than the first, to a
