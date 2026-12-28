@@ -223,9 +223,8 @@ cycles: an emulator starts typing after 2,700,000.
   `nmi_passed` on, push X and Y; if `$8004`-`$8008` hold `$C3 $C2 $CD $38 $30`, jump through `($8002)`; call
   `read_stop_row` and `STOP`; when STOP isn't down, jump to `$FEBC`; otherwise go on into `warm_start`. The handler of
   [RS-232](#rs-232), which has pushed A and read `$DD0D` when it finds an NMI that CIA 2 didn't raise, goes on at
-  `nmi_passed`, so one NMI reads the register once, as
-  [ADR-1047](../../decisions/1047-an-nmi-reads-dd0d-once.md)
-  has it.
+  `nmi_passed`, so one NMI reads the register once, as [ADR-1047](../../decisions/1047-an-nmi-reads-dd0d-once.md) has
+  it.
 - **`warm_start`** `$FE66`, also where `($0316)` points: `RESTOR`, `IOINIT`, `screen_init`, enable interrupts,
   jump through `($A002)`.
 - **`$FEBC`** restores Y, X and A and returns.
@@ -781,20 +780,20 @@ and of pages 348 to 359 of the *Commodore 64 Programmer's Reference Guide*, whic
   characters stay in the buffer unsent, and the next `OPEN` or `CLOSE` on device 2 drops them. Only when a program puts
   a handler of its own that goes on to `rs_nmi` in `$0318` before that are they sent: the next `CHROUT` that finds room
   in the buffer starts the timer.
-- **The handler.** `rs_nmi` pushes A and reads `$DD0D`. With bit 7 clear CIA 2 did not raise the NMI: the handler
-  jumps to `nmi_passed`, behind the default handler's own read of `$DD0D`, so [RESTORE](#interrupts) works as with no
-  channel open and one NMI reads the register once. A read clears the register (the guide, page 433), so a second one
-  would clear the bit of a timer A that ran out since the first: the NMI that follows would find no bit, nothing would
-  write the next bit of the character, and the bit on the line would last two lengths
-  ([ADR-1047](../../decisions/1047-an-nmi-reads-dd0d-once.md),
-  by which one NMI reads `$DD0D` once). With bit 7 set the handler works on the bits that are also set in `ENABL`, of
-  which bit 0 is timer A's. At each of the timer's interrupts it writes `NXTBIT`, `$B5`, to Sout, always with the same
-  instructions, so every bit is as late behind its interrupt as the one before it. Then it makes the next bit ready: it
-  shifts it out of `RODATA`, `$B6`, and `BITTS`, `$B4`, counts the bits that are left. Behind a stop bit it takes the
-  next character out of `ROBUF` at `RODBS`, `$029D`, and that character's start bit follows the stop bit at once. With
-  no character left the stop bit gets its length, and then the handler masks the timer's interrupt, stops the timer and
-  sets bit 0 of `ENABL` to 0. So the bit is 1 until the last character has gone, which the loop on page 356 of the
-  guide waits for. The first start bit comes two bits' lengths after `CHROUT` started the timer.
+- **The handler.** `rs_nmi` pushes A and reads `$DD0D`. With bit 7 clear CIA 2 did not raise the NMI: the handler jumps
+  to `nmi_passed`, behind the default handler's own read of `$DD0D`, so [RESTORE](#interrupts) works as with no channel
+  open and one NMI reads the register once. A read clears the register (the guide, page 433), so a second one would
+  clear the bit of a timer A that ran out since the first: the NMI that follows would find no bit, nothing would write
+  the next bit of the character, and the bit on the line would last two lengths
+  ([ADR-1047](../../decisions/1047-an-nmi-reads-dd0d-once.md), by which one NMI reads `$DD0D` once). With bit 7 set the
+  handler works on the bits that are also set in `ENABL`, of which bit 0 is timer A's. At each of the timer's interrupts
+  it writes `NXTBIT`, `$B5`, to Sout, always with the same instructions, so every bit is as late behind its interrupt as
+  the one before it. Then it makes the next bit ready: it shifts it out of `RODATA`, `$B6`, and `BITTS`, `$B4`, counts
+  the bits that are left. Behind a stop bit it takes the next character out of `ROBUF` at `RODBS`, `$029D`, and that
+  character's start bit follows the stop bit at once. With no character left the stop bit gets its length, and then the
+  handler masks the timer's interrupt, stops the timer and sets bit 0 of `ENABL` to 0. So the bit is 1 until the last
+  character has gone, which the loop on page 356 of the guide waits for. The first start bit comes two bits' lengths
+  after `CHROUT` started the timer.
 - **The format.** A character goes out as a start bit, 8 data bits from bit 0 up and one stop bit, with no parity,
   whatever `$0293`, `$0294` and `$0298` hold. The three have their places in `rs_nmi`. At `rs_nmi_take`, where it takes
   a character out of the buffer, the 9 that goes to `BITTS` is the word length of `$0298` and the stop bits of bit 7 of
