@@ -611,7 +611,7 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   clear; `$7F` to `$DC0D`, which masks CIA 1's interrupts, and to `$C0`; `$08` to `$DC0F`, timer B stopped in one-shot
   mode; bit 3 of `$01` clear, the write line low, and bit 5 clear, the motor on. The motor may run already, since the
   interrupt starts it once the key that `tape_key` waits for is down. Before all of it, `tape_start` calls `rs_hold`,
-  which holds off [RS-232](#rs-232)'s interrupts.
+  which holds off [RS-232](#rs-232)'s interrupts once a character that the channel sends has gone.
 - **`tape_end`** ends one: bit 5 of `$01` set and bit 3 clear; `$D011` with bit 4 set and bit 7 clear; 0 to `$DC0F`;
   a read of `$DC0D`, which clears what built up; `$81` to `$DC0D`, timer A's interrupt; interrupts on. Timer A runs
   on through the transfer with its interrupt masked, so the clock stands still for it and counts on afterwards. The
@@ -793,14 +793,26 @@ and of pages 348 to 359 of the *Commodore 64 Programmer's Reference Guide*, whic
   `$0293`, and the bits of `RODATA` above the word length are 1. Where it shifts the next bit out, the parity of bits 7
   to 5 of `$0294` comes behind the last data bit.
 - **The hold-off.** An NMI inside a serial bus routine would stretch its timing, so each of `LISTEN`, `TALK`,
-  `SECOND`, `TKSA`, `CIOUT`, `ACPTR`, `UNLSN` and `UNTLK` calls `rs_hold` first and `rs_release` last. `rs_hold`
-  writes `$7F` to `$DD0D`, which masks every interrupt of CIA 2. `rs_release` reads `$DD0D`, which drops the
-  interrupts that built up, and writes `$80` ORed with `ENABL`, `$02A1`, to it. While `ENABL` is 0 neither touches
-  CIA 2, so a program's own CIA 2 interrupts are left alone, and `IOINIT` sets `ENABL` to 0. Both keep A, X, Y and
-  the carry. Timer A runs on through a hold-off, and the bits whose interrupts fall into it are not written: the
-  character on its way is stretched, so the other end reads it wrong, and the channel goes on sending behind it. An NMI
-  would stretch a pulse of [the tape](#the-tape) too, so `tape_start` calls `rs_hold` and `tape_end` `rs_release`, and
-  none of the channel's is taken in a transfer.
+  `SECOND`, `TKSA`, `CIOUT`, `ACPTR`, `UNLSN` and `UNTLK` calls `rs_hold` first and `rs_release` last. While `ENABL`,
+  `$02A1`, is not 0, `rs_hold` goes on in `rs_hold_wait`, which writes `$7F` to `$DD0D` and so masks every interrupt
+  of CIA 2. `rs_release` reads `$DD0D`, which drops the interrupts that built up, and writes `$80` ORed with `ENABL`
+  to it. While `ENABL` is 0 neither touches CIA 2, so a program's own CIA 2 interrupts are left alone, and `IOINIT`
+  sets `ENABL` to 0. Both keep A, X, Y and the carry. An NMI would stretch a pulse of [the tape](#the-tape) too, so
+  `tape_start` calls `rs_hold` and `tape_end` `rs_release`, and none of the channel's is taken in a transfer.
+- **A hold-off and a character.** A hold-off begins between two characters, as
+  [ADR-1048](../../decisions/1048-a-hold-off-begins-between-two-characters-that-rs-232-sends.md) says, since `rs_nmi`
+  could write no bit of a character inside one. While bit 0 of `ENABL` is 1, `rs_hold_wait` first waits while `BITTS`
+  is 9, which is while a character that `rs_nmi` has taken waits for its start bit: each call lets a waiting character
+  go first, also when the calls follow each other within a bit's length, as `LOAD`'s do. Then it waits while `BITTS`
+  is below 9, which is while a start bit or a data bit is on the line. Behind its write of the mask it reads `ENABL`
+  and `BITTS` once more, because an interrupt can keep it from the write until the next start bit is out, and with a
+  character begun it writes `ENABL`'s bits back as the mask and waits again. So Sout is high all through a hold-off,
+  which lengthens a stop bit and cuts no character, timer A runs on, and the next start bit follows the release at the
+  timer's next interrupt. A call waits up to eleven bits' lengths, 0.22 s at 50 baud, before its routine's first edge
+  on the bus, where the bus sets no limit ([iec.md](iec.md#the-published-timings)), and a program that sends while it
+  uses the bus gets about one byte from the bus for each character. RUN/STOP with RESTORE ends the wait. With bit 0 of
+  `ENABL` at 1 and no sender behind it, as when a program sets the bit itself, a call waits while `BITTS` is 9 or
+  below.
 - **The status.** While `$02A5` is not 0, `READST` returns RSSTAT, `$0297`, and sets it to 0; otherwise it returns
   `$90`. `$02A5` says that the RS-232 channel was the last I/O used: `rs_hold` sets it to 0, so every serial bus call
   does, `clrchn` leaves it alone, and `CHKOUT` and `CHROUT` on device 2 set it to 2. The byte is the project's
@@ -810,9 +822,12 @@ and of pages 348 to 359 of the *Commodore 64 Programmer's Reference Guide*, whic
 - **BASIC's memory.** BASIC follows each move of the top of memory, behind its two statements and at `$E1C1`, `$E1CC`
   and `$E0F9` ([basic.md](basic.md#io-statements)). That takes 70 bytes of `kernal/basic_io.asm`, where ADR-1006
   estimates 60, and none of the bytes that stay free behind the leases of [the tape](#the-tape) and of RS-232.
-- **On an emulator.** On VICE 3.7.1, on 2026-12-27, with CIA 2's timer A set to 500 cycles and its interrupt on,
-  `LOAD"$",8` loads the sample disk's directory on a PAL and an NTSC machine while `ENABL` is 1, and ends in
-  `?FILE NOT FOUND  ERROR` on a PAL machine while it is 0, where nothing holds the NMIs off
+- **On an emulator.** On VICE 3.7.1, on 2026-12-28, the line
+  `OPEN2,2,0,CHR$(8):FORI=1TO250:PRINT#2,"A";:NEXT:LOAD"$",8` loads the sample disk's directory, with 64 in `ST`, on a
+  PAL and an NTSC machine while the channel sends at 1200 baud, and with `CHR$(1)` at 50 baud, where bit 0 of `ENABL`
+  is still 1 behind the load. VICE's own RS-232 device on the user port wrote nothing there, so the check shows the
+  load and not the characters. On 2026-12-27, with CIA 2's timer A set to 500 cycles and its interrupt on while
+  `ENABL` is 0, where nothing holds the NMIs off, `LOAD"$",8` ends in `?FILE NOT FOUND  ERROR` on a PAL machine
   ([emulator.md](emulator.md)).
 
 The code is `roms/kernal/rs232.asm`, in sections that are leases of
@@ -829,11 +844,11 @@ shares the KERNAL's free bytes out between the tape and RS-232, placed as [the t
 `rs_tables` has its lease's 50 bytes, the 8 that ADR-1006 adds for the pair's test of `ENABL` and 5 of the 15 spare
 bytes behind them, as items 3 and 4 of
 [ADR-1033](../../decisions/1033-the-tapes-read-path-gets-four-more-leases-and-its-status-is-settled.md) allow, which
-shares out what stays free behind the leases. The rates take 32 bytes, and the pair 31 where the two records estimate
-26, since `rs_hold` also sets `$02A5`. The other 10 stay free, up to `$FEBB`. In fragment B 60 bytes of `rs_channel`,
-202 of `rs_nmi` and 96 of `rs_io` stay free, for a frame's other formats, for the characters that a serial bus call
-cuts and for receiving. With the 35 that `tape_line` leaves of its lease and 50 spare ones, the 443 bytes from
-`$FB27` to `$FCE1` are free.
+shares out what stays free behind the leases. The rates take 32 bytes and the pair 30, where the two records estimate
+26, since `rs_hold` also sets `$02A5`: 1 byte of the 63 stays free, and the other 10, up to `$FEBB`. `rs_hold_wait`
+takes 52 bytes of `rs_io`. In fragment B 60 bytes of `rs_channel`, 202 of `rs_nmi` and 44 of `rs_io` stay free, for a
+frame's other formats and for receiving. With the 35 that `tape_line` leaves of its lease and 50 spare ones, the 391
+bytes from `$FB5B` to `$FCE1` are free.
 
 ## The Clock and the STOP Key
 
