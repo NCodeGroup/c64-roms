@@ -490,6 +490,7 @@ for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
     });
     c64.call(0xffa8, { a: 1 });
     c64.call(0xffa8, { a: 2 });
+    assert.ok(looks.length >= 2, 'the send of a byte comes to iec_send_taken twice or more');
     const apart = looks[1] - looks[0];
     const all = looks.length * apart;
     assertCounted(
