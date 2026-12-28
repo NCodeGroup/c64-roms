@@ -1,8 +1,8 @@
 ; Copyright © NCode Group
 ; SPDX-License-Identifier: MIT
 ; The command N: docs/designs/own-roms/dos1541.md, sections "The command channel" and "Clearing a disk". Its form is
-; checked in commands.asm. This file is included last, behind the code that is timed where it stands, so it moves none
-; of it (ADR-1045).
+; checked in commands.asm. This file is included behind the code that is timed where it stands, so it moves none of
+; it (ADR-1045).
 
 ; N: `command` in dos1541.asm comes here. A fault in its form is that error, and an id is 26, since the DOS formats
 ; nothing: X is at the command's end when new_form finds none.
