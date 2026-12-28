@@ -228,10 +228,9 @@ times, the shortest and the longest in cycles on the [test machine](simulator.md
 
 Ts runs from the later of the CLK pull before the bit and DATA's last change: 112 cycles for a bit that changes DATA,
 more for one that leaves it. The longest screen-on times are those of a stop of 40 cycles, the test machine's. Both
-columns were counted on 2026-12-27, PAL and NTSC, as what `talk`, `read` and `turnaround` in
-`tools/roms-kernal-serial-timing.test.mjs` return in its tests, Tf rounded outwards to whole cycles, and they change
-with the KERNAL's code. Try is the time Jim Butterfield's article, another of the references, gives on page 180: the
-listener releases DATA, and "within 60 microseconds" the talker pulls CLK.
+columns are what `talk`, `read` and `turnaround` in `tools/roms-kernal-serial-timing.test.mjs` return in its tests, PAL
+and NTSC, Tf rounded outwards to whole cycles. Try is the time Jim Butterfield's article, another of the references,
+gives on page 180: the listener releases DATA, and "within 60 microseconds" the talker pulls CLK.
 
 `tools/roms-kernal-serial-timing.test.mjs` holds the KERNAL to the table on a PAL and an NTSC machine, with the screen
 on and off and the stop at every cycle of a byte, and with the screen off to the counts above. It also shortens or

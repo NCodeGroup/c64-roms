@@ -7,6 +7,7 @@
 // row and what the KERNAL makes of it.
 
 import assert from 'node:assert/strict';
+import { assertCounted } from './annex-figures.mjs';
 import { kernalReady, label } from './c64sim/rig.mjs';
 import { romTest as test } from './test-needs.mjs';
 
@@ -385,4 +386,50 @@ test('serial bus timing: set-up, data valid and the time between bytes stay insi
     assert.equal(times[time][0], least, time);
     assert.deepEqual(outside(times, pal), [], time);
   }
+});
+
+// The rows of the table in "The Published Timings" of iec.md: the text before a row's two columns, and what each
+// column shows of the shortest and the longest time, with the screen off and with it on.
+const RANGE = ['# to #', (times) => times];
+const SAME = ['#', ([least, most]) => (least === most ? [least] : [least, most])];
+const LEAST = ['# or more', ([least]) => [least]];
+const ROWS = {
+  TNE: ['Tne | - | 40 | 200', RANGE, RANGE],
+  TS: ['Ts | 20 | 70 | -', RANGE, RANGE],
+  TV: ['Tv | 20 | 20 | -', SAME, RANGE],
+  TBB: ['Tbb | 100 | - | -', LEAST, LEAST],
+  TRY: ['Try | 0 | 30 | 60', RANGE, RANGE],
+  TYE: ['Tye | 200 | 250 | -', SAME, RANGE],
+  TEI: ['Tei | 60 | - | -', SAME, RANGE],
+  TF: ['Tf | 0 | 20 | 1000', RANGE, RANGE],
+  TR: ['Tr | 20 | - | -', LEAST, LEAST],
+  TTK: ['Ttk | 20 | 30 | 100', SAME, RANGE],
+};
+
+// Every time the KERNAL sets, PAL and NTSC, as talk, read and turnaround give it with the talkers of the test at the
+// table's limits, rounded outwards to whole cycles.
+function columns(screen) {
+  const { times, add } = recorder();
+  const bits = { TS: screen ? 60 : 20, TV: 60, TBB: 100 };
+  for (const kind of MACHINES) {
+    const reads = [{ TNE: 0 }, { TNE: 200 }, { TRY: 0 }, { TRY: 60 }]
+      .map((sent) => read(kind, screen, 'TRY' in sent, { ...bits, ...sent }));
+    for (const run of [talk(kind, screen), turnaround(kind, screen), ...reads]) {
+      for (const [name, [least, most]] of Object.entries(run.times)) {
+        add(name, Math.floor(least));
+        add(name, Math.ceil(most));
+      }
+    }
+  }
+  return times;
+}
+
+test("counted cycles: the KERNAL's columns in the table of the published timings", () => {
+  const [off, on] = [columns(false), columns(true)];
+  assert.deepEqual(Object.keys(off).sort(), Object.keys(ROWS).sort());
+  const rows = Object.entries(ROWS).map(([name, [row, [offText, offOf], [onText, onOf]]]) => (
+    ['iec.md', `| ${row} | ${offText} | ${onText} |`, [...offOf(off[name]), ...onOf(on[name])]]
+  ));
+  // Step 3 of "A Byte" gives Tne too, with the screen off and on together.
+  assertCounted(...rows, ['iec.md', 'says, and the KERNAL # to #, as', [off.TNE[0], on.TNE[1]]]);
 });
