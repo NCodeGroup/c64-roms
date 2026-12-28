@@ -159,6 +159,10 @@ node tools/vice.mjs --rs232 1200 'type OPEN2,2,0,CHR$(8):PRINT#2,"HELLO"' 'sent 
 
 - **What it doesn't show.** The tool gets bytes and no levels, so it tells nothing of a stop bit that is too short or of
   the time between two characters. [The test machine's peer](simulator.md#the-rs-232-peer) reads the bits themselves.
+- **Bit lengths.** A routine of a check's own counts on VICE how many bit lengths the channel takes to send, without
+  `--rs232`: CIA 2's timer B, with bits 6 and 5 of `$DD0F` at 1 and 0, counts the underflows of timer A, which times
+  each bit (*Commodore 64 Programmer's Reference Guide*, page 435, and [kernal.md](kernal.md#rs-232)). For an NMI that
+  no CIA raised, as RESTORE's is, the routine pushes a return address and the status and jumps to `$FE43`.
 
 [What the KERNAL's channel sends there](kernal.md#rs-232) is in the KERNAL's annex, under "On an emulator".
 
