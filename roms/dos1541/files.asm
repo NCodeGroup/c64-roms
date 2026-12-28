@@ -755,8 +755,15 @@ close_mark_done
 ; is set, the channel and the count of the name's bytes are kept in variables of their own, and the bytes stay in
 ; cmd_buf. A name's first byte has waited for the work that was pending (serve_listen in bus.asm). An open with no name
 ; has no byte to wait at, so the work its UNLISTEN finds pending runs here to its end, with CA1's interrupt off: ATN
-; going low then drops nothing, and is served when that work is whole. CA1's flag is cleared before its interrupt goes
-; on again: with ATN low it is the flag of an ATN that is being served.
+; going low then drops nothing, and is served when that work is whole. $1800 is 0 meanwhile, so the hardware and not
+; the ROM holds DATA: with ATNA clear it pulls DATA while ATN is low, which keeps the accept of the UNLISTEN on the bus
+; and answers an ATN that is pulled again, and it lets go the moment ATN goes high, as a drive that neither listens nor
+; talks must within 1000 us (iec.md, "Under ATN"). Behind that work the open is made pending and the loop of the bytes
+; under ATN is left: its return address comes off the stack, and ATN is read once CA1's flag is cleared and its
+; interrupt is on again. Low, it is served from serve_atn's top, which sets ATNA before a byte is taken. High, serve_end
+; runs the open with the bus released, and ATN going low behind the read sets the flag and interrupts the open as
+; anywhere. Back in that loop, such an ATN would find bus_receive waiting for a byte with ATNA clear: the hardware would
+; hold DATA, and the C64 would wait for "ready for data" for good.
 open_keep
         lda opening
         beq open_forget
@@ -764,11 +771,21 @@ open_keep
         beq open_kept
         lda #$02
         sta $180e
+        lda #0
+        sta $1800
         jsr work
         lda #$02
         sta $180d
         lda #$82
         sta $180e
+        jsr open_kept
+        pla
+        pla
+        lda $1800
+        bmi open_atn
+        jmp serve_end
+open_atn
+        jmp serve_atn
 open_kept
         lda channel
         sta open_chan

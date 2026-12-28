@@ -1383,3 +1383,73 @@ test("from an open's UNLISTEN to TALK the KERNAL's LOAD takes BEHIND cycles", ()
     assert.equal(BEHIND, figure, "the KERNAL's cycles, then dos1541.md's");
   }
 });
+
+// An open with no name behind pending work ("The pending open" in dos1541.md). LETS_GO is the cycles within which the
+// drive lets go of DATA once ATN is high behind the open's UNLISTEN, of the 1000 that "Under ATN" in iec.md gives a
+// device that is not addressed, and AROUND the cycles behind that UNLISTEN at each of which a test pulls ATN again.
+const LETS_GO = 100;
+const AROUND = 700;
+
+// A drive that has the command Q pending and has accepted, under the ATN of that command's UNLISTEN, LISTEN, the open
+// of channel 3 with no name and UNLISTEN. The controller pulls ATN again before the drive sees it high, so the command
+// hasn't run, and it is short: undisturbed, the drive is back in its main loop within AROUND cycles of the accept.
+function unnamed() {
+  const c = controller(DISK);
+  c.command('Q');
+  c.attention();
+  c.send(0x28);
+  c.send(0xf3);
+  c.begin();
+  c.bits(0x3f);
+  assert.notEqual(c.until(() => c.bus.driveData), null, 'the drive accepts the UNLISTEN');
+  return c;
+}
+
+// ATN high with the bus released: the drive lets go of DATA within LETS_GO cycles and pulls no line until it is back
+// in its main loop, within `limit` cycles, with the work that was pending and the open both whole.
+function letsGo(c, limit, at) {
+  c.bus.c64Atn = false;
+  c.bus.c64Clk = false;
+  c.bus.c64Data = false;
+  const took = c.until(() => !c.bus.dataLow);
+  assert.notEqual(took, null, `the drive still holds DATA 1000 cycles after ATN went high, ${at}`);
+  assert.ok(took < LETS_GO, `${took} cycles to let go of DATA, ${at}`);
+  c.until(() => c.bus.dataLow || c.bus.clkLow || c.at('main_idle'), limit);
+  assert.ok(c.at('main_idle') && !c.bus.dataLow && !c.bus.clkLow, `the drive stays off the bus, ${at}`);
+  assert.equal(c.memory('pending', 1)[0], 0, `nothing is pending, ${at}`);
+}
+
+test('an open with no name while work is pending: the drive lets go of DATA when ATN goes high', () => {
+  for (const figure of designFigures('dos1541.md', /lets go of DATA within (\d+) cycles of ATN going high/g)) {
+    assert.equal(LETS_GO, figure, "the test's cycles, then dos1541.md's");
+  }
+  for (const [title, pend] of [['the command I', (c) => c.command('I')], ['an open', (c) => opening(c, 'TWO')]]) {
+    const c = controller(DISK);
+    pend(c);
+    c.run(3000);
+    opening(c, '', 3);
+    letsGo(c, OPENS, `while ${title} is pending`);
+    c.attention();
+    assert.equal(c.status(), '34', `the status of the open with no name, which ran after ${title}`);
+  }
+  for (let gap = 0; gap <= 120; gap += 1) {
+    const at = `ATN high ${gap} cycles after the drive accepted the UNLISTEN`;
+    const c = unnamed();
+    c.run(gap);
+    letsGo(c, AROUND, at);
+    c.attention();
+    assert.equal(c.status(), '34', at);
+  }
+});
+
+test('ATN low again at any cycle behind an open with no name: the drive serves it, and the open is whole', () => {
+  for (let cycles = 0; cycles < AROUND; cycles += 1) {
+    const c = unnamed();
+    c.bus.c64Atn = false;
+    c.bus.c64Clk = false;
+    c.bus.c64Data = false;
+    c.run(cycles);
+    c.attention();
+    assert.equal(c.status(), '34', `ATN low again ${cycles} cycles after the drive accepted the UNLISTEN`);
+  }
+});
