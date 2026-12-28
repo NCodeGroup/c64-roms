@@ -169,9 +169,11 @@ function controller(disk = null) {
   // ATNA, bit 4 of VIA 1's port B as the drive's ROM wrote it: set while the drive serves ATN.
   const atna = () => (drive.read(0x1800) & 0x10) !== 0;
 
-  // The drive's status number, which its next status text then carries.
-  const setStatus = (number) => {
+  // The drive's status, its number with a track and a sector, which its next status text then carries.
+  const setStatus = (number, track = 0, sector = 0) => {
     drive.write(dosLabel('status'), number);
+    drive.write(dosLabel('status_track'), track);
+    drive.write(dosLabel('status_sector'), sector);
   };
 
   // LISTEN, the open of channel 2 with `name` and UNLISTEN: the drive reads the file's first block and is back in its
@@ -323,7 +325,7 @@ test('ATN low at any cycle of a byte the drive sends: it leaves the byte, serves
 });
 
 // The statuses the drive's message map names, and one it doesn't, which gets the syntax error's message.
-const STATUSES = [0, 20, 21, 22, 23, 24, 26, 27, 30, 61, 62, 64, 70, 73, 74];
+const STATUSES = [0, 20, 21, 22, 23, 24, 25, 26, 27, 29, 30, 61, 62, 64, 70, 73, 74];
 
 // A file of three blocks: the first two hold 254 bytes each, so the drive reads the second block when the 254th byte
 // is accepted.
@@ -788,6 +790,19 @@ test('serial bus timing: the drive takes the role of the talker and talks within
   add('TDA', c.until(() => !c.bus.driveClk));
   assert.deepEqual(outside(), [], 'the times outside the table');
   assert.deepEqual(times, COUNTS, 'the shortest and the longest of each time');
+});
+
+test('serial bus timing: the messages of the errors 25 and 29, with the track and the sector, within the table', () => {
+  const texts = [[25, '25, WRITE ERROR,17,04\r'], [29, '29, DISK ID MISMATCH,17,04\r']];
+  const { add, outside } = timings();
+  for (const [number, text] of texts) {
+    for (let phase = 0; phase < 74; phase += 7) {
+      const c = controller();
+      c.setStatus(number, 17, 4);
+      assert.equal(talked(c, 15, RELEASES[0], phase, add), text, `status ${number}, phase ${phase}`);
+    }
+  }
+  assert.deepEqual(outside(), [], 'the times outside the table');
 });
 
 test('serial bus timing: the drive pulls CLK for the turnaround only once the C64 has released it', () => {

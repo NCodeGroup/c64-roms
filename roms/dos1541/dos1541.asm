@@ -359,7 +359,24 @@ put_units
         inx
         rts
 
-; Each status number and the offset of its message in `messages`; a number that isn't here has the syntax error's.
+; bus.asm starts at $C260, whatever stands before it: its loops, disk.asm's and those of files.asm are timed where they
+; stand, and a taken branch across a page costs a cycle (ADR-1045).
+BUS_START = $c260
+        .cerror * > BUS_START, "the code before the bus's runs past $C25F"
+        .fill BUS_START - *, $ff
+
+        .include "bus.asm"
+        .include "disk.asm"
+        .include "files.asm"
+        .include "commands.asm"
+
+; The messages stand behind the code, at a fixed place in their page, so make_text takes the same cycles for a status
+; whatever the code grows by: msg_map lies within a page, and `messages` begins at its byte $CE.
+MESSAGES_AT = $ce
+        .fill (MESSAGES_AT - (msg_map_end - msg_map) - *) & $ff, $ff
+
+; Each status number and the offset of its message in `messages`; a number that isn't here has the syntax error's. A
+; number is found in the cycles its place in the list gives, so a new one goes last.
 msg_map
         .byte 0, msg_ok - messages
         .byte 20, msg_read - messages
@@ -375,7 +392,10 @@ msg_map
         .byte 70, msg_no_channel - messages
         .byte 73, msg_version - messages
         .byte 74, msg_not_ready - messages
+        .byte 25, msg_write - messages
+        .byte 29, msg_id - messages
         .byte $ff
+msg_map_end
 
 ; The messages, each ended by a 0.
 messages
@@ -409,12 +429,16 @@ msg_version
 msg_not_ready
         .text " DRIVE NOT READY"
         .byte 0
+msg_write
+        .text " WRITE ERROR"
+        .byte 0
+msg_id
+        .text " DISK ID MISMATCH"
+        .byte 0
 messages_end
-
-        .include "bus.asm"
-        .include "disk.asm"
-        .include "files.asm"
-        .include "commands.asm"
+        .cerror (<messages) != MESSAGES_AT, "the messages have moved in their page"
+        .cerror (>msg_map) != >messages, "the message map crosses a page"
+        .cerror messages_end - messages > $100, "a message's offset doesn't fit a byte"
 
         .cerror * > $eaa0, "the DOS runs past its start at $EAA0"
         .fill $eaa0 - *, $ff
