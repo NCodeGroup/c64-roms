@@ -193,6 +193,7 @@ ls_load_missing
 ; ends before $F5C1 (ADR-1022).
 tape_motor_lease
         .dsection tape_motor
+tape_motor_end
         .cerror * - tape_motor_lease > 90, "tape_motor passes its lease of 90 bytes"
         .cerror * > $f5c1, "tape_motor passes $F5C1"
 

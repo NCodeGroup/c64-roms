@@ -4,17 +4,19 @@
 // Tests the drive's side of the serial bus (docs/designs/own-roms/iec.md, sections "A Byte", "Under ATN" and "The
 // Turnaround", and docs/designs/own-roms/dos1541.md, sections "Receiving a byte" and "Sending a byte") on the test
 // machine's drive alone, with the test as the controller: it pulls the bus's lines itself and steps the drive's CPU,
-// so it can give up on a byte at any cycle of it, which the KERNAL does only when a byte goes wrong.
+// so it can give up on a byte at any cycle of it, which the KERNAL does only when a byte goes wrong. One test runs the
+// KERNAL, to hold the times this file takes from it to its code.
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { assertCounted, figures } from './annex-figures.mjs';
 import { Drive1541 } from './c64sim/drive1541.mjs';
 import { diskFromD64 } from './c64sim/gcr.mjs';
 import { loadRoms } from './c64sim/machine.mjs';
-import { dosLabel } from './c64sim/rig.mjs';
+import { callDrive, designFigures, dosLabel, kernalReady, undisturbed } from './c64sim/rig.mjs';
 import { writeD64 } from './d64-write.mjs';
 import { findTass, readLabels } from './roms-build.mjs';
 import { romTest as test, tassTest } from './test-needs.mjs';
@@ -179,9 +181,9 @@ function controller(disk = null) {
     drive.write(dosLabel('status'), number);
   };
 
-  // LISTEN, the open of channel 2 with `name` and UNLISTEN: the drive reads the file's first block and is back in its
-  // main loop. It is ready for each byte of the name within `limit` cycles.
-  const open = (name, limit = LIMIT) => {
+  // LISTEN, the open of channel 2 with `name` and UNLISTEN, which leaves the open to the drive. It is ready for each
+  // byte of the name within `limit` cycles.
+  const named = (name, limit = LIMIT) => {
     attention();
     send(0x28);
     send(0xf2);
@@ -194,6 +196,11 @@ function controller(disk = null) {
     bus.c64Atn = false;
     bus.c64Clk = false;
     bus.c64Data = false;
+  };
+
+  // The same, and then the drive reads the file's first block and is back in its main loop.
+  const open = (name, limit = LIMIT) => {
+    named(name, limit);
     assert.notEqual(until(() => drive.cpu.pc === main, OPENS), null, 'the drive opens the file');
   };
 
@@ -220,6 +227,21 @@ function controller(disk = null) {
   // Whether the drive's next instruction is the one at `name`, a label of the DOS.
   const at = (name) => drive.cpu.pc === dosLabel(name);
 
+  // What `work` returns, with the drive and its bus put back as they were before it, so one run can try ATN at many
+  // moments. The disk isn't put back: the DOS writes nothing to it.
+  const fork = (work) => {
+    const kept = [drive, drive.cpu, drive.via1, drive.via2, bus].map((part) => [part, { ...part }]);
+    const ram = drive.ram.slice();
+    const waiting = alarm;
+    try {
+      return work();
+    } finally {
+      for (const [part, state] of kept) Object.assign(part, state);
+      drive.ram.set(ram);
+      alarm = waiting;
+    }
+  };
+
   // The cycles the drive has run.
   const clock = () => drive.cycles;
 
@@ -227,8 +249,8 @@ function controller(disk = null) {
   const memory = (name, count) => Array.from({ length: count }, (_, index) => drive.read(dosLabel(name) + index));
 
   return {
-    bus, after, run, until, attention, begin, bits, send, listen, talk, ready, take, receive, status, atna, setStatus,
-    open, command, pulse, at, clock, memory,
+    drive, bus, after, run, until, attention, begin, bits, send, listen, talk, ready, take, receive, status, atna,
+    setStatus, named, open, command, pulse, at, fork, clock, memory,
   };
 }
 
@@ -1071,12 +1093,65 @@ test('a close while the command I is pending: the UNLISTEN after it waits until 
 // A close as the C64's KERNAL sends it (`close` in roms/kernal/channel.asm): LISTEN and the close's byte under ATN,
 // then ATN high with CLK held, as SECOND leaves it, and ATN low again for UNLISTEN. The first two gaps are the
 // KERNAL's, from the write that lets ATN go to the write that pulls it (`second` and `unlsn` in
-// roms/kernal/serial.asm): its instructions alone, as "The pending command" in dos1541.md counts them, and the same
-// with three bad lines of 40 cycles. The other two long gaps end deep in the command and after its end. The short gaps,
-// each cycle up to 47, are a faster controller's: they fall around the drive's own clearing of CA1's flag, so the
-// command either runs on under ATN, and the UNLISTEN waits for it, or is dropped.
-const KERNAL_GAPS = [1285, 1285 + 3 * 40, 100000, 1200000];
+// roms/kernal/serial.asm): its instructions alone, as "The pending command" in dos1541.md gives them, and the same
+// with three bad lines of 40 cycles. The next test holds both to the KERNAL. The other two long gaps end deep in the
+// command and after its end. The short gaps, each cycle up to 47, are a faster controller's: they fall around the
+// drive's own clearing of CA1's flag, so the command either runs on under ATN, and the UNLISTEN waits for it, or is
+// dropped.
+const [CLOSE_GAP] = figures('dos1541.md', 'pulls it again for UNLISTEN, # cycles later or more');
+const KERNAL_GAPS = [CLOSE_GAP, CLOSE_GAP + 3 * 40, 100000, 1200000];
 const SHORT_GAPS = Array.from({ length: 48 }, (_, gap) => gap);
+
+// The KERNAL's CLOSE of channel 2 on the drive, once for each place of the beam in 8 lines, which hold one bad line:
+// the shortest and the longest time in cycles from the write that lets ATN go after the close's byte to the write that
+// pulls it for UNLISTEN, with the screen on or off.
+function closeGaps(ntsc, screen) {
+  const m = kernalReady({ ntsc, drive: true });
+  const { c64 } = m;
+  const { bus, ram } = c64;
+  undisturbed(m);
+  if (screen) c64.write(0xd011, c64.vic[0x11] | 0x10);
+  let atn = bus.c64Atn;
+  let released = null;
+  let gap = null;
+  const step = c64.step.bind(c64);
+  c64.step = () => {
+    const added = step();
+    if (atn && !bus.c64Atn) released = c64.cycles;
+    if (!atn && bus.c64Atn && released !== null) gap = c64.cycles - released;
+    atn = bus.c64Atn;
+    return added;
+  };
+  const gaps = [];
+  for (let phase = 0; phase < 8 * c64.lineCycles; phase += 1) {
+    // One open file: number 2, device 8, secondary address 2 as OPEN keeps it.
+    ram[0x98] = 1;
+    ram[0x0259] = 2;
+    ram[0x0263] = 8;
+    ram[0x026d] = 0x62;
+    c64.rasterLine = 100 + Math.floor(phase / c64.lineCycles);
+    c64.lineCycle = phase % c64.lineCycles;
+    released = null;
+    gap = null;
+    m.call(0xffc3, { a: 2 });
+    assert.equal(ram[0x90], 0, 'the drive takes the close');
+    assert.notEqual(gap, null, 'the KERNAL pulls ATN for UNLISTEN');
+    gaps.push(gap);
+  }
+  return [Math.min(...gaps), Math.max(...gaps)];
+}
+
+test("from a close's byte to its UNLISTEN the KERNAL takes the first two of KERNAL_GAPS", () => {
+  for (const ntsc of [false, true]) {
+    const machine = ntsc ? 'NTSC' : 'PAL';
+    const [shortest, longest] = KERNAL_GAPS;
+    assert.deepEqual(closeGaps(ntsc, false), [shortest, shortest], `${machine}, the screen off`);
+    assert.equal(closeGaps(ntsc, true)[1], longest, `${machine}, the screen on`);
+  }
+  for (const figure of designFigures('dos1541.md', /bad lines add up to (\d+) cycles/g)) {
+    assert.equal(KERNAL_GAPS[1] - KERNAL_GAPS[0], figure, "the bad lines' cycles, then dos1541.md's");
+  }
+});
 
 test('a close as the KERNAL sends it while the command I is pending: the channel closes when the command ends', () => {
   for (const gap of [...KERNAL_GAPS, ...SHORT_GAPS]) {
@@ -1158,4 +1233,113 @@ test('commands for another device while the command I is pending: the drive serv
   assert.notEqual(c.until(() => c.at('main_idle'), WORKS), null, 'the command ends');
   c.attention();
   assert.equal(c.status(), '00');
+});
+
+// The cycle figures dos1541.md gives for the drive, counted here and held to the annex by assertCounted. The annex
+// gives one of the disk's scale to the nearest 1,000.
+const thousand = (cycles) => Math.round(cycles / 1000) * 1000;
+
+// The cycles from ATN going low now, as the C64 pulls it, to the drive's write that sets ATNA. The drive then goes on
+// as if ATN had stayed high.
+function toServe(c, limit = LIMIT) {
+  const took = c.fork(() => {
+    c.bus.c64Clk = true;
+    c.bus.c64Atn = true;
+    c.bus.c64Data = false;
+    return c.until(() => c.atna(), limit);
+  });
+  assert.notEqual(took, null, `the drive serves ATN within ${limit} cycles`);
+  return took;
+}
+
+// The most cycles the drive takes to serve ATN pulled before each instruction of its next `cycles` cycles: with its
+// CPU's interrupts on when ATN goes low, and with them off.
+function mostToServe(c, cycles) {
+  let on = 0;
+  let off = 0;
+  for (const end = c.drive.cycles + cycles; c.drive.cycles < end; c.run(1)) {
+    if (c.drive.cpu.i) off = Math.max(off, toServe(c));
+    else on = Math.max(on, toServe(c));
+  }
+  return [on, off];
+}
+
+// The C64 takes the byte before the filling at every 500th cycle of a turn of the disk, from the drive's "ready to
+// send" on, so the filling begins all around the turn.
+test('counted cycles: a filling', () => {
+  const took = [];
+  for (const { name, taken } of [...FILLS, { name: 'TWO', taken: 2 * 254 }]) {
+    const c = filling({ name, taken: taken - 1 });
+    c.ready();
+    for (let waited = 0; waited < 200000; waited += 500) {
+      took.push(c.fork(() => {
+        c.receive();
+        assert.notEqual(c.until(() => c.at('send_fill')), null, 'the drive begins to fill the buffer');
+        const cycles = c.until(() => c.at('send_loop'), READS);
+        assert.notEqual(cycles, null, 'the drive fills the buffer');
+        return cycles;
+      }));
+      c.run(500);
+    }
+  }
+  const range = [thousand(Math.min(...took)), thousand(Math.max(...took))];
+  assertCounted(['dos1541.md', 'A filling takes about # to # cycles on the test machine', range]);
+});
+
+test('counted cycles: ATN while the drive fills a buffer', () => {
+  const most = FILLS.map((fill) => {
+    const c = filling(fill);
+    const whole = c.fork(() => c.until(() => !c.bus.clkLow, READS));
+    assert.notEqual(whole, null, 'the drive fills the buffer');
+    return mostToServe(c, whole + 500);
+  });
+  const counts = [0, 1].map((column) => Math.max(...most.map((pair) => pair[column])));
+  assert.ok(counts.every((cycles) => cycles > 0), "a filling has the CPU's interrupts on at times, and off at others");
+  assertCounted(['dos1541.md', "within # with the CPU's interrupts on, and within # with them off", counts]);
+});
+
+test('counted cycles: ATN while an open reads the disk', () => {
+  const c = controller(DISK);
+  c.named('TWO');
+  assert.notEqual(c.until(() => c.at('open_channel')), null, 'the drive comes to the open');
+  const took = thousand(toServe(c, OPENS));
+  assertCounted(['dos1541.md', 'about # cycles after ATN went low for the first open of a disk', [took]]);
+});
+
+test('counted cycles: the command I, and ATN while it runs', () => {
+  const [[read, disk], [failed, empty]] = ENDS.map(([image]) => {
+    const c = controller(image);
+    c.command('I');
+    const whole = c.fork(() => c.until(() => c.at('main_idle'), WORKS));
+    assert.notEqual(whole, null, 'the drive runs the command');
+    return [thousand(whole), Math.max(...mostToServe(c, whole + 500))];
+  });
+  assertCounted(
+    ['dos1541.md', 'takes about # cycles on a disk it reads and about # with no disk', [read, failed]],
+    ['dos1541.md', 'at any cycle of either: within # on the disk and within # with none', [disk, empty]],
+  );
+});
+
+test('counted cycles: the way back from a byte that ATN going low ends', () => {
+  const c = controller();
+  c.listen();
+  let most = 0;
+  for (let cycles = 0; cycles < BYTE; cycles += 1) {
+    const took = c.fork(() => {
+      abandoned(c, 0x49, cycles, () => {
+        c.bus.c64Atn = true;
+        c.bus.c64Data = false;
+      });
+      return c.until(() => c.atna());
+    });
+    assert.notEqual(took, null, STILL_LOW);
+    most = Math.max(most, took);
+  }
+  // The jsr takes 6 cycles.
+  const work = 6 + callDrive(controller(), dosLabel('work')).cycles;
+  assertCounted(
+    ['dos1541.md', 'the answer to a last byte in it, takes # of the 500 cycles', [most]],
+    ['dos1541.md', 'which leaves room for # more', [LEAVES - 1 - most]],
+    ['dos1541.md', '`jsr serve_atn` takes # cycles when no command is pending', [work]],
+  );
 });

@@ -6,10 +6,15 @@
         #anchor $e0f9
 
 ; A KERNAL error, where a program jumps with the error number in A: A not 0 is ERROR with X = A, A 0 is the STOP key.
+; 240 is no error: RS-232's OPEN or CLOSE moved the top of memory, and BASIC goes on as behind OPEN (ADR-1038).
 basic_io_error
         tax
         beq basic_io_stop
+        cmp #240
+        beq basic_io_memory
         jmp ERROR
+basic_io_memory
+        jmp open_memory
 
 ; The STOP key: STOP with the carry set.
 basic_io_stop
@@ -142,31 +147,27 @@ open_pull1
 open_params_end
         rts
 
-; OPEN: once the file is open, open_memory in roms/kernal/basic_io.asm has BASIC's memory follow an open on device 2.
+; OPEN: reads its parameters and goes on into open_go.
+        #anchor $e1be
 basic_open
         jsr open_params
-        jsr open_go
-        jmp open_memory
 
-; An error of OPEN or CLOSE.
-file_error
-        jmp basic_io_error
-
-; Opens the file that SETNAM and SETLFS have set, for OPEN and for a program that jumps here.
-        #anchor $e1c1
+; Opens the file that SETNAM and SETLFS have set, for OPEN and for a program that jumps here. open_end, in
+; roms/kernal/basic_io.asm, prints an error or has BASIC's memory follow an open on device 2.
+        .cerror * != $e1c1, "open_go is not at $E1C1"
 open_go
         jsr $ffc0
-        bcs file_error
-        rts
+        jmp open_end
 
-; CLOSE: close_memory in roms/kernal/basic_io.asm reads the parameters OPEN has, uses the file number alone and calls
-; close_go.
+; CLOSE: reads the parameters OPEN has, uses the file number alone and goes on into close_go.
 basic_close
-        jmp close_memory
+        jsr open_params
+        lda $b8
 
-; Closes the file whose number is in A, for CLOSE and for a program that calls here.
-        #anchor $e1cc
+; Closes the file whose number is in A, for CLOSE and for a program that calls here: close_memory, in
+; roms/kernal/basic_io.asm, goes on with MEMTOP in X and Y. MEMTOP leaves A alone.
+        .cerror * != $e1cc, "close_go is not at $E1CC"
 close_go
-        jsr $ffc3
-        bcs file_error
-        rts
+        sec
+        jsr $ff99
+        jmp close_memory

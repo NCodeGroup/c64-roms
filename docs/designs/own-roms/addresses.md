@@ -200,6 +200,11 @@ W prints its own `READING` or `WRITING` through `$AB1E` before it jumps to `$F5C
 the name is printed whatever the KERNAL's message flag `$9D` holds. Before `$E1CC` it has the file's number in A and in
 `$49`; the ROMs read A.
 
+On device 2 the KERNAL's `OPEN` and `CLOSE` return 240 with the carry set when RS-232's buffers move the top of memory,
+and `$E0F9`, `$E1C1` and `$E1CC` take that as success and do for BASIC's memory what its statements do, as item 5 of
+[ADR-1038](../../decisions/1038-open-and-close-return-240-when-rs-232s-buffers-move-the-top-of-memory.md)
+says and [basic.md](basic.md#io-statements) describes.
+
 | Address | Name | How a program calls it | Source | Story | State |
 | --- | --- | --- | --- | --- | --- |
 | `$A09E` | `RESLST` | not called: a program builds a pointer to it (64word, L pp. 59-61) | L ch5; B p231; used: L (64word) | holds now | placed |
@@ -216,9 +221,9 @@ the name is printed whatever the KERNAL's message flag `$9D` holds. Before `$E1C
 | `$B7A1` | FAC1 to byte in X | T lists it as a routine to use; byte (0 to 255) comes back in X | T p.64; used: T; in no map; single source | #97 | placed |
 | `$BC44` | integer in $62/$63 to FAC1 | T lists it as a routine to use; the integer is in $62/$63 | T p.64; used: T; in no map; single source; A and Y use $BC49, a different address | #94 | placed |
 | `$BC9B` | `QINT` | T lists it as a routine to use; FAC1 to a 4-byte signed integer in $62-$65 | L ch5; B p234; used: T; X2 defines it, no call found | #94 | placed |
-| `$E0F9` | BASIC's error-checked Kernal calls | `JMP $E0F9` ("send error") with the KERNAL's error number in A | L ch7; B p235; used: W | #119 | placed |
-| `$E1C1` | inside `OPEN` | `JMP $E1C1` ("OPEN") with `$B7` to `$BC` set; enters 3 bytes inside `OPEN` ($E1BE) | not in either map; used: W; single source | #119 | placed |
-| `$E1CC` | inside `CLOSE` | `JSR $E1CC` ("close file"), A = the file's number; enters 5 bytes inside `CLOSE` ($E1C7) | not in either map; used: W; single source | #119 | placed |
+| `$E0F9` | BASIC's error-checked Kernal calls | `JMP $E0F9` ("send error") with the KERNAL's error number in A; 240 is no error and goes on as `OPEN` does | L ch7; B p235; used: W | #119 | placed |
+| `$E1C1` | inside `OPEN` | `JMP $E1C1` ("OPEN") with `$B7` to `$BC` set; enters 3 bytes inside `OPEN` ($E1BE); on device 2 clears BASIC's variables | not in either map; used: W; single source | #119 | placed |
+| `$E1CC` | inside `CLOSE` | `JSR $E1CC` ("close file"), A = the file's number; enters 5 bytes inside `CLOSE` ($E1C7); `MEMSIZ` follows `MEMTOP` up | not in either map; used: W; single source | #119 | placed |
 | `$E2EA` | `FR4` | read as data: the constant 0.25 (N lists it) | L ch7; used: N | #95 | placed |
 | `$EAE0` | decode key, store in buffer | `JMP $EAE0`: 64word ends with it (its DATA 76,224,234) | L ch7; used: L (64word, pp. 59-61); single source | #119 | placed |
 | `$EBC2` | shifted table | not called: 64word builds the pointer in $F5/$F6 to it (65 bytes) | L ch7; B p236; used: L (64word) | #119 | placed |

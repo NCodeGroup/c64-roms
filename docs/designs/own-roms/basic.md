@@ -166,7 +166,8 @@ routine:
 - It prints its message itself and jumps to `TYPERR`, at `$A462`, which prints `  ERROR` and what follows it.
 
 Every call of the KERNAL's `CHKIN`, `CHKOUT`, `CHRIN`, `CHROUT`, `GETIN`, `OPEN` and `CLOSE` from BASIC checks the
-carry on return: set, with A not 0, is `ERROR` with X = A; set with A 0 is the same path as the STOP key.
+carry on return: set, with A not 0, is `ERROR` with X = A; set with A 0 is the same path as the STOP key. 240 is no
+error: `OPEN` and `CLOSE` return it for [RS-232's buffers](#io-statements).
 
 ## Statements and Functions That Differ
 
@@ -235,9 +236,11 @@ minus 1. `SYS`, `OPEN` and `CLOSE` are in `roms/kernal/basic_calls.asm`, at `$E0
 `roms/kernal/basic_params.asm`, at `$E1D4` to `$E263`; and `LOAD` and `VERIFY`, which don't fit there, are in
 `roms/kernal/basic_io.asm`
 ([ADR-1015](../../decisions/1015-the-kernals-regions-hold-the-published-addresses-and-add-up-to-8192-bytes.md) says
-which go where). Machine code enters them at four addresses:
+which go where). Machine code enters them at four addresses, and at the first three BASIC's memory follows RS-232's
+buffers as it does behind the statements, below:
 
-- **`$E0F9`**, `basic_io_error`: a jump there with a KERNAL error number in A prints BASIC's message for it.
+- **`$E0F9`**, `basic_io_error`: a jump there with a KERNAL error number in A prints BASIC's message for it. 240 is no
+  error and prints nothing: BASIC goes on as behind `OPEN`.
 - **`$E1C1`**, `open_go`: opens the file that `SETNAM` and `SETLFS`, or `$B7` to `$BC`, describe, and prints the error
   when that fails.
 - **`$E1CC`**, `close_go`: closes the file whose number is in A, with the same check.
@@ -263,21 +266,27 @@ The statements:
     keep `VARTAB`, call `STXTPT`, `LNKPRG`, the `RESTORE` statement's routine and `STKINI`, and go on at `NEWSTT`:
     the loaded program runs from its start with the variables kept.
 - **`OPEN file [, device [, secondary [, "name"]]]`**: defaults device 1, secondary 0, an empty name, handed
-  over through `SETNAM` and `SETLFS` in the same way; then `open_go`, which calls `$FFC0`. **`CLOSE`** takes
+  over through `SETNAM` and `SETLFS` in the same way; then on into `open_go`, which calls `$FFC0`. **`CLOSE`** takes
   the same parameters and uses the file number alone, as
-  [C64-Wiki's page on `CLOSE`](https://www.c64-wiki.com/wiki/CLOSE) says, so `CLOSE 1,8,15` closes file 1; then
-  `close_go`, which calls `$FFC3`. `open_params` reads the parameters for both.
+  [C64-Wiki's page on `CLOSE`](https://www.c64-wiki.com/wiki/CLOSE) says, so `CLOSE 1,8,15` closes file 1; then on
+  into `close_go`, which calls `$FFC3`. `open_params` reads the parameters for both.
 - **BASIC's memory after `OPEN` and `CLOSE`.** Besides its cold start, BASIC reads `MEMTOP` (`$FF99`) at these two
   statements, to follow
   [ADR-1006](../../decisions/1006-rs-232-runs-from-cia-2s-nmi-with-eight-standard-rates-and-a-three-line-handshake.md),
-  which has RS-232's `OPEN` take two pages of buffers from the top of memory and its `CLOSE` give them back. The
-  KERNAL's own `OPEN` on device 2 gives error 5, so it is a program's own routine at the `IOPEN` vector, `$031A`,
-  that can open device 2. After an `OPEN` on device 2, `open_memory` in `roms/kernal/basic_io.asm` takes a `MEMTOP`
-  below `MEMSIZ` into `MEMSIZ`, and in either case sets `FRETOP` to `MEMSIZ` and goes on at `CLEARV`, which is
-  `CLEARC` behind its call of `CLALL`: it clears what `CLR` clears and closes no file. `CLOSE` runs `close_memory`
+  which has RS-232's `OPEN` take two pages of buffers from the top of memory and its `CLOSE` give them back
+  ([kernal.md](kernal.md#rs-232)). Both return 240 with the carry set when they do, which BASIC takes as success, as it
+  takes a clear carry
+  ([ADR-1038](../../decisions/1038-open-and-close-return-240-when-rs-232s-buffers-move-the-top-of-memory.md), by which
+  `OPEN` and `CLOSE` return 240 when the buffers move the top of memory). After an `OPEN` on device 2, `open_memory` in
+  `roms/kernal/basic_io.asm` takes a `MEMTOP` below `MEMSIZ` into `MEMSIZ`, and in either case sets `FRETOP` to `MEMSIZ`
+  and goes on at `CLEARV`, which is `CLEARC` behind its call of `CLALL`: it clears what `CLR` clears and closes no file.
+  So `OPEN 2,2,0,CHR$(6)` belongs at the start of a program, before its first variable. `CLOSE` runs `close_memory`
   there: when `MEMSIZ` holds `MEMTOP` before the KERNAL's `CLOSE` and `MEMTOP` is higher after it, `MEMSIZ` takes the
-  new `MEMTOP`, so a `MEMSIZ` that a program lowered further with `POKE 55` and `56` stays. A program that calls
-  `open_go` or `close_go` itself gets neither.
+  new `MEMTOP`, so a `MEMSIZ` that a program lowered further with `POKE 55` and `56` stays.
+- **The three addresses and a `SYS`.** Clearing the variables empties the stack but for the return address on top. A
+  statement that a program adds to BASIC can therefore open device 2 at `$E1C1`, or call `$FFC0` and send the 240 to
+  `$E0F9`. A program that a `SYS` started and that does either doesn't get back to its `SYS`: it calls `$FFC0`, tests
+  A for 240 and looks after BASIC's pointers itself.
 
 Direct mode is `CURLIN + 1` equal to `$FF`. `READY` sets the KERNAL's message flag `$9D` to `$80`; `LOAD`, `SAVE`
 and `VERIFY` set it to 0 first when a program runs them, so only a typed command prints `SEARCHING` and the like.
