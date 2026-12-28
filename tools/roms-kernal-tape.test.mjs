@@ -89,12 +89,14 @@ function assertRestored(m, ntsc) {
   assert.equal(c64.motor, false);
 }
 
-// A secondary address, the name, $9D and the screen's rows 1 and 2 after the SAVE.
+// A secondary address, the name, $9D and the screen's rows 1 and 2 after the SAVE. A header holds 187 characters of a
+// name.
 const SAVES = [
   [0, 'X', 0x80, [PROMPT, 'SAVING X']],
   [1, 'A NAME OF 20 LETTERS', 0x80, [PROMPT, 'SAVING A NAME OF 20 LETTERS']],
   [2, 'SIXTEEN LETTERS!', 0x80, [PROMPT, 'SAVING SIXTEEN LETTERS!']],
   [3, '', 0, ['', '']],
+  [0, 'A NAME LONGER THAN A HEADER HOLDS '.repeat(6), 0, ['', '']],
 ];
 
 for (const ntsc of [false, true]) {

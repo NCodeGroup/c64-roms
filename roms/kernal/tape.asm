@@ -22,7 +22,7 @@ tape_save
         ldx #ls_saving - ls_words
         jsr ls_message
         jsr ls_print_name
-        ldy #20                 ; the header's 21 bytes: spaces where the name ends
+        ldy #191                ; the header's 192 bytes: spaces where the name ends
         lda #$20
 tape_save_blank
         sta ($b2),y
@@ -59,20 +59,20 @@ tape_save_name
         lda ($bb),y
         sta ($ac),y
         iny
-        cpy #16
+        cpy #187
         bne tape_save_name
 tape_save_named
-        clc                     ; $AE/$AF: the address after the header's 21 bytes
+        clc                     ; $AE/$AF: the address after the header's 192 bytes
         lda $ac
-        adc #16
+        adc #187
         sta $ae
         lda $ad
         adc #0
         sta $af
         jsr tape_start
-        lda #106                ; the header's block: 27,136 pulses, the 21 bytes and 171 spaces
+        lda #106                ; the header's block: 27,136 pulses and the 192 bytes
         ldx #$b2
-        ldy #171
+        ldy #0
         jsr tape_block
         ldy #3                  ; $AE/$AF again, from the header
         lda ($b2),y

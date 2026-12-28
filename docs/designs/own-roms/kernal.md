@@ -171,7 +171,7 @@ locations. It uses none of the locations that map leaves to programs: `$02`, `$F
 | `$02A5` | | Not 0 while the RS-232 channel was the last I/O used |
 | `$02A6` | | 1 on a PAL machine, 0 on NTSC |
 | `$0314`-`$0333` | | [The vectors](#vectors) |
-| `$033C`-`$03FB` | | The tape's buffer: `SAVE` builds a header's first 21 bytes in it, and `LOAD` and `VERIFY` read a header's 192 bytes into it |
+| `$033C`-`$03FB` | | The tape's buffer: `SAVE` builds a header's 192 bytes in it, and `LOAD` and `VERIFY` read a header's 192 bytes into it |
 
 ## Reset
 
@@ -576,15 +576,15 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   down.
 - **`tape_save`**, from `save` when `$BA` is 1. Store the stack pointer in `$97`. Print `PRESS RECORD & PLAY ON TAPE`
   and call `tape_key`, which returns once the sense line reads 0; interrupts stay on while it waits. `$90` = 0; print
-  `SAVING` and the name. Build the header in the buffer `$B2/$B3` points to: the type, `$01`, or `$03` when bit 0 of
-  the secondary address is set; `$C1/$C2`; `$AE/$AF`; the name's first 16 characters, with spaces after a shorter
-  name. `tape_start`. Write the header's block: a leader of 27,136 short pulses, the buffer's 21 bytes and 171 spaces.
-  Write the program's block: a leader of 6,656, and the bytes from `$C1/$C2` up to `$AE/$AF`. When bit 1 of the
-  secondary address is set, write the end-of-tape block: a leader of 27,136, the bytes `$05 $00 $00 $00 $00` and 187
-  spaces. Write one short pulse more: a pulse on the tape runs from one rising edge of the write line to the next
+  `SAVING` and the name. Build the header in the buffer `$B2/$B3` points to: the type, `$01`, or `$03` when bit 0 of the
+  secondary address is set; `$C1/$C2`; `$AE/$AF`; the name's first 187 characters, with spaces after a shorter name.
+  `tape_start`. Write the header's block: a leader of 27,136 short pulses and the buffer's 192 bytes. Write the
+  program's block: a leader of 6,656, and the bytes from `$C1/$C2` up to `$AE/$AF`. When bit 1 of the secondary address
+  is set, write the end-of-tape block: a leader of 27,136, the bytes `$05 $00 $00 $00 $00` and 187 spaces. Write one
+  short pulse more: a pulse on the tape runs from one rising edge of the write line to the next
   ([simulator.md](simulator.md#the-tape-deck)), so this pulse's rising edge ends the 80th pulse of the last gap.
-  `tape_end`; return with carry clear. It changes `$AC/$AD`, and after an end-of-tape block `$C3/$C4` and `$AE/$AF`
-  hold addresses in the ROM.
+  `tape_end`; return with carry clear. It changes `$AC/$AD`, and after an end-of-tape block `$C3/$C4` and `$AE/$AF` hold
+  addresses in the ROM.
 - **`tape_block`**, A the leader in units of 256 short pulses, X the zero-page address of the pointer to the first
   byte, `$AE/$AF` the address after the last byte and Y the spaces that follow the bytes: the leader; then twice the
   countdown, `$89` down to `$81` in the first copy and `$09` down to `$01` in the second, the bytes, the spaces, the
