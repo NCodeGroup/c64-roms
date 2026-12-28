@@ -167,3 +167,8 @@ CHZRTS  rts ;RETURN TO CALLER.
         .byte 199
         .byte 82
         .byte 88
+
+; The tape's read of a copy, the section tape_copy of kernal/tape.asm: a lease of 139 bytes (ADR-1033).
+tape_copy_lease
+        .dsection tape_copy
+        .cerror * - tape_copy_lease > 139, "tape_copy passes its lease of 139 bytes"
