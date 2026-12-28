@@ -90,9 +90,6 @@ input and up to `$F6BB` are kept for the tape and RS-232. `tape_file` stands rig
 [ADR-1041](../../decisions/1041-buffer-take-moves-behind-read-stop-row-so-tape-file-has-its-270-bytes.md)
 puts it and keeps `buffer_take` apart from line input, so that the lease has room for its 270 bytes: it has 278, and a
 `.cerror` before the anchor fails the build when they are fewer than 270.
-[ADR-1033](../../decisions/1033-the-tapes-read-path-gets-four-more-leases-and-its-status-is-settled.md), which gives the
-tape's read path its leases, has a draft of it fill 242 of them, and has a story take the bytes its build gives where
-they differ from the record's.
 
 ## Memory Locations
 
