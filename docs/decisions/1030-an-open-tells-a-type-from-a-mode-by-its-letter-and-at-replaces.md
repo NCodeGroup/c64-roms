@@ -1,6 +1,6 @@
 # 1030. An open tells a type from a mode by its letter, and @ replaces
 
-- **Status:** Accepted (amended by 1048)
+- **Status:** Accepted (amended by 1049)
 - **Date:** 2026-12-27
 - **Deciders:** The maintainers
 

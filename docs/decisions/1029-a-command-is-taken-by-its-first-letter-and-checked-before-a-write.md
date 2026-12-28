@@ -1,6 +1,6 @@
 # 1029. A command is taken by its first letter and checked before a write
 
-- **Status:** Accepted (amended by 1035 and 1048)
+- **Status:** Accepted (amended by 1035 and 1049)
 - **Date:** 2026-12-27
 - **Deciders:** The maintainers
 

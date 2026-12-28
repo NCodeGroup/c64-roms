@@ -40,7 +40,7 @@ new_set
 new_failed
         jmp command_end
 
-; The disk's format, for a change that has read track 18, sector 0 into dir_buf and writes to the disk next (ADR-1048):
+; The disk's format, for a change that has read track 18, sector 0 into dir_buf and writes to the disk next (ADR-1049):
 ; carry clear when the byte at offset 2 is $41, this DOS's, or 0, or carry set and 73 in A for any other. The caller has
 ; the interrupts off, as the read leaves them, until it has set the status, so an ATN never comes between `refused` and
 ; the 73 it is for.
