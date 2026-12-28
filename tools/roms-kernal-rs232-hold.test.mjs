@@ -121,17 +121,18 @@ for (const ntsc of [false, true]) {
       const { m, ram, cell } = s;
       const bytes = Array.from({ length: 24 }, (_, at) => (at * 37 + 5) & 0xff);
       s.put(bytes);
-      // The command I for the drive, then the first character of its status. BITTS is 8 while a start bit is on the
-      // line, 7 to 0 for the data bits, and 9 while a character waits for its start bit.
+      // The command I for the drive, then the first character of its status. In a frame of 10 bits, 8 of them data and
+      // one a stop bit, BITTS is 10 while the start bit is on the line, 9 to 3 for the first seven data bits, 0 for the
+      // last one, and 11 while a character waits for its start bit. The last number is the bits up to the stop bit.
       const calls = [
-        [LISTEN, 8, 8], [SECOND, 0x6f, 5], [CIOUT, 0x49, 0], [UNLSN, 0, 9],
-        [TALK, 8, 3], [TKSA, 0x6f, 7], [ACPTR, 0, 1], [UNTLK, 0, 6],
+        [LISTEN, 8, 10, 9], [SECOND, 0x6f, 7, 6], [CIOUT, 0x49, 0, 1], [UNLSN, 0, 11, 10],
+        [TALK, 8, 5, 4], [TKSA, 0x6f, 9, 8], [ACPTR, 0, 3, 2], [UNTLK, 0, 8, 7],
       ];
-      for (const [routine, a, bitts] of calls) {
+      for (const [routine, a, bitts, bits] of calls) {
         const name = `$${routine.toString(16)}`;
         s.wait(() => ram[BITTS] === bitts);
         const out = m.call(routine, { a }, 30000000);
-        assert.ok(out.cycles > (bitts === 9 ? 10 : bitts + 1) * cell, `${name} returned after ${out.cycles} cycles`);
+        assert.ok(out.cycles > bits * cell, `${name} returned after ${out.cycles} cycles`);
         assert.deepEqual([ram[0x90] & 0x83, ram[ENABL] & 1], [0, 1], name);
         if (routine === ACPTR) assert.equal(out.a, 0x30);
       }
@@ -146,7 +147,7 @@ for (const ntsc of [false, true]) {
     const bytes = [0x41, 0x00, 0xff, 0x5a, 0x31];
     s.put(bytes);
     s.wait(() => ram[BITTS] === 4);
-    // As rs_hold comes to write the mask, with BITTS at 9, the CPU is kept away for 1024 cycles, as an interrupt of
+    // As rs_hold comes to write the mask, with BITTS at 11, the CPU is kept away for 1024 cycles, as an interrupt of
     // a program's own would keep it: 512 times NOP at $C200 and a jump back. The next start bit goes out meanwhile.
     const mask = label('rs_hold_mask');
     ram.fill(0xea, 0xc200, 0xc400);
@@ -163,7 +164,7 @@ for (const ntsc of [false, true]) {
     m.call(label('rs_hold'), {}, 50000);
     c64.step = step;
     // rs_hold wrote the mask a second time, behind that character, and Sout is high between two characters.
-    assert.deepEqual([masks, c64.cia2.mask, ram[BITTS] >= 9, c64.sout], [3, 0, true, true]);
+    assert.deepEqual([masks, c64.cia2.mask, ram[BITTS] >= 11, c64.sout], [3, 0, true, true]);
     // The peer has that character once its stop bit is half over, and nothing more comes while CIA 2 is masked.
     m.idle(cell);
     const sent = s.peer.received.length;
