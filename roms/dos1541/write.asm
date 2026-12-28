@@ -243,6 +243,7 @@ write_track_ok
         lda #5
         sta tries
 ; The motor, the LED and the head, as fetch_sector in disk.asm has them: its code is no subroutine and keeps its bytes.
+; head_ready in track.asm has another copy: a change of one goes into all three.
         lda $1c00
         and #$04
         beq write_spin_up

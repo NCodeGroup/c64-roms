@@ -22,10 +22,9 @@ const HEADER = 5;
 const BLOCK = 29;
 // The id the tracks get, its second byte first, as `disk_id` holds it; the sample disk's is SD.
 const ID = [0x43, 0x4e];
-// The cycles within which the drive serves ATN, those ATN waits at most while a track is written, by ADR-1021, and
-// those one call of `write_track` gets, with room.
+// The cycles within which the drive serves ATN outside a track's write, and those one call of `write_track` gets, with
+// room.
 const LEAVES = 500;
-const STRETCH = 213856;
 const WRITES = 5000000;
 
 const image = sampleDisk();
@@ -122,7 +121,8 @@ test('write_track writes a track of each bit rate, over a blank track and over o
     const { drive, was } = driveReady(disk);
     const { cpu } = drive;
     // The first homes the head, whose place the drive doesn't know, and the others step from the track before. Every
-    // other call, one of each bit rate, has the interrupts on, which shows how long the write has them off.
+    // other call, one of each bit rate, has the interrupts on, which shows how long the write has them off. The calls
+    // between have them off, and the write never turns them on, so no stretch of theirs ends and `held` stays 0.
     for (const [index, track] of [31, 35, 1, 17, 18, 24, 25, 30].entries()) {
       const of = `track ${track} of the ${kind} disk`;
       give(drive, track);
@@ -131,8 +131,8 @@ test('write_track writes a track of each bit rate, over a blank track and over o
       assert.deepEqual([carry, writes, cpu.i], [false, 1, true], `one write, and the interrupts are off, ${of}`);
       assert.deepEqual([status, drive.halfTrack], [[73, 0, 0], (track - 1) * 2], `the status and the head, ${of}`);
       const [most, time] = [stretch(track), byteTime(track)];
-      const within = held > most - 2 * time && held <= most;
-      if (index % 2 === 0) assert.ok(within, `the interrupts are off for ${held} cycles, ${of}`);
+      const within = index % 2 === 1 ? held === 0 : held > most - 2 * time && held <= most;
+      assert.ok(within, `the interrupts are off for ${held} cycles, ${of}`);
       holdsTrack(drive, track, was, of);
       const sectors = sectorsOfRing(drive.disk[track - 1]);
       assert.equal(sectors.length, sectorsOnTrack(track), `the sectors, ${of}`);
@@ -192,7 +192,10 @@ test('a sync mark of the read-back that does not come ends the try: write_track 
   const step = drive.step.bind(drive);
   let [written, lost] = [false, false];
   drive.step = () => {
-    if (written && !lost && ram[dosLabel('job_sector')] === 1) lost = drive.disk[24].fill(0x55) !== null;
+    if (written && !lost && ram[dosLabel('job_sector')] === 1) {
+      drive.disk[24].fill(0x55);
+      lost = true;
+    }
     return step();
   };
   const { carry, writes, status } = write(drive, () => {
@@ -204,10 +207,11 @@ test('a sync mark of the read-back that does not come ends the try: write_track 
 
 // ATN goes low `cycles` cycles into a call of `write_track` for the track, and the cycles the drive takes to serve it
 // are returned. It serves ATN within the 500 cycles of any other time, counted from the end of the stretch when the
-// interrupts are off for the write, and the head reads when it does. `write_track` is then called again with the job
-// as it was, and leaves the track whole. A call whose track was whole before ATN came returns as callDrive has it, to
-// $0100, with the interrupts off and nothing more to do: it returns null.
-function dropped(track, cycles) {
+// interrupts are off for the write, which is over by `end` cycles into the call, and the head reads when it does.
+// `write_track` is then called again with the job as it was, and leaves the track whole. A call whose track was whole
+// before ATN came returns as callDrive has it, to $0100, with the interrupts off and nothing more to do: it returns
+// null.
+function dropped(track, cycles, end) {
   const { drive, was } = driveReady();
   const { bus, cpu, ram, via2 } = drive;
   give(drive, track);
@@ -227,7 +231,8 @@ function dropped(track, cycles) {
       return null;
     }
     const waited = drive.cycles - from;
-    assert.ok(waited < (held ? STRETCH : LEAVES), `ATN waits ${waited} cycles, ${cycles} cycles into the call`);
+    const most = held ? Math.max(end - cycles, LEAVES) : LEAVES;
+    assert.ok(waited < most, `ATN waits ${waited} cycles, ${cycles} cycles into the call`);
     drive.step();
     if (held && !cpu.i) [held, from] = [false, drive.cycles];
   }
@@ -252,7 +257,7 @@ test('ATN low during a track: it waits while the head writes, and the call made 
     const moments = [];
     for (let at = 0; at < cycles; at += 49999) moments.push(at);
     moments.push(first - 300, first + 100, first + held - 300, first + held + 20, cycles - 200, cycles - 20);
-    const took = moments.map((at) => dropped(track, at));
+    const took = moments.map((at) => dropped(track, at, first + held));
     const served = took.filter((cycles) => cycles !== null);
     assert.ok(Math.min(...served) < LEAVES, 'ATN outside the write is served at once');
     assert.ok(Math.max(...served) > stretch(track) - 30000, 'ATN early in the write waits for most of it');

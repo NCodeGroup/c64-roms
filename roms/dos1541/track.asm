@@ -77,7 +77,8 @@ track_copy
 
 ; The motor, the LED and the head for track job_track, at its bit rate, as fetch_sector in disk.asm has them: 300 ms
 ; for the disk to come up to speed, the homing when head_track is 0, and two half steps for each track. The code is a
-; copy of fetch_sector's, which is no subroutine and keeps its bytes (ADR-1045): a change there goes here too.
+; copy of fetch_sector's, which is no subroutine and keeps its bytes (ADR-1045), and write_sector in write.asm has
+; another: a change of one goes into all three.
 head_ready
         lda $1c00
         and #$04
@@ -313,6 +314,7 @@ track_check_last
         beq track_whole
         plp
         jmp track_verify
+; pla drops the status php kept and leaves the interrupts off, where plp would give the caller's back.
 track_whole
         pla
         clc
