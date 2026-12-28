@@ -106,8 +106,9 @@ which [ADR-1047](../../decisions/1047-an-nmi-reads-dd0d-once.md) rules out for a
 flag set in the read's own cycle or behind it stays for the next read. The machine counts whole cycles, and that
 boundary is its own rule. CIA 2's interrupt for a flag set before the read is an edge on the NMI line, which the CPU
 keeps although the read lets the line go again; CIA 1's is over before the next `step()` tests `irq`, and is not
-taken. A bad line's 40 cycles count behind the instruction they fall in, and every other access of a CIA, a write to
-register 13 included, finds the timers and the flags as they stood when its instruction began.
+taken. A bad line's 40 cycles count behind the instruction they fall in. Every other access of a CIA finds the timers
+and the flags as they stood when its instruction began, a write to register 13 included, except the write of an
+instruction that has read register 13 first, as `inc $dc0d` does: it finds them as that read left them.
 
 CIA 1's ports are the keyboard and the joysticks. `keys` is a set of key numbers 0 to 63, `column * 8 + row`, as
 [kernal.md](kernal.md#the-keyboard) lists them. Port A's pins are the columns and port B's the rows:
