@@ -163,8 +163,8 @@ dos_clear
         sta status
 
 ; The main loop: serve ATN when it is low. Otherwise count the polls; every 256th, about 4 ms, run the pending work
-; when there is some, turn the motor off two seconds after the last sector was read, and set the LED: blinking while
-; the status is an error, else on while a channel is open, else off.
+; when there is some, turn the motor off two seconds after the last sector was read or written, and set the LED:
+; blinking while the status is an error, else on while a channel is open, else off.
 main
         lda $1800
         bpl main_idle
