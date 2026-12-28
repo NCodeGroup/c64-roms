@@ -3,8 +3,8 @@
 ; The 1541's DOS, written from the annexes alone: docs/designs/own-roms/dos1541.md, sections "Hardware", "The ROM's
 ; Start", "The command channel" and "The Main Loop", and docs/designs/own-roms/iec.md. Reset, the main loop, the
 ; command channel and the status text are here; everything that touches the serial bus after reset is in bus.asm and
-; the reading of a sector in disk.asm, the directory, files and channels in files.asm, and the command N in
-; commands.asm.
+; the reading of a sector in disk.asm, the directory, files and channels in files.asm, the command N in commands.asm,
+; and what a sector's write stands on in write.asm.
 
         .cpu "6502"
 
@@ -387,6 +387,7 @@ BUS_START = $c260
         .include "disk.asm"
         .include "files.asm"
         .include "commands.asm"
+        .include "write.asm"
 
 ; The messages stand behind the code, at a fixed place in their page, so make_text takes the same cycles for a status
 ; whatever the code grows by: msg_map lies within a page, and `messages` begins at its byte $CE.
