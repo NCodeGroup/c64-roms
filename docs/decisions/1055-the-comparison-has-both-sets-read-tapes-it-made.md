@@ -19,11 +19,13 @@
   gap after each copy and leaders of 27,136 and 6,656 pulses, and these ROMs and the test machine's decoder read it. No
   published description says how a C64's KERNAL finds a block, corrects for a tape's speed or passes a program it
   skips, so none says what it misses on that tape.
-- The published descriptions differ from that layout in three things. SID Preservation has 78 short pulses behind a
+- The published descriptions differ from that layout in four things. SID Preservation has 78 short pulses behind a
   second copy's marker, where `SAVE` writes 79. It has a silence of roughly 0.4 seconds between a header and its
   program and one before an end-of-tape header, and Simon's guide has one before a header, where `SAVE` writes none.
-  And its TAP values `$30`, `$42` and `$56` are pulses of 384, 528 and 688 cycles, where `SAVE` writes 364, 518 and 688
-  most often and the test machine's encoder 360, 524 and 688.
+  Its TAP values `$30`, `$42` and `$56` are pulses of 384, 528 and 688 cycles, where `SAVE` writes 364, 518 and 688
+  most often and the test machine's encoder 360, 524 and 688. And the C64-Wiki has 60 short pulses behind each copy's
+  long one, where `SAVE` writes 80, and 2 seconds of leader, 6,656 pulses, before an end-of-tape header, where `SAVE`
+  writes 27,136.
 - A change to `SAVE`'s layout takes bytes of the KERNAL's leases, and only a run on the maintainer's machine shows
   whether the supplied KERNAL reads the result
   ([ADR-1043](1043-a-check-is-a-persons-only-when-no-session-can-make-it.md), by which a check is a person's only when
@@ -90,3 +92,5 @@ Items 1 to 3 add to items 1 and 2 of ADR-1052. The rest of that record stays.
   value is eight cycles.
 - [Simon's Mostly Reliable Guide to the Commodore Tape Format](https://eden.mose.org.uk/download/Commodore%20Tape%20Format.pdf),
   read on 2026-12-28: "Diversion – Before the Header", and a gap and a trailer of `$50`.
+- C64-Wiki, [Datassette Encoding](https://www.c64-wiki.com/wiki/Datassette_Encoding), read on 2026-12-28: a long pulse
+  and 60 short ones behind a copy, and a leader of "10 seconds for the first block or 2 seconds for every other block".

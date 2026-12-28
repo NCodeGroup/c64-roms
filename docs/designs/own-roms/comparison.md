@@ -117,7 +117,7 @@ which it reads is a lead to what its reader needs of a tape:
 | with a silence before a block | The first, with one pulse of 400,000 cycles before each block of a file but its first |
 | with pulses of 384, 528 and 688 | The first, with pulses of those cycles |
 | as SID Preservation gives it | 80 and 79 short pulses, that silence, and pulses of 384, 528 and 688 cycles |
-| as the C64-Wiki gives it | 60 short pulses behind each copy's long one, no silence, and pulses of 360, 524 and 688 cycles |
+| as the C64-Wiki gives it | 60 short pulses behind each copy's long one, 6,656 before the end-of-tape block, no silence, and pulses of 360, 524 and 688 cycles |
 
 In the report a made tape stands where a saved one does: as `made as SID Preservation gives it:` in the lines that say
 who loaded which tape, and as `(the tape made as SID Preservation gives it)` behind a typed line whose rows differ.
