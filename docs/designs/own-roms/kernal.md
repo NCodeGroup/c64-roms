@@ -115,6 +115,7 @@ locations. It uses none of the locations that map leaves to programs: `$02`, `$F
 | `$A3`-`$A5` | | Work bytes of the serial bus. On the tape `$A5` is the countdown and, in the wait behind `FOUND`, the clock's last step, and in a read `$A3` counts a byte's bits and `$A4` holds the first pulse of a bit, and in the search for a countdown the count of the last short pulse |
 | `$A6` | | The tape: the checksum of a block's copy, and in a read the countdown's byte that is due |
 | `$A7` | | The tape, in a read: the bits of a pulse's count while they are shifted |
+| `$A8`, `$AA` | `BITCI`, `RIDATA` | [RS-232](#rs-232)'s receiver: the samples that are left of the character on its way, counted down from 9, and the character's bits so far |
 | `$AB` | | The tape: a count, of a leader's pulses in units of 256, of the spaces after a block's bytes or, in a read, of the short pulses in a row, up to 255 |
 | `$AC`-`$AF` | | Work pointers: `$AE/$AF` is the address after the last byte loaded |
 | `$B0` | | The tape: the zero-page address of the pointer to the first byte of the block that is read |
@@ -450,7 +451,7 @@ first prints `$0D`, `I/O ERROR #` and the number's digit with `print_screen`: no
 240 in A with the carry set is no error: `OPEN` and `CLOSE` return it when they moved the top of memory for
 [RS-232](#rs-232)'s buffers, with their work done, nothing printed and the channels left as they are.
 
-Devices: 0 the keyboard, 2 [RS-232](#rs-232), which sends and does not receive, 3 the screen, 4 and above the serial
+Devices: 0 the keyboard, 2 [RS-232](#rs-232), which sends and receives, 3 the screen, 4 and above the serial
 bus. On device 1, [the tape](#the-tape), `LOAD`, `SAVE` and `VERIFY` read and write programs, and `open` gives error
 5. `LOAD`, `SAVE` and `VERIFY` on device 2 give error 5 too.
 
@@ -470,16 +471,18 @@ bus. On device 1, [the tape](#the-tape), `LOAD`, `SAVE` and `VERIFY` read and wr
   `SECOND` with `$E0` plus the low four bits, `UNLSN`, whatever the status: a device that isn't there is no error.
   Remove the file by moving the last one into its place, and on device 2 go on in `rs_close`, which
   [RS-232](#rs-232) describes.
-- **`chkin`** `$FFC6`, X the logical number: not open is error 3; device 2 is error 6. The keyboard and the screen
-  become `$99`. On the serial bus: `TALK`, `TKSA` with the stored secondary address; status bit 7 is error 5; the
-  device becomes `$99`.
+- **`chkin`** `$FFC6`, X the logical number: not open is error 3. The keyboard, the screen and device 2 become
+  `$99`, and the first one on device 2 turns the receiver of RS-232 on. On the serial bus: `TALK`, `TKSA` with the
+  stored secondary address; status bit 7 is error 5; the device becomes `$99`.
 - **`chkout`** `$FFC9`: not open is error 3; the keyboard is error 7; the screen and device 2 become `$9A`. On the
   serial bus: `LISTEN`, `SECOND` with the stored secondary address; status bit 7 is error 5; the device becomes
   `$9A`.
 - **`clrchn`** `$FFCC`: `UNLSN` when `$9A` is 4 or more, `UNTLK` when `$99` is; then `$9A` = 3 and `$99` = 0.
 - **`chrin`** `$FFCF`, from the device in `$99`: [line input](#line-input) for devices 0 and 3. On the serial bus:
-  13 when the status is not 0, else `ACPTR`. It keeps X and Y.
-- **`getin`** `$FFE4`: the keyboard buffer for device 0; else as `chrin`. It keeps X and Y.
+  13 when the status is not 0, else `ACPTR`. On device 2 it waits for the next character of RS-232's buffer that is
+  not null. It keeps X and Y.
+- **`getin`** `$FFE4`: the keyboard buffer for device 0, and for device 2 the next character of RS-232's buffer, or a
+  null from an empty one; else as `chrin`. It keeps X and Y.
 - **`chrout`** `$FFD2`, to the device in `$9A`: `print_screen` for device 3, `rs_chrout` for device 2
   ([RS-232](#rs-232)), `CIOUT` on the serial bus. It keeps A, X and Y.
 - **`clall`** `$FFE7`: `$98` = 0, then `clrchn`.
@@ -844,9 +847,9 @@ emulator file formats](https://vice-emu.sourceforge.io/vice_17.html), "The raw t
 
 Device 2 is the RS-232 channel on the user port, which runs from CIA 2's NMIs as
 [ADR-1006](../../decisions/1006-rs-232-runs-from-cia-2s-nmi-with-eight-standard-rates-and-a-three-line-handshake.md)
-says. The channel opens, sends and closes. It does not receive, so `CHKIN` on device 2 gives error 6, and `LOAD`,
-`SAVE` and `VERIFY` on device 2 give error 5. Where no source is named, the statements below are those of the record
-and of pages 348 to 359 of the *Commodore 64 Programmer's Reference Guide*, which it cites.
+says. The channel opens, sends, receives and closes, and `LOAD`, `SAVE` and `VERIFY` on device 2 give error 5. Where
+no source is named, the statements below are those of the record and of pages 348 to 359 of the *Commodore 64
+Programmer's Reference Guide*, which it cites.
 
 - **`OPEN`.** `open` puts the file into the table and goes on in `rs_open`, which ignores the secondary address. The
   name's first four characters go to `$0293` to `$0296` (Leemon, *Mapping the Commodore 64*, page 62): the control
@@ -918,6 +921,41 @@ and of pages 348 to 359 of the *Commodore 64 Programmer's Reference Guide*, whic
   bit. Bits 7 and 6 of `$0294` choose it: 00 makes the number of 1 bits odd with the parity bit counted, 01 makes it
   even, 10 is mark, always 1, and 11 is space, always 0. A program that changes `$0293`, `$0294` or `$0298` while the
   channel sends changes the character on its way too.
+- **Receiving.** The receiver is off until the first `CHKIN` on device 2, which a program's first `GET#` makes (the
+  guide, page 356): `rs_chkin` sets bit 4 of `ENABL` and lets FLAG's interrupt through, and a character that arrived
+  before is lost. It turns nothing on while `$0319` holds `$FE`, the page of the default handler, as after RUN/STOP
+  with RESTORE, where an NMI of CIA 2 would act as RESTORE. A falling edge of Sin, which is the FLAG pin too (the
+  guide, page 355), is then a start bit: `rs_nmi` masks FLAG's interrupt, bit 4 of `ENABL` gives way to bit 1, and
+  timer B starts with half a bit's length less 128 cycles, about what the two NMIs take up to the read of Sin, so the
+  first sample falls near the middle of the start bit. A line that is high there was no start bit, and the receiver
+  waits again. A bit of fewer than 256 cycles, a user value below 28, is not received. The timer runs on, and its
+  latch gets `BAUDOF`, which a running timer takes when it next runs out (the guide, page 430), so each later sample
+  comes a bit's length and one cycle behind the one before: eight data bits, bit 0 first, into `RIDATA`, `$AA`, and
+  the stop bit, whose level isn't looked at. `BITCI`, `$A8`, counts the samples down from 9. It is set before the
+  timer starts, and the latch's high byte is written before its low one, so an NMI of the sender's that comes in
+  between leaves the timer no count of just a few cycles. Behind the stop bit's sample the timer stops, bit 1 of
+  `ENABL` gives way to bit 4 and FLAG's interrupt is let through again, before the character is stored, so the
+  receiver is ready for the next start bit from the middle of the stop bit on. The character goes into `RIBUF` at
+  `RIDBE`, `$029B`. The buffer holds 255 characters: one that finds it full is lost and sets bit 2 of RSSTAT, and
+  one that arrives while `$F8` is 0 is dropped. Every character is received as eight data bits, no parity and one
+  stop bit, whatever format `OPEN` was given, and no parity, framing or break status is set, until
+  [#324](https://github.com/NCodeGroup/c64-roms/issues/324) lands: the word length goes where `BITCI` gets its 9, the
+  parity bit between the last data bit and the stop bit, and the stop bit's level is in the carry at the tenth sample.
+- **Both at once.** The receiver's part of `rs_nmi` comes behind the sender's, so a sent bit is as late as ever, and
+  the handler's read of `$DD0D` lets CIA 2's line go, so an NMI of one direction can come inside the other's part.
+  The two share `ENABL`. The sender changes bit 0 with `inc` and `dec`, one instruction each. The receiver's change of
+  bits 4 and 1, in `rs_turn`, is a read and a write, and the sender's last NMI can come between them: the write would
+  set bit 0 again with no sender left to clear it, and the loop on page 356 of the guide would never end. So `rs_turn`
+  sets bit 0 to 0 behind its write while timer A doesn't run, and `rs_chrout` starts the timer before it sets the bit.
+  `rs_quiet` sets `ENABL` to 0 first, behind which an NMI of CIA 2 changes nothing, and stops timer B too: `OPEN` and
+  `CLOSE` end a character that is being received and leave the receiver off and the buffer empty.
+- **Reading.** `GETIN` on device 2 goes on in `rs_getin`: it returns the character in `RIBUF` at `RIDBS`, `$029C`,
+  and sets bit 3 of RSSTAT to 0, or it returns a null and sets bit 3 to 1, from an empty buffer and while `$F8` is 0.
+  `CHRIN` waits for a character that is not null, as `INPUT#` needs it, until RUN/STOP with RESTORE ends the wait,
+  and returns a null at once while `$F8` is 0. `CHKIN`, `GETIN` and `CHRIN` on device 2 set `$02A5` to 2, as sending
+  does. A program's calls and the handler both write RSSTAT. A read moves `RIDBS` before it writes the status, so a
+  character that arrives between the two finds room. A character that is lost between `READST`'s read of RSSTAT and
+  its write of 0 leaves no bit 2, and the next lost one sets it again.
 - **The hold-off.** An NMI inside a serial bus routine would stretch its timing, so each of `LISTEN`, `TALK`,
   `SECOND`, `TKSA`, `CIOUT`, `ACPTR`, `UNLSN` and `UNTLK` calls `rs_hold` first and `rs_release` last. While `ENABL`,
   `$02A1`, is not 0, `rs_hold` goes on in `rs_hold_wait`, which writes `$7F` to `$DD0D` and so masks every interrupt
@@ -966,6 +1004,12 @@ and of pages 348 to 359 of the *Commodore 64 Programmer's Reference Guide*, whic
   at 1200 baud as `C8 45 4C 4C 4F` with 7 data bits and odd parity, `48 C5 CC CC CF` with even, `C8 C5 CC CC CF` with
   mark and `48 45 4C 4C 4F` with space parity, as `C8 85 8C 8C 8F` with 6 data bits, even parity and two stop bits, and
   as `48 45 4C 4C 4F` with 8 data bits and two stop bits, each as the format has it.
+- **Receiving on an emulator.** On VICE 3.7.1, on 2026-12-28, on a PAL and an NTSC machine, the device on the user
+  port fed bytes to a loop of `CHKIN`, `GETIN`, `READST`, `CHKOUT` and `CHROUT` that sends each character it receives
+  back ([how](emulator.md#the-rs-232-lines)). The device got back `48 45 00 FF 55 0D` at each of the eight standard
+  rates, and at 1200 baud all 256 values, fed one right behind the other, with no byte wrong, missing or too many,
+  while the channel received and sent at once. A program's `GET#` gave `HELLO` to the screen there, and its `PRINT#`
+  gave it back.
 
 The code is `roms/kernal/rs232.asm`, in sections that are leases of
 [ADR-1004](../../decisions/1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md), which
