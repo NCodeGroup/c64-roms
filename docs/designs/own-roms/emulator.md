@@ -62,6 +62,11 @@ node tools/vice.mjs 'monitor > c000 20 f3 ff 8e 00 c2 8c 01 c2 60' 'type SYS4915
   works the same way. The C64 stands still while the monitor answers and runs on with the next step that waits. A
   check that is a program of its own, such as `tools/vice-short-bits.mjs`, takes the bytes out of `m`'s rows with
   `memoryBytes` of `tools/vice.mjs`, which reads the C64's rows, `>C:`, and the drive's, `>8:`.
+- **A refused command.** When the monitor refuses a line or a part of it, as in `monitor > c000 78 zz`, a row of its
+  answer begins with `ERROR -- `. The step then fails with that answer, so no check runs on with half of its program in
+  memory. A command that the monitor takes and can't do, such as a `load` of a file that isn't there, gives a text
+  without `ERROR -- `, and its step passes, so read what such a step prints. A `type` step whose line the monitor
+  refuses, whole or in part, fails as a `monitor` step does.
 - **A routine without a command.** Its caller stands at `$C000`, 49152, above BASIC's memory, which ends at `$A000`. The
   caller sets the registers and the zero page that the routine reads, stores what the check asks for where `monitor m`
   reads it, and ends with `RTS`, `60`, so BASIC goes on. A step the routine needs, such as `'deck play'`, stands before

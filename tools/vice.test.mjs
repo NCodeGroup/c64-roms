@@ -12,9 +12,9 @@ import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { encodeProgram } from './c64sim/tape-format.mjs';
 import {
-  checkFiles, checkRow, copyDisk, endGroup, hexBytes, hexText, INSTALL, installPrograms, keyboardLine, makeTape,
-  memoryBytes, memoryCommand, missingPrograms, monitorAnswer, newTape, parseArguments, Rs232Device, screenHolds,
-  screenRows, sentAll, tapePulses, tapeReport, viceArguments, withDiskCopy,
+  checkAnswer, checkFiles, checkRow, copyDisk, endGroup, hexBytes, hexText, INSTALL, installPrograms, keyboardLine,
+  makeTape, memoryBytes, memoryCommand, missingPrograms, monitorAnswer, newTape, parseArguments, Rs232Device,
+  screenHolds, screenRows, sentAll, tapePulses, tapeReport, viceArguments, withDiskCopy,
 } from './vice.mjs';
 
 test('the options and the steps are read in order', () => {
@@ -199,6 +199,16 @@ test("an answer of the monitor ends with the C64's prompt or a drive's, and is g
   assert.equal(monitorAnswer('(8:$C064) VIA2:\n(8:$1c10) '), 'VIA2:');
   assert.equal(monitorAnswer('(11:$0000) '), '');
   for (const text of ['', 'VIA2:\n', '(8:$c064) VIA2:\n', '(8:$1c1']) assert.equal(monitorAnswer(text), null, text);
+});
+
+test('an answer with a row that begins ERROR -- is an error that names the line, and any other is given', () => {
+  const row = '>C:c000  45 52 52 4f  52 20 2d 2d  20                         ERROR -- ';
+  for (const answer of ['', row, "Unknown bank name `frob'"]) assert.equal(checkAnswer('m c000', answer), answer);
+  const refused = 'ERROR -- Unexpected token:\n  > c000 78 zz\n            ^';
+  assert.throws(() => checkAnswer('> c000 78 zz', refused),
+    { message: `VICE's monitor refused "> c000 78 zz":\n${refused}` });
+  assert.throws(() => checkAnswer('m c000 c001 ; frob', '>C:c000  11 22\nERROR -- Wrong syntax:'),
+    /refused "m c000 c001 ; frob"/);
 });
 
 test("the tool's own reads name the C64's memory, so they hold while the monitor is turned to the drive", () => {

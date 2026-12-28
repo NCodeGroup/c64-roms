@@ -33,7 +33,7 @@
 //   run <ms>         runs for that many milliseconds of this computer's time
 //   warp <on|off>    as fast as it goes, as it starts, or at the C64's own speed
 //   screen           prints the screen's rows that aren't blank
-//   monitor <line>   prints what VICE's monitor answers
+//   monitor <line>   prints what VICE's monitor answers, and fails when that is an error, ERROR -- and what is wrong
 
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -221,6 +221,12 @@ export function tapeReport(pulses) {
 export function monitorAnswer(text) {
   const parts = text.split(PROMPT);
   return parts.length > 1 && parts.at(-1) === '' ? parts.join('').trim() : null;
+}
+
+/** The monitor's answer to a line. One that refuses the line or a part of it, in a row that begins ERROR --, throws. */
+export function checkAnswer(line, answer) {
+  if (/^ERROR -- /m.test(answer)) throw new Error(`VICE's monitor refused "${line}":\n${answer}`);
+  return answer;
 }
 
 /** The m command for `size` bytes of the C64's memory, which it names, since dev may have chosen a drive's. */
@@ -463,7 +469,7 @@ class Vice {
       quiet = this.text.length === length ? quiet + 1 : 0;
       length = this.text.length;
       const answer = quiet >= 8 ? monitorAnswer(this.text) : null;
-      if (answer !== null) return answer;
+      if (answer !== null) return checkAnswer(line, answer);
     }
     throw new Error(`VICE's monitor didn't answer "${line}".`);
   }
