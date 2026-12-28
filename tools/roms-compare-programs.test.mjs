@@ -11,11 +11,14 @@ import { DISK, KEYS, PROGRAMS } from './roms-compare-programs.mjs';
 const FORBIDDEN = /PEEK|POKE|SYS|USR|WAIT/;
 
 const KEY = /\{([^}]*)\}/g;
+
+// Every line of a program that is typed: its numbered ones, those that save it on tape and those behind them.
+const allLines = ({ lines = [], saved = [], typed }) => [...lines, ...saved, ...typed];
 const listings = DISK.files.map(([name, listing]) => [name, listing.split('\n')]);
 
 test('no program reads a ROM, by PEEK or another way', () => {
-  for (const { name, lines = [], typed } of PROGRAMS) {
-    for (const line of [...lines, ...typed]) assert.doesNotMatch(line.replace(KEY, ''), FORBIDDEN, name);
+  for (const program of PROGRAMS) {
+    for (const line of allLines(program)) assert.doesNotMatch(line.replace(KEY, ''), FORBIDDEN, program.name);
   }
   for (const [name, lines] of listings) {
     for (const line of lines) assert.doesNotMatch(line.toUpperCase(), FORBIDDEN, name);
@@ -54,9 +57,9 @@ test('no program sends a drive a command that could read its ROM', () => {
     ['OPEN 1,8,S'], ['PRINT#F,"M-R"'],
   ];
   for (const lines of sends) assert.notDeepEqual(driveCommands(lines), [], lines.join(' '));
-  for (const { name, lines = [], typed } of PROGRAMS) {
-    const texts = [...lines, ...typed].flatMap((text) => text.split('{return}'));
-    assert.deepEqual(driveCommands(texts.map((text) => text.replace(KEY, ''))), [], name);
+  for (const program of PROGRAMS) {
+    const texts = allLines(program).flatMap((text) => text.split('{return}'));
+    assert.deepEqual(driveCommands(texts.map((text) => text.replace(KEY, ''))), [], program.name);
   }
   for (const [name, lines] of listings) {
     assert.deepEqual(driveCommands(lines.map((line) => line.toUpperCase())), [], name);
@@ -64,19 +67,19 @@ test('no program sends a drive a command that could read its ROM', () => {
 });
 
 test('every key in braces is one that can be typed, and none is a shifted letter of an abbreviated keyword', () => {
-  for (const { name, lines = [], typed } of PROGRAMS) {
-    for (const line of [...lines, ...typed]) {
-      for (const [, key] of line.matchAll(KEY)) assert.ok(Object.hasOwn(KEYS, key), `${name}: {${key}}`);
-      assert.match(line.replace(KEY, ''), /^[ -Z\^]*$/, name);
+  for (const program of PROGRAMS) {
+    for (const line of allLines(program)) {
+      for (const [, key] of line.matchAll(KEY)) assert.ok(Object.hasOwn(KEYS, key), `${program.name}: {${key}}`);
+      assert.match(line.replace(KEY, ''), /^[ -Z\^]*$/, program.name);
     }
   }
   for (const code of Object.values(KEYS)) assert.ok(code < 0xc1 || code === 0xff);
 });
 
 test('each line fits the two rows of the screen that BASIC reads', () => {
-  for (const { name, lines = [], typed } of PROGRAMS) {
-    for (const line of [...lines, ...typed.flatMap((text) => text.split('{return}'))]) {
-      assert.ok(line.replace(KEY, ' ').length < 80, `${name}: ${line}`);
+  for (const program of PROGRAMS) {
+    for (const line of allLines(program).flatMap((text) => text.split('{return}'))) {
+      assert.ok(line.replace(KEY, ' ').length < 80, `${program.name}: ${line}`);
     }
   }
 });
@@ -90,8 +93,21 @@ test('each program has a name of its own, numbered lines and a line to type', ()
 });
 
 test('only a program with the disk loads from the drive', () => {
-  for (const { name, lines = [], typed, disk } of PROGRAMS) {
-    const text = [...lines, ...typed].filter((line) => !line.includes('"",8')).join('\n');
-    assert.equal(/",8|,8,/.test(text), disk === true, name);
+  for (const program of PROGRAMS) {
+    const text = allLines(program).filter((line) => !line.includes('"",8')).join('\n');
+    assert.equal(/",8|,8,/.test(text), program.disk === true, program.name);
+  }
+});
+
+test('a program on tape saves in its saved lines, reads in its typed ones, and lists lines of one row each', () => {
+  const swapped = PROGRAMS.filter(({ saved }) => saved);
+  assert.ok(swapped.length > 0);
+  for (const { name, lines, saved, typed, disk } of swapped) {
+    assert.equal(disk, undefined, name);
+    for (const line of saved) assert.match(line, /^SAVE "[A-Z]+"(?:,1(?:,[0-3])?)?$/, name);
+    assert.match(typed[0], /^LOAD\b/, name);
+    assert.equal(typed.filter((line) => line === 'LIST').length, 1, name);
+    for (const line of typed) assert.doesNotMatch(line, /SAVE/, name);
+    for (const line of lines) assert.ok(line.length < 40, `${name}: ${line}`);
   }
 });
