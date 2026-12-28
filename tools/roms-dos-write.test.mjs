@@ -110,9 +110,11 @@ test("write_sector writes a sector of each bit rate, from a channel's buffer and
       give(drive, track, sector, buffer, data);
       cpu.i = buffer === RAW;
       const { carry, writes, held, status } = write(drive);
-      assert.deepEqual([carry, writes, cpu.i], [false, 1, buffer === RAW], `one write, the caller's interrupts, ${of}`);
+      assert.deepEqual([carry, writes, cpu.i], [false, 1, true], `one write, and the interrupts off, ${of}`);
       assert.deepEqual(status, [73, 0, 0], `the status stays, ${of}`);
-      if (!cpu.i) assert.ok(held > LEAVES && held <= STRETCH, `the interrupts are off for ${held} cycles, ${of}`);
+      if (buffer === CHANNEL) {
+        assert.ok(held > LEAVES && held <= STRETCH, `the interrupts are off for ${held} cycles, ${of}`);
+      }
       holds = imageWith(holds, track, sector, data);
       assert.deepEqual(d64FromDisk(drive.disk), holds, `the disk decodes, ${of}`);
       // Cell for cell the disk is what `diskFromD64` lays for the image, but for the cells the head was switched in.
@@ -226,6 +228,31 @@ test("a bad header of another track leaves write_sector's error for a missing he
   assert.equal(drive.halfTrack, 20);
 });
 
+// The last byte of a read-back is compared with the interrupts off, so a block that is whole returns with them off
+// (ADR-1057). When that byte differs, the try ends as any other, with the caller's interrupts.
+test("a read-back whose last byte differs ends its try with the caller's interrupts", () => {
+  for (const off of [false, true]) {
+    const drive = driveReady();
+    const { cpu, via2 } = drive;
+    give(drive, 18, 1);
+    cpu.i = off;
+    cpu.pc = dosLabel('write_sector');
+    const end = drive.cycles + WRITES;
+    for (const writing of [true, false]) {
+      while ((via2.cb2 === false) !== writing) {
+        assert.ok(drive.cycles < end, 'the head writes the block and reads again');
+        drive.step();
+      }
+    }
+    // The block's last byte differs on the disk before its read-back.
+    drive.disk[17][SECTOR + BLOCK + 324] ^= 0x01;
+    runTo(drive, 'write_last_differs');
+    assert.equal(cpu.i, true, 'the last byte is compared with the interrupts off');
+    drive.step();
+    assert.deepEqual([cpu.pc, cpu.i], [dosLabel('write_try_ends'), off], "the try ends with the caller's interrupts");
+  }
+});
+
 // ATN goes low `cycles` cycles into a write in place, and the cycles the drive takes to serve it are returned. It
 // serves ATN within the 500 cycles of any other time, counted from the end of the stretch when the interrupts are off
 // for one, and the head reads when it does. `write_sector` is then called again with the job as it was, and leaves the
@@ -264,9 +291,10 @@ test('ATN low during a write: it waits while the head writes, and the write made
   give(drive, 18, 1, RAW);
   drive.cpu.i = false;
   const { cycles, first, held } = write(drive);
-  // Every 49,999th cycle of the whole write, and every 997th from before the header to the end of the stretch.
+  // Every 49,999th cycle of the write, and every 997th from before the header to the end of the stretch. The write's
+  // last 100 cycles are left out: the interrupts are off there for the return, and the caller serves ATN.
   const moments = [];
-  for (let at = 0; at < cycles; at += 49999) moments.push(at);
+  for (let at = 0; at < cycles - 100; at += 49999) moments.push(at);
   for (let at = first - 1000; at < first + held; at += 997) moments.push(at);
   const took = moments.map((at) => dropped(at, drive.disk));
   assert.ok(Math.min(...took) < LEAVES, 'ATN outside the stretch is served at once');

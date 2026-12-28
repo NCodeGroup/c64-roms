@@ -1,6 +1,6 @@
 # 1021. ATN waits while the head writes and work on the disk goes on at the step it left
 
-- **Status:** Accepted
+- **Status:** Accepted (amended by 1057)
 - **Date:** 2026-12-22
 - **Deciders:** The maintainers
 
