@@ -153,10 +153,10 @@ file while it holds CLK, as [dos1541.md](dos1541.md#the-pending-open) says, and 
 here, so the clock counts some jiffies late and misses none.
 
 The report keeps the row, though it has no figure to match, because the C64-Wiki says that the bus costs a C64 some
-jiffies: a wait for the drive in which the KERNAL serves no interrupt shows there as a number above 0. `TI` does stand
-still in such a wait where the KERNAL talks to a drive at work, as in `OPEN 1,8,15,"I":PRINT#1,"I"`: the drive holds
-DATA until its command is whole, and [a talker](iec.md#a-byte) serves no interrupt from its "ready to send" until the
-byte is sent.
+jiffies: a wait for the drive of two jiffies or more in which the KERNAL serves no interrupt shows there as a number
+above 0. `TI` does stand still in such a wait where the KERNAL talks to a drive at work, as in
+`OPEN 1,8,15,"I":PRINT#1,"I"`: the drive holds DATA until its command is whole, and [a talker](iec.md#a-byte) serves no
+interrupt from its "ready to send" until the byte is sent.
 
 ## Adding a Timing
 
