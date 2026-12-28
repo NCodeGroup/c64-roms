@@ -194,6 +194,25 @@ node tools/vice.mjs --rs232 1200 'type OPEN2,2,0,CHR$(8):PRINT#2,"HELLO"' 'sent 
   bytes (VICE's manual, [The emulator file formats](https://vice-emu.sourceforge.io/vice_17.html), "The raw tape image
   format"). `x64sc` 3.9 opens none without data, so `--tape` makes a missing file with 64 short pulses, which a `SAVE`
   from the tape's start records over. An image that exists is changed by what is recorded on it.
+- **An image from pulses.** `tapeImage` of `tools/vice.mjs` makes such an image from a list of pulses in cycles, and
+  `tapePulses` reads one back, so a check can play what `encodeProgram` and `encodeBlock` of
+  [the tape format](simulator.md#the-tape-format) give, on a tape off its speed or with a fault too. This program of one
+  line, on a tape that runs 30 percent fast, loads and prints `HI`:
+
+  ```shell
+  node --input-type=module -e 'import { writeFileSync } from "node:fs";
+    import { encodeProgram } from "./tools/c64sim/tape-format.mjs";
+    import { tapeImage } from "./tools/vice.mjs";
+    const bytes = [11, 8, 10, 0, 153, 34, 72, 73, 34, 0, 0, 0];
+    const pulses = encodeProgram({ name: "HI", start: 0x0801, bytes });
+    writeFileSync("fast.tap", tapeImage(pulses.map((pulse) => pulse * 0.7)));'
+  node tools/vice.mjs --tape fast.tap 'type LOAD' 'wait PRESS PLAY' 'deck play' 'wait LOADING' ready 'type RUN' \
+    'row HI'
+  ```
+
+  For an NTSC machine, give `tapeImage` a second argument, `true`, and the tool `--ntsc`. What the tool prints of the
+  tape at the end tells the pulses apart at the fixed lengths of `pulseType`, so it names no copy on a tape as fast as
+  this one.
 - **The keys.** `deck` sends the monitor's `tapectrl`: 0 is STOP, 1 PLAY, 2 F.FWD, 3 REWIND and 4 RECORD. Without an
   image, RECORD moves nothing and leaves the sense line at 1. VICE lets a key up itself at the end of the tape.
 - **Winding back.** `'deck stop' 'deck rewind' 'run 3000' 'deck stop'` winds the tape of a short program back to its
