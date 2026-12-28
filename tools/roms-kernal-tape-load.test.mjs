@@ -3,8 +3,8 @@
 
 // Tests LOAD and VERIFY on the tape, device 1 (docs/designs/own-roms/kernal.md, section "The Tape"), on the test
 // machine's deck playing tapes that its encoder made or SAVE wrote: the KERNAL's call and BASIC's statements, the
-// search, the address, both copies, the errors, the prompt and the STOP key, as ADR-1005, ADR-1033 and ADR-1047 in
-// docs/decisions/ fix them.
+// search, the address, both copies, the errors, the prompt, the wait behind FOUND and the STOP key, as ADR-1005,
+// ADR-1033 and ADR-1047 in docs/decisions/ fix them.
 // Each test runs on PAL and NTSC.
 
 import assert from 'node:assert/strict';
@@ -20,6 +20,9 @@ const LOAD = 0xffd5;
 const SAVE = 0xffd8;
 const CTRL_KEY = 58;
 const STOP_KEY = 63;
+// The other keys of STOP's row, which $91 holds: Mapping the Commodore 64 & 64C, location 145. The Programmer's
+// Reference Guide, page 59, names the Commodore key, CTRL, the left arrow and SPACE for the wait behind FOUND.
+const WAIT_KEYS = { 1: 56, 'left arrow': 57, CTRL: CTRL_KEY, 2: 59, SPACE: 60, Commodore: 61, Q: 62 };
 const NAME = 0xc100;
 const CALLER = 0xc000;
 const RESULT = 0xc200;
@@ -81,6 +84,9 @@ function begin(m) {
 }
 
 const returned = (m) => m.c64.cpu.pc === CALLER + 11;
+
+// Runs a LOAD that has begun until FOUND and the name are printed and it waits.
+const waitBehindFound = (m) => m.runUntil(() => m.c64.cpu.pc === label('tape_pause'), LIMIT);
 
 // The name asked for, the secondary address, the program that loads, where it goes, and what is printed first.
 const SEARCHES = [
@@ -191,15 +197,72 @@ for (const ntsc of [false, true]) {
     });
   }
 
-  // Where the STOP key goes down: after so many pulses of the tape, or before a key of the deck is. The first header's
-  // block is 1,000 short pulses and 8,202 more, and 1,000 short ones stand before the program.
-  for (const [where, pulses] of [['at the prompt', 0], ['in the search', 900], ['in the program', 13000]]) {
+  // Ten seconds, about: Raeto Collin West, Programming the Commodore 64, page 42.
+  test(`${machine}: LOAD shows each FOUND for ten seconds with the screen on and the motor off, and goes on`, () => {
+    const m = setup({ ntsc, name: 'SEC' });
+    const { c64 } = m;
+    const { deck, ram } = c64;
+    begin(m);
+    const found = [];
+    for (const name of [FIRST.name, SECOND.name]) {
+      found.push(`FOUND ${name}`);
+      waitBehindFound(m);
+      const [before, position] = [clock(ram), deck.position];
+      // A key of another row, A, ends no wait.
+      m.press(10, 40000);
+      assert.deepEqual([c64.motor, c64.cpu.i, c64.vic[0x11] & 0x10], [false, false, 0x10]);
+      assert.deepEqual(screenRows(m).slice(1, found.length + 3), [`${FOR} SEC`, ...found, '']);
+      m.runUntil(() => c64.motor, LIMIT);
+      const waited = clock(ram) - before;
+      assert.ok(waited >= 594 && waited <= 606, `${waited} jiffies`);
+      assert.equal(deck.position, position);
+    }
+    m.runUntil(returned, LIMIT);
+    assert.deepEqual(memory(m, TARGET, SECOND.bytes.length), SECOND.bytes);
+    assert.deepEqual(screenRows(m).slice(1, 6), [`${FOR} SEC`, ...found, 'LOADING', '']);
+  });
+
+  test(`${machine}: each key of the STOP key's row ends the wait behind FOUND at once`, () => {
+    for (const [name, key] of Object.entries(WAIT_KEYS)) {
+      const m = setup({ ntsc });
+      const { c64 } = m;
+      begin(m);
+      waitBehindFound(m);
+      m.run(100000);
+      assert.equal(c64.motor, false, name);
+      c64.keys.add(key);
+      m.runUntil(() => c64.motor, 5000);
+      c64.keys.delete(key);
+      m.runUntil(returned, LIMIT);
+      assert.deepEqual(memory(m, TARGET, FIRST.bytes.length), FIRST.bytes, name);
+    }
+  });
+
+  // A program's LOAD prints no FOUND and has no wait: the same book, pages 42 and 47.
+  test(`${machine}: LOAD with bit 7 of $9D clear doesn't wait behind a header`, () => {
+    const m = setup({ ntsc, name: 'SEC', messages: 0 });
+    const before = clock(m.c64.ram);
+    begin(m);
+    m.runUntil(returned, LIMIT);
+    assert.deepEqual(memory(m, TARGET, SECOND.bytes.length), SECOND.bytes);
+    // The clock stands while a transfer runs, so a wait would show in it.
+    const gained = clock(m.c64.ram) - before;
+    assert.ok(gained <= 2, `${gained} jiffies`);
+  });
+
+  // Where the STOP key goes down: after so many pulses of the tape, before a key of the deck is with 0, or in the wait
+  // behind FOUND with null. The first header's block is 1,000 short pulses and 8,202 more, and 1,000 short ones stand
+  // before the program.
+  for (const [where, pulses] of [
+    ['at the prompt', 0], ['in the search', 900], ['behind FOUND', null], ['in the program', 13000],
+  ]) {
     test(`${machine}: the STOP key ends LOAD ${where} with error 0`, () => {
       const m = setup({ ntsc });
       const { c64 } = m;
       if (pulses === 0) c64.deck.stop();
       begin(m);
-      if (pulses === 0) m.run(300000);
+      if (pulses === null) waitBehindFound(m);
+      if (!pulses) m.run(300000);
       else m.runUntil(() => c64.deck.position >= pulses, LIMIT);
       assert.equal(returned(m), false);
       c64.keys.add(STOP_KEY);

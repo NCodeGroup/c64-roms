@@ -27,6 +27,23 @@
   `LOAD` then "goes directly to SEARCHING", with neither the prompt nor `OK`.
 - The PRG's account of `SETMSG`, page 298, gives `PRESS PLAY ON CASSETTE` as an example of a control message, which a
   bit of `$9D` would govern. The book contradicts that at three places: 63511, 63544 and 65048.
+- The PRG, page 59: "When the program is found, the screen clears to the background color and the 'FOUND' message is
+  displayed", and once the Commodore key, CTRL, the left arrow or the space bar is pressed, "the file will be loaded".
+  ADR-1005 leaves that wait out.
+- *Mapping the Commodore 64 & 64C*, location 58592, page 214: on the original versions of the KERNAL "the user would
+  then have to hit the Commodore key to continue the load". The newer ones make "a slight pause after a tape file is
+  found, during which time a keypress is looked for", which loads at once, and without one "the load continues by itself
+  after the end of the pause". Jim Butterfield says so too, "after a pause of a few seconds", and that the computer
+  looks at address 145 for the key. Location 145, pages 27 and 28, holds the STOP key's row of the keyboard: 1, the left
+  arrow, CTRL, 2, the space bar, the Commodore key, Q and STOP.
+- Raeto Collin West's *Programming the Commodore 64*, page 42: when "a program or file header is found, a FOUND message
+  is displayed on screen for about ten seconds, after which loading takes place if the program name is acceptable, and
+  the screen temporarily blanks again. Otherwise, the process of searching goes on. Pressing the Commodore key, or one
+  of several other keys, cuts the ten-second pause short." A program's `LOAD` has no message but the prompt, and on page
+  47 opening a file pauses for ten seconds in direct mode and not in a program. *The Commodore 64 Home Companion*, page
+  105, says 15 seconds of "some C-64s".
+- The *Commodore 64 User's Guide* of 1982, page 20, has the Commodore key load the program that `FOUND` names, and
+  RUN/STOP abandon the loading.
 - The maintainers want the ROMs fully compatible with the originals
   ([#284](https://github.com/NCodeGroup/c64-roms/issues/284)).
 
@@ -43,10 +60,14 @@ The tape's messages are the official KERNAL's as published:
    `LOADING`, `VERIFYING` and `SAVING` stay under bit 7 of `$9D`.
 4. **`FOUND` names every file whose header the search reads:** each program, also one whose name isn't the one asked
    for, and a data file, whose header then ends the search with error 4 as item 3 of ADR-1005 says.
+5. **`FOUND` stands on the screen for ten seconds,** or until a key is pressed. For each `FOUND` that prints, the motor
+   stops and the screen is on. A key of the STOP key's row ends the wait: the Commodore key, CTRL, the left arrow, the
+   space bar, 1, 2 or Q. Then the screen is blank again, and the load, the comparison or the search goes on. STOP itself
+   ends `LOAD` or `VERIFY` with error 0. With bit 7 of `$9D` clear, as in a program, nothing prints and nothing waits.
 
 These replace the sentence of ADR-1005's item 3 by which `FOUND` prints once, and in its item 6 the prompt with a key
-down, the missing `OK` of `SAVE` and the last sentence, by which `$9D` governs every message. Its words, their order and
-the rest of both items stay.
+down, the missing `OK` of `SAVE`, the two sentences by which the transfer goes on at once after `FOUND`, and the last
+sentence, by which `$9D` governs every message. Its words, their order and the rest of both items stay.
 
 ## Options considered
 
@@ -58,6 +79,12 @@ the rest of both items stay.
   Rejected.
 - **`FOUND` for programs alone.** The book says "a file header block", and a data file's header, type `$04`, is one. The
   name also shows what ended the search. Rejected.
+- **A wait without an end, as the first KERNAL's.** A `LOAD` left alone would never finish. The newer KERNAL, which most
+  of the sources describe, goes on by itself. Rejected.
+- **The wait only for the program that is taken.** West's account has it behind every header. It also gives a person who
+  looks for a program the time to read what is on the tape. Rejected.
+- **Another length.** Butterfield's few seconds are no number, and the 15 are one book's, for some machines. West gives
+  about ten, twice, with the most detail. Chosen: ten.
 
 ## Consequences
 
@@ -66,20 +93,30 @@ the rest of both items stay.
 - With PLAY left down, `SAVE` neither prompts nor waits, and writes to a tape that records nothing: the sense line
   doesn't say which key is down. The original does the same.
 - The search prints a row for each file it passes, so the screen shows the names on a tape up to the one asked for.
-- `tape_prompt` and `tape_show` in `roms/kernal/tape.asm` take 13, 7 and 4 bytes more in `tape_file`, `tape_header` and
-  `tape_find`, inside their leases, and `load_tape` 8 fewer in `tape_load`.
+- A `LOAD` or `VERIFY` typed at BASIC's prompt takes up to ten seconds more for each file it finds. A person who wants
+  it sooner presses the Commodore key. A program that loads another takes no longer.
+- `tape_prompt` and `tape_show` in `roms/kernal/tape.asm` take 13, 7 and 10 bytes more in `tape_file`, `tape_header` and
+  `tape_find`, inside their leases. In `tape_load`, `load_tape` takes 8 fewer and the wait, `tape_pause`, 29.
 
 ## References
 
 - [Issue #284](https://github.com/NCodeGroup/c64-roms/issues/284).
 - Read on 2026-12-28: Sheldon Leemon, *Mapping the Commodore 64 & 64C* (COMPUTE! Publications),
-  <https://archive.org/details/Compute_s_Mapping_the_64_and_64C>, locations 157, 61629, 62885, 63119, 63276, 63511,
-  63544 and 65048.
+  <https://archive.org/details/Compute_s_Mapping_the_64_and_64C>, locations 145, 157, 58592, 61629, 62885, 63119, 63276,
+  63511, 63544 and 65048.
+- Read on 2026-12-28: Raeto Collin West, *Programming the Commodore 64: The Definitive Guide* (COMPUTE! Publications,
+  1985), <https://archive.org/details/compute-s-programming-the-commodore-64-the-definitive-guide>, pages 42 and 47.
+- Read on 2026-12-28: Jim Butterfield's answer to "64 Tape LOADs With Supermon", COMPUTE! 46, March 1984, p. 10,
+  <https://www.atarimagazines.com/compute/issue46/005_1_READERS_FEEDRACK_64_Tape_LOADs_With_Supermon.php>.
+- Read on 2026-12-28: George Beekman, *The Commodore 64 Home Companion* (DATAMOST, 1984),
+  <https://archive.org/details/The_Commodore_64_Home_Companion>, page 105.
+- Read on 2026-12-28: *Commodore 64 User's Guide* (Commodore, 1982),
+  <https://archive.org/details/commodore-64-user-guide>, page 20.
 - Read on 2026-12-28: *Commodore 1530 Datassette Unit Model C2N Operating Instructions* (Commodore, 1983),
   <https://archive.org/details/commodore-1530-datassette-unit-model-c2n-operating-instructions>, the steps to `SAVE` and
   `LOAD` a program.
 - Read on 2026-12-28: "Commodore 64 cassette problems", Vintage Computer Federation Forums,
   <https://forum.vcfed.org/index.php?threads/commodore-64-cassette-problems.6258/>, the test with PLAY down.
 - The Programmer's Reference Guide (Commodore, 1982), <https://archive.org/details/c64-programmer-ref>, the account of
-  `SETMSG` and pages 60 and 91.
+  `SETMSG` and pages 59, 60 and 91.
 - [docs/designs/own-roms/kernal.md](../designs/own-roms/kernal.md#the-tape), the routines.

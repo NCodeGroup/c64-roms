@@ -4,7 +4,7 @@
 ; ADR-1033, and the file whose code ends the lease's region places it with .dsection. The work bytes: $97 the stack
 ; pointer to go back to when the STOP key ends a transfer, $9B a byte's parity, $A5 the countdown, $A6 the checksum,
 ; $AB a count, $BD the byte on its way and $BE the spaces after a block's bytes. A read also has $9E, $A3, $A4 and $B0,
-; and its mode in $BE: each of its routines says what it changes.
+; and its mode in $BE: each of its routines says what it changes. Between two blocks tape_pause has $A5 and $AB.
 
         .section tape_file
 
@@ -642,6 +642,28 @@ load_tape_none
         lda #4
         jmp io_error
 
+; The wait behind FOUND, with the screen on and the motor off as tape_end leaves them: until a key of the STOP key's row
+; is down, whose state is in $91, the Commodore key, CTRL, the left arrow, SPACE, 1, 2 or Q, or until ten seconds have
+; passed (ADR-1047). $AB counts 150 steps of 4 jiffies each, and one that the first look may count at once. It looks at
+; the STOP key all the while, begins the transfer again and changes A, X, $A5 and $AB.
+tape_pause
+        lda #151
+        sta $ab
+tape_pause_look
+        jsr tape_stop
+        ldx $91
+        inx
+        bne tape_pause_over
+        lda $a2
+        and #$fc
+        cmp $a5
+        beq tape_pause_look
+        sta $a5
+        dec $ab
+        bne tape_pause_look
+tape_pause_over
+        jmp tape_start
+
         .send
 
         .section tape_header
@@ -710,8 +732,9 @@ tape_header_done
 
         .section tape_find
 
-; Prints FOUND and the 16 characters of the name in the header at ($B2), when bit 7 of $9D is set, and leaves the name's
-; address in $AC/$AD. It changes A, X and Y.
+; Leaves the address of the name in the header at ($B2) in $AC/$AD. When bit 7 of $9D is set, it also ends the transfer,
+; which turns the screen on and the motor off, prints FOUND and the name's 16 characters, waits in tape_pause and begins
+; the transfer again. It changes A, X, Y and what tape_pause does. Through tape_stop it returns as that routine says.
 tape_show
         clc                     ; $AC/$AD: the name's place in the header
         lda $b2
@@ -720,17 +743,19 @@ tape_show
         lda $b3
         adc #0
         sta $ad
-        ldx #tape_found - tape_words
-        jsr tape_message
-        ldy #0
         bit $9d
         bpl tape_show_end
+        jsr tape_end
+        ldx #tape_found - tape_words
+        jsr tape_print
+        ldy #0
 tape_show_next
         lda ($ac),y
         jsr print_screen
         iny
         cpy #16
         bne tape_show_next
+        jmp tape_pause
 tape_show_end
         rts
 

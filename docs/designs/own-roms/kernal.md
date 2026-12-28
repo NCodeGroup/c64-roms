@@ -111,9 +111,9 @@ locations. It uses none of the locations that map leaves to programs: `$02`, `$F
 | `$9D` | | Messages: bit 7 lets `SEARCHING` and the like print, but not the tape's prompts, which always do; bit 6 lets `I/O ERROR #` print |
 | `$9E` | | The tape: `$10` once a byte of the copy that a read compares differed from memory, 0 before |
 | `$A0`-`$A2` | | The clock: jiffies, 1/60 s, highest byte first |
-| `$A3`-`$A5` | | Work bytes of the serial bus. On the tape `$A5` is the countdown, and in a read `$A3` counts a byte's bits and `$A4` holds the first pulse of a bit |
+| `$A3`-`$A5` | | Work bytes of the serial bus. On the tape `$A5` is the countdown and, in the wait behind `FOUND`, the clock's last step, and in a read `$A3` counts a byte's bits and `$A4` holds the first pulse of a bit |
 | `$A6` | | The tape: the checksum of a block's copy, and in a read the countdown's byte that is due |
-| `$AB` | | The tape: a count, of a leader's pulses in units of 256, of the spaces after a block's bytes or, in a read, of the short pulses in a row, up to 255 |
+| `$AB` | | The tape: a count, of a leader's pulses in units of 256, of the spaces after a block's bytes or, in a read, of the short pulses in a row, up to 255; in the wait behind `FOUND`, of the steps that are left |
 | `$AC`-`$AF` | | Work pointers: `$AE/$AF` is the address after the last byte loaded |
 | `$B0` | | The tape: the zero-page address of the pointer to the first byte of the block that is read |
 | `$B2/$B3` | | The address of the tape's buffer, `$033C` |
@@ -555,9 +555,9 @@ which keeps pieces up to `$F6BB` for the tape, puts them: behind line input, and
 | --- | --- | --- | --- | --- | --- |
 | `tape_copy` | `$E4B9` | `$E53D` | 133 | 139 | `tape_read_copy` |
 | `tape_header` | `$E6AD` | `$E708` | 92 | 105 | `tape_read_header` |
-| `tape_load` | `$E9AD` | `$E9F4` | 72 | 132 | `load_tape` |
+| `tape_load` | `$E9AD` | `$EA11` | 101 | 132 | `load_tape` and `tape_pause` |
 | `tape_file` | `$EDF8` | `$EEF2` | 251 | 270 | `tape_save`, the end-of-tape header's bytes, `tape_prompt`, `tape_message` and `tape_read_block` |
-| `tape_find` | `$F443` | `$F48C` | 74 | 90 | `tape_show` and `tape_match` |
+| `tape_find` | `$F443` | `$F492` | 80 | 90 | `tape_show` and `tape_match` |
 | `tape_motor` | `$F55B` | `$F5A6` | 76 | 90 | `tape_key`, `tape_start` and `tape_end` |
 | `tape_line` | `$F81E` | `$F99E` | 385 | 420 | `tape_pulse`, `tape_edge`, `tape_byte`, `tape_bit`, `tape_block`, `tape_stop`, `tape_read_pulse`, `tape_read_byte` and `tape_read_start` |
 | `tape_text` | `$FEE8` | `$FF2A` | 67 | 70 | The words `PRESS RECORD & PLAY ON TAPE`, `PRESS PLAY ON TAPE`, `OK`, `SEARCHING` and `FOUND` |
@@ -611,10 +611,10 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   would take 8. The code between two pulses has to reach the wait before the timer stops, which is about 120 cycles in a
   short pulse's second half.
 - **`tape_stop`**: `read_stop_row`, then `STOP` `$FFE1`, since nothing else reads the key with interrupts off.
-  `tape_key` calls it each time round its wait, `tape_block` after every 256 pulses of a leader but the last, and
-  `tape_byte` in every byte, in its long pulse's second half. With the key down: the stack pointer from `$97`,
-  `tape_end`, and error 0 through `io_error`, so `SAVE`, `LOAD` or `VERIFY` returns with carry set and A 0, and BASIC
-  prints `BREAK`.
+  `tape_key` and `tape_pause` call it each time round their waits, `tape_block` after every 256 pulses of a leader but
+  the last, and `tape_byte` in every byte, in its long pulse's second half. With the key down: the stack pointer from
+  `$97`, `tape_end`, and error 0 through `io_error`, so `SAVE`, `LOAD` or `VERIFY` returns with carry set and A 0, and
+  BASIC prints `BREAK`.
 - **`tape_start`** begins a transfer: interrupts off; `$D011` with bit 4 clear, which blanks the screen, and bit 7
   clear; `$7F` to `$DC0D`, which masks CIA 1's interrupts, and to `$C0`; `$08` to `$DC0F`, timer B stopped in one-shot
   mode; bit 3 of `$01` clear, the write line low, and bit 5 clear, the motor on. The motor may run already, since the
@@ -644,11 +644,22 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   becomes that address plus the program's length, which is the header's end less its start.
 - **`tape_show`** prints `FOUND` and the header's 16 characters, for every program and data file that the search comes
   to, whether or not its name is the one asked for, as *Mapping the Commodore 64 & 64C* says (location 63276, page 233).
-  Like `SEARCHING`, it prints only while bit 7 of `$9D` is set (location 157).
+  Like `SEARCHING`, it prints only while bit 7 of `$9D` is set (location 157). For the message it ends the transfer with
+  `tape_end`, so the screen is on and the motor off, and goes on in `tape_pause`. With the bit clear, as in a program,
+  it prints nothing and the transfer runs on without a wait.
+- **`tape_pause`**, the wait behind `FOUND`: until a key of the STOP key's row is down, or for ten seconds, 150 steps of
+  4 jiffies, to within one step. `tape_stop` has the row read into `$91`, which is `$FF` with none of its keys down, and
+  the row holds the Commodore key, CTRL, the left arrow, SPACE, 1, 2 and Q beside STOP (location 145, pages 27 and 28).
+  STOP ends `LOAD` or `VERIFY` with error 0. Then `tape_start` blanks the screen and runs the motor again. A program
+  that the search passes is shown as long as the one it takes. Item 5 of
+  [ADR-1047](../../decisions/1047-the-tape-prompts-only-for-a-key-whatever-9d-holds-and-found-names-every-file.md),
+  which has the tape's messages follow the official KERNAL's, gives the wait, and its context the sources: page 59 of
+  the Programmer's Reference Guide for the screen and four of the keys, and page 42 of Raeto Collin West's
+  [*Programming the Commodore 64*][west] for the ten seconds.
 - **`tape_match`** calls `tape_show` and compares the name asked for with the header's from the first character on, 16
   at most, so a name matches every program whose name begins with it and an empty one the first program that comes. For
-  a match it prints `LOADING` or `VERIFYING`, and the read goes on at once. The screen is blank in the search, so what
-  it prints shows when the transfer ends.
+  a match it prints `LOADING` or `VERIFYING`, and the read goes on at once. The screen is blank by then, so that
+  message shows when the transfer ends.
 - **`tape_read_block`** reads a block: A the mode, `$00` to store the block's bytes, `$40` to compare them with memory
   and `$80` to drop them, X the zero-page address of the pointer to the first byte and `$AE/$AF` the address after the
   last. Its caller has stored the stack pointer in `$97` and called `tape_start`, leaves interrupts off from one block
@@ -700,9 +711,10 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   `$DC0D`, which the next read takes for a short pulse, and that read finds the block when it begins 16 short pulses or
   more before the countdown. `SAVE`'s shorter leader is 6,656 pulses, so after a block read from its second copy a
   caller has 6,640 short pulses, 2,124,800 cycles on a tape that runs 11 percent fast, and after one read from its first
-  copy the second copy lies between as well. `tape_match`'s messages stand there, and they leave time enough even on a
-  screen that scrolls with the CTRL key down, which slows it: "a scrolling screen with CTRL down leaves LOAD time for
-  the program on a fast tape" in `tools/roms-kernal-tape-load.test.mjs` holds that.
+  copy the second copy lies between as well. In the wait behind `FOUND` the motor is off and the tape stands.
+  `LOADING` or `VERIFYING` is printed with the motor on, which leaves time enough even on a screen that scrolls with the
+  CTRL key down, which slows it: "a scrolling screen with CTRL down leaves LOAD time for the program on a fast tape" in
+  `tools/roms-kernal-tape-load.test.mjs` holds that.
 - **The STOP key in a read.** `tape_read_copy` calls `tape_stop` at each pulse while it looks for a countdown,
   `tape_read_byte` once in each byte, behind its marker, and `tape_read_pulse` each time timer B runs out. So a tape
   that gives no pulse is read until one comes or STOP is pressed, and STOP ends that wait within 65,536 cycles.
@@ -747,6 +759,11 @@ emulator file formats](https://vice-emu.sourceforge.io/vice_17.html), "The raw t
   printed `SAVING TWO` alone. From the rewound tape, a program's `LOAD"TWO"` with no key down printed
   `PRESS PLAY ON TAPE` and `OK` and no other message, and `LOAD"TWO"` typed with PLAY down printed `SEARCHING FOR TWO`,
   `FOUND HI`, `FOUND TWO` and `LOADING`.
+- **The wait behind `FOUND`.** On 2026-12-28, on VICE 3.9's `x64sc`, on PAL and NTSC, `LOAD"TWO"` typed for a tape with
+  `HI` and `TWO` showed `FOUND HI` and then `FOUND TWO` with the screen on, `$D011` at `$1B`, and the motor off, bit 5
+  of `$01` at 1, though PLAY was down. No key was pressed. The clock, set to 0 while `FOUND TWO` stood there, was at 568
+  on PAL and 588 on NTSC when the load went on, and the program loaded whole. A program's `LOAD"TWO"` from the same tape
+  passed `HI` with the screen off, and the clock, set to 0 as the transfer began, was still at 0 when `TWO` ran.
 
 ## RS-232
 
@@ -869,4 +886,5 @@ Three bytes each from `$FF81`: `CINT`, `IOINIT`, `RAMTAS`, `RESTOR`, `VECTOR`, `
 `OPEN`, `CLOSE`, `CHKIN`, `CHKOUT`, `CLRCHN`, `CHRIN`, `CHROUT`, `STOP`, `GETIN` and `CLALL` are `jmp ($031A)`
 to `jmp ($032C)`, in the order of [the vectors](#vectors). Every other entry is a `jmp` to its routine.
 
+[west]: https://archive.org/details/compute-s-programming-the-commodore-64-the-definitive-guide
 [adr-1040]: ../../decisions/1040-a-countdown-follows-16-short-pulses-and-a-second-copys-search-ends-at-a-leader.md
