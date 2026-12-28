@@ -53,12 +53,13 @@ node tools/vice.mjs --disk sample.d64 'type LOAD"SAMPLE",8' 'wait LOADING' ready
   works the same way. The C64 stands still while the monitor answers and runs on with the next step that waits.
 - **Speed.** The C64 runs as fast as it can. Put `warp off` before a step whose result depends on how long it runs, such
   as how far a tape has come, because `run` counts this computer's milliseconds.
-- **The drive.** With `--disk`, `monitor dev 8:` turns the monitor to the 1541, and its commands ask the drive until
-  `monitor dev c:` turns it back. There `monitor io 1c00` prints the registers of the drive's second VIA and the track
-  that its head is on, `Head is on track: 17.0` after the `LOAD"SAMPLE",8` above on VICE 3.7.1, and `monitor r` prints
-  its processor's registers. Every step but `monitor` is about the C64 all the while, so `type`, `wait` and `screen`
-  still work. An address that starts with `8:` or `c:` names a memory for one command, such as `monitor m 8:1c00 1c01`,
-  but `io` prints nothing for a memory that the monitor isn't turned to.
+- **The drive.** With `--disk`, `monitor dev 8:` turns the monitor to the 1541 until `monitor dev c:` turns it back.
+  Meanwhile its commands for memory and registers ask the drive, while `monitor keybuf 1` still types on the C64.
+  There `monitor io 1c00` prints the registers of the drive's second VIA and the track that its head is on,
+  `Head is on track: 17.0` after the `LOAD"SAMPLE",8` above on VICE 3.7.1, and `monitor r` prints its processor's
+  registers. Every step but `monitor` is about the C64 all the while, so `type`, `wait` and `screen` still work. An
+  address that starts with `8:` or `c:` names a memory for one command, such as `monitor m 8:1c00 1c01`, but `io`
+  prints nothing for a memory that the monitor isn't turned to.
 
 ## In CI
 
