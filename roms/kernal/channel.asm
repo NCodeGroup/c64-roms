@@ -3,7 +3,8 @@
 ; The channels: docs/designs/own-roms/kernal.md, section "Channels". Each routine a vector leads to stands at its
 ; published default, clrchn behind a jmp there, and the other routines fill the room between them.
 
-; The keyboard buffer's first character for device 0, otherwise as chrin.
+; The keyboard buffer's first character for device 0 and, through getin_rs behind chrin, the RS-232 channel's next one
+; for device 2; otherwise as chrin.
 #anchor $f13e
 getin
         lda $99
@@ -12,7 +13,9 @@ getin
         clc
         rts
 getin_other
-        jmp chrin
+        cmp #2
+        bne chrin
+        jmp getin_rs
 
 ; One character from the input device; X and Y are kept.
 #anchor $f157
@@ -25,10 +28,22 @@ chrin
         beq chrin_keyboard
         cmp #3
         beq chrin_screen
+        bcc chrin_rs
         lda $90
         beq chrin_bus
         lda #$0d
         bne chrin_done
+; Device 2, the RS-232 channel, which was then the last I/O used: rs_getin, of kernal/rs232.asm, gives its next
+; character. CHRIN waits for one that is not null, as INPUT# needs it (ADR-1006), while the channel has buffers, and
+; RUN/STOP with RESTORE ends the wait.
+chrin_rs
+        sta $02a5
+chrin_rs_wait
+        jsr rs_getin
+        bne chrin_done
+        lda $f8
+        bne chrin_rs_wait
+        beq chrin_done
 chrin_bus
         jsr acptr
         jmp chrin_done
@@ -46,6 +61,16 @@ chrin_done
         lda $ac
         clc
         rts
+
+; GETIN on device 2 goes on here: one character or, from an empty buffer, a null, with no wait.
+getin_rs
+        sta $02a5
+        txa
+        pha
+        tya
+        pha
+        jsr rs_getin
+        jmp chrin_done
 
 ; Back to the keyboard and the screen, after telling the serial bus's devices to stop.
 clrchn
@@ -100,8 +125,8 @@ chrout_end
         clc
         rts
 
-; X the logical number: the keyboard and the screen become the input device, a serial device is told to talk. A file on
-; device 2 is no input file, since the RS-232 channel doesn't receive.
+; X the logical number: the keyboard and the screen become the input device, a serial device is told to talk, and
+; device 2, the RS-232 channel, was then the last I/O used and goes on in rs_chkin, of kernal/rs232.asm.
 #anchor $f20e
 chkin
         txa
@@ -111,7 +136,7 @@ chkin
         beq chkin_local
         cmp #3
         beq chkin_local
-        bcc chk_not_input
+        bcc chkin_rs
         pha
         lda $026d,x
         pha
@@ -129,14 +154,15 @@ chkin_local
         sta $99
         clc
         rts
+chkin_rs
+        sta $99
+        sta $02a5
+        jmp rs_chkin
 
-; What chkin and chkout end in when no device answers, for a device that isn't read, and for a number that isn't open.
+; What chkin and chkout end in when no device answers and for a number that isn't open.
 chk_absent_pop
         pla
         lda #5
-        jmp io_error
-chk_not_input
-        lda #6
         jmp io_error
 chk_not_open
         lda #3

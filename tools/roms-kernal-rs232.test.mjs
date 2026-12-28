@@ -219,13 +219,15 @@ for (const ntsc of [false, true]) {
     assert.deepEqual(memory(c64), [0x8e40, 0x8f40, 0x8e40, 1]);
   });
 
-  test(`CHKIN of device 2 gives error 6, and CHKOUT makes it the output device (${machine})`, () => {
+  test(`CHKIN makes device 2 the input device and CHKOUT the output device (${machine})`, () => {
     const m = kernalReady({ ntsc });
+    const { ram } = m.c64;
     openRs(m, 2);
-    const input = m.call(CHKIN, { x: 2 });
-    const output = m.call(CHKOUT, { x: 2 });
-    assert.deepEqual([input.carry, input.a, output.carry], [true, 6, false]);
-    assert.deepEqual([m.c64.ram[0x99], m.c64.ram[0x9a], m.c64.ram[RS_LAST]], [0, 2, 2]);
+    assert.equal(m.call(CHKIN, { x: 2 }).carry, false);
+    assert.deepEqual([ram[0x99], ram[RS_LAST]], [2, 2]);
+    ram[RS_LAST] = 0;
+    assert.equal(m.call(CHKOUT, { x: 2 }).carry, false);
+    assert.deepEqual([ram[0x99], ram[0x9a], ram[RS_LAST]], [2, 2, 2]);
   });
 
   test(`with device 2 open RESTORE returns, and with STOP it starts BASIC again (${machine})`, () => {
