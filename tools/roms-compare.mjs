@@ -282,9 +282,13 @@ const STOPPED = {
   supplied: 'The supplied ROMs did not come back to wait for a key.',
 };
 
+// The label of a tape in the report, and the width that lines up what follows it: the longest label and a space.
+const tapeLabel = (tape) => `saved by ${SETS[tape]}:`;
+const TAPE_LABEL_WIDTH = Math.max(...Object.keys(SETS).map((tape) => tapeLabel(tape).length)) + 1;
+
 // Which set loaded a tape of `swap`, as a line of the report.
 function tapeLine({ tape, ...sets }) {
-  const by = `saved by ${SETS[tape]}:`.padEnd(`saved by ${SETS.supplied}: `.length);
+  const by = tapeLabel(tape).padEnd(TAPE_LABEL_WIDTH);
   if (sets.ours === undefined) return `  ${by}no tape`;
   const loads = Object.entries(SETS).map(([set, name]) => `${sets[set] ? '' : 'NOT '}loaded by ${name}`);
   return `  ${by}${loads.join(', ')}`;
