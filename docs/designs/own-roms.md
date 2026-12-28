@@ -297,7 +297,7 @@ the order of a change's writes,
 where the code goes,
 [ADR-1046](../decisions/1046-the-change-that-writes-reads-the-disks-id-and-write-sector-reads-nothing.md),
 who reads the disk's id, and
-[ADR-1049](../decisions/1049-a-write-to-a-disk-whose-format-byte-names-another-dos-is-error-73.md),
+[ADR-1050](../decisions/1050-a-write-to-a-disk-whose-format-byte-names-another-dos-is-error-73.md),
 a disk of another format.
 
 ## Open Questions

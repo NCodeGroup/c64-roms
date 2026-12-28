@@ -1,4 +1,4 @@
-# 1049. A write to a disk whose format byte names another DOS is error 73
+# 1050. A write to a disk whose format byte names another DOS is error 73
 
 - **Status:** Accepted
 - **Date:** 2026-12-28
