@@ -889,7 +889,10 @@ and of pages 348 to 359 of the *Commodore 64 Programmer's Reference Guide*, whic
   ([emulator.md](emulator.md)). On VICE 3.7.1, on 2026-12-28, on a PAL and an NTSC machine, a program enters the NMI's
   code at `$FE43` back to back, as an NMI that no CIA raised does, while 200 characters go out at 1200 baud. CIA 2's
   timer B, which it sets to count timer A's underflows (the guide, page 435), counts 2,002 of them, one for each bit's
-  length, so no bit lasts two.
+  length, so no bit lasts two. On 2026-12-28, on the same VICE as a PAL and an NTSC machine, a device on the user port
+  read what BASIC's `PRINT#` sent, with no byte wrong, missing or too many: `48 45 00 FF 55 0D` at each of the eight
+  standard rates, `HELLO` and a RETURN at a user rate of 2400 baud, and at 1200 baud 300 characters that a program
+  sent in a loop, all 256 values among them ([how](emulator.md#the-rs-232-lines)).
 
 The code is `roms/kernal/rs232.asm`, in sections that are leases of
 [ADR-1004](../../decisions/1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md), which
