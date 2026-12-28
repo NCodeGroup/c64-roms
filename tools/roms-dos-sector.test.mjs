@@ -5,7 +5,7 @@
 // the test machine: `read_sector` is called in the drive's own CPU, on a disk made from the sample disk.
 
 import assert from 'node:assert/strict';
-import { sectorsOnTrack } from './d64-write.mjs';
+import { sectorsOnTrack, writeD64 } from './d64-write.mjs';
 import { decodeGcr, diskFromD64, encodeGcr } from './c64sim/gcr.mjs';
 import { callDrive, dosLabel, machine } from './c64sim/rig.mjs';
 import { sampleDisk } from './c64sim/sample-disk.mjs';
@@ -189,4 +189,44 @@ test('a read that fails turns the interrupts off before it sets the status, so A
   cpu.i = false;
   leave(c64, 18, 19, () => ram[dosLabel('status')] === 20);
   assert.equal(cpu.i, true);
+});
+
+// The two bytes of the disk's id that the drive holds, the id's first byte first.
+function idOf({ drive: { ram } }) {
+  const at = dosLabel('disk_id');
+  return String.fromCharCode(ram[at + 1], ram[at]);
+}
+
+const diskWithId = (id) => diskFromD64(writeD64({ name: 'TEST', id, files: [] }));
+
+test("a read of track 18 sector 0 keeps the disk's id, and one of another disk that disk's", () => {
+  const c64 = driveReady({ disk: image });
+  assert.equal(idOf(c64), '\0\0', 'after a reset the drive holds no id');
+  assert.equal(read(c64, 18, 0).carry, false);
+  assert.equal(idOf(c64), 'SD');
+  c64.drive.disk = diskWithId('X7');
+  for (const [track, sector] of [[18, 1], [17, 0]]) {
+    assert.equal(read(c64, track, sector).carry, false);
+    assert.equal(idOf(c64), 'SD', `track ${track} sector ${sector} leaves the id`);
+  }
+  assert.equal(read(c64, 18, 0).carry, false);
+  assert.equal(idOf(c64), 'X7');
+  c64.drive.disk = null;
+  assert.equal(read(c64, 18, 0).carry, true);
+  assert.equal(idOf(c64), 'X7', 'a read that fails leaves the id');
+});
+
+test('ATN can leave a read of track 18 sector 0 with the id of one disk, never with a byte of each', () => {
+  const c64 = driveReady({});
+  c64.drive.disk = diskWithId('AB');
+  assert.equal(read(c64, 18, 0).carry, false);
+  c64.drive.disk = diskWithId('CD');
+  const { cpu } = c64.drive;
+  cpu.i = false;
+  const seen = new Set();
+  leave(c64, 18, 0, () => {
+    if (!cpu.i) seen.add(idOf(c64));
+    return seen.has('CD');
+  });
+  assert.deepEqual([...seen], ['AB', 'CD']);
 });

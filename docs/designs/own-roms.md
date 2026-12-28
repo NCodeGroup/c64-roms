@@ -183,13 +183,13 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
   published times of whole programs that name their source.
 - **Counted cycles.** [dos1541.md](own-roms/dos1541.md) and [iec.md](own-roms/iec.md) give cycle figures counted on the
   built ROMs, such as how soon the drive serves ATN. The tests whose names start with "counted cycles", in
-  `tools/roms-dos-bus.test.mjs`, `tools/roms-dos-status.test.mjs` and `tools/roms-kernal-serial-timing.test.mjs`, count
-  figures of the two annexes again and hold each to the annex's own words with `assertCounted` of
-  `tools/annex-figures.mjs`. When a change of the ROMs' code moves one, its test fails and prints what the annex says and
-  what it should say. `node --test --test-name-pattern "^counted cycles" "tools/roms-*.test.mjs"` runs these tests
-  alone, after `./build/build.ps1`. A figure with such a test needs no date. Other tests hold other figures, as the
-  annexes say beside them, and a figure that no test holds, such as the length of a loop, is checked against the
-  routine's instructions by a change of that routine.
+  `tools/roms-dos-bus.test.mjs`, `tools/roms-dos-encode.test.mjs`, `tools/roms-dos-status.test.mjs` and
+  `tools/roms-kernal-serial-timing.test.mjs`, count figures of the two annexes again and hold each to the annex's own
+  words with `assertCounted` of `tools/annex-figures.mjs`. When a change of the ROMs' code moves one, its test fails and
+  prints what the annex says and what it should say. After `./build/build.ps1`,
+  `node --test --test-name-pattern "^counted cycles" "tools/roms-*.test.mjs"` runs these tests alone. A figure with
+  such a test needs no date. Other tests hold other figures, as the annexes say beside them, and a figure that no test
+  holds, such as the length of a loop, is checked against the routine's instructions by a change of that routine.
 - **An emulator.** `./build/test.ps1` runs none, so it needs neither a browser nor VICE. CI's `build-and-test` job plays
   the sample disk on the ROMs in VICE after the tests, on a PAL and an NTSC machine, with `tools/vice-sample-disk.mjs`
   ([ADR-1027](../decisions/1027-ci-plays-the-sample-disk-on-vice-before-a-change-lands.md), by which a change that
@@ -249,16 +249,18 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
   and without a browser.
 - **D6.** Each release attaches the four ROMs, their notices and `SHA256SUMS`, and a project that ships them pins
   each file by its SHA-256. Options: commit the built ROMs, which could differ from their sources.
-- **D7.** The drive's ROM reads only: C64 Tank Wars loads and never saves. Writing is phase 4, and eight records
+- **D7.** The drive's ROM reads only: C64 Tank Wars loads and never saves. Writing is phase 4, and ten records
   decide how. A sector's data block is encoded whole, written behind its header and read back. A format writes each
-  track in one pass, with gaps of 9 bytes, and reads it back. A file's next sector is 10 further on its track and the
-  directory's 3. ATN waits while the head writes, and work on the disk goes on at the step it left. A command is
-  taken by its first letter and checked before it writes. An open tells a type from a mode by its letter, replaces
-  a file after `@` and appends with `A`. The BAM's 140 bytes have RAM of their own, so each of the three channels
+  track in one pass, with gaps of 9 bytes, and reads it back. A file's next sector is 10 further on its track and
+  the directory's 3. ATN waits while the head writes, and work on the disk goes on at the step it left. A command is
+  taken by its first letter and checked before it writes. An open tells a type from a mode by its letter, replaces a
+  file after `@` and appends with `A`. The BAM's 140 bytes have RAM of their own, so each of the three channels
   reads or writes. A sector is taken on the disk before a closed file holds it, so a change that ends early leaves
-  only what a validate removes. Options: encode while writing; read back only a format's writes, or none; measure
-  each track to size its gaps; drop a write as a read is dropped; check a command's whole word; read a mode only
-  after the second comma; hold the BAM in a channel's buffer; erase a replaced file before the new one is written.
+  only what a validate removes. What writes stands behind the code that is timed, so the bus's code keeps its
+  address. The change that writes reads the disk's id before it does. Options: encode while writing; read back only
+  a format's writes, or none; measure each track to size its gaps; drop a write as a read is dropped; check a
+  command's whole word; read a mode only after the second comma; hold the BAM in a channel's buffer; erase a
+  replaced file before the new one is written.
 - **D8.** The sources live in `roms/`, the built ROMs in `artifacts/roms/`, and a release's files in
   `artifacts/release/`.
 
@@ -280,9 +282,13 @@ the commands,
 [ADR-1030](../decisions/1030-an-open-tells-a-type-from-a-mode-by-its-letter-and-at-replaces.md),
 an open's name,
 [ADR-1034](../decisions/1034-the-drive-keeps-the-bam-in-140-bytes-of-ram-and-all-three-channels-write.md),
-the drive's RAM, and
+the drive's RAM,
 [ADR-1035](../decisions/1035-a-sector-is-taken-on-the-disk-before-a-closed-file-holds-it.md),
-the order of a change's writes.
+the order of a change's writes,
+[ADR-1045](../decisions/1045-the-drives-new-code-stands-behind-the-code-that-is-timed.md),
+where the code goes, and
+[ADR-1046](../decisions/1046-the-change-that-writes-reads-the-disks-id-and-write-sector-reads-nothing.md),
+who reads the disk's id.
 
 ## Open Questions
 

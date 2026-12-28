@@ -176,9 +176,11 @@ function controller(disk = null) {
   // ATNA, bit 4 of VIA 1's port B as the drive's ROM wrote it: set while the drive serves ATN.
   const atna = () => (drive.read(0x1800) & 0x10) !== 0;
 
-  // The drive's status number, which its next status text then carries.
-  const setStatus = (number) => {
+  // The drive's status, its number with a track and a sector, which its next status text then carries.
+  const setStatus = (number, track = 0, sector = 0) => {
     drive.write(dosLabel('status'), number);
+    drive.write(dosLabel('status_track'), track);
+    drive.write(dosLabel('status_sector'), sector);
   };
 
   // LISTEN, the open of channel 2 with `name` and UNLISTEN, which leaves the open to the drive. It is ready for each
@@ -350,7 +352,7 @@ test('ATN low at any cycle of a byte the drive sends: it leaves the byte, serves
 });
 
 // The statuses the drive's message map names, and one it doesn't, which gets the syntax error's message.
-const STATUSES = [0, 20, 21, 22, 23, 24, 26, 27, 30, 61, 62, 64, 70, 73, 74];
+const STATUSES = [0, 20, 21, 22, 23, 24, 25, 26, 27, 29, 30, 61, 62, 64, 70, 73, 74];
 
 // A file of three blocks: the first two hold 254 bytes each, so the drive reads the second block when the 254th byte
 // is accepted.
@@ -819,6 +821,19 @@ test('serial bus timing: the drive takes the role of the talker and talks within
   assert.deepEqual(times, COUNTS, 'the shortest and the longest of each time');
 });
 
+test('serial bus timing: the messages of the errors 25 and 29, with the track and the sector, within the table', () => {
+  const texts = [[25, '25, WRITE ERROR,17,04\r'], [29, '29, DISK ID MISMATCH,17,04\r']];
+  const { add, outside } = timings();
+  for (const [number, text] of texts) {
+    for (let phase = 0; phase < 74; phase += 7) {
+      const c = controller();
+      c.setStatus(number, 17, 4);
+      assert.equal(talked(c, 15, RELEASES[0], phase, add), text, `status ${number}, phase ${phase}`);
+    }
+  }
+  assert.deepEqual(outside(), [], 'the times outside the table');
+});
+
 // The pieces of the DOS that COUNTS and the counts of the last byte come from, each as its first label and its last.
 const PIECES = [
   ['bus_read', 'bus_rx_giveup'], ['bus_send', 'send_end'], ['serve_atn', 'serve_status'], ['work', 'work_none'],
@@ -835,7 +850,10 @@ tassTest('serial bus timing: each piece of the bus code stands within one page, 
   const folder = mkdtempSync(join(tmpdir(), 'dos1541-'));
   try {
     cpSync(new URL('../roms/dos1541/', import.meta.url), folder, { recursive: true });
-    const source = readFileSync(join(folder, 'dos1541.asm'), 'utf8');
+    // ADR-1045's hold of bus.asm at $C260 comes out of the copy, so the code put before the pieces moves every one.
+    const held = readFileSync(join(folder, 'dos1541.asm'), 'utf8');
+    const source = held.replace(/^ +\.cerror \* > BUS_START.*\n +\.fill BUS_START - \*, \$ff\n/m, '');
+    assert.notEqual(source, held, 'dos1541.asm holds the bus\'s code at BUS_START');
     const crossing = new Set();
     for (const place of PLACES) {
       assert.equal(source.split(place).length, 2, `dos1541.asm holds this once: ${place}`);
