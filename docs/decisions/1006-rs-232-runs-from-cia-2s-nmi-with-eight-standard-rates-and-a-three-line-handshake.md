@@ -1,6 +1,6 @@
 # 1006. RS-232 runs from CIA 2's NMI with eight standard rates and a three-line handshake
 
-- **Status:** Accepted (amended by 1038)
+- **Status:** Accepted (amended by 1038 and 1047)
 - **Date:** 2026-12-22
 - **Deciders:** The maintainers
 

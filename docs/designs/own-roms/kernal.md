@@ -59,7 +59,7 @@ bytes, `$85 $56 $20`, are `STOLD`'s code and what vc64web knows the KERNAL by.
 | `$F5BD` | `$F5EC` | `kernal/loadsave.asm` | `ls_print_name`, and `ls_name` at `$F5C1`, which print the file name |
 | `$F5ED` | `$F6BB` | `kernal/loadsave.asm` | `save`, then the messages |
 | `$F6BC` | `$F6EC` | `kernal/time.asm` | `read_stop_row`, then `buffer_take`, which takes a character out of the keyboard buffer |
-| `$F6ED` | `$FCE1` | `kernal/time.asm`, `kernal/basic_io.asm`, `kernal/pool.asm`, `kernal/tape.asm`, `kernal/rs232.asm` | `jmp stop_default`, then the clock, BASIC's `LOAD` and `VERIFY` and what `OPEN` and `CLOSE` do for BASIC's memory ([basic.md](basic.md#io-statements)), the small routines (`setlfs`, `setnam`, `setmsg`, `settmo`, `memtop`, `membot`, `iobase`), whatever a fuller region hands on, from `$F81E` the tape's lease `tape_line`, and behind it RS-232's lease `rs_channel`, and from `$FA7B` RS-232's lease `rs_nmi` and from `$FADD` RS-232's lease `rs_io` ([RS-232](#rs-232)) |
+| `$F6ED` | `$FCE1` | `kernal/time.asm`, `kernal/basic_io.asm`, `kernal/pool.asm`, `kernal/tape.asm`, `kernal/rs232.asm` | `jmp stop_default`, then the clock, BASIC's `LOAD` and `VERIFY` and what `OPEN` and `CLOSE` do for BASIC's memory ([basic.md](basic.md#io-statements)), the small routines (`setlfs`, `setnam`, `setmsg`, `settmo`, `memtop`, `membot`, `iobase`), whatever a fuller region hands on, from `$F81E` the tape's lease `tape_line`, and behind it RS-232's lease `rs_channel`, and from `$FA7B` RS-232's lease `rs_nmi` and from `$FADC` RS-232's lease `rs_io` ([RS-232](#rs-232)) |
 | `$FCE2` | `$FD14` | `kernal/init.asm` | `jmp reset`, then reset |
 | `$FD15` | `$FE42` | `kernal/init.asm` | `RESTOR`, then `IOINIT`, `set_timer`, `RAMTAS`, `VECTOR` and the vectors' defaults |
 | `$FE43` | `$FE46` | `kernal/nmi.asm` | `sei`, `jmp ($0318)` |
@@ -219,9 +219,12 @@ cycles: an emulator starts typing after 2,700,000.
   itself, in 13 cycles, because [BASIC's speed](timings.md#basics-speed) leaves an interrupt few more; otherwise it
   calls `irq_deck`.
 - **`$EA81`** restores Y, X and A and returns: programs that hook `$0314` end by jumping here or to `$EA31`.
-- **NMI** `$FE43`: `sei`, `jmp ($0318)`. **`nmi_default`**, behind `$FE47`: push A, X and Y; read `$DD0D`; if
-  `$8004`-`$8008` hold `$C3 $C2 $CD $38 $30`, jump through `($8002)`; call `read_stop_row` and `STOP`; when STOP
-  isn't down, jump to `$FEBC`; otherwise go on into `warm_start`.
+- **NMI** `$FE43`: `sei`, `jmp ($0318)`. **`nmi_default`**, behind `$FE47`: push A; read `$DD0D`; then, from
+  `nmi_passed` on, push X and Y; if `$8004`-`$8008` hold `$C3 $C2 $CD $38 $30`, jump through `($8002)`; call
+  `read_stop_row` and `STOP`; when STOP isn't down, jump to `$FEBC`; otherwise go on into `warm_start`. The handler of
+  [RS-232](#rs-232), which has pushed A and read `$DD0D` when it finds an NMI that CIA 2 didn't raise, goes on at
+  `nmi_passed`, so one NMI reads the register once, as [ADR-1047](../../decisions/1047-an-nmi-reads-dd0d-once.md) has
+  it.
 - **`warm_start`** `$FE66`, also where `($0316)` points: `RESTOR`, `IOINIT`, `screen_init`, enable interrupts,
   jump through `($A002)`.
 - **`$FEBC`** restores Y, X and A and returns.
@@ -790,16 +793,20 @@ and of pages 348 to 359 of the *Commodore 64 Programmer's Reference Guide*, whic
   characters stay in the buffer unsent, and the next `OPEN` or `CLOSE` on device 2 drops them. Only when a program puts
   a handler of its own that goes on to `rs_nmi` in `$0318` before that are they sent: the next `CHROUT` that finds room
   in the buffer starts the timer.
-- **The handler.** `rs_nmi` reads `$DD0D`. With bit 7 clear CIA 2 did not raise the NMI: the handler gives A back and
-  jumps to `$FE47`, so [RESTORE](#interrupts) works as with no channel open. Otherwise it works on the bits that are
-  also set in `ENABL`, of which bit 0 is timer A's. At each of the timer's interrupts it writes `NXTBIT`, `$B5`, to
-  Sout, always with the same instructions, so every bit is as late behind its interrupt as the one before it. Then it
-  makes the next bit ready: it shifts it out of `RODATA`, `$B6`, and `BITTS`, `$B4`, counts the bits that are left.
-  Behind a stop bit it takes the next character out of `ROBUF` at `RODBS`, `$029D`, and that character's start bit
-  follows the stop bit at once. With no character left the stop bit gets its length, and then the handler masks the
-  timer's interrupt, stops the timer and sets bit 0 of `ENABL` to 0. So the bit is 1 until the last character has gone,
-  which the loop on page 356 of the guide waits for. The first start bit comes two bits' lengths after `CHROUT` started
-  the timer.
+- **The handler.** `rs_nmi` pushes A and reads `$DD0D`. With bit 7 clear CIA 2 did not raise the NMI: the handler jumps
+  to `nmi_passed`, behind the default handler's own read of `$DD0D`, so [RESTORE](#interrupts) works as with no channel
+  open and one NMI reads the register once. A read clears the register (the guide, page 433), so a second one would
+  clear the bit of a timer A that ran out since the first: the NMI that follows would find no bit, nothing would write
+  the next bit of the character, and the bit on the line would last two lengths
+  ([ADR-1047](../../decisions/1047-an-nmi-reads-dd0d-once.md), by which one NMI reads `$DD0D` once). With bit 7 set the
+  handler works on the bits that are also set in `ENABL`, of which bit 0 is timer A's. At each of the timer's interrupts
+  it writes `NXTBIT`, `$B5`, to Sout, always with the same instructions, so every bit is as late behind its interrupt as
+  the one before it. Then it makes the next bit ready: it shifts it out of `RODATA`, `$B6`, and `BITTS`, `$B4`, counts
+  the bits that are left. Behind a stop bit it takes the next character out of `ROBUF` at `RODBS`, `$029D`, and that
+  character's start bit follows the stop bit at once. With no character left the stop bit gets its length, and then the
+  handler masks the timer's interrupt, stops the timer and sets bit 0 of `ENABL` to 0. So the bit is 1 until the last
+  character has gone, which the loop on page 356 of the guide waits for. The first start bit comes two bits' lengths
+  after `CHROUT` started the timer.
 - **The format.** A character goes out as a start bit, 8 data bits from bit 0 up and one stop bit, with no parity,
   whatever `$0293`, `$0294` and `$0298` hold. The three have their places in `rs_nmi`. At `rs_nmi_take`, where it takes
   a character out of the buffer, the 9 that goes to `BITTS` is the word length of `$0298` and the stop bits of bit 7 of
@@ -826,7 +833,10 @@ and of pages 348 to 359 of the *Commodore 64 Programmer's Reference Guide*, whic
 - **On an emulator.** On VICE 3.7.1, on 2026-12-27, with CIA 2's timer A set to 500 cycles and its interrupt on,
   `LOAD"$",8` loads the sample disk's directory on a PAL and an NTSC machine while `ENABL` is 1, and ends in
   `?FILE NOT FOUND  ERROR` on a PAL machine while it is 0, where nothing holds the NMIs off
-  ([emulator.md](emulator.md)).
+  ([emulator.md](emulator.md)). On VICE 3.7.1, on 2026-12-28, on a PAL and an NTSC machine, a program enters the NMI's
+  code at `$FE43` back to back, as an NMI that no CIA raised does, while 200 characters go out at 1200 baud. CIA 2's
+  timer B, which it sets to count timer A's underflows (the guide, page 435), counts 2,002 of them, one for each bit's
+  length, so no bit lasts two.
 
 The code is `roms/kernal/rs232.asm`, in sections that are leases of
 [ADR-1004](../../decisions/1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md), which
@@ -835,8 +845,8 @@ shares the KERNAL's free bytes out between the tape and RS-232, placed as [the t
 | Lease | From | To | Bytes | Of | Holds |
 | --- | --- | --- | --- | --- | --- |
 | `rs_channel` | `$F99F` | `$FA7A` | 220 | 280 | `readst`, `rs_open`, `rs_close` and `rs_quiet` |
-| `rs_nmi` | `$FA7B` | `$FADC` | 98 | 300 | The NMI handler, `rs_nmi` |
-| `rs_io` | `$FADD` | `$FB26` | 74 | 170 | `rs_chrout` |
+| `rs_nmi` | `$FA7B` | `$FADB` | 97 | 300 | The NMI handler, `rs_nmi` |
+| `rs_io` | `$FADC` | `$FB25` | 74 | 170 | `rs_chrout` |
 | `rs_tables` | `$FE73` | `$FEB1` | 63 | 63 | `rs_release`, `rs_hold`, `rs_rates_low` and `rs_rates_high` |
 
 `rs_tables` has its lease's 50 bytes, the 8 that ADR-1006 adds for the pair's test of `ENABL` and 5 of the 15 spare
@@ -844,9 +854,9 @@ bytes behind them, as items 3 and 4 of
 [ADR-1033](../../decisions/1033-the-tapes-read-path-gets-four-more-leases-and-its-status-is-settled.md) allow, which
 shares out what stays free behind the leases. The rates take 32 bytes, and the pair 31 where the two records estimate
 26, since `rs_hold` also sets `$02A5`. The other 10 stay free, up to `$FEBB`. In fragment B 60 bytes of `rs_channel`,
-202 of `rs_nmi` and 96 of `rs_io` stay free, for a frame's other formats, for the characters that a serial bus call
-cuts and for receiving. With the 35 that `tape_line` leaves of its lease and 50 spare ones, the 443 bytes from
-`$FB27` to `$FCE1` are free.
+203 of `rs_nmi` and 96 of `rs_io` stay free, for a frame's other formats, for the characters that a serial bus call
+cuts and for receiving. With the 35 that `tape_line` leaves of its lease and 50 spare ones, the 444 bytes from
+`$FB26` to `$FCE1` are free.
 
 ## The Clock and the STOP Key
 

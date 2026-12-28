@@ -6,7 +6,7 @@
 // encoder writes, the STOP key, and the machine after a transfer. Each test runs on PAL and NTSC.
 
 import assert from 'node:assert/strict';
-import { booted, countNmis, kernalReady, screenRows, typedRows } from './c64sim/rig.mjs';
+import { booted, countNmis, kernalReady, label, runClearOfInterrupt, screenRows, typedRows } from './c64sim/rig.mjs';
 import { TapeDeck } from './c64sim/tape-deck.mjs';
 import {
   BLOCK_LEADER, LEADER, LONG, MEDIUM, SHORT, decodePrograms, decodeTape, encodeProgram, pulseType, tapeHeader,
@@ -159,6 +159,8 @@ for (const ntsc of [false, true]) {
     m.run(300000);
     assert.deepEqual([returned(m), c64.motor, c64.cpu.i], [false, false, false]);
     assert.deepEqual(screenRows(m).slice(1, 3), [PROMPT, '']);
+    // Interrupts are on in the wait: the key goes down long before one, so none comes once STOP emptied the buffer.
+    runClearOfInterrupt(m);
     c64.keys.add(STOP_KEY);
     m.runUntil(returned, 100000);
     c64.keys.delete(STOP_KEY);
@@ -180,8 +182,10 @@ for (const ntsc of [false, true]) {
       assert.deepEqual([c64.cpu.i, c64.vic[0x11] & 0x10, c64.motor], [true, 0, true]);
       assert.equal(screenRows(m)[2], 'SAVING X');
       c64.keys.add(STOP_KEY);
-      m.runUntil(returned, 1000000);
+      m.runUntil(() => c64.cpu.pc === label('tape_end'), 1000000);
+      // The key goes up before interrupts are on again, so no scan puts its character in the buffer.
       c64.keys.delete(STOP_KEY);
+      m.runUntil(returned, 10000);
       assert.deepEqual([c64.ram[RESULT] & 1, c64.ram[RESULT + 1], c64.ram[0xc6]], [1, 0, 0]);
       // The leader looks at the key every 256 pulses and a block in every byte, which is 20 pulses.
       assert.ok(deck.tape.length - written <= 256, `${deck.tape.length - written} pulses after the key`);
