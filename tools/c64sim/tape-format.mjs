@@ -15,6 +15,10 @@ export const LEADER = 0x6a00;
 export const BLOCK_LEADER = 0x1a00;
 export const GAP = 60;
 
+// ADR-1056's silence before each block that SAVE writes, in cycles: tape_quiet in roms/kernal/tape.asm from its jsr to
+// its rts, 219 turns of 1,796 cycles less 1 and 16 around them. The encoder writes none.
+export const QUIET = 393339;
+
 const HEADER_LENGTH = 192;
 // A header's name fills it behind the type and the two addresses.
 const NAME_LENGTH = HEADER_LENGTH - 5;

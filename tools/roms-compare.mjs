@@ -16,7 +16,7 @@
 //   --basic <file>    the BASIC ROM to compare with, 8192 bytes
 //   --dos1541 <file>  the 1541's ROM for that machine's drive, 16384 bytes; this repository's without it
 //   --ntsc            NTSC machines; PAL without it
-//   --tapes           both sets also read the tapes that tools/roms-compare-tapes.mjs makes (ADR-1056)
+//   --tapes           both sets also read the tapes that tools/roms-compare-tapes.mjs makes (ADR-1058)
 
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -249,7 +249,7 @@ export function loaded({ lines, typed }, screens) {
  * whether each set loaded it. A set that didn't come back from a line that saves has { tape } alone.
  *
  * Then both sets read each tape of `made`, which are of TAPES in tools/roms-compare-tapes.mjs: the programs on the tape
- * that `ours` saved, laid out anew (ADR-1056). Such a tape has `made`, its name, where another has `tape`, in `found`
+ * that `ours` saved, laid out anew (ADR-1058). Such a tape has `made`, its name, where another has `tape`, in `found`
  * and in `tapes`, and { made } alone when the test machine's decoder doesn't find the programs on that tape. Nothing
  * of the tape that `supplied` saved goes into one.
  */
