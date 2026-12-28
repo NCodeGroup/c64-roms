@@ -176,7 +176,7 @@ function enterWithDeck(m, line) {
     return;
   }
   const { deck, keys: held } = m.c64;
-  const saves = line.includes('SAVE');
+  const saves = /\bSAVE\b/.test(line);
   if (!saves) deck.rewind();
   const running = () => {
     m.run(DECK_KEY_DELAY);
