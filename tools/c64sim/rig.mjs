@@ -64,8 +64,9 @@ export function undisturbed({ c64 }) {
   c64.read(0xdc0d);
 }
 
-// The cycles left to CIA 1's next interrupt that a key pressed clear of it has at least, and a limit for the wait: more
-// than the period of timer A, which times the interrupt, $4025 cycles on PAL and $4295 on NTSC.
+// A key pressed clear of the interrupt goes down with more than CLEAR_CYCLES cycles left to CIA 1's next one.
+// CLEAR_LIMIT bounds the wait: it is more than the period of timer A, which times the interrupt and takes one cycle
+// more than its latch, $4025 on PAL and $4295 on NTSC.
 const CLEAR_CYCLES = 8000;
 const CLEAR_LIMIT = 20000;
 
