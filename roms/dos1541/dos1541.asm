@@ -5,7 +5,7 @@
 ; command channel and the status text are here; everything that touches the serial bus after reset is in bus.asm and
 ; the reading of a sector in disk.asm, the directory, files and channels in files.asm, the form of the command N in
 ; commands.asm, a sector's write, with what it stands on, in write.asm, how a close and an open are kept as pending work
-; in pending.asm, the command N, which clears a disk, in format.asm, and a track's write in track.asm.
+; in pending.asm, the command N, which formats or clears a disk, in format.asm, and a track's write in track.asm.
 
         .cpu "6502"
 
