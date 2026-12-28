@@ -807,6 +807,12 @@ emulator file formats](https://vice-emu.sourceforge.io/vice_17.html), "The raw t
   end-of-tape header. `LOAD` printed `SEARCHING`, `FOUND NOTES`, `FOUND HI` and `LOADING`, and the program listed.
   `LOAD"NONE"`, typed next, came to the end-of-tape header and printed `?DEVICE NOT PRESENT  ERROR`, with `$80` in
   `$90`.
+- **A tape written as published.** On 2026-12-28, on VICE 3.7.1's `x64sc`, on PAL and NTSC, the ROMs played a TAP image
+  that `encodeBlock` made with the pulses, the leaders and the 0.4 seconds of silence that SID Preservation's
+  [Tape Format](https://sidpreservation.6581.org/tape-format/) gives a C64's tape. It holds a data file named `STAR` of
+  two blocks, a program `STAR` of type `$03` saved from `$C000`, and an end-of-tape block. `LOAD"STAR"`, with no
+  secondary address, printed `FOUND STAR` for each of the two files and put the program at `$C000`, where `SYS49152`
+  ran it, with the status 0. `LOAD"NONE"` then printed `?DEVICE NOT PRESENT  ERROR`, and `PRINT ST` gave -128, bit 7.
 
 ## RS-232
 
