@@ -135,8 +135,8 @@ romTest('a changed message shows in the report with both texts', () => {
     '            supplied |?SINTAX  ERROR',
     '',
     '1 of 2 programs differ.',
-    'This report holds the lines typed, the text they left on the screen and which set loaded which tape,',
-    'and nothing else of the supplied ROMs.',
+    'This report holds the lines typed, the text they left on the screen and which set loaded which tape at which',
+    'multiple of its pulses, and nothing else of the supplied ROMs.',
     'How to share it: docs/designs/own-roms/comparison.md',
   ]);
 });
