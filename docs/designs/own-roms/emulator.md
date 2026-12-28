@@ -2,10 +2,11 @@
 
 An annex of [the ROMs' design](../own-roms.md). It says how a question that the [test machine](simulator.md) can't
 answer is put to VICE, an emulator with its own models of the C64's chips, the 1541 and the tape deck, whose program for
-the C64 is `x64sc`. Such a check is an agent's work
-([ADR-1026](../../decisions/1026-a-check-an-emulator-can-answer-is-an-agents-work-on-vice.md), by which only a check
-that needs real hardware is a person's). CI plays the sample disk there [before a change lands](#in-ci), and
-`./build/test.ps1` runs none of it.
+the C64 is `x64sc`. Such a check is an agent's work, in the cloud as on a person's own machine
+([ADR-1026](../../decisions/1026-a-check-an-emulator-can-answer-is-an-agents-work-on-vice.md)), and its answer settles
+the question ([ADR-1043](../../decisions/1043-a-check-is-a-persons-only-when-no-session-can-make-it.md), by which a
+check is a person's only when no session can make it). CI plays the sample disk there [before a change lands](#in-ci),
+and `./build/test.ps1` runs none of it.
 
 ## What It Needs
 
@@ -40,6 +41,14 @@ A program loaded from a disk image, such as one `tools/d64-write.mjs` writes, in
 node tools/vice.mjs --disk sample.d64 'type LOAD"SAMPLE",8' 'wait LOADING' ready 'type LIST' ready screen
 ```
 
+A routine that no BASIC command reaches, called by a few bytes that the check writes: here `JSR $FFF3`, the KERNAL's
+`IOBASE`, then `STX $C200`, `STY $C201` and `RTS`. The last step prints `00 dc`, the address `$DC00`, low byte first:
+
+```shell
+node tools/vice.mjs 'monitor > c000 20 f3 ff 8e 00 c2 8c 01 c2 60' 'type SYS49152:PRINT 6*7' 'wait 42' ready \
+  'monitor m c200 c201'
+```
+
 - **The screen.** `wait` finds a text, in capitals or not, anywhere on the screen, one that was there before too, so
   wait for a text that only the step before it prints, or use `ready`. `row` runs nothing and fails unless a row is its
   text and nothing more, spaces at the row's start included.
@@ -51,8 +60,25 @@ node tools/vice.mjs --disk sample.d64 'type LOAD"SAMPLE",8' 'wait LOADING' ready
   command, such as `'monitor keybuf 1'`, or `'monitor keybuf \x0d'` for RETURN.
 - **Memory.** `monitor m c0 c0` prints a byte, `monitor > c0 01` writes one, and every other command of VICE's monitor
   works the same way. The C64 stands still while the monitor answers and runs on with the next step that waits.
+- **A routine without a command.** Its caller stands at `$C000`, 49152, above BASIC's memory, which ends at `$A000`. The
+  caller sets the registers and the zero page that the routine reads, stores what the check asks for where `monitor m`
+  reads it, and ends with `RTS`, `60`, so BASIC goes on. A step the routine needs, such as `'deck play'`, stands before
+  the `type` that starts it. `ready` waits until the routine has returned, and `PRINT 6*7` gives `wait` a text that the
+  typed line doesn't hold. A routine that takes and returns only registers needs no caller: `SYS` loads them from
+  `$030C` to `$030F` and stores them there, as [basic.md](basic.md#io-statements) says.
 - **Speed.** The C64 runs as fast as it can. Put `warp off` before a step whose result depends on how long it runs, such
   as how far a tape has come, because `run` counts this computer's milliseconds.
+- **The drive.** With `--disk`, `monitor dev 8:` turns the monitor to the 1541 until `monitor dev c:` turns it back.
+  Meanwhile its commands for memory and registers ask the drive, while `monitor keybuf 1` still types on the C64.
+  There `monitor io 1c00` prints the registers of the drive's second VIA and the track that its head is on,
+  `Head is on track: 17.0` after the `LOAD"SAMPLE",8` above on VICE 3.7.1, and `monitor r` prints its processor's
+  registers. Every step but `monitor` is about the C64 all the while, so `type`, `wait` and `screen` still work. An
+  address that starts with `8:` or `c:` names a memory for one command, such as `monitor m 8:1c00 1c01`, but `io`
+  prints nothing for a memory that the monitor isn't turned to. One step can turn the monitor, ask and turn it back,
+  `'monitor device 8: ; io 1c00 ; device c:'`. `monitor trace exec 8:c508` prints two lines each time the drive's CPU
+  comes to that address, which the tool drops: `'monitor logname "head.log"'` and `monitor log on` before it keep them
+  in a file, among the monitor's other answers. [The check of the homing](dos1541.md#the-homing-on-an-emulator) is
+  made this way.
 
 ## In CI
 
@@ -77,7 +103,9 @@ machine with VICE, run `./build/build.ps1` and then the tool.
   from the tape's start records over. An image that exists is changed by what is recorded on it.
 - **The keys.** `deck` sends the monitor's `tapectrl`: 0 is STOP, 1 PLAY, 2 F.FWD, 3 REWIND and 4 RECORD. Without an
   image, RECORD moves nothing and leaves the sense line at 1. VICE lets a key up itself at the end of the tape.
-- **The place.** `monitor tapeoffs` prints how far the tape has come.
+- **The place.** The monitor's `help` lists no command that prints how far the tape has come, on VICE 3.7.1. Of
+  `tapectrl`'s other numbers, 5 resets the deck and 6 its counter. The pulses that the tool prints at the end are the
+  whole image's, wherever the tape stopped.
 - **The result.** At the end the tool takes the image out, which writes it to its file, and reads its pulses with
   `decodeTape` and `decodePrograms` of [the tape format](simulator.md#the-tape-format). It prints the pulses' lengths,
   each copy of a block, and each program with whether the C64's memory holds the same bytes at its addresses.
@@ -86,6 +114,9 @@ machine with VICE, run `./build/build.ps1` and then the tool.
 
 ## What It Doesn't Settle
 
-- VICE is a model too. Where it and a published description differ, the check's record names both.
+- VICE is a model too, so an answer is recorded as an emulator's. That is no reason to ask for the device, unless the
+  maintainer does. Where VICE and a published description differ, the check's record names both.
 - `x64sc` 3.9 often aborts as it starts when it is given `-logfile`, so the tool doesn't pass it.
-- What a real tape, deck or drive does, such as how a worn tape reads, needs one.
+- What a real tape, deck or drive does, such as how a worn tape reads, needs one. Where the 1541's head stands after its
+  homing doesn't: VICE's answer settles it, and no real drive is asked for
+  ([ADR-1041](../../decisions/1041-vice-settles-where-the-homing-leaves-the-head-and-no-real-1541-is-asked-for.md)).

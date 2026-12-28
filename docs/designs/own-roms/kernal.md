@@ -44,7 +44,7 @@ bytes, `$85 $56 $20`, are `STOLD`'s code and what vc64web knows the KERNAL by.
 | `$EB48` | `$EB80` | `kernal/keyboard.asm` | `scan_setup`, the default of `$028F` |
 | `$EB81` | `$EBC1` | `kernal/keyboard.asm` | The plain [key table](#key-tables) |
 | `$EBC2` | `$ECB6` | `kernal/keyboard.asm` | The shifted, the C= and the control table, their addresses and `scan_down` |
-| `$ECB7` | `$EF0D` | `kernal/editor.asm`, `kernal/tape.asm` | Line input, from `$EDD9` the tape's lease `tape_file` ([The Tape](#the-tape)), and behind it `line_ended`, the end of a line |
+| `$ECB7` | `$EF0D` | `kernal/editor.asm`, `kernal/tape.asm` | Line input, then `line_ended`, the end of a line, and from `$EDF8` the tape's lease `tape_file` ([The Tape](#the-tape)) |
 | `$EF0E` | `$F13D` | `kernal/serial.asm` | The serial bus |
 | `$F13E` | `$F156` | `kernal/channel.asm` | `getin` |
 | `$F157` | `$F1C9` | `kernal/channel.asm` | `chrin`, then `clrchn` |
@@ -58,8 +58,8 @@ bytes, `$85 $56 $20`, are `STOLD`'s code and what vc64web knows the KERNAL by.
 | `$F4A5` | `$F5BC` | `kernal/loadsave.asm`, `kernal/tape.asm` | `load`, and from `$F55B` the tape's lease `tape_motor` |
 | `$F5BD` | `$F5EC` | `kernal/loadsave.asm` | `ls_print_name`, and `ls_name` at `$F5C1`, which print the file name |
 | `$F5ED` | `$F6BB` | `kernal/loadsave.asm` | `save`, then the messages |
-| `$F6BC` | `$F6EC` | `kernal/time.asm` | `read_stop_row`, then the clock |
-| `$F6ED` | `$FCE1` | `kernal/time.asm`, `kernal/basic_io.asm`, `kernal/pool.asm`, `kernal/tape.asm`, `kernal/rs232.asm` | `jmp stop_default`, then BASIC's `LOAD` and `VERIFY` and what `OPEN` and `CLOSE` do for BASIC's memory ([basic.md](basic.md#io-statements)), the small routines (`setlfs`, `setnam`, `setmsg`, `settmo`, `memtop`, `membot`, `iobase`), whatever a fuller region hands on, from `$F81E` the tape's lease `tape_line`, and behind it RS-232's lease `rs_channel` ([RS-232](#rs-232)) |
+| `$F6BC` | `$F6EC` | `kernal/time.asm` | `read_stop_row`, then `buffer_take`, which takes a character out of the keyboard buffer |
+| `$F6ED` | `$FCE1` | `kernal/time.asm`, `kernal/basic_io.asm`, `kernal/pool.asm`, `kernal/tape.asm`, `kernal/rs232.asm` | `jmp stop_default`, then the clock, BASIC's `LOAD` and `VERIFY` and what `OPEN` and `CLOSE` do for BASIC's memory ([basic.md](basic.md#io-statements)), the small routines (`setlfs`, `setnam`, `setmsg`, `settmo`, `memtop`, `membot`, `iobase`), whatever a fuller region hands on, from `$F81E` the tape's lease `tape_line`, and behind it RS-232's lease `rs_channel` ([RS-232](#rs-232)) |
 | `$FCE2` | `$FD14` | `kernal/init.asm` | `jmp reset`, then reset |
 | `$FD15` | `$FE42` | `kernal/init.asm` | `RESTOR`, then `IOINIT`, `set_timer`, `RAMTAS`, `VECTOR` and the vectors' defaults |
 | `$FE43` | `$FE46` | `kernal/nmi.asm` | `sei`, `jmp ($0318)` |
@@ -84,12 +84,11 @@ to another of them that has room before it moves to the pool.
 at `$EF09` to `$EF0E`, and a test in `tools/roms-kernal-serial.test.mjs` fails when one does.
 A change of that file's length moves the range, and
 [ADR-1022](../../decisions/1022-the-serial-bus-stands-before-the-channels-and-rs-channel-moves-to-fragment-b.md),
-which puts the serial bus before the channels and has the anchor move with the code, also says which pieces of `$EDD9`
-to `$F6BB` are kept for the tape and RS-232. `line_ended` stands between `tape_file` and the anchor, so `tape_file` has
-room for 248 of its lease's 270 bytes.
-[ADR-1033](../../decisions/1033-the-tapes-read-path-gets-four-more-leases-and-its-status-is-settled.md), which gives the
-tape's read path its leases, has a draft of it fill 242 of them, and has a story take the bytes its build gives where
-they differ from the record's. A `.cerror` before the anchor fails the build when the room is less than 242 bytes.
+which puts the serial bus before the channels and has the anchor move with the code, also says which pieces behind line
+input and up to `$F6BB` are kept for the tape and RS-232. `tape_file` stands right before the anchor, where
+[ADR-1042](../../decisions/1042-buffer-take-moves-behind-read-stop-row-so-tape-file-has-its-270-bytes.md)
+puts it and keeps `buffer_take` apart from line input, so that the lease has room for its 270 bytes: it has 278, and a
+`.cerror` before the anchor fails the build when they are fewer than 270.
 
 ## Memory Locations
 
@@ -546,15 +545,16 @@ the tape's read path. No command calls that reader: `LOAD` and `VERIFY` on devic
 The code is `roms/kernal/tape.asm`, in five sections. Each is a lease of
 [ADR-1004](../../decisions/1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md), which
 shares the KERNAL's free bytes out between the tape and RS-232: the file whose code ends the lease's region places the
-section with `.dsection`, and a `.cerror` behind it fails the build when the section passes its lease. `tape_file`
-and `tape_motor` stand where
+section with `.dsection`, and a `.cerror` behind it fails the build when the section passes its lease. The labels
+`<lease>_lease` before the section and `<lease>_end` behind it are what `tools/roms-kernal-leases.test.mjs` holds the
+tables of leases here and under [RS-232](#rs-232) to. `tape_file` and `tape_motor` stand where
 [ADR-1022](../../decisions/1022-the-serial-bus-stands-before-the-channels-and-rs-channel-moves-to-fragment-b.md),
-which keeps pieces of `$EDD9` to `$F6BB` for the tape, puts them: behind line input, and behind `load`, before `$F5C1`.
+which keeps pieces up to `$F6BB` for the tape, puts them: behind line input, and behind `load`, before `$F5C1`.
 
 | Lease | From | To | Bytes | Of | Holds |
 | --- | --- | --- | --- | --- | --- |
 | `tape_copy` | `$E4B9` | `$E53D` | 133 | 139 | `tape_read_copy` |
-| `tape_file` | `$EDD9` | `$EEC6` | 238 | 270 | `tape_save`, the end-of-tape header's bytes, `tape_message` and `tape_read_block` |
+| `tape_file` | `$EDF8` | `$EEE5` | 238 | 270 | `tape_save`, the end-of-tape header's bytes, `tape_message` and `tape_read_block` |
 | `tape_motor` | `$F55B` | `$F5A1` | 71 | 90 | `tape_key`, `tape_start` and `tape_end` |
 | `tape_line` | `$F81E` | `$F99E` | 385 | 420 | `tape_pulse`, `tape_edge`, `tape_byte`, `tape_bit`, `tape_block`, `tape_stop`, `tape_read_pulse`, `tape_read_byte` and `tape_read_start` |
 | `tape_text` | `$FEE8` | `$FF03` | 28 | 70 | The words `PRESS RECORD & PLAY ON TAPE` |
@@ -588,17 +588,18 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   `$AE/$AF`, or passes `$FFFF`.
 - **`tape_byte`**: a long pulse and a medium one, the bits from bit 0 up, and a bit that makes the 1 bits odd in
   number. A 0 bit is a short pulse then a medium one, and a 1 bit a medium one then a short one.
-- **`tape_pulse`**, X 0 for a short pulse, 1 for a medium one and 2 for a long one: the write line is high for half
-  the pulse and low for the other half, 180, 262 or 344 cycles each, so a pulse is 360, 524 or 688 cycles. CIA 1's
-  timer B times each half in one-shot mode, in which it stops at its underflow and bit 0 of `$DC0F` reads 0 again (MOS
+- **`tape_pulse`**, X 0 for a short pulse, 1 for a medium one and 2 for a long one: the write line is high for half the
+  pulse and low for the other half, 180, 262 or 344 cycles each, so a pulse is 360, 524 or 688 cycles. CIA 1's timer B
+  times each half in one-shot mode, in which it stops at its underflow and bit 0 of `$DC0F` reads 0 again (MOS
   Technology, [6526 Complex Interface Adapter (CIA)](https://archive.6502.org/datasheets/mos_6526_cia_recreated.pdf),
   "One-Shot/Continuous" and control register B). `tape_edge` waits until that bit reads 0, writes `$19` to `$DC0F`,
   which loads the latch into the timer and starts it, and turns bit 3 of `$01` over. The latch is the half less 12
-  cycles, 168, 250 or 332: on the test machine, from one start of the timer to the next are the latch's count and 9
-  to 15 cycles, since the wait's loop is 7 cycles long. So a pulse there is its length to 6 cycles, on PAL and NTSC
-  alike, and `tools/roms-kernal-tape.test.mjs` holds every pulse of a tape to that; [on an emulator](#on-an-emulator)
-  it is its length to 12. The code between two pulses has to reach the wait before the timer stops, which is about 120
-  cycles in a short pulse's second half.
+  cycles, 168, 250 or 332: on the test machine, from one start of the timer to the next are the latch's count and 9 to
+  15 cycles, since the wait's loop is 7 cycles long. So a pulse there is its length to 6 cycles, on PAL and NTSC alike,
+  and `tools/roms-kernal-tape.test.mjs` holds every pulse of a tape to that; [on an emulator](#on-an-emulator) it is its
+  length to 12. A `.cerror` behind the loop's branch fails the build when the branch crosses a page, where the loop
+  would take 8. The code between two pulses has to reach the wait before the timer stops, which is about 120 cycles in a
+  short pulse's second half.
 - **`tape_stop`**: `read_stop_row`, then `STOP` `$FFE1`, since nothing else reads the key with interrupts off.
   `tape_key` calls it each time round its wait, `tape_block` after every 256 pulses of a leader but the last, and
   `tape_byte` in every byte, in its long pulse's second half. With the key down: the stack pointer from `$97`,

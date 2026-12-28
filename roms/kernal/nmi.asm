@@ -24,6 +24,7 @@ warm_start
 ; that ADR-1006 adds for the pair's test of ENABL and 5 of the 15 spare bytes that ADR-1033 leaves behind them.
 rs_tables_lease
         .dsection rs_tables
+rs_tables_end
         .cerror * - rs_tables_lease > 63, "rs_tables passes its lease of 50 bytes, the 8 of ADR-1006 and 5 spare ones"
 
 #anchor $febc
@@ -61,4 +62,5 @@ nmi_restart
 ; The tape's words, the section tape_text of kernal/tape.asm: a lease of 70 bytes (ADR-1004).
 tape_text_lease
         .dsection tape_text
+tape_text_end
         .cerror * - tape_text_lease > 70, "tape_text passes its lease of 70 bytes"

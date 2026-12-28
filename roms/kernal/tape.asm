@@ -200,6 +200,7 @@ tape_edge
 tape_edge_wait
         bit $dc0f
         bne tape_edge_wait
+        .cerror (>tape_edge_wait) != (>*), "tape_edge_wait crosses a page, so a look at the timer takes 8 cycles"
         lda #$19
         sta $dc0f
         lda $01
@@ -529,14 +530,14 @@ tape_copy_sum
         jsr tape_read_byte
         bcs tape_copy_bad
         eor $a6
-        beq tape_copy_end
+        beq tape_copy_done
         lda #$20
         sec
         rts
 tape_copy_bad
         lda #0
         sec
-tape_copy_end
+tape_copy_done
         rts
 
         .send
