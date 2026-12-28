@@ -5,7 +5,10 @@
 // kernal.md, sections "The Screen", "Line Input" and "The Keyboard"), as published in SOURCES.
 
 import assert from 'node:assert/strict';
+import { tokenize } from './basic-tokenize.mjs';
 import { booted, direct, screenRows } from './c64sim/rig.mjs';
+import { TapeDeck } from './c64sim/tape-deck.mjs';
+import { encodeProgram } from './c64sim/tape-format.mjs';
 import { romTest as test } from './test-needs.mjs';
 
 const SOURCES = {
@@ -117,15 +120,18 @@ for (const ntsc of [false, true]) {
 
   test(`${name}: SHIFT with RUN/STOP types LOAD and RUN`, () => {
     const { m, ram } = start();
-    m.type(`NEW\r10 PRINT "RAN"\r${CLR}`);
+    const bytes = tokenize('10 print "ran"').slice(2);
+    m.c64.deck = new TapeDeck({ tape: encodeProgram({ name: 'NEXT', start: 0x0801, bytes, leader: 1000 }) });
+    m.c64.deck.play();
     m.c64.keys.add(LEFT_SHIFT);
     m.press(STOP, 25000);
     m.c64.keys.delete(LEFT_SHIFT);
-    m.run(1500000);
+    m.runUntil(() => ram[0xcc] === 1, 100000);
+    m.runUntil(() => ram[0xcc] === 0 && ram[0xc6] === 0, 20000000);
     const rows = screenRows(m).filter((row) => row !== '');
-    assert.equal(rows[0], 'LOAD', SOURCES.stop);
-    assert.deepEqual(rows.slice(-3), ['RUN', 'RAN', 'READY.'], SOURCES.stop);
-    assert.equal(ram[0xc6], 0);
+    assert.deepEqual(rows, [
+      'LOAD', 'PRESS PLAY ON TAPE', 'OK', 'SEARCHING', 'FOUND NEXT', 'LOADING', 'READY.', 'RUN', 'RAN', 'READY.',
+    ], SOURCES.stop);
   });
 
   test(`${name}: GET reads SHIFT with RUN/STOP as character 131`, () => {
