@@ -5,7 +5,8 @@
 // editor enters whole, and refuse a longer one. Mapping the Commodore 64 & 64C (Sheldon Leemon, COMPUTE!
 // Publications), https://archive.org/stream/Compute_s_Mapping_the_64_and_64C/Compute_s_Mapping_the_64_and_64C_djvu.txt,
 // says under CHRIN that a line of more than 80 characters starts a new logical line, and that only the last one before
-// RETURN is read.
+// RETURN is read. The 80th character itself moves the cursor to that new line, as "The Screen" in
+// docs/designs/own-roms/kernal.md says, so the longest line that is read whole has 79.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

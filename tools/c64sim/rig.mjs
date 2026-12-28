@@ -138,8 +138,10 @@ export function callDrive(machine, address, { a = 0, x = 0, y = 0 } = {}, limit 
   return { a: cpu.a, x: cpu.x, y: cpu.y, carry: cpu.c, cycles: drive.cycles - start };
 }
 
-// The most characters of a line that RETURN enters whole. The screen editor's line holds 80, but the 80th moves the
-// cursor to a new line, and RETURN enters that one, without the 80 before it.
+// The most characters of a line, typed from the first column, that RETURN enters whole. The screen editor's line
+// holds 80, but the 80th moves the cursor to a new line, and RETURN enters that one, without the 80 before it. What
+// stands in front on the line, such as the prompt of an INPUT, counts against the 80: the helpers below count their
+// strings alone.
 const LINE_LIMIT = 79;
 
 // A line as the helpers below type it, with its RETURN. Throws for a line longer than LINE_LIMIT.

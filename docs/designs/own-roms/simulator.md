@@ -375,7 +375,8 @@ image or absent.
 - `direct`, `program` and `typedRows`, in `tools/c64sim/rig.mjs`, type whole lines, each with its RETURN. They throw a
   `RangeError` that names a line of more than 79 characters, before they type anything: the 80th character moves the
   cursor to a new line, and RETURN enters that one alone, as [the screen editor](kernal.md#the-screen) does with a
-  person's keys. A test of a line of 80 characters types it with `type`, then cursor left, `'\x9d'`, and RETURN.
+  person's keys. The count is the string's alone: behind the prompt of an `INPUT` a line has less room, 77 characters
+  behind `? `. A test of a line of 80 characters types it with `type`, then cursor left, `'\x9d'`, and RETURN.
 - `press(keyNumber, cycles)` adds a key to `keys`, runs, and removes it: the keyboard matrix's own path.
 - `joystick(port, { up, down, left, right, fire })` sets what joystick 1 or 2 pulls.
 - `load(prg)` copies a `.prg` to its load address and, when that is `$0801`, sets `$2D/$2E`, `$2F/$30` and
