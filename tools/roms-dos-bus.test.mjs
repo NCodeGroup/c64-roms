@@ -1241,3 +1241,112 @@ test('commands for another device while the command I is pending: the drive serv
   c.attention();
   assert.equal(c.status(), '00');
 });
+
+// The cycles from the KERNAL's release of ATN behind an open's UNLISTEN to its pull of ATN for TALK in a LOAD: its
+// instructions alone, as "The pending open" in dos1541.md gives them.
+const BEHIND = 303;
+
+// A drive that the KERNAL's LOAD has sent the open of channel 0 with the name TWO, then TALK and the channel. The drive
+// holds CLK as the talker and runs the open.
+function loading() {
+  const c = controller(DISK);
+  opening(c, 'TWO', 0);
+  interrupted(c, BEHIND, () => c.run(LIMIT));
+  served(c.until(() => c.atna()), 'after the UNLISTEN of an open', BEHIND);
+  c.run(LIMIT);
+  c.talk(0);
+  return c;
+}
+
+test('TALK behind an open, as LOAD sends it: the drive takes TALK and holds CLK until the open is whole', () => {
+  const first = loading();
+  const held = first.until(() => !first.bus.clkLow, OPENS);
+  assert.ok(held > 500000, `the drive holds CLK for ${held} cycles, while it opens the file`);
+  assert.deepEqual([first.receive(), first.receive()], [FILE[0], FILE[1]]);
+  for (let cycles = held - 420; cycles < held + 210; cycles += 7) {
+    const c = loading();
+    interrupted(c, cycles, () => c.run(OPENS));
+    served(c.until(() => c.atna()), 'into the open that TALK waits for', cycles);
+    c.run(LIMIT);
+    c.talk(0);
+    assert.notEqual(c.until(() => !c.bus.clkLow, OPENS), null, `the open ends, ATN ${cycles} cycles into it`);
+    assert.equal(c.receive(), FILE[0], `byte 0, ATN ${cycles} cycles into the open that TALK waits for`);
+  }
+});
+
+test('a status read while an open is pending: the drive holds CLK until the open is whole', () => {
+  const c = controller(DISK);
+  opening(c, 'NONE');
+  c.run(3000);
+  c.attention();
+  c.talk();
+  const held = c.until(() => !c.bus.clkLow, OPENS);
+  assert.ok(held > 500000, `the drive holds CLK for ${held} cycles, while it runs the open`);
+  assert.equal(String.fromCharCode(c.receive(), c.receive()), '62');
+});
+
+// A command and an open with a name, whose first byte waits, and an open with no name, which has no byte to wait at:
+// its UNLISTEN runs the pending open to its end with CA1's interrupt off. ATN pulled again meanwhile, here for a second
+// UNLISTEN, drops nothing: the drive takes that byte when the pending open is whole.
+test('a command or a second open while an open is pending: it waits, and its status is the last', () => {
+  const again = (c) => {
+    opening(c, '', 3);
+    c.run(3000);
+    c.attention();
+    c.send(0x3f, OPENS);
+    c.bus.c64Atn = false;
+    c.bus.c64Clk = false;
+    c.bus.c64Data = false;
+  };
+  const NEXT = [
+    ['the command Q', (c) => c.command('Q', OPENS), '31'],
+    ['an open with a name', (c) => opening(c, 'NONE', 3, OPENS), '62'],
+    ['an open with no name', (c) => opening(c, '', 3), '34'],
+    ['an open with no name and ATN pulled again behind it', again, '34'],
+  ];
+  for (const [title, next, status] of NEXT) {
+    const c = controller(DISK);
+    opening(c, 'TWO');
+    c.run(3000);
+    next(c);
+    assert.notEqual(c.until(() => c.at('main_idle'), OPENS), null, `${title} ends`);
+    c.attention();
+    assert.equal(c.status(), status, `the status of ${title}, which ran after the open`);
+    c.attention();
+    c.talk(2);
+    assert.equal(c.receive(), FILE[0], `byte 0 of the file opened before ${title}`);
+  }
+});
+
+// A close with ATN high for the KERNAL's cycles between its byte and the UNLISTEN, which drops the open: a close of
+// the channel that the pending open opens, the same with the channel open before, and a close of another channel.
+test('a close as the KERNAL sends it while an open is pending: the channel closes when the open ends', () => {
+  for (const [before, closed, open] of [[[], 2, null], [[2], 2, null], [[3], 3, 2]]) {
+    const at = `a close of channel ${closed} while the open of channel 2 is pending, channels open before: ${before}`;
+    const c = opened(DISK, before, 'TWO');
+    c.run(3000);
+    c.attention();
+    c.send(0x28);
+    c.send(0xe0 + closed);
+    c.bus.c64Atn = false;
+    c.run(KERNAL_GAPS[0]);
+    c.attention();
+    c.send(0x3f);
+    c.bus.c64Atn = false;
+    c.bus.c64Clk = false;
+    c.bus.c64Data = false;
+    assert.notEqual(c.until(() => c.at('main_idle'), OPENS), null, `the open ends, ${at}`);
+    c.attention();
+    c.talk(closed);
+    c.run(LIMIT);
+    c.bus.c64Data = false;
+    assert.equal(c.until(() => c.bus.clkLow), null, `the channel is closed: the drive sends nothing, ${at}`);
+    if (open !== null) {
+      c.attention();
+      c.talk(open);
+      assert.equal(c.receive(), FILE[0], `byte 0 of channel ${open}, ${at}`);
+    }
+    c.attention();
+    assert.equal(c.status(), '00', `the status of the whole open, ${at}`);
+  }
+});
