@@ -19,7 +19,7 @@ load_go
         ldx TXTTAB
         ldy TXTTAB+1
         jsr $ffd5
-        bcs load_error
+        bcs basic_error_go
         lda VERCK
         beq load_done
         lda CQSTAT
@@ -56,7 +56,9 @@ load_run
         jsr RESTOR
         jsr STKINI
         jmp NEWSTT
-load_error
+
+; LOAD, VERIFY, OPEN and CLOSE branch here with the KERNAL's error number in A, OPEN also with 240.
+basic_error_go
         jmp basic_io_error
 
 ; open_go goes on here behind the KERNAL's OPEN: a set carry is an error, but for 240, which basic_io_error sends to
@@ -64,7 +66,7 @@ load_error
 ; BASIC takes a MEMTOP below MEMSIZ into MEMSIZ, and in either case clears what CLR clears and closes no file. CLEARV
 ; ends as CLR does, in STKINI, which keeps the statement's return address.
 open_end
-        bcs load_error
+        bcs basic_error_go
 open_memory
         lda $ba
         cmp #2
@@ -96,7 +98,7 @@ close_held
         jsr $ffc3
         bcc close_closed
         cmp #240
-        bne load_error
+        bne basic_error_go
 close_closed
         plp
         bne memory_end
