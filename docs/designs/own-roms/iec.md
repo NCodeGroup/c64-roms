@@ -27,9 +27,11 @@ moment the C64 pulls ATN, a drive whose ATNA is 0 pulls DATA without running any
 Read a line twice until two reads agree before trusting it, on both sides: a line can change between the two halves of a
 read. A look at one line alone, as in step 4 of [a byte](#a-byte), needs one read: one bit can't be half read. So does
 the KERNAL's look at a bit of a byte: the read that sees CLK high also has DATA, which the talker set 20 µs or more
-before. So does the drive's look for the end of the C64's answer to the last byte, which has ATN and DATA in one read:
-each is a bit of its own, and an ATN that goes low right after that read is seen by the drive's look at ATN in the
-byte's first bit.
+before. So do the drive's looks in a byte it receives, since two reads that agree take longer than the 20 µs for which a
+talker may hold CLK, as [dos1541.md](dos1541.md#receiving-a-byte) says: a look there has ATN in the same read, a bit of
+its own, and an ATN that changes right after a read is seen by the next look at it. So does the drive's look for the end
+of the C64's answer to the last byte, which has ATN and DATA in one read: each is a bit of its own, and an ATN that goes
+low right after that read is seen by the drive's look at ATN in the byte's first bit.
 
 ## Roles and Commands
 
@@ -93,8 +95,7 @@ a protocol's limit binds the party it names). So each ROM is to keep the minimum
 tolerance, to give up on the other side only after that side's maximum, such as the 200 µs of step 3 or the 1000 µs of
 step 6, however much later, and to work with a side that takes only its minimum. A typical value judges nothing.
 [The published timings](#the-published-timings) set the KERNAL beside the whole table, and
-[dos1541.md](dos1541.md#the-published-timings) sets the drive's ROM beside it, with the one minimum of a talker the
-drive doesn't work with yet, which [#224](https://github.com/NCodeGroup/c64-roms/issues/224) tracks.
+[dos1541.md](dos1541.md#the-published-timings) sets the drive's ROM beside it.
 
 ## Under ATN
 

@@ -33,7 +33,7 @@ bytes, `$85 $56 $20`, are `STOLD`'s code and what vc64web knows the KERNAL by.
 | `$E37E` | `$E385` | | Free |
 | `$E386` | `$E38A` | `kernal/basic_init.asm` | `basic_ready`, which takes `$0300` where a program, a typed line or a listing ends and at the warm start, [basic.md](basic.md#errors) |
 | `$E38B` | `$E393` | `kernal/basic_init.asm` | `basic_error`, the default of `$0300`, [basic.md](basic.md#errors) |
-| `$E394` | `$E543` | `kernal/basic_init.asm` | `jmp basic_cold`, then BASIC's start-up, [basic.md](basic.md#start-up) |
+| `$E394` | `$E543` | `kernal/basic_init.asm`, `kernal/tape.asm` | `jmp basic_cold`, then BASIC's start-up, [basic.md](basic.md#start-up), and from `$E4B9` the tape's lease `tape_copy` ([The Tape](#the-tape)) |
 | `$E544` | `$E565` | `kernal/screen.asm` | `jmp clear_screen`, then `run_key`, which types `LOAD` and `RUN` for [SHIFT with RUN/STOP](#line-input) |
 | `$E566` | `$E715` | `kernal/screen.asm` | `control_home`, then the cursor's pointers and a row's, opening, blanking and copying a row, clearing, `PLOT`, `SCREEN` and `screen_init`; free from `$E6AD` |
 | `$E716` | `$EA30` | `kernal/screen.asm`, `kernal/irq.asm` | `print_screen`, then the control bytes, the cursor's moves and scrolling, and from `$E993` `irq_deck`, the interrupt's part for [the deck's motor](#interrupts); free from `$E9AD` |
@@ -111,17 +111,19 @@ locations. It uses none of the locations that map leaves to programs: `$02`, `$F
 | `$9A` | | The output device: 3 is the screen |
 | `$9B` | | The tape: bit 0 is the parity of the byte on its way |
 | `$9D` | | Messages: bit 7 lets `SEARCHING` and the like print, bit 6 lets `I/O ERROR #` print |
+| `$9E` | | The tape: `$10` once a byte of the copy that a read compares differed from memory, 0 before |
 | `$A0`-`$A2` | | The clock: jiffies, 1/60 s, highest byte first |
-| `$A3`-`$A5` | | Work bytes of the serial bus; `$A5` is the tape's countdown too |
-| `$A6` | | The tape: the checksum of a block's copy |
-| `$AB` | | The tape: a count, of a leader's pulses in units of 256 or of the spaces after a block's bytes |
+| `$A3`-`$A5` | | Work bytes of the serial bus. On the tape `$A5` is the countdown, and in a read `$A3` counts a byte's bits and `$A4` holds the first pulse of a bit |
+| `$A6` | | The tape: the checksum of a block's copy, and in a read the countdown's byte that is due |
+| `$AB` | | The tape: a count, of a leader's pulses in units of 256, of the spaces after a block's bytes or, in a read, of the short pulses in a row, up to 255 |
 | `$AC`-`$AF` | | Work pointers: `$AE/$AF` is the address after the last byte loaded |
+| `$B0` | | The tape: the zero-page address of the pointer to the first byte of the block that is read |
 | `$B2/$B3` | | The address of the tape's buffer, `$033C` |
 | `$B7` | | The file name's length |
 | `$B8`, `$B9`, `$BA` | | The logical file number, the secondary address, the device |
 | `$BB/$BC` | | The file name's address |
 | `$BD` | | The tape: the byte on its way |
-| `$BE` | | The tape: how many spaces follow a block's bytes |
+| `$BE` | | The tape: how many spaces follow a block's bytes, and in a read the mode: `$00` stores the bytes, `$40` compares them and `$80` drops them |
 | `$C0` | | The deck's motor: at 0 [the interrupt](#interrupts) runs it while a key of the deck is down; any other value leaves it to a program |
 | `$C1/$C2`, `$C3/$C4` | | `SAVE`'s start address; `LOAD`'s target address |
 | `$C5` | | The key number of the last scan, 64 for none |
@@ -521,7 +523,13 @@ which fixes the tape's format, and the leaders and gaps of
 [ADR-1023](../../decisions/1023-save-writes-a-gap-after-each-copy-and-leaders-of-27136-and-6656-pulses.md), which
 fixes what `SAVE` writes around a block's copies. `LOAD`, `VERIFY` and `OPEN` on device 1 give error 5.
 
-The code is `roms/kernal/tape.asm`, in four sections. Each is a lease of
+The KERNAL also reads a block of a tape, as the bullets from `tape_read_block` on say, with the leases, the failures and
+the STOP check of
+[ADR-1033](../../decisions/1033-the-tapes-read-path-gets-four-more-leases-and-its-status-is-settled.md), which settles
+the tape's read path. No command calls that reader: `LOAD` and `VERIFY` on device 1 are
+[#200](https://github.com/NCodeGroup/c64-roms/issues/200)'s.
+
+The code is `roms/kernal/tape.asm`, in five sections. Each is a lease of
 [ADR-1004](../../decisions/1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md), which
 shares the KERNAL's free bytes out between the tape and RS-232: the file whose code ends the lease's region places the
 section with `.dsection`, and a `.cerror` behind it fails the build when the section passes its lease. `tape_file`
@@ -531,10 +539,14 @@ which keeps pieces of `$EDD9` to `$F6BB` for the tape, puts them: behind line in
 
 | Lease | From | To | Bytes | Of | Holds |
 | --- | --- | --- | --- | --- | --- |
-| `tape_file` | `$EDD9` | `$EEA1` | 201 | 270 | `tape_save`, the end-of-tape header's bytes and `tape_message` |
+| `tape_copy` | `$E4B9` | `$E53D` | 133 | 139 | `tape_read_copy` |
+| `tape_file` | `$EDD9` | `$EEC6` | 238 | 270 | `tape_save`, the end-of-tape header's bytes, `tape_message` and `tape_read_block` |
 | `tape_motor` | `$F55B` | `$F5A1` | 71 | 90 | `tape_key`, `tape_start` and `tape_end` |
-| `tape_line` | `$F81E` | `$F90A` | 237 | 420 | `tape_pulse`, `tape_edge`, `tape_byte`, `tape_bit`, `tape_block` and `tape_stop` |
+| `tape_line` | `$F81E` | `$F99E` | 385 | 420 | `tape_pulse`, `tape_edge`, `tape_byte`, `tape_bit`, `tape_block`, `tape_stop`, `tape_read_pulse`, `tape_read_byte` and `tape_read_start` |
 | `tape_text` | `$FEE8` | `$FF03` | 28 | 70 | The words `PRESS RECORD & PLAY ON TAPE` |
+
+`tape_copy` is one of the four leases that ADR-1033 adds, in a piece of the ROM that had none; the other three are for
+`LOAD` and `VERIFY`.
 
 The work bytes are the ones the published memory map gives the tape (C64-Wiki,
 [Zeropage](https://www.c64-wiki.com/wiki/Zeropage)), and [Memory Locations](#memory-locations) lists them.
@@ -562,17 +574,18 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   `$AE/$AF`, or passes `$FFFF`.
 - **`tape_byte`**: a long pulse and a medium one, the bits from bit 0 up, and a bit that makes the 1 bits odd in
   number. A 0 bit is a short pulse then a medium one, and a 1 bit a medium one then a short one.
-- **`tape_pulse`**, X 0 for a short pulse, 1 for a medium one and 2 for a long one: the write line is high for half
-  the pulse and low for the other half, 180, 262 or 344 cycles each, so a pulse is 360, 524 or 688 cycles. CIA 1's
-  timer B times each half in one-shot mode, in which it stops at its underflow and bit 0 of `$DC0F` reads 0 again (MOS
+- **`tape_pulse`**, X 0 for a short pulse, 1 for a medium one and 2 for a long one: the write line is high for half the
+  pulse and low for the other half, 180, 262 or 344 cycles each, so a pulse is 360, 524 or 688 cycles. CIA 1's timer B
+  times each half in one-shot mode, in which it stops at its underflow and bit 0 of `$DC0F` reads 0 again (MOS
   Technology, [6526 Complex Interface Adapter (CIA)](https://archive.6502.org/datasheets/mos_6526_cia_recreated.pdf),
   "One-Shot/Continuous" and control register B). `tape_edge` waits until that bit reads 0, writes `$19` to `$DC0F`,
   which loads the latch into the timer and starts it, and turns bit 3 of `$01` over. The latch is the half less 12
-  cycles, 168, 250 or 332: on the test machine, from one start of the timer to the next are the latch's count and 9
-  to 15 cycles, since the wait's loop is 7 cycles long. So a pulse there is its length to 6 cycles, on PAL and NTSC
-  alike, and `tools/roms-kernal-tape.test.mjs` holds every pulse of a tape to that; [on an emulator](#on-an-emulator)
-  it is its length to 12. The code between two pulses has to reach the wait before the timer stops, which is about 120
-  cycles in a short pulse's second half.
+  cycles, 168, 250 or 332: on the test machine, from one start of the timer to the next are the latch's count and 9 to
+  15 cycles, since the wait's loop is 7 cycles long. So a pulse there is its length to 6 cycles, on PAL and NTSC alike,
+  and `tools/roms-kernal-tape.test.mjs` holds every pulse of a tape to that; [on an emulator](#on-an-emulator) it is its
+  length to 12. A `.cerror` behind the loop's branch fails the build when the branch crosses a page, where the loop
+  would take 8. The code between two pulses has to reach the wait before the timer stops, which is about 120 cycles in a
+  short pulse's second half.
 - **`tape_stop`**: `read_stop_row`, then `STOP` `$FFE1`, since nothing else reads the key with interrupts off.
   `tape_key` calls it each time round its wait, `tape_block` after every 256 pulses of a leader but the last, and
   `tape_byte` in every byte, in its long pulse's second half. With the key down: the stack pointer from `$97`,
@@ -586,6 +599,61 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   on through the transfer with its interrupt masked, so the clock stands still for it and counts on afterwards. The
   motor stays off while the deck's key is still down, because `$C0` isn't 0, and once the key is up
   [the interrupt](#interrupts) makes `$C0` 0, so the next key runs the motor.
+- **`tape_read_block`** reads a block: A the mode, `$00` to store the block's bytes, `$40` to compare them with memory
+  and `$80` to drop them, X the zero-page address of the pointer to the first byte and `$AE/$AF` the address after the
+  last. Its caller has stored the stack pointer in `$97` and called `tape_start`, leaves interrupts off from one block
+  to the next, and calls `tape_end` after the last. It writes `$FFFF` to timer B's latch, starts the timer and reads the
+  next first copy, and when that copy fails it reads the second; for each, `tape_read_start` sets `$AC/$AD` from that
+  pointer and goes on in `tape_read_copy`. It returns behind the checksum of the copy that passed, with carry clear and
+  A 0, or `$10` when a compared byte differed from memory. When both copies fail it returns with carry set and A `$10`,
+  or `$30` when the second copy's checksum is what failed: bits 4 and 5 of the status, as item 6 of ADR-1033 gives them.
+  `$90` is its caller's. A stored block holds the bytes of the last copy read, also when that copy failed. With the STOP
+  key down it returns as `tape_stop` says.
+- **`tape_read_copy`**, A the countdown's first byte, `$89` for a first copy and `$09` for a second, and `$AC/$AD` the
+  address of the first byte. A countdown is looked for only behind 16 or more short pulses in a row: the long pulse
+  behind them begins the first of nine bytes, which count down from A. Anything else there is no countdown, and the
+  search goes on at the next 16 short pulses. A block's bytes never hold more than two short pulses in a row, so they
+  are never taken for a countdown, whatever they are, and a search that begins inside a copy passes that copy. The short
+  pulses before a countdown are counted no further: a gap of 60 and one of 80 read alike. A first copy's countdown is
+  looked for until it comes, so a second copy that the tape comes to first is passed over. A second copy's is given up
+  when 256 short pulses stand in a row, which is the next block's leader, and the next read finds that block. These two
+  rules are those of [ADR-1040][adr-1040], which settles the cases that the consequences of ADR-1033 leave to the
+  reader. Behind the countdown come the bytes up to `$AE/$AF`, which are stored, compared or dropped, and the checksum,
+  the exclusive-or of the bytes. A copy fails at a byte whose parity bit is wrong or whose pulses are no byte, and at a
+  wrong checksum, as item 5 of ADR-1033 says.
+- **`tape_read_byte`** reads what `tape_byte` writes. It returns with carry set for a wrong parity bit and for pulses
+  that are no byte: a marker that is not a long pulse and a medium one, or a bit that is not a short pulse and a medium
+  one.
+- **`tape_read_pulse`** waits for a falling edge of the read line and returns the pulse that it ends, the time since the
+  edge before: X 0 for a short pulse, 1 for a medium one and 2 for a long one. With `$12` in A, `bit $DC0D` gives 0
+  until FLAG1 or timer B sets its bit, so a look at the line takes 7 cycles and an edge is seen up to 6 cycles late.
+  Timer B counts the pulse from `$FFFF` in one-shot mode: the routine stops it with `$08` in `$DC0F`, reads `$DC07` and
+  `$DC06`, and starts it from `$FFFF` again with `$19`, with no branch between. A count of 423 cycles or fewer is a
+  short pulse and one of 586 or fewer a medium one. The count is the pulse less the cycles for which the timer stands,
+  17 on the test machine and 18 on VICE ([On an Emulator](#on-an-emulator)), and up to 6 more or fewer for the two
+  edges. So on VICE a pulse of 435 cycles or fewer reads short, one of 448 to 598 medium and one of 611 or more long, on
+  the test machine each of those lengths is one less, and a pulse between them reads either way: the bands lie around
+  442 and 605, the thresholds of item 4 of ADR-1005. A tape therefore reads from 11 percent fast, where a long pulse is
+  612 cycles, to 13 percent slow, where a medium one is 592, and `tools/roms-kernal-tape-read.test.mjs` holds a block to
+  11 percent both ways and to pulses of 434, 448, 597 and 611 cycles. The counts don't depend on where the routine
+  stands, but for the wait's own branch: a `.cerror` fails the build when that branch crosses a page, which would make a
+  look 8 cycles. A timer that reads `$FFFF` has run out, 65,536 cycles after the last edge, and stands: the routine
+  calls `tape_stop` and waits on, and the pulse that ends such a wait is long, as item 7 of ADR-1033 says. An edge that
+  comes in the same look as the timer's end is not seen, and the next edge ends the long pulse.
+- **Between two pulses** the code has to be back at its wait before the next edge. Counted on the test machine on
+  2026-12-27, PAL and NTSC, from the look at `tape_read_wait` that sees an edge to the next look, the longest stretch is
+  179 cycles inside the copy that is read, in a read that compares, 196 behind the first byte of a second copy that a
+  search for a first copy passes, and 238 between the copies, behind a first copy whose checksum is wrong. An edge is
+  seen up to 6 cycles late, so 244 cycles are taken at most, and a short pulse is 320 cycles on a tape that runs 11
+  percent fast. The counts change with the reader's code.
+- **Between two blocks** a caller may take its time. Pulses that pass unread leave nothing behind but FLAG1's bit in
+  `$DC0D`, which the next read takes for a short pulse, and that read finds the block when it begins 16 short pulses or
+  more before the countdown. `SAVE`'s shorter leader is 6,656 pulses, so after a block read from its second copy a
+  caller has 6,640 short pulses, 2,124,800 cycles on a tape that runs 11 percent fast, and after one read from its first
+  copy the second copy lies between as well.
+- **The STOP key in a read.** `tape_read_copy` calls `tape_stop` at each pulse while it looks for a countdown,
+  `tape_read_byte` once in each byte, behind its marker, and `tape_read_pulse` each time timer B runs out. So a tape
+  that gives no pulse is read until one comes or STOP is pressed, and STOP ends that wait within 65,536 cycles.
 
 ### On an Emulator
 
@@ -610,6 +678,13 @@ emulator file formats](https://vice-emu.sourceforge.io/vice_17.html), "The raw t
 - **The motor.** With no program running, PLAY, F.FWD and REWIND each move the tape, and it stops when the key goes up.
   With F.FWD down, 1 in `$C0` and bit 5 of `$01` set, the tape runs down and stands still until `$C0` is 0 again. After
   `SAVE`, with RECORD still down, the motor is off and `$C0` is `$7F`, and once the key is up it is 0.
+- **The read of a block.** On 2026-12-27, VICE 3.7.1's `x64sc` ran `tape_read_block` on PAL and NTSC, called from a few
+  bytes of code at `$C000`. It read the header's block of a program that `SAVE` had just written, from the rewound tape,
+  into `$2000`, with carry clear and A 0. From a second image it read 113 copies of 64 bytes, each with one kind of the
+  pulses of its bytes at a length near a threshold: the copies read with short pulses of up to 435 cycles, medium ones
+  of 447 to 598 and long ones of 611 or more, and failed between. Those are the lengths that 18 cycles give; the test
+  machine, with 17, read them up to 435, from 447 to 597 and from 609. Timer B read `$FFFF`, with `$08` in `$DC0F`,
+  after it had run out in one-shot mode.
 
 ## RS-232
 
@@ -669,3 +744,5 @@ Three bytes each from `$FF81`: `CINT`, `IOINIT`, `RAMTAS`, `RESTOR`, `VECTOR`, `
 
 `OPEN`, `CLOSE`, `CHKIN`, `CHKOUT`, `CLRCHN`, `CHRIN`, `CHROUT`, `STOP`, `GETIN` and `CLALL` are `jmp ($031A)`
 to `jmp ($032C)`, in the order of [the vectors](#vectors). Every other entry is a `jmp` to its routine.
+
+[adr-1040]: ../../decisions/1040-a-countdown-follows-16-short-pulses-and-a-second-copys-search-ends-at-a-leader.md
