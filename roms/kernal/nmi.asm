@@ -35,14 +35,17 @@ rs_tables_end
         pla
         rti
 
-; Reads $DD0D, hands over to a cartridge that signs $8004, and otherwise starts again when STOP is down.
+; Reads $DD0D, hands over to a cartridge that signs $8004, and otherwise starts again when STOP is down. The read comes
+; right behind the push of A: RS-232's handler, rs_nmi, has done both when it finds an NMI that CIA 2 did not raise, and
+; goes on at nmi_passed, so one NMI reads $DD0D once (ADR-1047).
 nmi_default
         pha
+        lda $dd0d
+nmi_passed
         txa
         pha
         tya
         pha
-        lda $dd0d
         ldx #4
 nmi_cart
         lda $8004,x

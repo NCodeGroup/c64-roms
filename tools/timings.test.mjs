@@ -1,14 +1,18 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: MIT
 
-// Tests the report of the ROMs' timings (docs/designs/own-roms/timings.md): how a timing is judged, that every row is
-// there for both machines, that the clock and the cursor's blink have their published figures, that LOAD keeps the
-// limits of ADR-1008, and that BASIC runs the published programs within the limits of ADR-1007.
+// Tests the report of the ROMs' timings (docs/designs/own-roms/timings.md): how a timing is judged, how lost jiffies
+// are counted, that every row is there for both machines, that the clock and the cursor's blink have their published
+// figures, that LOAD keeps the limits of ADR-1008, and that BASIC runs the published programs within the limits of
+// ADR-1007.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { booted } from './c64sim/rig.mjs';
 import { romTest } from './test-needs.mjs';
-import { counted, judge, measureAll, report, summary, table, timed, TIMINGS, uncited } from './timings.mjs';
+import {
+  counted, judge, lostJiffies, measureAll, report, summary, table, timed, TIMINGS, uncited,
+} from './timings.mjs';
 
 let measured;
 
@@ -56,6 +60,27 @@ test("the report states the error of the drive's clock once, under the table", (
   const text = report(rows);
   assert.ok(text.startsWith(`${table(rows)}\n\nLOAD's times are up to 1.5% too long on PAL and up to 2.3% too short`));
   assert.equal(text.split('ADR-1009').length, 2);
+});
+
+romTest('the jiffies lost are the ones the clock misses, wherever in a jiffy the count begins and ends', () => {
+  for (const ntsc of [false, true]) {
+    const m = booted({ ntsc });
+    const { c64 } = m;
+    const jiffy = c64.cia1.latchA + 1;
+    // The clock runs undisturbed: each count of 2.3 jiffies begins elsewhere in a jiffy, and none is lost.
+    for (let count = 0; count < 40; count += 1) {
+      assert.equal(lostJiffies(m, () => m.run(Math.round(2.3 * jiffy))), 0, `count ${count}, ntsc ${ntsc}`);
+    }
+    // CIA 1's interrupts are masked for ten jiffies from the start of one: the CIA keeps one request for the ten ends
+    // of its timer, so the clock counts one jiffy and misses nine.
+    m.runUntil(() => c64.cia1.irq, 2 * jiffy);
+    const masked = lostJiffies(m, () => {
+      c64.write(0xdc0d, 0x7f);
+      m.run(10 * jiffy);
+      c64.write(0xdc0d, 0x81);
+    });
+    assert.equal(masked, 9, `ntsc ${ntsc}`);
+  }
 });
 
 romTest('the report has a row for each timing on each machine', () => {

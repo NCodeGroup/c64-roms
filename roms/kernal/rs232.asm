@@ -194,14 +194,15 @@ rs_rates_high
         .section rs_nmi
 
 ; The NMI handler that rs_open puts in $0318 (ADR-1006). It reads $DD0D, which lets CIA 2's line go. With bit 7 clear
-; CIA 2 did not ask: A comes back and the NMI goes on at $FE47, so RESTORE works as with no channel open. Otherwise the
-; handler works on the bits that are also set in ENABL, $02A1: bit 0 is timer A, the sender's.
+; CIA 2 did not ask: the NMI goes on at nmi_passed, behind the default handler's own read of $DD0D and with A on the
+; stack as that handler has it there, so RESTORE works as with no channel open. One NMI reads $DD0D once (ADR-1047): a
+; second read would clear the bit of a timer A that ran out since the first, and nothing would write the next bit.
+; Otherwise the handler works on the bits that are also set in ENABL, $02A1: bit 0 is timer A, the sender's.
 rs_nmi
         pha
         lda $dd0d
         bmi rs_nmi_cia
-        pla
-        jmp nmi_entry
+        jmp nmi_passed
 rs_nmi_cia
         and $02a1
         lsr a
@@ -282,10 +283,11 @@ rs_chrout_room
         beq rs_chrout_room
         sty $029e
 ; While bit 0 of ENABL is 1 the channel is sending, and rs_nmi takes the character. Otherwise timer A starts, unless
-; $0318 holds its default, $FE47: after RUN/STOP with RESTORE the characters wait in the buffer for the next OPEN
-; (ADR-1006), and a handler of a program's own that goes on to rs_nmi sends. The latch is BAUDOF, $0299/$029A, less 1,
-; since the timer counts from its latch to 0 (the Programmer's Reference Guide, page 430). The timer runs on, bit 0 of
-; ENABL gets 1 and the timer's interrupt is let through.
+; $0318 holds its default, $FE47. After RUN/STOP with RESTORE, which puts it there, the characters stay in the buffer
+; unsent (ADR-1006), and the next OPEN or CLOSE on device 2 drops them. Only when a program puts a handler of its own
+; that goes on to rs_nmi in $0318 before that are they sent: the next CHROUT that finds room starts the timer.
+; The latch is BAUDOF, $0299/$029A, less 1, since the timer counts from its latch to 0 (the Programmer's Reference
+; Guide, page 430). The timer runs on, bit 0 of ENABL gets 1 and the timer's interrupt is let through.
         lda $02a1
         lsr a
         bcs rs_chrout_end
