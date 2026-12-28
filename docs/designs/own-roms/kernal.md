@@ -811,7 +811,10 @@ and of pages 348 to 359 of the *Commodore 64 Programmer's Reference Guide*, whic
 - **On an emulator.** On VICE 3.7.1, on 2026-12-27, with CIA 2's timer A set to 500 cycles and its interrupt on,
   `LOAD"$",8` loads the sample disk's directory on a PAL and an NTSC machine while `ENABL` is 1, and ends in
   `?FILE NOT FOUND  ERROR` on a PAL machine while it is 0, where nothing holds the NMIs off
-  ([emulator.md](emulator.md)).
+  ([emulator.md](emulator.md)). On 2026-12-28, on the same VICE as a PAL and an NTSC machine, a device on the user port
+  read what BASIC's `PRINT#` sent, with no byte wrong, missing or too many: `48 45 00 FF 55 0D` at each of the eight
+  standard rates, `HELLO` and a RETURN at a user rate of 2400 baud, and at 1200 baud 300 characters that a program sent
+  in a loop, all 256 values among them ([how](emulator.md#the-rs-232-lines)).
 
 The code is `roms/kernal/rs232.asm`, in sections that are leases of
 [ADR-1004](../../decisions/1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md), which
