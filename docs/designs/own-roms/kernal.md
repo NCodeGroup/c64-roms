@@ -734,6 +734,14 @@ emulator file formats](https://vice-emu.sourceforge.io/vice_17.html), "The raw t
   `NEW`, with the tape wound back again, `LOAD` printed `PRESS PLAY ON TAPE`, `OK` once PLAY was down, `SEARCHING`,
   `FOUND HELLO` and `LOADING`, and the program listed and ran. The status was 0 after both. With PLAY still down the
   motor was off and `$C0` was `$7F`, and `TI` counted on.
+- **A tape written as published.** On 2026-12-28, on VICE 3.7.1's `x64sc`, on PAL and NTSC, the ROMs of ADR-1048's
+  change played a TAP image that `encodeBlock` made with the pulses, the leaders and the 0.4 seconds of silence that SID
+  Preservation's [Tape Format](https://sidpreservation.6581.org/tape-format/) gives a C64's tape. It holds a data file
+  named `STAR` of two blocks, a program `STAR` of type `$03` saved from `$C000`, and an end-of-tape block. `LOAD"STAR"`,
+  with no secondary address, passed the data file and put the program at `$C000`, where `SYS49152` ran it, with the
+  status 0. `LOAD"NONE"` then printed `?DEVICE NOT PRESENT  ERROR`, with the status 0. On PAL a program saved as
+  `SIXTEEN LETTERS AND THEN SOME` was found by `VERIFY"SIXTEEN"`, which printed `OK`, and the header it read held the
+  whole name.
 
 ## RS-232
 
