@@ -50,8 +50,7 @@ test('a header is 192 bytes: the type, two addresses, up to 187 characters of na
   assert.deepEqual([...header.subarray(0, 5)], [3, 0x00, 0xc0, 0x23, 0xc1]);
   assert.equal(String.fromCharCode(...header.subarray(5, 27)), 'A NAME OF TWENTY CHARS');
   assert.ok(header.subarray(27).every((byte) => byte === 0x20));
-  assert.equal(tapeHeader({ name: 'AB' })[7], 0x20);
-  assert.deepEqual([...tapeHeader({ name: 'X'.repeat(200) })], [1, 0, 0, 0, 0, ...new Array(187).fill(0x58)]);
+  assert.ok(tapeHeader({ name: 'N'.repeat(188) }).subarray(5).every((byte) => byte === 0x4e));
 });
 
 test('what the encoder writes decodes to the same program', () => {
@@ -63,6 +62,8 @@ test('what the encoder writes decodes to the same program', () => {
   const two = tape.concat(encodeProgram({ name: 'CODE', start: 0xc000, bytes: [0x60], type: 3, leader: 100 }));
   assert.deepEqual(decodePrograms(two).map((program) => [program.type, program.name, program.bytes.length]),
     [[1, 'HELLO', 300], [3, 'CODE', 1]]);
+  const long = encodeProgram({ name: 'A NAME OF TWENTY CHARS', start: 0xc000, bytes: [0x60], leader: 100 });
+  assert.equal(decodePrograms(long)[0].name, 'A NAME OF TWENTY CHARS');
 });
 
 test('a damaged copy is told by its parity and checksum, and the other copy gives the program', () => {

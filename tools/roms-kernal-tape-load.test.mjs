@@ -3,15 +3,15 @@
 
 // Tests LOAD and VERIFY on the tape, device 1 (docs/designs/own-roms/kernal.md, section "The Tape"), on the test
 // machine's deck playing tapes that its encoder made or SAVE wrote: the KERNAL's call and BASIC's statements, the
-// search, the address, both copies, the errors and the STOP key, as ADR-1005, ADR-1033 and ADR-1048 in docs/decisions/
-// fix them.
+// search, the address, both copies, the errors, the prompt, the wait behind FOUND and the STOP key, as ADR-1005,
+// ADR-1033 and ADR-1048 in docs/decisions/ fix them.
 // Each test runs on PAL and NTSC.
 
 import assert from 'node:assert/strict';
 import { tokenize } from './basic-tokenize.mjs';
 import { booted, countNmis, direct, kernalReady, label, runClearOfInterrupt, screenRows } from './c64sim/rig.mjs';
 import { TapeDeck } from './c64sim/tape-deck.mjs';
-import { LONG, MEDIUM, SHORT, encodeBlock, encodeProgram, tapeHeader } from './c64sim/tape-format.mjs';
+import { encodeBlock, encodeProgram, tapeHeader } from './c64sim/tape-format.mjs';
 import { romTest as test } from './test-needs.mjs';
 
 const SETLFS = 0xffba;
@@ -20,11 +20,13 @@ const LOAD = 0xffd5;
 const SAVE = 0xffd8;
 const CTRL_KEY = 58;
 const STOP_KEY = 63;
+// The other keys of STOP's row, which $91 holds: Mapping the Commodore 64 & 64C, location 145. The Programmer's
+// Reference Guide, page 59, names the Commodore key, CTRL, the left arrow and SPACE for the wait behind FOUND.
+const WAIT_KEYS = { 1: 56, 'left arrow': 57, CTRL: CTRL_KEY, 2: 59, SPACE: 60, Commodore: 61, Q: 62 };
 const NAME = 0xc100;
 const CALLER = 0xc000;
 const RESULT = 0xc200;
-// Where a program of type 1 is loaded when bit 0 of the secondary address is clear, and the addresses that the two on
-// TAPE were saved from.
+// Where a program is loaded with secondary address 0, and the addresses that the two on TAPE were saved from.
 const TARGET = 0x4000;
 const FIRST = { name: 'FIRST', start: 0x2000, bytes: Uint8Array.from({ length: 300 }, (_, at) => (at * 7 + 3) & 0xff) };
 const SECOND = { name: 'SECOND PROGRAM!!', start: 0x3000, bytes: FIRST.bytes.map((byte) => byte ^ 0xff), type: 3 };
@@ -83,15 +85,17 @@ function begin(m) {
 
 const returned = (m) => m.c64.cpu.pc === CALLER + 11;
 
-// The name asked for, the secondary address, the program that loads, where it goes, and what is printed below OK. A
-// program of type 3 goes where it was saved, whatever the secondary address, and one of type 1 only when bit 0 is set.
+// Runs a LOAD that has begun until FOUND and the name are printed and it waits.
+const waitBehindFound = (m) => m.runUntil(() => m.c64.cpu.pc === label('tape_pause'), LIMIT);
+
+// The name asked for, the secondary address, the program that loads, where it goes, and what is printed first.
 const SEARCHES = [
   ['', 0, FIRST, TARGET, [SEARCHING, 'FOUND FIRST']],
   ['', 1, FIRST, FIRST.start, [SEARCHING, 'FOUND FIRST']],
-  ['FIR', 16, FIRST, TARGET, [`${FOR} FIR`, 'FOUND FIRST']],
-  ['SEC', 0, SECOND, SECOND.start, [`${FOR} SEC`, `FOUND ${SECOND.name}`]],
-  ['SECOND PROGRAM!!', 1, SECOND, SECOND.start, [`${FOR} SECOND PROGRAM!!`, `FOUND ${SECOND.name}`]],
-  ['SECOND PROGRAM!! TOO', 1, SECOND, SECOND.start, [`${FOR} SECOND PROGRAM!! TOO`, `FOUND ${SECOND.name}`]],
+  ['SEC', 0, SECOND, TARGET, [`${FOR} SEC`, 'FOUND FIRST', `FOUND ${SECOND.name}`]],
+  ['SECOND PROGRAM!!', 1, SECOND, SECOND.start, [`${FOR} SECOND PROGRAM!!`, 'FOUND FIRST', `FOUND ${SECOND.name}`]],
+  // SEARCHING FOR shows 16 characters too: Mapping the Commodore 64 & 64C, location 183.
+  ['SECOND PROGRAM!! TOO', 1, SECOND, SECOND.start, [`${FOR} SECOND PROGRAM!!`, 'FOUND FIRST', `FOUND ${SECOND.name}`]],
 ];
 
 // BASIC programs for the tape, tokenized. ONE loads the next program, which runs with ONE's variable.
@@ -121,12 +125,12 @@ for (const ntsc of [false, true]) {
       m.c64.ram[end] = 0xee;
       assert.deepEqual(load(m), [false, end, 0]);
       assert.deepEqual(memory(m, start, bytes.length + 1), Uint8Array.of(...bytes, 0xee));
-      assert.deepEqual(screenRows(m).slice(1, 7), [PLAY, OK, ...rows, 'LOADING', '']);
+      assert.deepEqual(screenRows(m).slice(1, rows.length + 3), [...rows, 'LOADING', '']);
       assertGoesOn(m, ntsc);
       m.c64.deck.rewind();
       m.call(0xffd2, { a: 0x93 });
       assert.deepEqual(load(m, 1), [false, end, 0]);
-      assert.deepEqual(screenRows(m).slice(1, 7), [PLAY, OK, ...rows, 'VERIFYING', '']);
+      assert.deepEqual(screenRows(m).slice(1, rows.length + 3), [...rows, 'VERIFYING', '']);
       assertGoesOn(m, ntsc);
     });
   }
@@ -134,8 +138,8 @@ for (const ntsc of [false, true]) {
   test(`${machine}: LOAD with bit 7 of $9D clear prints nothing, and passes a program whose copies are damaged`, () => {
     const tape = [...program({ ...FIRST, damageData: 'both' }), ...program(SECOND)];
     const m = setup({ ntsc, tape, name: 'SEC', messages: 0 });
-    assert.deepEqual(load(m), [false, SECOND.start + SECOND.bytes.length, 0]);
-    assert.deepEqual(memory(m, SECOND.start, SECOND.bytes.length), SECOND.bytes);
+    assert.deepEqual(load(m), [false, TARGET + SECOND.bytes.length, 0]);
+    assert.deepEqual(memory(m, TARGET, SECOND.bytes.length), SECOND.bytes);
     assert.equal(m.screenText().trim(), '');
   });
 
@@ -164,66 +168,135 @@ for (const ntsc of [false, true]) {
     }
   });
 
-  test(`${machine}: an end-of-tape block ends the search with error 5 and leaves the status at 0`, () => {
-    // The program behind the block is never reached.
-    const m = setup({ ntsc, tape: [...TAPE, ...program({ ...FIRST, name: 'THIRD' })], name: 'THIRD' });
-    assert.deepEqual(load(m), [true, 5, 0]);
-    assert.deepEqual(screenRows(m).slice(1, 5), [PLAY, OK, `${FOR} THIRD`, '']);
-    assertGoesOn(m, ntsc);
+  // Raeto Collin West, Programming the Commodore 64, page 466, and a program's run in Larry Isaacs' "64 Explorer",
+  // COMPUTE! 42, page 238.
+  test(`${machine}: an end-of-tape header ends the search with error 5 and bit 7 of the status`, () => {
+    for (const verify of [0, 1]) {
+      const m = setup({ ntsc, name: 'THIRD' });
+      assert.deepEqual(load(m, verify), [true, 5, 0x80]);
+      const rows = [`${FOR} THIRD`, 'FOUND FIRST', `FOUND ${SECOND.name}`, ''];
+      assert.deepEqual(screenRows(m).slice(1, 5), rows);
+      assertGoesOn(m, ntsc);
+    }
   });
 
-  test(`${machine}: LOAD passes a data file, though it has the name asked for, and a block of no known type`, () => {
-    const block = (type) => encodeBlock(tapeHeader({ type, name: SECOND.name }), { leader: 1000 });
-    const m = setup({ ntsc, tape: [4, 2, 2, 6].flatMap(block).concat(program(SECOND)), name: 'SEC' });
-    assert.deepEqual(load(m), [false, SECOND.start + SECOND.bytes.length, 0]);
-    assert.deepEqual(memory(m, SECOND.start, SECOND.bytes.length), SECOND.bytes);
-    assert.deepEqual(screenRows(m).slice(1, 6), [PLAY, OK, `${FOR} SEC`, `FOUND ${SECOND.name}`, 'LOADING']);
-    assertGoesOn(m, ntsc);
+  // FOUND names a data file too, which LOAD doesn't load, and the search goes on: the same book, page 42, and Mapping
+  // the Commodore 64 & 64C, location 63276 and, for the types of the blocks, 828. The last block's type has no meaning.
+  test(`${machine}: LOAD and VERIFY name a data file and pass it, also one with the name asked for`, () => {
+    const block = (type) => encodeBlock(new Uint8Array(192).fill(0x41).with(0, type), { leader: 1000 });
+    const header = encodeBlock(tapeHeader({ type: 4, name: 'DATA' }), { leader: 1000 });
+    const data = [...header, ...block(2), ...block(2), ...block(0)];
+    const tape = [...data, ...program({ ...FIRST, endOfTape: true })];
+    const both = ['FOUND DATA', 'FOUND FIRST'];
+    const end = TARGET + FIRST.bytes.length;
+    for (const [name, messages, result, rows] of [
+      ['', 0x80, [false, end, 0], [SEARCHING, ...both]], ['FIR', 0x80, [false, end, 0], [`${FOR} FIR`, ...both]],
+      ['', 0, [false, end, 0], []], ['DATA', 0x80, [true, 5, 0x80], [`${FOR} DATA`, ...both]],
+    ]) {
+      const m = setup({ ntsc, tape, name, messages });
+      const loads = !result[0];
+      for (const [verify, word] of [[0, 'LOADING'], [1, 'VERIFYING']]) {
+        m.call(0xffd2, { a: 0x93 });
+        m.c64.deck.rewind();
+        assert.deepEqual(load(m, verify), result, `"${name}", ${messages}, ${word}`);
+        if (loads) assert.deepEqual(memory(m, TARGET, FIRST.bytes.length), FIRST.bytes);
+        const printed = screenRows(m).slice(1, 6).filter((row) => row !== '');
+        assert.deepEqual(printed, loads && messages ? [...rows, word] : rows);
+      }
+      assertGoesOn(m, ntsc);
+    }
   });
 
-  test(`${machine}: a program of type 3 that the search passes leaves the caller's address for the next one`, () => {
-    const m = setup({ ntsc, tape: [...program(SECOND), ...program(FIRST)], name: 'FIR' });
-    assert.deepEqual(load(m), [false, TARGET + FIRST.bytes.length, 0]);
-    assert.deepEqual(memory(m, TARGET, FIRST.bytes.length), FIRST.bytes);
-  });
+  // The prompt and OK whatever $9D holds: Mapping the Commodore 64 & 64C, location 63511. OK ends its row, so a message
+  // stands below an empty one: Aron and Aron, Dr. Aron's Guide to [...] Your Commodore 64, page 70.
+  for (const [messages, rows] of [[0x80, ['', SEARCHING, 'FOUND FIRST', 'LOADING']], [0, ['', '', '', '']]]) {
+    test(`${machine}: LOAD with no key of the deck down and ${messages} in $9D prompts, waits and prints OK`, () => {
+      const m = setup({ ntsc, messages });
+      const { c64 } = m;
+      c64.deck.stop();
+      begin(m);
+      m.run(300000);
+      assert.deepEqual([returned(m), c64.motor, c64.cpu.i], [false, false, false]);
+      assert.deepEqual(screenRows(m).slice(1, 3), [PLAY, '']);
+      c64.deck.play();
+      m.runUntil(returned, LIMIT);
+      assert.deepEqual([c64.ram[RESULT] & 1, c64.ram[0x90]], [0, 0]);
+      assert.deepEqual(memory(m, TARGET, FIRST.bytes.length), FIRST.bytes);
+      assert.deepEqual(screenRows(m).slice(1, 8), [PLAY, OK, ...rows, '']);
+      // With no message the cursor stands at the start of the row behind OK.
+      if (messages === 0) assert.deepEqual([c64.ram[0xd6], c64.ram[0xd3]], [3, 0]);
+    });
+  }
 
-  test(`${machine}: LOAD reads the tape that SID Preservation says a C64 writes`, () => {
-    // Its page "Tape Format" (https://sidpreservation.6581.org/tape-format/): leaders of $6A00 and $1A00 short pulses,
-    // $4F behind the end-of-data marker, so a gap of 80, about 0.4 seconds of silence between a header and its program,
-    // and pulses that a .tap image holds as $30, $42 and $56, of eight cycles each.
-    const header = tapeHeader({ start: FIRST.start, end: FIRST.start + FIRST.bytes.length, name: FIRST.name });
-    const cycles = { [SHORT]: 0x30 * 8, [MEDIUM]: 0x42 * 8, [LONG]: 0x56 * 8 };
-    const block = (bytes, options) => encodeBlock(bytes, { gap: 80, ...options }).map((pulse) => cycles[pulse]);
-    const silence = 400000;
-    const tape = [...block(header, { leader: 0x6a00 }), silence, ...block(FIRST.bytes)];
-    const m = setup({ ntsc, tape, name: 'FIRST' });
-    assert.deepEqual(load(m), [false, TARGET + FIRST.bytes.length, 0]);
-    assert.deepEqual(memory(m, TARGET, FIRST.bytes.length), FIRST.bytes);
-  });
-
-  test(`${machine}: LOAD waits for a key of the deck, and goes on when one goes down`, () => {
-    const m = setup({ ntsc });
+  // Ten seconds, about: Raeto Collin West, Programming the Commodore 64, page 42.
+  test(`${machine}: LOAD shows each FOUND for ten seconds with the screen on and the motor off, and goes on`, () => {
+    const m = setup({ ntsc, name: 'SEC' });
     const { c64 } = m;
-    c64.deck.stop();
+    const { deck, ram } = c64;
     begin(m);
-    m.run(300000);
-    assert.deepEqual([returned(m), c64.motor, c64.cpu.i], [false, false, false]);
-    assert.deepEqual(screenRows(m).slice(1, 3), [PLAY, '']);
-    c64.deck.play();
+    const found = [];
+    for (const name of [FIRST.name, SECOND.name]) {
+      found.push(`FOUND ${name}`);
+      waitBehindFound(m);
+      const [before, position] = [clock(ram), deck.position];
+      // A key of another row, A, ends no wait.
+      m.press(10, 40000);
+      // $AB is RS-232's, whose receiver's NMI may write it during the wait: Mapping the Commodore 64 & 64C,
+      // location 171.
+      ram[0xab] = 0xff;
+      assert.deepEqual([c64.motor, c64.cpu.i, c64.vic[0x11] & 0x10], [false, false, 0x10]);
+      assert.deepEqual(screenRows(m).slice(1, found.length + 3), [`${FOR} SEC`, ...found, '']);
+      m.runUntil(() => c64.motor, LIMIT);
+      const waited = clock(ram) - before;
+      assert.ok(waited >= 594 && waited <= 606, `${waited} jiffies`);
+      assert.equal(deck.position, position);
+    }
     m.runUntil(returned, LIMIT);
-    assert.deepEqual([c64.ram[RESULT] & 1, c64.ram[0x90]], [0, 0]);
-    assert.deepEqual(memory(m, TARGET, FIRST.bytes.length), FIRST.bytes);
+    assert.deepEqual(memory(m, TARGET, SECOND.bytes.length), SECOND.bytes);
+    assert.deepEqual(screenRows(m).slice(1, 6), [`${FOR} SEC`, ...found, 'LOADING', '']);
   });
 
-  // Where the STOP key goes down: after so many pulses of the tape, or before a key of the deck is. The first header's
-  // block is 1,000 short pulses and 8,202 more, and 1,000 short ones stand before the program.
-  for (const [where, pulses] of [['at the prompt', 0], ['in the search', 900], ['in the program', 13000]]) {
+  test(`${machine}: each key of the STOP key's row ends the wait behind FOUND at once`, () => {
+    for (const [name, key] of Object.entries(WAIT_KEYS)) {
+      const m = setup({ ntsc });
+      const { c64 } = m;
+      begin(m);
+      waitBehindFound(m);
+      m.run(100000);
+      assert.equal(c64.motor, false, name);
+      c64.keys.add(key);
+      m.runUntil(() => c64.motor, 5000);
+      c64.keys.delete(key);
+      m.runUntil(returned, LIMIT);
+      assert.deepEqual(memory(m, TARGET, FIRST.bytes.length), FIRST.bytes, name);
+    }
+  });
+
+  // A program's LOAD prints no FOUND and has no wait: the same book, pages 42 and 47.
+  test(`${machine}: LOAD with bit 7 of $9D clear doesn't wait behind a header`, () => {
+    const m = setup({ ntsc, name: 'SEC', messages: 0 });
+    const before = clock(m.c64.ram);
+    begin(m);
+    m.runUntil(returned, LIMIT);
+    assert.deepEqual(memory(m, TARGET, SECOND.bytes.length), SECOND.bytes);
+    // The clock stands while a transfer runs, so a wait would show in it.
+    const gained = clock(m.c64.ram) - before;
+    assert.ok(gained <= 2, `${gained} jiffies`);
+  });
+
+  // Where the STOP key goes down: after so many pulses of the tape, before a key of the deck is with 0, or in the wait
+  // behind FOUND with null. The first header's block is 1,000 short pulses and 8,202 more, and 1,000 short ones stand
+  // before the program.
+  for (const [where, pulses] of [
+    ['at the prompt', 0], ['in the search', 900], ['behind FOUND', null], ['in the program', 13000],
+  ]) {
     test(`${machine}: the STOP key ends LOAD ${where} with error 0`, () => {
       const m = setup({ ntsc });
       const { c64 } = m;
       if (pulses === 0) c64.deck.stop();
       begin(m);
-      if (pulses === 0) {
+      if (pulses === null) waitBehindFound(m);
+      if (!pulses) {
         m.run(300000);
         // Interrupts are on here: the key goes down long before one, so none comes once STOP emptied the buffer.
         runClearOfInterrupt(m);
@@ -259,6 +332,35 @@ for (const ntsc of [false, true]) {
     assertGoesOn(m, ntsc);
   });
 
+  // Raeto Collin West, Programming the Commodore 64: LOAD checks the first 16 characters and SAVE writes the others too
+  // (page 467), so a name can bring code to 849, behind its 16 characters in the tape's buffer (page 481).
+  test(`${machine}: a name keeps the characters behind its 16 on the tape, and LOAD leaves them in the buffer`, () => {
+    // The code behind the name is INC $C300 and RTS.
+    const name = `SIXTEEN LETTERS!${String.fromCharCode(0xee, 0x00, 0xc3, 0x60)}`;
+    const m = setup({ ntsc, tape: [], name });
+    const { deck, ram } = m.c64;
+    ram.set(FIRST.bytes, FIRST.start);
+    ram.set([FIRST.start & 0xff, FIRST.start >> 8], 0xfb);
+    const end = FIRST.start + FIRST.bytes.length;
+    deck.record();
+    assert.equal(m.call(SAVE, { a: 0xfb, x: end & 0xff, y: end >> 8 }, LIMIT).carry, false);
+    ram.fill(0, 0x033c, 0x03fc);
+    ram[0xc300] = 0;
+    // The name asked for has the same 16 characters and others behind them.
+    const asked = 'SIXTEEN LETTERS! ASKED FOR';
+    ram.set(Array.from(asked, (char) => char.charCodeAt(0)), NAME);
+    m.call(SETNAM, { a: asked.length, x: NAME & 0xff, y: NAME >> 8 });
+    m.call(0xffd2, { a: 0x93 });
+    deck.rewind();
+    deck.play();
+    assert.deepEqual(load(m), [false, TARGET + FIRST.bytes.length, 0]);
+    assert.deepEqual(screenRows(m).slice(1, 5),
+      [`${FOR} SIXTEEN LETTERS!`, 'FOUND SIXTEEN LETTERS!', 'LOADING', '']);
+    assert.deepEqual(memory(m, 0x033c, 192), tapeHeader({ start: FIRST.start, end, name }));
+    m.call(849);
+    assert.equal(ram[0xc300], 1);
+  });
+
   test(`${machine}: a scrolling screen with CTRL down leaves LOAD time for the program on a fast tape`, () => {
     // The header is read from its second copy, and SAVE's 6,656 pulses run 11 percent fast.
     const tape = encodeProgram({ ...FIRST, leader: 7000, damageHeader: 'first' }).map((pulse) => pulse * 0.89);
@@ -286,10 +388,10 @@ for (const ntsc of [false, true]) {
 
   test(`${machine}: BASIC's LOAD and VERIFY read a program from the tape, and it lists and runs`, () => {
     const m = atReady(ntsc, basic('HELLO', HELLO));
-    assert.deepEqual(direct(m, 'LOAD', LIMIT), [PLAY, OK, SEARCHING, 'FOUND HELLO', 'LOADING']);
+    assert.deepEqual(direct(m, 'LOAD', LIMIT), [SEARCHING, 'FOUND HELLO', 'LOADING']);
     assert.deepEqual(direct(m, 'LIST'), HELLO.split('\n'));
     assert.deepEqual(direct(m, 'RUN'), ['HELLO', ' 42']);
-    const checked = [PLAY, OK, `${FOR} HEL`, 'FOUND HELLO', 'VERIFYING', 'OK'];
+    const checked = [`${FOR} HEL`, 'FOUND HELLO', 'VERIFYING', 'OK'];
     m.c64.deck.rewind();
     assert.deepEqual(direct(m, 'VERIFY"HEL"', LIMIT), checked);
     m.type('30 REM\r');
@@ -310,12 +412,28 @@ for (const ntsc of [false, true]) {
     assertGoesOn(m, ntsc);
   });
 
+  // What a program prints behind OK begins on the next row: Charles D. Sternberg, Commodore 64 Programs for the Home,
+  // the listing and the run on pages 152 and 153.
+  test(`${machine}: a BASIC program's LOAD with no key of the deck down prints the prompt and OK alone`, () => {
+    const m = atReady(ntsc, basic('NEXT', '10 PRINT "NEXT"'));
+    m.c64.deck.stop();
+    m.type('10 LOAD\r\x93RUN\r');
+    m.waitForText(PLAY, 1000000);
+    m.c64.deck.play();
+    m.run(100000);
+    m.runUntil(() => m.c64.ram[0xcc] === 0, LIMIT);
+    assert.deepEqual(screenRows(m).filter((row) => row !== ''), ['RUN', PLAY, OK, 'NEXT', 'READY.']);
+  });
+
   test(`${machine}: BASIC prints the error that ends a LOAD`, () => {
-    const found = [PLAY, OK, SEARCHING, 'FOUND HELLO', 'LOADING'];
+    const found = [SEARCHING, 'FOUND HELLO', 'LOADING'];
     for (const [typed, tape, rows] of [
       ['LOAD', basic('HELLO', HELLO, { damageData: 'both' }), [...found, '?LOAD  ERROR']],
-      ['LOAD', basic('HELLO', HELLO, { damageHeader: 'both' }), [...found.slice(0, 3), '?LOAD  ERROR']],
-      ['LOAD"X"', basic('HELLO', HELLO, { endOfTape: true }), [PLAY, OK, `${FOR} X`, '?DEVICE NOT PRESENT  ERROR']],
+      ['LOAD', basic('HELLO', HELLO, { damageHeader: 'both' }), [SEARCHING, '?LOAD  ERROR']],
+      [
+        'LOAD"X"', basic('HELLO', HELLO, { endOfTape: true }),
+        [`${FOR} X`, 'FOUND HELLO', '?DEVICE NOT PRESENT  ERROR'],
+      ],
     ]) {
       const m = atReady(ntsc, tape);
       assert.deepEqual(direct(m, typed, LIMIT), rows);

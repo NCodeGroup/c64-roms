@@ -3,7 +3,8 @@
 
 // Tests the KERNAL's SAVE on the tape, device 1 (docs/designs/own-roms/kernal.md, section "The Tape"), on the test
 // machine with its tape deck: the tape SAVE writes, as the test machine's decoder reads it and beside the tape its
-// encoder writes, the STOP key, and the machine after a transfer. Each test runs on PAL and NTSC.
+// encoder writes, the prompt and its OK as ADR-1048 in docs/decisions/ fixes them, the STOP key, and the machine
+// after a transfer. Each test runs on PAL and NTSC.
 
 import assert from 'node:assert/strict';
 import { booted, countNmis, kernalReady, label, runClearOfInterrupt, screenRows, typedRows } from './c64sim/rig.mjs';
@@ -89,14 +90,16 @@ function assertRestored(m, ntsc) {
   assert.equal(c64.motor, false);
 }
 
-// A secondary address, the name, $9D and the screen's rows 1 and 2 after the SAVE. A header holds 187 characters of a
-// name.
+// 200 characters, of which a header holds 187: Mapping the Commodore 64 & 64C, locations 183 and 828.
+const LONG_NAME = 'A NAME OF 200 CHARACTERS '.repeat(8);
+
+// A secondary address, the name, $9D and the screen's rows 1 and 2 after a SAVE with the deck's keys down.
 const SAVES = [
-  [0, 'X', 0x80, [PROMPT, 'SAVING X']],
-  [1, 'A NAME OF 20 LETTERS', 0x80, [PROMPT, 'SAVING A NAME OF 20 LETTERS']],
-  [2, 'SIXTEEN LETTERS!', 0x80, [PROMPT, 'SAVING SIXTEEN LETTERS!']],
+  [0, 'X', 0x80, ['SAVING X', '']],
+  [1, 'A NAME OF 20 LETTERS', 0x80, ['SAVING A NAME OF 20 LETTERS', '']],
+  [2, 'SIXTEEN LETTERS!', 0x80, ['SAVING SIXTEEN LETTERS!', '']],
+  [0, LONG_NAME, 0, ['', '']],
   [3, '', 0, ['', '']],
-  [0, 'A NAME LONGER THAN A HEADER HOLDS '.repeat(6), 0, ['', '']],
 ];
 
 for (const ntsc of [false, true]) {
@@ -134,7 +137,7 @@ for (const ntsc of [false, true]) {
         copies.map(([leader, second, payload]) => ({ leader, second, payload, ...sound })),
       );
       assert.deepEqual(decodePrograms(deck.tape),
-        [{ type, start: START, end: END, name: name.slice(0, 16), bytes: PROGRAM }]);
+        [{ type, start: START, end: END, name: name.slice(0, 187), bytes: PROGRAM }]);
       assertRestored(m, ntsc);
     });
   }
@@ -151,6 +154,27 @@ for (const ntsc of [false, true]) {
     m.idle(10000);
     assert.ok(nmis.all > before + 10, `${nmis.all - before} NMIs behind the SAVE`);
   });
+
+  // The prompt and OK whatever $9D holds: Mapping the Commodore 64 & 64C, location 63544. OK ends its row, so a message
+  // stands below an empty one: Aron and Aron, Dr. Aron's Guide to [...] Your Commodore 64, page 70.
+  for (const [messages, rows] of [[0x80, ['', 'SAVING X']], [0, ['', '']]]) {
+    test(`${machine}: SAVE with no key of the deck down and ${messages} in $9D prompts, waits and prints OK`, () => {
+      const m = setup({ ntsc, messages });
+      const { c64 } = m;
+      begin(m);
+      m.run(300000);
+      assert.deepEqual([returned(m), c64.motor], [false, false]);
+      assert.deepEqual(screenRows(m).slice(1, 3), [PROMPT, '']);
+      c64.deck.record();
+      m.runUntil(returned, LIMIT);
+      assert.equal(c64.ram[RESULT] & 1, 0);
+      assert.deepEqual(screenRows(m).slice(1, 6), [PROMPT, 'OK', ...rows, '']);
+      // With no message the cursor stands at the start of the row behind OK.
+      if (messages === 0) assert.deepEqual([c64.ram[0xd6], c64.ram[0xd3]], [3, 0]);
+      assert.deepEqual(decodePrograms(c64.deck.tape),
+        [{ type: 1, start: START, end: END, name: 'X', bytes: PROGRAM }]);
+    });
+  }
 
   test(`${machine}: SAVE waits for a key of the deck, and the STOP key ends the wait with error 0`, () => {
     const m = setup({ ntsc });
@@ -180,7 +204,7 @@ for (const ntsc of [false, true]) {
       m.runUntil(() => deck.tape.length === written, LIMIT);
       // Interrupts are off, the screen is blank and the motor runs.
       assert.deepEqual([c64.cpu.i, c64.vic[0x11] & 0x10, c64.motor], [true, 0, true]);
-      assert.equal(screenRows(m)[2], 'SAVING X');
+      assert.equal(screenRows(m)[1], 'SAVING X');
       c64.keys.add(STOP_KEY);
       m.runUntil(() => c64.cpu.pc === label('tape_end'), 1000000);
       // The key goes up before interrupts are on again, so no scan puts its character in the buffer.
@@ -223,8 +247,8 @@ for (const ntsc of [false, true]) {
     m.type('SAVE"HI"\r');
     m.runUntil(() => c64.motor, 1000000);
     m.runUntil(() => !c64.motor, LIMIT);
-    const screen = typedRows(m, [], 11);
-    assert.deepEqual(screen.slice(7, 12), ['SAVE"HI"', '', PROMPT, 'SAVING HI', 'READY.']);
+    const screen = typedRows(m, [], 10);
+    assert.deepEqual(screen.slice(7, 11), ['SAVE"HI"', '', 'SAVING HI', 'READY.']);
     const end = c64.ram[0x2d] | (c64.ram[0x2e] << 8);
     assert.deepEqual(decodePrograms(deck.tape),
       [{ type: 1, start: START, end, name: 'HI', bytes: c64.ram.slice(START, end) }]);

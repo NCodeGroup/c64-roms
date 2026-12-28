@@ -16,7 +16,8 @@ export const BLOCK_LEADER = 0x1a00;
 export const GAP = 60;
 
 const HEADER_LENGTH = 192;
-const NAME_LENGTH = 187;
+// A header's name fills it behind the type and the two addresses.
+const NAME_LENGTH = HEADER_LENGTH - 5;
 const COUNTDOWN = 9;
 
 // What an encoder can damage, each at the index that is its number of damaged copies, and the payload byte it
@@ -70,11 +71,11 @@ export function encodeBlock(payload, { leader = BLOCK_LEADER, gap = GAP, damage 
   return pulses;
 }
 
-/** A header's 192 bytes: the type, the start address, the address after the last byte, and 187 of name and spaces. */
+/** A header's 192 bytes: the type, the start address, the address after the last byte, 187 of name and spaces. */
 export function tapeHeader({ type = 1, start = 0, end = 0, name = '' } = {}) {
   const header = new Uint8Array(HEADER_LENGTH).fill(0x20);
   header.set([type, start & 0xff, start >> 8, end & 0xff, end >> 8]);
-  for (let at = 0; at < name.length && at < NAME_LENGTH; at += 1) header[5 + at] = name.charCodeAt(at) & 0xff;
+  header.set(Array.from(name.slice(0, NAME_LENGTH), (char) => char.charCodeAt(0) & 0xff), 5);
   return header;
 }
 
@@ -150,7 +151,7 @@ export function decodeTape(pulses) {
  * The programs on a tape: `{ type, start, end, name, bytes }` for each header of type 1 or 3, with `bytes` the
  * payload of the block after it, or null. A block's payload is that of its first copy whose checksum and parity hold
  * and whose length is the block's: 192 bytes for a header, `end - start` for a program. A copy cut short at a bad
- * pulse can pass its checksum, and its length gives it away. The name is the 16 characters that FOUND shows.
+ * pulse can pass its checksum, and its length gives it away.
  */
 export function decodePrograms(pulses) {
   const blocks = [];
@@ -166,7 +167,7 @@ export function decodePrograms(pulses) {
     if (!header || (header[0] !== 1 && header[0] !== 3)) continue;
     const start = header[1] | (header[2] << 8);
     const end = header[3] | (header[4] << 8);
-    const name = String.fromCharCode(...header.subarray(5, 21)).replace(/ +$/, '');
+    const name = String.fromCharCode(...header.subarray(5)).replace(/ +$/, '');
     index += 1;
     const bytes = blocks[index]?.sound.find((payload) => payload.length === ((end - start) & 0xffff)) ?? null;
     programs.push({ type: header[0], start, end, name, bytes });
