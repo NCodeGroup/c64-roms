@@ -4,7 +4,8 @@
 ; Start", "The command channel" and "The Main Loop", and docs/designs/own-roms/iec.md. Reset, the main loop, the
 ; command channel and the status text are here; everything that touches the serial bus after reset is in bus.asm and
 ; the reading of a sector in disk.asm, the directory, files and channels in files.asm, the command N in commands.asm,
-; what a sector's write stands on in write.asm, and how a close and an open are kept as pending work in pending.asm.
+; and a sector's write, with what it stands on, in write.asm, and how a close and an open are kept as pending work in
+; pending.asm.
 
         .cpu "6502"
 
@@ -71,10 +72,12 @@ pending         .byte ?
 ; (close_kept in files.asm).
 slot_closing    .fill 3
 ; Writing a sector (write.asm): the disk's id, its second byte first, as a header holds it; the groups of a data block
-; still to encode, 0 once it is whole; and the exclusive-or of the block's 256 bytes.
+; still to encode, 0 once it is whole; the exclusive-or of the block's 256 bytes; and 0 while a try looks for the
+; header to write behind, 1 while it looks for it to read the block back.
 disk_id         .fill 2
 encode_left     .byte ?
 encode_sum      .byte ?
+write_pass      .byte ?
 ; The pending open's channel and the count of its name's bytes in cmd_buf, as cmd_len counted them.
 open_chan       .byte ?
 open_len        .byte ?

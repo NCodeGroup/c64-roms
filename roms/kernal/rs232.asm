@@ -282,10 +282,11 @@ rs_chrout_room
         beq rs_chrout_room
         sty $029e
 ; While bit 0 of ENABL is 1 the channel is sending, and rs_nmi takes the character. Otherwise timer A starts, unless
-; $0318 holds its default, $FE47: after RUN/STOP with RESTORE the characters wait in the buffer for the next OPEN
-; (ADR-1006), and a handler of a program's own that goes on to rs_nmi sends. The latch is BAUDOF, $0299/$029A, less 1,
-; since the timer counts from its latch to 0 (the Programmer's Reference Guide, page 430). The timer runs on, bit 0 of
-; ENABL gets 1 and the timer's interrupt is let through.
+; $0318 holds its default, $FE47. After RUN/STOP with RESTORE, which puts it there, the characters stay in the buffer
+; unsent (ADR-1006), and the next OPEN or CLOSE on device 2 drops them. Only when a program puts a handler of its own
+; that goes on to rs_nmi in $0318 before that are they sent: the next CHROUT that finds room starts the timer.
+; The latch is BAUDOF, $0299/$029A, less 1, since the timer counts from its latch to 0 (the Programmer's Reference
+; Guide, page 430). The timer runs on, bit 0 of ENABL gets 1 and the timer's interrupt is let through.
         lda $02a1
         lsr a
         bcs rs_chrout_end
