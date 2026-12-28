@@ -1793,6 +1793,8 @@ test('ATN low at any time of N:name: the drive serves ATN, and the command goes 
           c.send(0x5f);
           c.bus.c64Atn = false;
           c.bus.c64Clk = false;
+          const free = c.until(() => !c.bus.dataLow && !c.bus.clkLow, LIMIT);
+          assert.notEqual(free, null, `the drive lets go of DATA and CLK, ATN ${from}`);
           assert.notEqual(c.until(() => c.pending() === 0, CLEARS), null, `the command ends, ATN ${from}`);
           assert.deepEqual(c.drive.disk, cleared, `the same disk, ATN ${from}`);
           c.attention();
