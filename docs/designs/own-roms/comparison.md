@@ -2,9 +2,12 @@
 
 An annex of [the ROMs' design](../own-roms.md). It says how a person who has Commodore's ROMs finds where these ROMs
 differ from them, with `node tools/roms-compare.mjs`, and how to share what it finds. The tool types the same programs
-on both sets, each on a [test machine](simulator.md) of its own, and prints the rows of the screen that differ.
+on both sets, each on a [test machine](simulator.md) of its own, and prints the rows of the screen that differ. It also
+[swaps a tape](#the-tape) between them: it saves a program with each set and loads each tape with both.
 [ADR-1028](../../decisions/1028-a-comparison-records-what-was-typed-and-shown-and-nothing-else-of-a-rom.md)
 decides what the report holds: the typed lines and the text they leave, and nothing else of a supplied ROM.
+[ADR-1052](../../decisions/1052-the-comparison-swaps-a-tape-and-says-which-set-loaded-it.md) adds which set loaded which
+tape.
 
 ## Running It
 
@@ -24,8 +27,9 @@ node tools/roms-compare.mjs --kernal ~/roms/kernal.bin --basic ~/roms/basic.bin 
 | `--dos1541 <file>` | The 1541's ROM, 16384 bytes. Without it, the drive of both machines runs this repository's |
 | `--ntsc` | NTSC machines. PAL without it |
 
-It takes a few seconds, and exits 0 whether the ROMs differ or not. It exits 1 when a file is missing, has another size
-or lies inside the repository, or when the supplied ROMs don't come to `READY.` on the test machine.
+It takes less than a minute, most of it for the tape, and exits 0 whether the ROMs differ or not. It exits 1 when a
+file is missing, has another size or lies inside the repository, or when the supplied ROMs don't come to `READY.` on
+the test machine.
 
 There is no option for a character ROM, because its glyphs are its bytes, and none for a program of your own, because a
 program can read a ROM and print it.
@@ -74,6 +78,26 @@ error messages
 - "did not come back to wait for a key" means that the program ran on or stopped the machine. The report doesn't say
   where, because that would name an address and an instruction of the ROM, and the lines behind it aren't typed.
 
+### The Tape
+
+Behind the programs that differ, every report says which set loaded which tape, also when nothing differs:
+
+```text
+a program swapped on tape
+  saved by the C64 ROMs:      loaded by the C64 ROMs, loaded by the supplied ROMs
+  saved by the supplied ROMs: loaded by the C64 ROMs, loaded by the supplied ROMs
+```
+
+- "loaded" means that `LIST`, typed behind the `LOAD` on a machine that held no program, showed the program's lines, and
+  "NOT loaded" that it didn't. Where one set alone fails, the rows that differ, further up, show its error.
+- "loaded by the supplied ROMs" in the first line says that the supplied KERNAL reads a tape that `SAVE` wrote here, and
+  "loaded by the C64 ROMs" in the second the reverse. The other two are each set's own tape. When a set doesn't load
+  that one, the test machine may lack what the ROM needs, and the swap says nothing of the format.
+- "no tape" stands for a set that didn't come back from its `SAVE`.
+- A line behind a `LOAD` whose rows differ names its tape, such as `LOAD "THIRD" (the tape of the supplied ROMs)`.
+
+The report holds nothing else of a tape: no pulse, no count or time of them, and no byte.
+
 ## Sharing It
 
 File an issue with the report in a fenced block. Add the numbers printed on the ROM chips when you know them, because
@@ -87,7 +111,13 @@ as [the provenance rules](../own-roms.md#provenance) say. When there is none, th
 
 `tools/roms-compare-programs.mjs` holds them: numbers, arithmetic, functions, strings, `PRINT`'s columns, variables and
 arrays, the bytes free, the error messages, loops, branches, `DATA`, `INPUT`, `GET`, `STOP` and `CONT`, `LIST`, the
-screen editor, and a disk's directory, programs and files. The disk is made for them and holds two short programs.
+screen editor, a disk's directory, programs and files, and a program on tape. The disk is made for them and holds two
+short programs.
+
+The tape's program is saved twice, as type `$01` and as type `$03` with the end-of-tape block behind it. The lines that
+read the tape load the first, compare the second with it and search for a name that isn't there. The tape is wound back
+before each of them. The tool presses the deck's keys, a second behind the line, so both sets print their prompt, and
+holds the Commodore key while the line reads, which ends the wait behind `FOUND` ([kernal.md](kernal.md#the-tape)).
 
 A program added there reads no ROM, and prints nothing that differs on every run or by choice:
 
@@ -98,14 +128,18 @@ A program added there reads no ROM, and prints nothing that differs on every run
   sets it, shows the time it set.
 - It prints none of the texts that name the maker, BASIC's banner and the drive's status 73
   ([ADR-1003](../../decisions/1003-the-roms-print-ncode-groups-name.md) has the ROMs print NCode Group's name).
-- It uses no tape and writes nothing to the disk.
+- It writes nothing to the disk. One that uses the tape saves in its `saved` lines, reads in its `typed` ones, has a
+  `LIST` among those, and keeps each numbered line within a row of the screen, so that `LIST` shows it as typed.
 
-`tools/roms-compare-programs.test.mjs` checks the first two of these in each line's text as typed, and
-`tools/roms-compare.test.mjs` that every line comes back on this repository's ROMs. A word that the editing keys compose
-on the screen, such as one with a letter deleted from it, is for the review of the program.
+`tools/roms-compare-programs.test.mjs` checks the first two of these and what the last says of a tape in each line's
+text as typed. `tools/roms-compare.test.mjs` checks that every line comes back on this repository's ROMs, and
+`tools/roms-compare-tape.test.mjs` that each of the two tapes loads. A word that the editing keys compose on the screen,
+such as one with a letter deleted from it, is for the review of the program.
 
 ## What It Doesn't Show
 
-- Differences in timing, colour, sound, memory, the character set, machine code's entry points and the tape. The
+- Differences in timing, colour, sound, memory, the character set and machine code's entry points. The
   [timings](timings.md) and the [published addresses](addresses.md) have checks of their own.
+- What a real deck does to a tape: the test machine's gives back each pulse as it was written, and a tape from another
+  C64 is worn, or runs fast or slow.
 - What the test machine doesn't model, such as an undocumented opcode: a ROM that needs it doesn't come back.
