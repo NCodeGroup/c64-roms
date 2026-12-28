@@ -194,14 +194,15 @@ rs_rates_high
         .section rs_nmi
 
 ; The NMI handler that rs_open puts in $0318 (ADR-1006). It reads $DD0D, which lets CIA 2's line go. With bit 7 clear
-; CIA 2 did not ask: A comes back and the NMI goes on at $FE47, so RESTORE works as with no channel open. Otherwise the
-; handler works on the bits that are also set in ENABL, $02A1: bit 0 is timer A, the sender's.
+; CIA 2 did not ask: the NMI goes on at nmi_passed, behind the default handler's own read of $DD0D and with A on the
+; stack as that handler has it there, so RESTORE works as with no channel open. One NMI reads $DD0D once (ADR-1047): a
+; second read would clear the bit of a timer A that ran out since the first, and nothing would write the next bit.
+; Otherwise the handler works on the bits that are also set in ENABL, $02A1: bit 0 is timer A, the sender's.
 rs_nmi
         pha
         lda $dd0d
         bmi rs_nmi_cia
-        pla
-        jmp nmi_entry
+        jmp nmi_passed
 rs_nmi_cia
         and $02a1
         lsr a

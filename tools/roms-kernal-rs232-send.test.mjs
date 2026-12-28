@@ -210,7 +210,7 @@ for (const ntsc of [false, true]) {
     const { m, c64, peer, cell, put, wait } = sender(ntsc, 8);
     const bytes = Array.from({ length: 40 }, (_, at) => (at * 37 + 5) & 0xff);
     put(bytes);
-    const passed = label('nmi_default');
+    const passed = label('nmi_passed');
     m.idle(1);
     // A press every bit and 3 cycles, so the presses fall on every part of a bit, the handler's own run included.
     let presses = 0;
