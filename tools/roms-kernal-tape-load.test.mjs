@@ -230,6 +230,19 @@ for (const ntsc of [false, true]) {
     assert.deepEqual(memory(m, TARGET, FIRST.bytes.length), FIRST.bytes);
   });
 
+  test(`${machine}: LOAD and VERIFY read a tape 30 percent fast and one 40 percent slow`, () => {
+    // Each block's pulses are told by its own leader and first byte (ADR-1054).
+    for (const speed of [0.7, 1.4]) {
+      const tape = program(FIRST).map((pulse) => pulse * speed);
+      let m = setup({ ntsc, tape, messages: 0 });
+      assert.deepEqual(load(m), [false, TARGET + FIRST.bytes.length, 0], `${speed}`);
+      assert.deepEqual(memory(m, TARGET, FIRST.bytes.length), FIRST.bytes, `${speed}`);
+      m = setup({ ntsc, tape, messages: 0 });
+      m.c64.ram.set(FIRST.bytes, TARGET);
+      assert.deepEqual(load(m, 1), [false, TARGET + FIRST.bytes.length, 0], `${speed}`);
+    }
+  });
+
   // The prompt and OK whatever $9D holds: Mapping the Commodore 64 & 64C, location 63511. OK ends its row, so a message
   // stands below an empty one: Aron and Aron, Dr. Aron's Guide to [...] Your Commodore 64, page 70.
   for (const [messages, rows] of [[0x80, ['', SEARCHING, 'FOUND FIRST', 'LOADING']], [0, ['', '', '', '']]]) {
