@@ -1,8 +1,8 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: MIT
 
-// Tests what the KERNAL keeps ready for the RS-232 channel (docs/designs/own-roms/kernal.md, section "RS-232"), on a
-// PAL and an NTSC machine.
+// Tests the KERNAL's RS-232 channel, device 2, and what the other routines keep ready for it
+// (docs/designs/own-roms/kernal.md, section "RS-232"), on a PAL and an NTSC machine.
 
 import assert from 'node:assert/strict';
 import { kernalReady, label } from './c64sim/rig.mjs';
@@ -87,3 +87,18 @@ for (const ntsc of [false, true]) {
     assert.deepEqual([ram[RSSTAT], ram[0x90]], [0x08, 0x40]);
   });
 }
+
+// The values of the eight standard rates, 50, 75, 110, 134.5, 150, 300, 600 and 1200 baud: clock / rate / 2 - 100 with
+// the clocks of the Programmer's Reference Guide, pages 350 and 351, as the table of ADR-1006 rounds them.
+const RATES = {
+  NTSC: [0x278f, 0x1a3e, 0x11c5, 0x0e76, 0x0ced, 0x0645, 0x02f0, 0x0146],
+  PAL: [0x2618, 0x1944, 0x111a, 0x0deb, 0x0c70, 0x0606, 0x02d1, 0x0137],
+};
+
+test('rs_rates_low and rs_rates_high hold the eight standard rates for NTSC and then for PAL', () => {
+  const m = kernalReady();
+  const rates = Array.from({ length: 16 }, (_, at) => (
+    m.c64.read(label('rs_rates_low') + at) + 256 * m.c64.read(label('rs_rates_high') + at)
+  ));
+  assert.deepEqual(rates, [...RATES.NTSC, ...RATES.PAL]);
+});

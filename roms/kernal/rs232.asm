@@ -49,4 +49,13 @@ rs_done
         pla
         rts
 
+; The standard rates' values, clock / rate / 2 - 100: 50, 75, 110, 134.5, 150, 300, 600 and 1200 baud with NTSC's clock,
+; then the same with PAL's (ADR-1006).
+rs_rates_low
+        .byte <$278f, <$1a3e, <$11c5, <$0e76, <$0ced, <$0645, <$02f0, <$0146
+        .byte <$2618, <$1944, <$111a, <$0deb, <$0c70, <$0606, <$02d1, <$0137
+rs_rates_high
+        .byte >$278f, >$1a3e, >$11c5, >$0e76, >$0ced, >$0645, >$02f0, >$0146
+        .byte >$2618, >$1944, >$111a, >$0deb, >$0c70, >$0606, >$02d1, >$0137
+
         .send

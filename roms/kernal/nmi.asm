@@ -20,11 +20,11 @@ warm_start
         cli
         jmp ($a002)
 
-; RS-232's hold-off pair, the section rs_tables of kernal/rs232.asm: a lease of 50 bytes (ADR-1004) and the 8 that
-; ADR-1006 adds for the pair's test of ENABL.
+; RS-232's hold-off pair and its rates, the section rs_tables of kernal/rs232.asm: a lease of 50 bytes (ADR-1004), the 8
+; that ADR-1006 adds for the pair's test of ENABL and 5 of the 15 spare bytes that ADR-1033 leaves behind them.
 rs_tables_lease
         .dsection rs_tables
-        .cerror * - rs_tables_lease > 58, "rs_tables passes its lease of 50 bytes and the 8 of ADR-1006"
+        .cerror * - rs_tables_lease > 63, "rs_tables passes its lease of 50 bytes, the 8 of ADR-1006 and 5 spare ones"
 
 #anchor $febc
         pla
