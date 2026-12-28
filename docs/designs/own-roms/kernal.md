@@ -59,7 +59,7 @@ bytes, `$85 $56 $20`, are `STOLD`'s code and what vc64web knows the KERNAL by.
 | `$F5BD` | `$F5EC` | `kernal/loadsave.asm` | `ls_print_name`, and `ls_name` at `$F5C1`, which print the file name |
 | `$F5ED` | `$F6BB` | `kernal/loadsave.asm` | `save`, then the messages |
 | `$F6BC` | `$F6EC` | `kernal/time.asm` | `read_stop_row`, then `buffer_take`, which takes a character out of the keyboard buffer |
-| `$F6ED` | `$FCE1` | `kernal/time.asm`, `kernal/basic_io.asm`, `kernal/pool.asm`, `kernal/tape.asm`, `kernal/rs232.asm` | `jmp stop_default`, then the clock, BASIC's `LOAD` and `VERIFY` and what `OPEN` and `CLOSE` do for BASIC's memory ([basic.md](basic.md#io-statements)), the small routines (`setlfs`, `setnam`, `setmsg`, `settmo`, `memtop`, `membot`, `iobase`), whatever a fuller region hands on, from `$F81E` the tape's lease `tape_line`, and behind it RS-232's lease `rs_channel`, and from `$FA7B` RS-232's lease `rs_nmi` and from `$FADC` RS-232's lease `rs_io` ([RS-232](#rs-232)) |
+| `$F6ED` | `$FCE1` | `kernal/time.asm`, `kernal/basic_io.asm`, `kernal/pool.asm`, `kernal/tape.asm`, `kernal/rs232.asm` | `jmp stop_default`, then the clock, BASIC's `LOAD` and `VERIFY` and what `OPEN` and `CLOSE` do for BASIC's memory ([basic.md](basic.md#io-statements)), the small routines (`setlfs`, `setnam`, `setmsg`, `settmo`, `memtop`, `membot`, `iobase`), whatever a fuller region hands on, from `$F81E` the tape's lease `tape_line`, and behind it RS-232's lease `rs_channel`, and from `$FA96` RS-232's lease `rs_nmi` and from `$FAF7` RS-232's lease `rs_io` ([RS-232](#rs-232)) |
 | `$FCE2` | `$FD14` | `kernal/init.asm` | `jmp reset`, then reset |
 | `$FD15` | `$FE42` | `kernal/init.asm` | `RESTOR`, then `IOINIT`, `set_timer`, `RAMTAS`, `VECTOR` and the vectors' defaults |
 | `$FE43` | `$FE46` | `kernal/nmi.asm` | `sei`, `jmp ($0318)` |
@@ -565,13 +565,13 @@ which keeps pieces up to `$F6BB` for the tape, puts them: behind line input, and
 
 | Lease | From | To | Bytes | Of | Holds |
 | --- | --- | --- | --- | --- | --- |
-| `tape_copy` | `$E4B9` | `$E53D` | 133 | 139 | `tape_read_copy` |
+| `tape_copy` | `$E4B9` | `$E540` | 136 | 139 | `tape_read_copy` |
 | `tape_header` | `$E6AD` | `$E715` | 105 | 105 | `tape_read_header` |
 | `tape_load` | `$E9AD` | `$EA2C` | 128 | 132 | `load_tape` and `tape_pause` |
 | `tape_file` | `$EDF8` | `$EEFB` | 260 | 270 | `tape_save`, the end-of-tape header's bytes, `tape_prompt`, `tape_message`, `tape_read_block` and `tape_target` |
 | `tape_find` | `$F443` | `$F492` | 80 | 90 | `tape_show` and `tape_match` |
 | `tape_motor` | `$F55B` | `$F5A6` | 76 | 90 | `tape_key`, `tape_start` and `tape_end` |
-| `tape_line` | `$F81E` | `$F99E` | 385 | 420 | `tape_pulse`, `tape_edge`, `tape_byte`, `tape_bit`, `tape_block`, `tape_stop`, `tape_read_pulse`, `tape_read_byte` and `tape_read_start` |
+| `tape_line` | `$F81E` | `$F9B9` | 412 | 420 | `tape_pulse`, `tape_edge`, `tape_byte`, `tape_bit`, `tape_block`, `tape_stop`, `tape_read_pulse`, `tape_read_leader`, `tape_read_byte` with `tape_read_first`, and `tape_read_start` |
 | `tape_text` | `$FEE8` | `$FF2B` | 68 | 70 | The words `PRESS RECORD & PLAY ON TAPE`, `PRESS PLAY ON TAPE`, `OK`, `SEARCHING` and `FOUND` |
 
 `tape_copy`, `tape_header`, `tape_load` and `tape_find` are the four leases that ADR-1033 adds, in pieces of the ROM
@@ -927,9 +927,9 @@ shares the KERNAL's free bytes out between the tape and RS-232, placed as [the t
 
 | Lease | From | To | Bytes | Of | Holds |
 | --- | --- | --- | --- | --- | --- |
-| `rs_channel` | `$F99F` | `$FA7A` | 220 | 280 | `readst`, `rs_open`, `rs_close` and `rs_quiet` |
-| `rs_nmi` | `$FA7B` | `$FADB` | 97 | 300 | The NMI handler, `rs_nmi` |
-| `rs_io` | `$FADC` | `$FB59` | 126 | 170 | `rs_chrout` and `rs_hold_wait` |
+| `rs_channel` | `$F9BA` | `$FA95` | 220 | 280 | `readst`, `rs_open`, `rs_close` and `rs_quiet` |
+| `rs_nmi` | `$FA96` | `$FAF6` | 97 | 300 | The NMI handler, `rs_nmi` |
+| `rs_io` | `$FAF7` | `$FB74` | 126 | 170 | `rs_chrout` and `rs_hold_wait` |
 | `rs_tables` | `$FE73` | `$FEB0` | 62 | 63 | `rs_hold`, `rs_release`, `rs_rates_low` and `rs_rates_high` |
 
 `rs_tables` has its lease's 50 bytes, the 8 that ADR-1006 adds for the pair's test of `ENABL` and 5 of the 15 spare
@@ -938,8 +938,8 @@ bytes behind them, as items 3 and 4 of
 shares out what stays free behind the leases. The rates take 32 bytes and the pair 30, where the two records estimate
 26, since `rs_hold` also sets `$02A5`: 1 byte of the 63 stays free, and the other 10, up to `$FEBB`. `rs_hold_wait`
 takes 52 bytes of `rs_io`. In fragment B 60 bytes of `rs_channel`, 203 of `rs_nmi` and 44 of `rs_io` stay free, for a
-frame's other formats and for receiving. With the 35 that `tape_line` leaves of its lease and 50 spare ones, the 392
-bytes from `$FB5A` to `$FCE1` are free.
+frame's other formats and for receiving. With the 8 that `tape_line` leaves of its lease and 50 spare ones, the 365
+bytes from `$FB75` to `$FCE1` are free.
 
 ## The Clock and the STOP Key
 

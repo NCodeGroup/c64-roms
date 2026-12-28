@@ -4,7 +4,8 @@
 ; ADR-1033, and the file whose code ends the lease's region places it with .dsection. The work bytes: $97 the stack
 ; pointer to go back to when the STOP key ends a transfer, $9B a byte's parity, $A5 the countdown, $A6 the checksum,
 ; $AB a count, $BD the byte on its way and $BE the spaces after a block's bytes. A read also has $9E, $A3, $A4 and $B0,
-; and its mode in $BE: each of its routines says what it changes. Between two blocks tape_pause has $9B and $A5.
+; its mode in $BE, and $92, $A7 and $B1 for the counts that tell a copy's pulses apart (ADR-1054): each of its routines
+; says what it changes. Between two blocks tape_pause has $9B and $A5.
 
 ; A header's bytes, the place of the name in them, behind the type and the two addresses, and the most characters of a
 ; name that they hold.
@@ -356,11 +357,14 @@ tape_stop
 tape_stop_up
         rts
 
-; Waits for the read line's next falling edge, FLAG1 of CIA 1, and returns in X the pulse that it ends: 0 short,
-; 1 medium, 2 long. A look at the line takes 7 cycles. Timer B times the pulse from $FFFF and stands for 17 cycles
-; while it is read, with no branch among them: a count of 423 cycles or fewer is a short pulse, one of 586 or fewer a
-; medium one. A timer that reads $FFFF has run out, 65,536 cycles after the last edge: the STOP key is looked at, and
-; the pulse that ends the wait is long. It changes A, X and Y.
+; Waits for the read line's next falling edge, FLAG1 of CIA 1, and returns the pulse that it ends: in A its count, a
+; quarter of the cycles that timer B counted, and in X its kind, 0 short, 1 medium, 2 long, with the carry clear for a
+; short one alone. A look at the line takes 7 cycles. Timer B times the pulse from $FFFF and stands for 17 cycles while
+; it is read, with no branch among them. A count below the one in $92 is a short pulse and one below the one in $B1 a
+; medium one (ADR-1054). When the timer counted 1,024 cycles or more, the count is $FF and the pulse long. A count of 0
+; is a timer that has run out, 65,536 cycles after the last edge, since the code takes more than 4 cycles from one start
+; of the timer to its next stop: the STOP key is looked at, and the pulse that ends the wait is long, with the count
+; $FF. It changes A, X, Y and $A7.
 tape_read_pulse
         ldy #0
 tape_read_look
@@ -377,48 +381,78 @@ tape_read_wait
         lda #$19
         sta $dc0f
         pla
-        cpx #$ff
-        bne tape_read_edge
-        cmp #$ff
+        cpx #$fc
+        bcs tape_read_near
+        lda #0                  ; 1,024 cycles or more: the count $FF
+        tax
+tape_read_near
+        stx $a7
+        lsr $a7
+        ror a
+        lsr $a7
+        ror a
+        eor #$ff                ; the timer counts down, the count up
         bne tape_read_edge
         jsr tape_stop
         ldy #2
         bne tape_read_look
 tape_read_edge
         cpy #0
-        bne tape_read_long
-        cpx #$fe
-        beq tape_read_fe
-        bcs tape_read_short
-        cpx #$fd
-        bne tape_read_long
-        cmp #$b5
-        bcs tape_read_medium
-tape_read_long
+        beq tape_read_kind
+        lda #$ff
+tape_read_kind
         ldx #2
+        cmp $b1
+        bcs tape_read_told
+        dex
+        cmp $92
+        bcs tape_read_told
+        dex
+tape_read_told
         rts
-tape_read_fe
-        cmp #$58
-        bcs tape_read_short
-tape_read_medium
-        ldx #1
-        rts
-tape_read_short
-        ldx #0
+
+; A the count of a pulse that read short in a search: the next pulse is short when its count is less than a quarter
+; above this one, whatever the tape's speed (ADR-1054). It keeps the count in $A4 for tape_read_first, and changes A and
+; $92.
+tape_read_leader
+        sta $a4
+        lsr a
+        lsr a
+        adc $a4
+        sta $92
         rts
 
 ; Reads a byte: its marker, a long pulse and a medium one, then eight bits from bit 0 up and the parity bit, each a
 ; short and a medium pulse, the short one first for a 0. Returns with carry clear and the byte in A, or with carry set
-; when the pulses are no byte or the parity bit is wrong. tape_read_marked reads a byte whose long pulse the caller has
-; read. It looks at the STOP key once, and changes A, X, Y, $9B, $A3, $A4 and $BD.
+; when the pulses are no byte or the parity bit is wrong. tape_read_first reads the first byte behind a run of short
+; pulses, with A the count of the pulse behind the run, which it takes for the byte's long pulse: it reads the medium
+; pulse, sets $92 halfway between the count of the run's last pulse, in $A4, and the medium one's, and $B1 halfway
+; between the medium one's and the long one's, and reads the bits (ADR-1054). Each looks at the STOP key once, and
+; changes A, X, Y, $9B, $A3, $A4 and $BD; tape_read_first also $92 and $B1.
 tape_read_byte
         jsr tape_read_pulse
         cpx #2
         bne tape_read_bad
-tape_read_marked
         jsr tape_read_pulse
         dex
-        bne tape_read_bad
+        beq tape_read_bits
+tape_read_bad
+        sec
+        rts
+tape_read_first
+        sta $a3
+        jsr tape_read_pulse
+        tay
+        clc
+        adc $a3
+        ror a
+        sta $b1
+        tya
+        clc
+        adc $a4
+        ror a
+        sta $92
+tape_read_bits
         jsr tape_stop
         lda #1
         sta $9b
@@ -444,9 +478,6 @@ tape_read_parity
         lda $9b
         lsr a
         lda $bd
-        rts
-tape_read_bad
-        sec
         rts
 
 ; Reads a copy of the block that tape_read_block reads: A the countdown's first byte. It sets $AC/$AD from the
@@ -491,17 +522,22 @@ tape_found
 ; which is the next block's leader. Returns with carry clear, A 0 and $9E 0, or $10 when a byte differed from memory;
 ; or with carry set and A $20 when the checksum is wrong, 0 when a byte could not be read or no second copy came. It
 ; looks at the STOP key at each pulse before the countdown and once in each byte, and changes A, X, Y, $A5, $A6, $AB,
-; $AC/$AD and what tape_read_byte does.
+; $AC/$AD and what tape_read_byte does. In the search a pulse is short as tape_read_leader says, and the first one
+; always is, with $FF in $92 and $B1; the pulse behind the run begins the countdown's first byte, which tape_read_first
+; reads. So it also changes $92 and $B1.
 tape_read_copy
         sta $a5
 tape_copy_seek
-        lda #0
-        sta $ab
+        ldx #$ff                ; the next pulse reads short, whatever its count
+        stx $92
+        stx $b1
+        inx
+        stx $ab
 tape_copy_pulse
         jsr tape_stop
         jsr tape_read_pulse
-        txa
-        bne tape_copy_other
+        bcs tape_copy_other
+        jsr tape_read_leader
         inc $ab
         bne tape_copy_pulse
         dec $ab
@@ -509,14 +545,12 @@ tape_copy_pulse
         bmi tape_copy_pulse
         bpl tape_copy_bad
 tape_copy_other
-        lda $ab
-        cmp #16
+        ldy $ab
+        cpy #16
         bcc tape_copy_seek
-        cpx #2
-        bne tape_copy_seek
-        lda $a5
-        sta $a6
-        jsr tape_read_marked
+        ldy $a5
+        sty $a6
+        jsr tape_read_first
         bcs tape_copy_seek
 tape_copy_count
         cmp $a6

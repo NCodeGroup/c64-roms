@@ -26,7 +26,8 @@ const LIMIT = 30000000;
 const [STORE, COMPARE, DROP] = [0x00, 0x40, 0x80];
 // What a read may change: the tape's work bytes of kernal.md's Memory Locations, and the caller's two result bytes.
 const WORK = [
-  0x91, 0x97, 0x9b, 0x9e, 0xa3, 0xa4, 0xa5, 0xa6, 0xab, 0xac, 0xad, 0xb0, 0xbd, 0xbe, 0xc0, RESULT, RESULT + 1,
+  0x91, 0x92, 0x97, 0x9b, 0x9e, 0xa3, 0xa4, 0xa5, 0xa6, 0xa7, 0xab, 0xac, 0xad, 0xb0, 0xb1, 0xbd, 0xbe, 0xc0, RESULT,
+  RESULT + 1,
 ];
 
 const clock = (ram) => (ram[0xa0] << 16) | (ram[0xa1] << 8) | ram[0xa2];
@@ -85,6 +86,9 @@ function line(ntsc, tape) {
   m.c64.deck = new TapeDeck({ tape: [1000, ...tape] });
   m.c64.deck.play();
   m.call(label('tape_start'));
+  // The counts that a tape with the pulses of ADR-1005 gives a read: 442 and 605 cycles, less 17, in units of 4.
+  m.c64.ram[0x92] = 106;
+  m.c64.ram[0xb1] = 147;
   for (const [register, value] of [[0xdc06, 0xff], [0xdc07, 0xff], [0xdc0f, 0x19]]) m.c64.write(register, value);
   m.call(label('tape_read_pulse'));
   return m;
@@ -225,6 +229,56 @@ for (const ntsc of [false, true]) {
       const m = setup(ntsc, tape);
       assert.deepEqual(read(m, STORE), [0, 0], `tape ${index}`);
       assert.deepEqual(stored(m), [...PAYLOAD, 0xee], `tape ${index}`);
+    }
+  });
+
+  test(`${machine}: a read tells a copy's pulses apart halfway between the tape's own, at any speed`, () => {
+    // $92 and $B1 hold counts: a quarter of the cycles that timer B counts, which are 17 fewer than a pulse has.
+    const count = (cycles) => (cycles - 17) / 4;
+    for (const [short, medium, long] of [[SHORT, MEDIUM, LONG], [0x30 * 8, 0x42 * 8, 0x56 * 8]]) {
+      for (const speed of [0.7, 1, 1.4]) {
+        const lengths = { [SHORT]: short * speed, [MEDIUM]: medium * speed, [LONG]: long * speed };
+        const m = setup(ntsc, block().map((pulse) => lengths[pulse]));
+        const name = `${short} cycles at ${speed}`;
+        assert.deepEqual(read(m, STORE), [0, 0], name);
+        assert.deepEqual(stored(m), [...PAYLOAD, 0xee], name);
+        const halves = [count((short + medium) / 2 * speed), count((medium + long) / 2 * speed)];
+        const off = [m.c64.ram[0x92] - halves[0], m.c64.ram[0xb1] - halves[1]];
+        assert.ok(off.every((counts) => Math.abs(counts) <= 3), `${name}: ${off}`);
+      }
+    }
+  });
+
+  test(`${machine}: each copy and each block is told by its own pulses`, () => {
+    // The first copy fails and runs 30 percent fast, the second runs 40 percent slow, and the next block as written.
+    const first = block(PAYLOAD.map((byte) => byte ^ 0xff), { damage: 'first' });
+    const tape = [...first.map((pulse, index) => pulse * (index < LEADER + COPY ? 0.7 : 1.4)), ...block()];
+    const m = setup(ntsc, tape);
+    assert.deepEqual(read(m, DROP), [0, 0]);
+    assert.ok(m.c64.deck.position > at(9 + 10, true), 'the second copy was read');
+    assert.deepEqual(read(m, STORE), [0, 0]);
+    assert.deepEqual(stored(m), [...PAYLOAD, 0xee]);
+  });
+
+  test(`${machine}: a leader whose speed changes is followed to the countdown`, () => {
+    // A motor that comes up to speed and settles: pulses from twice their length down to 0.8 times it, then up to 1.2
+    // times, which the copy keeps.
+    const speed = (index) => (index < 150 ? 2 - index * 0.008 : Math.min(1.2, 0.8 + (index - 150) * 0.004));
+    const m = setup(ntsc, block(PAYLOAD, { leader: 300 }).map((pulse, index) => pulse * speed(Math.min(index, 300))));
+    assert.deepEqual(read(m, STORE), [0, 0]);
+    assert.deepEqual(stored(m), [...PAYLOAD, 0xee]);
+  });
+
+  test(`${machine}: pulses up to 5 percent off their lengths, each on its own, read`, () => {
+    let seed = 1;
+    const next = () => {
+      seed = (seed * 16807) % 2147483647;
+      return 0.95 + (seed % 1001) / 10000;
+    };
+    for (let tapes = 0; tapes < 6; tapes += 1) {
+      const m = setup(ntsc, block().map((pulse) => pulse * next()));
+      assert.deepEqual(read(m, STORE), [0, 0], `tape ${tapes}`);
+      assert.deepEqual(stored(m), [...PAYLOAD, 0xee], `tape ${tapes}`);
     }
   });
 
