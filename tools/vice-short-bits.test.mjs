@@ -1,15 +1,14 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: MIT
 
-// Tests the parts of tools/vice-short-bits.mjs that need no x64sc: that tools/vice.mjs takes its steps, that it reads
-// the drive's memory from what they print, and, on the test machine, that the talker's bits are as short as it says.
+// Tests the parts of tools/vice-short-bits.mjs that need no x64sc: that tools/vice.mjs takes its steps and, on the test
+// machine, that the talker's bits are as short as it says.
 
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 import { booted, direct, dosLabel } from './c64sim/rig.mjs';
 import { sampleDisk } from './c64sim/sample-disk.mjs';
 import { tassTest } from './test-needs.mjs';
-import { driveBytes, sentCommand, talker, talkerSteps, TALKER } from './vice-short-bits.mjs';
+import { sentCommand, talker, talkerSteps, TALKER } from './vice-short-bits.mjs';
 import { parseArguments } from './vice.mjs';
 
 tassTest('tools/vice.mjs takes the steps, which write the whole talker', () => {
@@ -24,12 +23,6 @@ tassTest('tools/vice.mjs takes the steps, which write the whole talker', () => {
   }
   assert.deepEqual(written, [...program]);
   assert.ok(steps.some(({ value }) => value === 'device 8: ; m 200 239 ; device c:'));
-});
-
-test("the drive's memory is read from the monitor's rows for it", () => {
-  const output = "Setting default device to `Disk8'\n"
-    + '>8:0200  4e 3a 05 2a  4f 74 99 be   n:e*oT..\n>8:0208  d3 f8                       S.\n';
-  assert.deepEqual(driveBytes(output), [0x4e, 0x3a, 0x05, 0x2a, 0x4f, 0x74, 0x99, 0xbe, 0xd3, 0xf8]);
 });
 
 // The 61 bytes the talker sends, each of 8 bits: LISTEN, the channel, the command's 58 and UNLISTEN.

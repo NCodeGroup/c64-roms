@@ -217,29 +217,29 @@ for (const ntsc of [false, true]) {
     assert.deepEqual(memory(c64), [0x8e40, 0x8f40, 0x8e40, 1]);
   });
 
-  test(`CHKIN of device 2 gives error 6 and CHKOUT error 7 (${machine})`, () => {
+  test(`CHKIN of device 2 gives error 6, and CHKOUT makes it the output device (${machine})`, () => {
     const m = kernalReady({ ntsc });
     openRs(m, 2);
     const input = m.call(CHKIN, { x: 2 });
     const output = m.call(CHKOUT, { x: 2 });
-    assert.deepEqual([input.carry, input.a, output.carry, output.a], [true, 6, true, 7]);
-    assert.deepEqual([m.c64.ram[0x99], m.c64.ram[0x9a]], [0, 3]);
+    assert.deepEqual([input.carry, input.a, output.carry], [true, 6, false]);
+    assert.deepEqual([m.c64.ram[0x99], m.c64.ram[0x9a], m.c64.ram[RS_LAST]], [0, 2, 2]);
   });
 
   test(`with device 2 open RESTORE returns, and with STOP it starts BASIC again (${machine})`, () => {
     const m = kernalReady({ ntsc });
     const { c64 } = m;
     const { ram, cia2 } = c64;
-    // OPEN leaves the NMI's vector, ENABL and CIA 2's interrupts and timers as they are.
-    ram.set([0x34, 0x12], 0x0318);
-    c64.write(0xdd0d, 0x82);
-    const before = [cia2.mask, cia2.cra, cia2.crb, cia2.latchA, cia2.latchB, ram[ENABL], word(ram, 0x0318)];
+    // OPEN puts rs_nmi in $0318, masks CIA 2's interrupts, stops timer A and sets ENABL to 0. It leaves timer B.
+    c64.write(0xdd0d, 0x83);
+    c64.write(0xdd0e, 0x01);
+    c64.write(0xdd0f, 0x08);
+    ram[ENABL] = 0x01;
     assert.equal(openRs(m, 2), 240);
     assert.deepEqual(
-      [cia2.mask, cia2.cra, cia2.crb, cia2.latchA, cia2.latchB, ram[ENABL], word(ram, 0x0318)], before,
+      [cia2.mask, cia2.cra, cia2.crb, ram[ENABL], word(ram, 0x0318)], [0, 0, 0x08, 0, label('rs_nmi')],
     );
-    c64.write(0xdd0d, 0x7f);
-    ram.set([0x47, 0xfe], 0x0318);
+    // RESTORE's NMI goes through rs_nmi to the default handler, which RUN/STOP with RESTORE puts back in $0318.
     const warm = label('basic_warm');
     // Presses RESTORE in the idle loop at $0334 and runs until the loop or BASIC's warm start.
     const restore = () => {
@@ -253,7 +253,7 @@ for (const ntsc of [false, true]) {
     c64.keys.add(STOP_KEY);
     assert.equal(restore(), warm);
     c64.keys.delete(STOP_KEY);
-    assert.deepEqual(memory(c64), [0x9e00, 0x9f00, 0x9e00, 1]);
+    assert.deepEqual([...memory(c64), word(ram, 0x0318)], [0x9e00, 0x9f00, 0x9e00, 1, 0xfe47]);
   });
 }
 

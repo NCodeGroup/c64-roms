@@ -59,7 +59,9 @@ node tools/vice.mjs 'monitor > c000 20 f3 ff 8e 00 c2 8c 01 c2 60' 'type SYS4915
   gets none of it, or only what follows its 80th character. For one key alone, which `GET` takes, use the monitor's own
   command, such as `'monitor keybuf 1'`, or `'monitor keybuf \x0d'` for RETURN.
 - **Memory.** `monitor m c0 c0` prints a byte, `monitor > c0 01` writes one, and every other command of VICE's monitor
-  works the same way. The C64 stands still while the monitor answers and runs on with the next step that waits.
+  works the same way. The C64 stands still while the monitor answers and runs on with the next step that waits. A
+  check that is a program of its own, such as `tools/vice-short-bits.mjs`, takes the bytes out of `m`'s rows with
+  `memoryBytes` of `tools/vice.mjs`, which reads the C64's rows, `>C:`, and the drive's, `>8:`.
 - **A routine without a command.** Its caller stands at `$C000`, 49152, above BASIC's memory, which ends at `$A000`. The
   caller sets the registers and the zero page that the routine reads, stores what the check asks for where `monitor m`
   reads it, and ends with `RTS`, `60`, so BASIC goes on. A step the routine needs, such as `'deck play'`, stands before

@@ -147,6 +147,12 @@ test("the monitor's rows give their bytes and not the text beside them", () => {
   assert.deepEqual(memoryBytes('>C:00c0  7f'), [0x7f]);
 });
 
+test("the monitor's rows for the drive's memory give their bytes as the C64's do", () => {
+  const answer = "Setting default device to `Disk8'\n"
+    + '>8:0200  4e 3a 05 2a  4f 74 99 be   n:e*oT..\n>8:0208  d3 f8                       S.\n';
+  assert.deepEqual(memoryBytes(answer), [0x4e, 0x3a, 0x05, 0x2a, 0x4f, 0x74, 0x99, 0xbe, 0xd3, 0xf8]);
+});
+
 test("a screen's codes give 25 rows without the spaces at their ends", () => {
   const codes = new Array(1000).fill(0x20);
   codes.splice(40, 6, 0x12, 0x05, 0x01, 0x04, 0x19, 0x2e);

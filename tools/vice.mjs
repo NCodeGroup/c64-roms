@@ -192,9 +192,12 @@ export function memoryCommand(from, size) {
   return `m c:${from.toString(16)} ${(from + size - 1).toString(16)}`;
 }
 
-/** The bytes in the monitor's answer to an m command, whose rows end with the same bytes as text, three spaces on. */
+/**
+ * The bytes in the monitor's answer to an m command: those of its rows for the C64's memory, which begin >C:, and for
+ * the drive's, which begin >8:. A row ends with the same bytes as text, three spaces on.
+ */
 export function memoryBytes(answer) {
-  const rows = [...answer.matchAll(/^>C:[0-9a-f]{4} +((?:[0-9a-f]{2} {1,2})*[0-9a-f]{2})(?= |$)/gim)];
+  const rows = [...answer.matchAll(/^>[C8]:[0-9a-f]{4} +((?:[0-9a-f]{2} {1,2})*[0-9a-f]{2})(?= |$)/gim)];
   return rows.flatMap((row) => row[1].split(/\s+/)).map((hex) => Number.parseInt(hex, 16));
 }
 

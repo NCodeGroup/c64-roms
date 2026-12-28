@@ -59,7 +59,7 @@ bytes, `$85 $56 $20`, are `STOLD`'s code and what vc64web knows the KERNAL by.
 | `$F5BD` | `$F5EC` | `kernal/loadsave.asm` | `ls_print_name`, and `ls_name` at `$F5C1`, which print the file name |
 | `$F5ED` | `$F6BB` | `kernal/loadsave.asm` | `save`, then the messages |
 | `$F6BC` | `$F6EC` | `kernal/time.asm` | `read_stop_row`, then `buffer_take`, which takes a character out of the keyboard buffer |
-| `$F6ED` | `$FCE1` | `kernal/time.asm`, `kernal/basic_io.asm`, `kernal/pool.asm`, `kernal/tape.asm`, `kernal/rs232.asm` | `jmp stop_default`, then the clock, BASIC's `LOAD` and `VERIFY` and what `OPEN` and `CLOSE` do for BASIC's memory ([basic.md](basic.md#io-statements)), the small routines (`setlfs`, `setnam`, `setmsg`, `settmo`, `memtop`, `membot`, `iobase`), whatever a fuller region hands on, from `$F81E` the tape's lease `tape_line`, and behind it RS-232's lease `rs_channel` ([RS-232](#rs-232)) |
+| `$F6ED` | `$FCE1` | `kernal/time.asm`, `kernal/basic_io.asm`, `kernal/pool.asm`, `kernal/tape.asm`, `kernal/rs232.asm` | `jmp stop_default`, then the clock, BASIC's `LOAD` and `VERIFY` and what `OPEN` and `CLOSE` do for BASIC's memory ([basic.md](basic.md#io-statements)), the small routines (`setlfs`, `setnam`, `setmsg`, `settmo`, `memtop`, `membot`, `iobase`), whatever a fuller region hands on, from `$F81E` the tape's lease `tape_line`, and behind it RS-232's lease `rs_channel`, and from `$FA7B` RS-232's lease `rs_nmi` and from `$FADD` RS-232's lease `rs_io` ([RS-232](#rs-232)) |
 | `$FCE2` | `$FD14` | `kernal/init.asm` | `jmp reset`, then reset |
 | `$FD15` | `$FE42` | `kernal/init.asm` | `RESTOR`, then `IOINIT`, `set_timer`, `RAMTAS`, `VECTOR` and the vectors' defaults |
 | `$FE43` | `$FE46` | `kernal/nmi.asm` | `sei`, `jmp ($0318)` |
@@ -117,6 +117,7 @@ locations. It uses none of the locations that map leaves to programs: `$02`, `$F
 | `$AC`-`$AF` | | Work pointers: `$AE/$AF` is the address after the last byte loaded |
 | `$B0` | | The tape: the zero-page address of the pointer to the first byte of the block that is read |
 | `$B2/$B3` | | The address of the tape's buffer, `$033C` |
+| `$B4`, `$B5`, `$B6` | `BITTS`, `NXTBIT`, `RODATA` | [RS-232](#rs-232)'s sender: the count of the bits left of the character on its way, the next bit as bit 2 of `$DD00`, and the character's bits that are left |
 | `$B7` | | The file name's length |
 | `$B8`, `$B9`, `$BA` | | The logical file number, the secondary address, the device |
 | `$BB/$BC` | | The file name's address |
@@ -443,9 +444,9 @@ first prints `$0D`, `I/O ERROR #` and the number's digit with `print_screen`: no
 240 in A with the carry set is no error: `OPEN` and `CLOSE` return it when they moved the top of memory for
 [RS-232](#rs-232)'s buffers, with their work done, nothing printed and the channels left as they are.
 
-Devices: 0 the keyboard, 2 [RS-232](#rs-232), which opens and closes and moves no byte, 3 the screen, 4 and above the
-serial bus. On device 1, [the tape](#the-tape), `LOAD`, `SAVE` and `VERIFY` read and write programs, and `open` gives
-error 5. `LOAD`, `SAVE` and `VERIFY` on device 2 give error 5 too.
+Devices: 0 the keyboard, 2 [RS-232](#rs-232), which sends and does not receive, 3 the screen, 4 and above the serial
+bus. On device 1, [the tape](#the-tape), `LOAD`, `SAVE` and `VERIFY` read and write programs, and `open` gives error
+5. `LOAD`, `SAVE` and `VERIFY` on device 2 give error 5 too.
 
 - **`SETLFS`** `$FFBA`: A to `$B8`, X to `$BA`, Y to `$B9`. **`SETNAM`** `$FFBD`: A to `$B7`, X and Y to
   `$BB/$BC`. **`READST`** `$FFB7`: A = `$90`, or [RS-232](#rs-232)'s status while that channel was the last I/O used.
@@ -466,15 +467,15 @@ error 5. `LOAD`, `SAVE` and `VERIFY` on device 2 give error 5 too.
 - **`chkin`** `$FFC6`, X the logical number: not open is error 3; device 2 is error 6. The keyboard and the screen
   become `$99`. On the serial bus: `TALK`, `TKSA` with the stored secondary address; status bit 7 is error 5; the
   device becomes `$99`.
-- **`chkout`** `$FFC9`: not open is error 3; the keyboard and device 2 are error 7; the screen becomes `$9A`. On the
+- **`chkout`** `$FFC9`: not open is error 3; the keyboard is error 7; the screen and device 2 become `$9A`. On the
   serial bus: `LISTEN`, `SECOND` with the stored secondary address; status bit 7 is error 5; the device becomes
   `$9A`.
 - **`clrchn`** `$FFCC`: `UNLSN` when `$9A` is 4 or more, `UNTLK` when `$99` is; then `$9A` = 3 and `$99` = 0.
 - **`chrin`** `$FFCF`, from the device in `$99`: [line input](#line-input) for devices 0 and 3. On the serial bus:
   13 when the status is not 0, else `ACPTR`. It keeps X and Y.
 - **`getin`** `$FFE4`: the keyboard buffer for device 0; else as `chrin`. It keeps X and Y.
-- **`chrout`** `$FFD2`, to the device in `$9A`: `print_screen` for device 3, `CIOUT` on the serial bus. It keeps
-  A, X and Y.
+- **`chrout`** `$FFD2`, to the device in `$9A`: `print_screen` for device 3, `rs_chrout` for device 2
+  ([RS-232](#rs-232)), `CIOUT` on the serial bus. It keeps A, X and Y.
 - **`clall`** `$FFE7`: `$98` = 0, then `clrchn`.
 
 The serial bus's own routines, `LISTEN` `$FFB1`, `TALK` `$FFB4`, `SECOND` `$FF93`, `TKSA` `$FF96`, `CIOUT` `$FFA8`,
@@ -736,18 +737,18 @@ emulator file formats](https://vice-emu.sourceforge.io/vice_17.html), "The raw t
 
 Device 2 is the RS-232 channel on the user port, which runs from CIA 2's NMIs as
 [ADR-1006](../../decisions/1006-rs-232-runs-from-cia-2s-nmi-with-eight-standard-rates-and-a-three-line-handshake.md)
-says. The channel opens and closes. It neither sends nor receives, so `CHKOUT` on device 2 gives error 7 and `CHKIN`
-error 6, and `LOAD`, `SAVE` and `VERIFY` on device 2 give error 5. Where no source is named, the statements below are
-those of the record and of pages 348 to 359 of the *Commodore 64 Programmer's Reference Guide*, which it cites.
+says. The channel opens, sends and closes. It does not receive, so `CHKIN` on device 2 gives error 6, and `LOAD`,
+`SAVE` and `VERIFY` on device 2 give error 5. Where no source is named, the statements below are those of the record
+and of pages 348 to 359 of the *Commodore 64 Programmer's Reference Guide*, which it cites.
 
 - **`OPEN`.** `open` puts the file into the table and goes on in `rs_open`, which ignores the secondary address. The
   name's first four characters go to `$0293` to `$0296` (Leemon, *Mapping the Commodore 64*, page 62): the control
   register, the command register and the user rate, low byte first. A character the name lacks is 0, and the ones
   behind the fourth are ignored. `$0298` gets the word length: 8, 7, 6 or 5 bits for 0 to 3 in bits 6 and 5 of the
   control register. The number of stop bits, bit 7 of that register, and the parity, bits 7 to 5 of the command
-  register, stay in `$0293` and `$0294` alone. RSSTAT, `$0297`,
-  and the four indices at `$029B` to `$029E` get 0, so the status is clear and both buffers are empty. `$0318`,
-  `ENABL` and CIA 2 stay as they are, so [RESTORE](#interrupts) works as with no channel open.
+  register, stay in `$0293` and `$0294` alone. RSSTAT, `$0297`, and the four indices at `$029B` to `$029E` get 0, so
+  the status is clear and both buffers are empty. Before all that `rs_quiet` ends what the channel sends, so a second
+  `OPEN` cuts the character on its way and loses what the buffer held, and `$0318` gets `rs_nmi`.
 - **The length of a bit** in cycles, `2 * (value + 100)`, goes to `$0299/$029A`. Bits 3 to 0 of the control register
   choose the value. 1 to 8 are 50, 75, 110, 134.5, 150, 300, 600 and 1200 baud, whose values `rs_rates_low` and
   `rs_rates_high` hold for NTSC and then for PAL, chosen by `$02A6`. 0 is the user rate at `$0295/$0296` when the name
@@ -759,25 +760,51 @@ those of the record and of pages 348 to 359 of the *Commodore 64 Programmer's Re
   [ADR-1038](../../decisions/1038-open-and-close-return-240-when-rs-232s-buffers-move-the-top-of-memory.md)
   has the calls do that move the top of memory. While `$F8` is not 0, as at a second `OPEN` or at one after BASIC's
   `CLR`, it keeps the two pages and returns with the carry clear.
-- **`CLOSE`.** `close` takes the file out of the table and goes on in `rs_close`. It sets bit 2 of `$DD00`, Sout, and
-  bit 1 of `$DD01`, RTS. RTS is an input after `IOINIT`, which a pull-up holds high (the guide, page 429). While `$F8`
-  is not 0, `rs_close` raises `$0283/$0284` by 512, sets `$F8` and `$FA` to 0, which discards what the buffers hold,
-  and returns 240. The close of a second file on device 2 finds `$F8` at 0, moves nothing and returns with the carry
-  clear. RUN/STOP with RESTORE leaves the buffers and the top of memory as they are, and a `CLOSE` behind it gives the
-  bytes back.
+- **`CLOSE`.** `close` takes the file out of the table and goes on in `rs_close`. `rs_quiet` ends what the channel
+  sends: it masks CIA 2's interrupts, stops timer A, sets `ENABL` to 0 and Sout, bit 2 of `$DD00`, high, which cuts the
+  character on its way. Bit 1 of `$DD01`, RTS, is set: it is an input after `IOINIT`, which a pull-up holds high (the
+  guide, page 429). `$0318` gets `$FE47` again, the default that `RESTOR` gives it. While `$F8` is not 0, `rs_close`
+  raises `$0283/$0284` by 512, sets `$F8` and `$FA` to 0, which discards what the buffers hold, and returns 240. The
+  close of a second file on device 2 finds `$F8` at 0, moves nothing and returns with the carry clear. RUN/STOP with
+  RESTORE leaves the buffers and the top of memory as they are, and a `CLOSE` behind it gives the bytes back.
+- **Sending.** `CHKOUT` makes device 2 the output device, and `CHROUT` goes on in `rs_chrout`. The character goes into
+  `ROBUF` at `RODBE`, `$029E`. While the buffer is full, with 255 characters (the guide, page 353), `rs_chrout` waits
+  until the handler has taken one or RUN/STOP with RESTORE ends the wait. It changes no interrupt flag, since an NMI
+  brings both. While `$FA` is 0 there is no buffer, and the character is dropped. While bit 0 of `ENABL` is 0 nothing is
+  being sent, and `rs_chrout` starts CIA 2's timer A: its latch is the length of a bit less 1, since the timer counts
+  from its latch to 0 (the guide, page 430), it runs on, bit 0 of `ENABL` gets 1 and the timer's interrupt is let
+  through. That happens unless `$0318` holds its default, `$FE47`: after RUN/STOP with RESTORE, which puts it there, the
+  characters wait in the buffer for the next `OPEN`, and a handler of a program's own that goes on to `rs_nmi` sends.
+- **The handler.** `rs_nmi` reads `$DD0D`. With bit 7 clear CIA 2 did not raise the NMI: the handler gives A back and
+  jumps to `$FE47`, so [RESTORE](#interrupts) works as with no channel open. Otherwise it works on the bits that are
+  also set in `ENABL`, of which bit 0 is timer A's. At each of the timer's interrupts it writes `NXTBIT`, `$B5`, to
+  Sout, always with the same instructions, so every bit is as late behind its interrupt as the one before it. Then it
+  makes the next bit ready: it shifts it out of `RODATA`, `$B6`, and `BITTS`, `$B4`, counts the bits that are left.
+  Behind a stop bit it takes the next character out of `ROBUF` at `RODBS`, `$029D`, and that character's start bit
+  follows the stop bit at once. With no character left the stop bit gets its length, and then the handler masks the
+  timer's interrupt, stops the timer and sets bit 0 of `ENABL` to 0. So the bit is 1 until the last character has gone,
+  which the loop on page 356 of the guide waits for. The first start bit comes two bits' lengths after `CHROUT` started
+  the timer.
+- **The format.** A character goes out as a start bit, 8 data bits from bit 0 up and one stop bit, with no parity,
+  whatever `$0293`, `$0294` and `$0298` hold. The three have their places in `rs_nmi`. At `rs_nmi_take`, where it takes
+  a character out of the buffer, the 9 that goes to `BITTS` is the word length of `$0298` and the stop bits of bit 7 of
+  `$0293`, and the bits of `RODATA` above the word length are 1. Where it shifts the next bit out, the parity of bits 7
+  to 5 of `$0294` comes behind the last data bit.
 - **The hold-off.** An NMI inside a serial bus routine would stretch its timing, so each of `LISTEN`, `TALK`,
   `SECOND`, `TKSA`, `CIOUT`, `ACPTR`, `UNLSN` and `UNTLK` calls `rs_hold` first and `rs_release` last. `rs_hold`
   writes `$7F` to `$DD0D`, which masks every interrupt of CIA 2. `rs_release` reads `$DD0D`, which drops the
   interrupts that built up, and writes `$80` ORed with `ENABL`, `$02A1`, to it. While `ENABL` is 0 neither touches
   CIA 2, so a program's own CIA 2 interrupts are left alone, and `IOINIT` sets `ENABL` to 0. Both keep A, X, Y and
-  the carry. An NMI would stretch a pulse of [the tape](#the-tape) too, so `tape_start` calls `rs_hold` and `tape_end`
-  `rs_release`, and none of the channel's is taken in a transfer.
+  the carry. Timer A runs on through a hold-off, and the bits whose interrupts fall into it are not written: the
+  character on its way is stretched, so the other end reads it wrong, and the channel goes on sending behind it. An NMI
+  would stretch a pulse of [the tape](#the-tape) too, so `tape_start` calls `rs_hold` and `tape_end` `rs_release`, and
+  none of the channel's is taken in a transfer.
 - **The status.** While `$02A5` is not 0, `READST` returns RSSTAT, `$0297`, and sets it to 0; otherwise it returns
   `$90`. `$02A5` says that the RS-232 channel was the last I/O used: `rs_hold` sets it to 0, so every serial bus call
-  does, `clrchn` leaves it alone, and no routine sets it, since the channel moves no byte. The byte is the
-  project's choice: the published memory map (C64-Wiki, [Page 2](https://www.c64-wiki.com/wiki/Page_2)) gives it to
-  the screen's scrolling as a temporary index, which this KERNAL's screen does not use. A transfer on the tape sets it
-  to 0 too, through `rs_hold`.
+  does, `clrchn` leaves it alone, and `CHKOUT` and `CHROUT` on device 2 set it to 2. The byte is the project's
+  choice: the published memory map (C64-Wiki, [Page 2](https://www.c64-wiki.com/wiki/Page_2)) gives it to the
+  screen's scrolling as a temporary index, which this KERNAL's screen does not use. A transfer on the tape sets it to 0
+  too, through `rs_hold`.
 - **BASIC's memory.** BASIC follows each move of the top of memory, behind its two statements and at `$E1C1`, `$E1CC`
   and `$E0F9` ([basic.md](basic.md#io-statements)). That takes 70 bytes of `kernal/basic_io.asm`, where ADR-1006
   estimates 60, and none of the bytes that stay free behind the leases of [the tape](#the-tape) and of RS-232.
@@ -792,15 +819,19 @@ shares the KERNAL's free bytes out between the tape and RS-232, placed as [the t
 
 | Lease | From | To | Bytes | Of | Holds |
 | --- | --- | --- | --- | --- | --- |
-| `rs_channel` | `$F99F` | `$FA4E` | 176 | 280 | `readst`, `rs_open` and `rs_close` |
+| `rs_channel` | `$F99F` | `$FA7A` | 220 | 280 | `readst`, `rs_open`, `rs_close` and `rs_quiet` |
+| `rs_nmi` | `$FA7B` | `$FADC` | 98 | 300 | The NMI handler, `rs_nmi` |
+| `rs_io` | `$FADD` | `$FB26` | 74 | 170 | `rs_chrout` |
 | `rs_tables` | `$FE73` | `$FEB1` | 63 | 63 | `rs_release`, `rs_hold`, `rs_rates_low` and `rs_rates_high` |
 
 `rs_tables` has its lease's 50 bytes, the 8 that ADR-1006 adds for the pair's test of `ENABL` and 5 of the 15 spare
 bytes behind them, as items 3 and 4 of
 [ADR-1033](../../decisions/1033-the-tapes-read-path-gets-four-more-leases-and-its-status-is-settled.md) allow, which
 shares out what stays free behind the leases. The rates take 32 bytes, and the pair 31 where the two records estimate
-26, since `rs_hold` also sets `$02A5`. The other 10 stay free, up to `$FEBB`, and so do 104 bytes of `rs_channel`, for
-the channel's `CHKIN` and `CHKOUT` and for installing its NMI handler.
+26, since `rs_hold` also sets `$02A5`. The other 10 stay free, up to `$FEBB`. In fragment B 60 bytes of `rs_channel`,
+202 of `rs_nmi` and 96 of `rs_io` stay free, for a frame's other formats, for the characters that a serial bus call
+cuts and for receiving. With the 35 that `tape_line` leaves of its lease and 50 spare ones, the 443 bytes from
+`$FB27` to `$FCE1` are free.
 
 ## The Clock and the STOP Key
 
