@@ -25,8 +25,8 @@ and `./build/test.ps1` runs none of it.
 
 `tools/vice.mjs` starts a C64, waits for `READY.`, takes its steps in order and prints what they show. The comment at
 its top lists the options and the steps. It exits 1 when a step fails, and prints the screen too when a `row` step finds
-no such row, or what a `wait` or `ready` step waits for doesn't come within two minutes. It ends the `x64sc` it started
-and no other.
+no such row, or what a `wait`, `ready` or `sent` step waits for doesn't come within two minutes. It ends the `x64sc` it
+started and no other.
 
 A program saved on a tape and the deck's motor after it, which takes about 10 seconds:
 
@@ -57,11 +57,19 @@ node tools/vice.mjs 'monitor > c000 20 f3 ff 8e 00 c2 8c 01 c2 60' 'type SYS4915
   prompt of an `INPUT` included. After an 80th the cursor stands on a new line, and RETURN enters that one, as
   [the screen editor](kernal.md#the-screen) does with a person's keys: the screen shows the long line whole, and BASIC
   gets none of it, or only what follows its 80th character. For one key alone, which `GET` takes, use the monitor's own
-  command, such as `'monitor keybuf 1'`, or `'monitor keybuf \x0d'` for RETURN.
+  command, such as `'monitor keybuf 1'`, or `'monitor keybuf \x0d'` for RETURN. `keybuf` drops the spaces that its
+  text begins with, so write such a space as `\x20`, as `type` does.
 - **Memory.** `monitor m c0 c0` prints a byte, `monitor > c0 01` writes one, and every other command of VICE's monitor
   works the same way. The C64 stands still while the monitor answers and runs on with the next step that waits. A
   check that is a program of its own, such as `tools/vice-short-bits.mjs`, takes the bytes out of `m`'s rows with
   `memoryBytes` of `tools/vice.mjs`, which reads the C64's rows, `>C:`, and the drive's, `>8:`.
+- **A refused command.** When the monitor refuses a line or a part of it, as in `monitor > c000 78 zz`, a row of its
+  answer begins with `ERROR -- `. The step then fails with that answer, so no check runs on with half of its program in
+  memory. A command that the monitor takes and can't do, such as a `load` of a file that isn't there, gives a text
+  without `ERROR -- `, and its step passes, so read what such a step prints.
+- **A long command.** Keep the line of a `monitor` step within 260 characters. On VICE 3.7.1, on 2026-12-28, the
+  monitor carried out a `keybuf` line of 261 characters twice, without an error, and refused longer ones. `type` sends
+  a long line in parts, so a line's length doesn't stop it.
 - **A routine without a command.** Its caller stands at `$C000`, 49152, above BASIC's memory, which ends at `$A000`. The
   caller sets the registers and the zero page that the routine reads, stores what the check asks for where `monitor m`
   reads it, and ends with `RTS`, `60`, so BASIC goes on. A step the routine needs, such as `'deck play'`, stands before
@@ -130,6 +138,47 @@ change of the drive's `bus_receive`: CI doesn't.
   since it chooses each run's machine and disk itself.
 
 `tools/vice-short-bits.test.mjs`, which needs no VICE, holds the talker to its 20 cycles on the test machine.
+
+## The RS-232 Lines
+
+`--rs232 <baud>` puts a device on the user port's RS-232 lines, and the tool plays that device. `x64sc` turns the levels
+that the C64 writes to Sout into bytes, turns the device's bytes into levels on Sin, and passes both over a connection
+within this computer (VICE's manual, section 6.12, "RS232 settings"). A program that sends through
+[the KERNAL's channel](kernal.md#rs-232), which takes about 2 seconds:
+
+```shell
+node tools/vice.mjs --rs232 1200 'type OPEN2,2,0,CHR$(8):PRINT#2,"HELLO"' 'sent 48 45 4c 4c 4f 0d'
+```
+
+- **What the C64 sends.** `sent` runs until the C64 has sent its bytes, and fails when one differs, when one more comes
+  right behind them or when they don't come within two minutes. For one more it waits two characters' time and 150 ms,
+  which it counts as `run` does. A byte that comes later is left to the next `sent`, which goes on behind the first
+  one's bytes, and without one only the list at the end shows it. Each byte is two hexadecimal digits, as the monitor's
+  `>` takes them. At the end the tool prints every byte the C64 sent, as a `sent` step for them all, after a step that
+  failed too, so a run without `sent` shows them as well.
+- **What the C64 receives.** `feed` sends its bytes to the C64, one right behind the other, and doesn't wait until they
+  have arrived. One that comes while nothing in the C64 reads the line is lost, so start the program that receives
+  before it.
+- **The rate** is the one the channel is opened with: at another one the bytes come out wrong or not at all, and nothing
+  else says so. It is a whole number, so 134 stands for 134.5 baud. The manual names rates from 300 baud to 57600, and
+  `x64sc` 3.7.1 reads the slower ones that the channel has too, from 50 baud.
+- **Both directions without the KERNAL.** This program of 16 bytes copies Sin, bit 0 of `$DD01`, to Sout, bit 2 of
+  `$DD00`, until the machine is reset, so each byte that is fed comes back. No step that waits for BASIC works behind
+  it:
+
+  ```shell
+  node tools/vice.mjs --rs232 1200 'monitor > c000 78 ad 01 dd 29 01 0a 0a 09 03 8d 00 dd 4c 01 c0' 'type SYS49152' \
+    'feed 41 00 ff 0d' 'sent 41 00 ff 0d'
+  ```
+
+- **What it doesn't show.** The tool gets bytes and no levels, so it tells nothing of a stop bit that is too short or of
+  the time between two characters. [The test machine's peer](simulator.md#the-rs-232-peer) reads the bits themselves.
+- **Bit lengths.** A routine of a check's own counts on VICE how many bit lengths the channel takes to send, without
+  `--rs232`: CIA 2's timer B, with bits 6 and 5 of `$DD0F` at 1 and 0, counts the underflows of timer A, which times
+  each bit (*Commodore 64 Programmer's Reference Guide*, page 435, and [kernal.md](kernal.md#rs-232)). For an NMI that
+  no CIA raised, as RESTORE's is, the routine pushes a return address and the status and jumps to `$FE43`.
+
+[What the KERNAL's channel sends there](kernal.md#rs-232) is in the KERNAL's annex, under "On an emulator".
 
 ## The Tape
 

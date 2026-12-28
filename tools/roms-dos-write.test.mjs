@@ -173,6 +173,9 @@ const FAULTS = [
     const header = encodeGcr([0x08, 0xff, 1, 18, 0x44, 0x53, 0x0f, 0x0f]);
     for (let at = 0; at < 5; at += 1) drive.disk[17].set(header, at * SECTOR + HEADER);
   }],
+  ["the sector's one header with a wrong checksum", 27, 18, 1, (drive) => {
+    drive.disk[17].set(encodeGcr([0x08, 0xff, 1, 18, 0x44, 0x53, 0x0f, 0x0f]), SECTOR + HEADER);
+  }],
   ['a disk taken out once the block is written', 21, 18, 1, (drive) => () => {
     drive.disk = null;
   }],
@@ -197,6 +200,30 @@ test('write_sector finds the head on another track than it counts, steps to the 
   const { carry, writes } = write(drive);
   assert.deepEqual([carry, writes, drive.halfTrack], [false, 1, 34]);
   assert.deepEqual(d64FromDisk(drive.disk), imageWith(imageWith(image, 18, 1, DATA), 18, 2, DATA));
+});
+
+test("a bad header of another track leaves write_sector's error for a missing header at 20", () => {
+  const drive = driveReady();
+  const { ram } = drive;
+  give(drive, 10, 0);
+  assert.equal(write(drive).carry, false);
+  // The head stands on track 10 and the drive counts 11. On 10 the header of sector 1 is bad once and then right, so
+  // the head steps to 11, where the header of sector 1 has gone.
+  ram[dosLabel('head_track')] = 11;
+  const at = SECTOR + HEADER;
+  const right = drive.disk[9].slice(at, at + 10);
+  drive.disk[9].set(encodeGcr([0x08, 0xff, 1, 10, 0x44, 0x53, 0x0f, 0x0f]), at);
+  drive.disk[10].fill(0x55, SECTOR, at + 10);
+  const bad = dosLabel('bad_headers');
+  const step = drive.step.bind(drive);
+  drive.step = () => {
+    if (ram[bad] === 1) drive.disk[9].set(right, at);
+    return step();
+  };
+  give(drive, 11, 1);
+  const { carry, writes, status } = write(drive);
+  assert.deepEqual([carry, writes, status], [true, 0, [20, 11, 1]], 'the error is 20, on track 11');
+  assert.equal(drive.halfTrack, 20);
 });
 
 // ATN goes low `cycles` cycles into a write in place, and the cycles the drive takes to serve it are returned. It

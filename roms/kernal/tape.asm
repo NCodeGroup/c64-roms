@@ -6,6 +6,12 @@
 ; $AB a count, $BD the byte on its way and $BE the spaces after a block's bytes. A read also has $9E, $A3, $A4 and $B0,
 ; and its mode in $BE: each of its routines says what it changes. Between two blocks tape_pause has $9B and $A5.
 
+; A header's bytes, the place of the name in them, behind the type and the two addresses, and the most characters of a
+; name that they hold.
+TAPE_HEADER = 192
+TAPE_NAME_AT = 5
+TAPE_NAME_MAX = TAPE_HEADER - TAPE_NAME_AT
+
         .section tape_file
 
 ; SAVE on device 1, from save: the start address in $C1/$C2 and the address after the last byte in $AE/$AF. Returns
@@ -21,7 +27,7 @@ tape_save
         ldx #ls_saving - ls_words
         jsr ls_message
         jsr ls_print_name
-        ldy #191                ; the header's 192 bytes: spaces where the name ends
+        ldy #TAPE_HEADER - 1    ; the whole header: spaces where the name ends
         lda #$20
 tape_save_blank
         sta ($b2),y
@@ -46,7 +52,7 @@ tape_save_blank
         sta ($b2),y
         clc                     ; $AC/$AD: the name's place in the header
         lda $b2
-        adc #5
+        adc #TAPE_NAME_AT
         sta $ac
         lda $b3
         adc #0
@@ -58,12 +64,12 @@ tape_save_name
         lda ($bb),y
         sta ($ac),y
         iny
-        cpy #187
+        cpy #TAPE_NAME_MAX
         bne tape_save_name
 tape_save_named
         clc                     ; $AE/$AF: the address after the header
         lda $ac
-        adc #187
+        adc #TAPE_NAME_MAX
         sta $ae
         lda $ad
         adc #0
@@ -96,7 +102,7 @@ tape_save_named
         sta $af
         lda #106
         ldx #$c3
-        ldy #187
+        ldy #TAPE_NAME_MAX
         jsr tape_block
 tape_save_end
         ldx #0                  ; a pulse more: its rising edge ends the last gap's 80th pulse
@@ -595,14 +601,24 @@ tape_read_done
         lda $9e
         rts
 
+; Puts the address that load_tape's caller gave, kept in $C1/$C2, in $C3/$C4: a program of type $03 that the search
+; passes leaves its own start there. It changes A.
+tape_target
+        lda $c1
+        sta $c3
+        lda $c2
+        sta $c4
+        rts
+
         .send
 
         .section tape_load
 
-; LOAD and VERIFY on device 1, from ls_check: $93 is 0 for a load and 1 for a verify, and $C3/$C4 the address to load to
-; when the secondary address is 0. Returns with carry clear, the status in $90 and the address after the last byte in X
-; and Y; or with carry set, with A 5 and bit 7 of the status set when an end-of-tape header ends the search (ADR-1048),
-; and through tape_stop with A 0. It changes $AC-$AF, $C3/$C4 and what tape_read_block does.
+; LOAD and VERIFY on device 1, from ls_check: $93 is 0 for a load and 1 for a verify, and $C3/$C4 the address to load a
+; program of type $01 to when bit 0 of the secondary address is clear (ADR-1049). Returns with carry clear, the status
+; in $90 and the address after the last byte in X and Y; or with carry set, with A 5 and bit 7 of the status set when an
+; end-of-tape header ends the search (ADR-1048), and through tape_stop with A 0. It changes $AC-$AF, $C1-$C4 and what
+; tape_read_block does.
 load_tape
         tsx
         stx $97
@@ -630,8 +646,13 @@ load_tape_any
         ldx #tape_searching - tape_words
         jsr tape_message
 load_tape_start
+        lda $c3                 ; $C1/$C2: the caller's address, for tape_target
+        sta $c1
+        lda $c4
+        sta $c2
         jsr tape_start
 load_tape_next
+        jsr tape_target
         jsr tape_read_header
         bcs load_tape_done
         jsr tape_match
@@ -682,14 +703,14 @@ tape_pause_over
 ; Reads blocks into the buffer that $B2/$B3 points to until one is a program's header or the end-of-tape header
 ; (ADR-1048). A data file's header, type $04, prints FOUND and its name, as tape_show does, and is passed like the
 ; file's blocks and every other block that is no header. For a program's header, type $01 or $03, it returns with carry
-; clear, $C3/$C4 the address that the program loads to, which is the header's unless the secondary address is 0, and
-; $AE/$AF the address after its last byte there. Otherwise carry is set and A is the status: what tape_read_block
-; returned when both copies of a block fail, and $80 for the end-of-tape header, type $05. Through tape_stop it returns
-; as that routine says.
+; clear, $C3/$C4 the address that the program loads to, and $AE/$AF the address after its last byte there. $C3/$C4
+; becomes the header's address when the type is $03 or bit 0 of the secondary address is set, and else stays (ADR-1049).
+; Otherwise carry is set and A is the status: what tape_read_block returned when both copies of a block fail, and $80
+; for the end-of-tape header, type $05. Through tape_stop it returns as that routine says.
 tape_read_header
         clc
         lda $b2
-        adc #192
+        adc #TAPE_HEADER
         sta $ae
         lda $b3
         adc #0
@@ -707,8 +728,7 @@ tape_read_header
         and #$fd
         cmp #1
         bne tape_read_header
-        ldy #3                  ; $AE/$AF: the program's length
-        sec
+        ldy #3                  ; $AE/$AF: the program's length. The cmp found 1, so carry is set for the sbc
         lda ($b2),y
         ldy #1
         sbc ($b2),y
@@ -718,13 +738,18 @@ tape_read_header
         ldy #2
         sbc ($b2),y
         sta $af
-        lda $b9
-        beq tape_header_target
+        ldy #0                  ; bit 1 of the type or bit 0 of the secondary address: the header's address
         lda ($b2),y
-        sta $c4
-        dey
+        lsr a
+        ora $b9
+        lsr a
+        bcc tape_header_target
+        iny
         lda ($b2),y
         sta $c3
+        iny
+        lda ($b2),y
+        sta $c4
 tape_header_target
         clc
         lda $ae
@@ -754,7 +779,7 @@ tape_header_done
 tape_show
         clc                     ; $AC/$AD: the name's place in the header
         lda $b2
-        adc #5
+        adc #TAPE_NAME_AT
         sta $ac
         lda $b3
         adc #0
