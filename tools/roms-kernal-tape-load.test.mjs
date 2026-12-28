@@ -3,7 +3,8 @@
 
 // Tests LOAD and VERIFY on the tape, device 1 (docs/designs/own-roms/kernal.md, section "The Tape"), on the test
 // machine's deck playing tapes that its encoder made or SAVE wrote: the KERNAL's call and BASIC's statements, the
-// search, the address, both copies, the errors and the STOP key, as ADR-1005 and ADR-1033 in docs/decisions/ fix them.
+// search, the address, both copies, the errors, the prompt and the STOP key, as ADR-1005, ADR-1033 and ADR-1047 in
+// docs/decisions/ fix them.
 // Each test runs on PAL and NTSC.
 
 import assert from 'node:assert/strict';
@@ -85,9 +86,10 @@ const returned = (m) => m.c64.cpu.pc === CALLER + 11;
 const SEARCHES = [
   ['', 0, FIRST, TARGET, [SEARCHING, 'FOUND FIRST']],
   ['', 1, FIRST, FIRST.start, [SEARCHING, 'FOUND FIRST']],
-  ['SEC', 0, SECOND, TARGET, [`${FOR} SEC`, `FOUND ${SECOND.name}`]],
-  ['SECOND PROGRAM!!', 1, SECOND, SECOND.start, [`${FOR} SECOND PROGRAM!!`, `FOUND ${SECOND.name}`]],
-  ['SECOND PROGRAM!! TOO', 1, SECOND, SECOND.start, [`${FOR} SECOND PROGRAM!! TOO`, `FOUND ${SECOND.name}`]],
+  ['SEC', 0, SECOND, TARGET, [`${FOR} SEC`, 'FOUND FIRST', `FOUND ${SECOND.name}`]],
+  ['SECOND PROGRAM!!', 1, SECOND, SECOND.start, [`${FOR} SECOND PROGRAM!!`, 'FOUND FIRST', `FOUND ${SECOND.name}`]],
+  ['SECOND PROGRAM!! TOO', 1, SECOND, SECOND.start,
+    [`${FOR} SECOND PROGRAM!! TOO`, 'FOUND FIRST', `FOUND ${SECOND.name}`]],
 ];
 
 // BASIC programs for the tape, tokenized. ONE loads the next program, which runs with ONE's variable.
@@ -117,12 +119,12 @@ for (const ntsc of [false, true]) {
       m.c64.ram[end] = 0xee;
       assert.deepEqual(load(m), [false, end, 0]);
       assert.deepEqual(memory(m, start, bytes.length + 1), Uint8Array.of(...bytes, 0xee));
-      assert.deepEqual(screenRows(m).slice(1, 5), [...rows, 'LOADING', '']);
+      assert.deepEqual(screenRows(m).slice(1, rows.length + 3), [...rows, 'LOADING', '']);
       assertGoesOn(m, ntsc);
       m.c64.deck.rewind();
       m.call(0xffd2, { a: 0x93 });
       assert.deepEqual(load(m, 1), [false, end, 0]);
-      assert.deepEqual(screenRows(m).slice(1, 5), [...rows, 'VERIFYING', '']);
+      assert.deepEqual(screenRows(m).slice(1, rows.length + 3), [...rows, 'VERIFYING', '']);
       assertGoesOn(m, ntsc);
     });
   }
@@ -161,11 +163,12 @@ for (const ntsc of [false, true]) {
   });
 
   test(`${machine}: an end-of-tape block or a data file's ends the search with error 4 and bit 7 of the status`, () => {
-    const data = (type) => encodeBlock(tapeHeader({ type }), { leader: 1000 });
-    for (const tape of [TAPE, [...program(FIRST), ...data(2)], [...program(FIRST), ...data(4)]]) {
+    const data = (type) => [...program(FIRST), ...encodeBlock(tapeHeader({ type, name: 'DATA' }), { leader: 1000 })];
+    // FOUND names each file whose header is read, a data file's too: Mapping the Commodore 64 & 64C, location 63276.
+    for (const [tape, found] of [[TAPE, `FOUND ${SECOND.name}`], [data(2), ''], [data(4), 'FOUND DATA']]) {
       const m = setup({ ntsc, tape, name: 'THIRD' });
       assert.deepEqual(load(m), [true, 4, 0x80]);
-      assert.deepEqual(screenRows(m).slice(1, 3), [`${FOR} THIRD`, '']);
+      assert.deepEqual(screenRows(m).slice(1, 5), [`${FOR} THIRD`, 'FOUND FIRST', found, '']);
       assertGoesOn(m, ntsc);
     }
   });
@@ -294,7 +297,7 @@ for (const ntsc of [false, true]) {
     for (const [typed, tape, rows] of [
       ['LOAD', basic('HELLO', HELLO, { damageData: 'both' }), [...found, '?LOAD  ERROR']],
       ['LOAD', basic('HELLO', HELLO, { damageHeader: 'both' }), [SEARCHING, '?LOAD  ERROR']],
-      ['LOAD"X"', basic('HELLO', HELLO, { endOfTape: true }), [`${FOR} X`, '?FILE NOT FOUND  ERROR']],
+      ['LOAD"X"', basic('HELLO', HELLO, { endOfTape: true }), [`${FOR} X`, 'FOUND HELLO', '?FILE NOT FOUND  ERROR']],
     ]) {
       const m = atReady(ntsc, tape);
       assert.deepEqual(direct(m, typed, LIMIT), rows);

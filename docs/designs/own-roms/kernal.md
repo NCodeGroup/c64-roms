@@ -554,10 +554,10 @@ which keeps pieces up to `$F6BB` for the tape, puts them: behind line input, and
 | Lease | From | To | Bytes | Of | Holds |
 | --- | --- | --- | --- | --- | --- |
 | `tape_copy` | `$E4B9` | `$E53D` | 133 | 139 | `tape_read_copy` |
-| `tape_header` | `$E6AD` | `$E701` | 85 | 105 | `tape_read_header` |
+| `tape_header` | `$E6AD` | `$E708` | 92 | 105 | `tape_read_header` |
 | `tape_load` | `$E9AD` | `$E9F4` | 72 | 132 | `load_tape` |
 | `tape_file` | `$EDF8` | `$EEF2` | 251 | 270 | `tape_save`, the end-of-tape header's bytes, `tape_prompt`, `tape_message` and `tape_read_block` |
-| `tape_find` | `$F443` | `$F488` | 70 | 90 | `tape_match` |
+| `tape_find` | `$F443` | `$F48C` | 74 | 90 | `tape_show` and `tape_match` |
 | `tape_motor` | `$F55B` | `$F5A6` | 76 | 90 | `tape_key`, `tape_start` and `tape_end` |
 | `tape_line` | `$F81E` | `$F99E` | 385 | 420 | `tape_pulse`, `tape_edge`, `tape_byte`, `tape_bit`, `tape_block`, `tape_stop`, `tape_read_pulse`, `tape_read_byte` and `tape_read_start` |
 | `tape_text` | `$FEE8` | `$FF2A` | 67 | 70 | The words `PRESS RECORD & PLAY ON TAPE`, `PRESS PLAY ON TAPE`, `OK`, `SEARCHING` and `FOUND` |
@@ -639,13 +639,16 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
 - **`tape_read_header`** reads the next block into the 192 bytes at `$B2/$B3`. A type of `$01` or `$03` is a program's
   header. Every other type ends the search: ADR-1005 names the end-of-tape block's `$05` and a data file's `$02` and
   `$04`, and the KERNAL takes a type that no description names the same way, since nothing says how long the block
-  behind it is. `$C3/$C4`, the address to load to, stays as `LOAD`'s caller gave it with secondary address 0 and becomes
-  the header's start with any other. `$AE/$AF` becomes that address plus the program's length, which is the header's end
-  less its start.
-- **`tape_match`** compares the name asked for with the header's from the first character on, 16 at most, so a name
-  matches every program whose name begins with it and an empty one the first program that comes. For a match it prints
-  `FOUND` and the header's 16 characters, then `LOADING` or `VERIFYING`, and the read goes on at once. The screen is
-  blank then, so both show when the transfer ends.
+  behind it is. For a data file's header, type `$04`, `tape_show` prints its name first. `$C3/$C4`, the address to load
+  to, stays as `LOAD`'s caller gave it with secondary address 0 and becomes the header's start with any other. `$AE/$AF`
+  becomes that address plus the program's length, which is the header's end less its start.
+- **`tape_show`** prints `FOUND` and the header's 16 characters, for every program and data file that the search comes
+  to, whether or not its name is the one asked for, as *Mapping the Commodore 64 & 64C* says (location 63276, page 233).
+  Like `SEARCHING`, it prints only while bit 7 of `$9D` is set (location 157).
+- **`tape_match`** calls `tape_show` and compares the name asked for with the header's from the first character on, 16
+  at most, so a name matches every program whose name begins with it and an empty one the first program that comes. For
+  a match it prints `LOADING` or `VERIFYING`, and the read goes on at once. The screen is blank in the search, so what
+  it prints shows when the transfer ends.
 - **`tape_read_block`** reads a block: A the mode, `$00` to store the block's bytes, `$40` to compare them with memory
   and `$80` to drop them, X the zero-page address of the pointer to the first byte and `$AE/$AF` the address after the
   last. Its caller has stored the stack pointer in `$97` and called `tape_start`, leaves interrupts off from one block
@@ -739,6 +742,11 @@ emulator file formats](https://vice-emu.sourceforge.io/vice_17.html), "The raw t
   `NEW`, with the tape wound back again, `LOAD` printed `PRESS PLAY ON TAPE`, `OK` once PLAY was down, `SEARCHING`,
   `FOUND HELLO` and `LOADING`, and the program listed and ran. The status was 0 after both. With PLAY still down the
   motor was off and `$C0` was `$7F`, and `TI` counted on.
+- **The prompts.** On 2026-12-28, on VICE 3.9's `x64sc`, on PAL and NTSC, `SAVE"HI",1` with no key down printed
+  `PRESS RECORD & PLAY ON TAPE`, `OK` once RECORD was down, and `SAVING HI`. `SAVE"TWO",1` with RECORD still down
+  printed `SAVING TWO` alone. From the rewound tape, a program's `LOAD"TWO"` with no key down printed
+  `PRESS PLAY ON TAPE` and `OK` and no other message, and `LOAD"TWO"` typed with PLAY down printed `SEARCHING FOR TWO`,
+  `FOUND HI`, `FOUND TWO` and `LOADING`.
 
 ## RS-232
 

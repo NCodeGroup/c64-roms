@@ -649,8 +649,8 @@ load_tape_none
 ; Reads the next block as a header into the buffer that $B2/$B3 points to. For a program's header, type $01 or $03, it
 ; returns with carry clear, $C3/$C4 the address that the program loads to, which is the header's unless the secondary
 ; address is 0, and $AE/$AF the address after its last byte there. Otherwise carry is set and A is the status: what
-; tape_read_block returned when both copies fail, and $80 for a header of any other type. Through tape_stop it returns
-; as that routine says.
+; tape_read_block returned when both copies fail, and $80 for a header of any other type. A data file's, type $04,
+; prints FOUND and its name first, as tape_show does. Through tape_stop it returns as that routine says.
 tape_read_header
         clc
         lda $b2
@@ -665,6 +665,8 @@ tape_read_header
         bcs tape_header_done
         ldy #0
         lda ($b2),y
+        cmp #4
+        beq tape_header_data
         and #$fd
         cmp #1
         bne tape_header_last
@@ -696,6 +698,8 @@ tape_header_target
         sta $af
         clc
         rts
+tape_header_data
+        jsr tape_show
 tape_header_last
         lda #$80
         sec
@@ -706,11 +710,9 @@ tape_header_done
 
         .section tape_find
 
-; Compares the name asked for, $B7 characters at ($BB), with the name in the header at ($B2): it matches when the
-; header's begins with it, 16 characters at most. Returns in A the mode in which tape_read_block reads the program: $80
-; for another name. A match prints FOUND and the header's name, then LOADING or VERIFYING, when bit 7 of $9D is set, and
-; returns $00 for a load and $40 for a verify. It changes X, Y and $AC/$AD.
-tape_match
+; Prints FOUND and the 16 characters of the name in the header at ($B2), when bit 7 of $9D is set, and leaves the name's
+; address in $AC/$AD. It changes A, X and Y.
+tape_show
         clc                     ; $AC/$AD: the name's place in the header
         lda $b2
         adc #5
@@ -718,6 +720,26 @@ tape_match
         lda $b3
         adc #0
         sta $ad
+        ldx #tape_found - tape_words
+        jsr tape_message
+        ldy #0
+        bit $9d
+        bpl tape_show_end
+tape_show_next
+        lda ($ac),y
+        jsr print_screen
+        iny
+        cpy #16
+        bne tape_show_next
+tape_show_end
+        rts
+
+; Prints FOUND and the header's name as tape_show does, and compares the name asked for, $B7 characters at ($BB), with
+; it: it matches when the header's begins with it, 16 characters at most. Returns in A the mode in which
+; tape_read_block reads the program: $80 for another name. A match prints LOADING or VERIFYING, when bit 7 of $9D is
+; set, and returns $00 for a load and $40 for a verify. It changes X, Y and $AC/$AD.
+tape_match
+        jsr tape_show
         ldy #0
 tape_match_next
         cpy $b7
@@ -729,18 +751,6 @@ tape_match_next
         cpy #16
         bne tape_match_next
 tape_match_found
-        ldx #tape_found - tape_words
-        jsr tape_message
-        ldy #0
-        bit $9d
-        bpl tape_match_named
-tape_match_name
-        lda ($ac),y
-        jsr print_screen
-        iny
-        cpy #16
-        bne tape_match_name
-tape_match_named
         ldx #ls_loading - ls_words
         lda $93
         beq tape_match_say
