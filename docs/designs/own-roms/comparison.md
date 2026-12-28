@@ -103,7 +103,7 @@ The report holds nothing else of a tape that a set saved: no pulse, no count or 
 ### The Made Tapes
 
 With `--tapes`, both sets also read seven tapes that the tool makes
-([ADR-1055](../../decisions/1055-the-comparison-has-both-sets-read-tapes-it-made.md), by which a report names such a
+([ADR-1056](../../decisions/1056-the-comparison-has-both-sets-read-tapes-it-made.md), by which a report names such a
 tape by the repository's name for it). Each holds the programs of the tape that these ROMs' `SAVE` wrote in the swap,
 written anew by [the test machine's encoder](simulator.md#the-tape-format), and both sets read it with the lines they
 read a saved tape with. A supplied KERNAL that doesn't read all of the tape of these ROMs may read one of these, and

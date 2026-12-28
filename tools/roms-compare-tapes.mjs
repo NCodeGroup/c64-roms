@@ -1,7 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: MIT
 
-// The tapes that tools/roms-compare.mjs makes for both sets of ROMs to read when it is run with --tapes (ADR-1055):
+// The tapes that tools/roms-compare.mjs makes for both sets of ROMs to read when it is run with --tapes (ADR-1056):
 // the programs that this repository's SAVE wrote, laid out anew by the test machine's encoder, once as each published
 // description of the Datassette format has a tape and once for each thing in which those descriptions differ. Every
 // number here is the repository's or a published one, so a report may name a tape. Which of them a supplied KERNAL

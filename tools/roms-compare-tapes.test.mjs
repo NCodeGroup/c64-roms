@@ -1,7 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: MIT
 
-// Tests the tapes that tools/roms-compare.mjs makes with --tapes (ADR-1055): their layouts, read back with the test
+// Tests the tapes that tools/roms-compare.mjs makes with --tapes (ADR-1056): their layouts, read back with the test
 // machine's decoder, and that this repository's ROMs read each one. No test has or needs another maker's ROM
 // (ADR-1028).
 
