@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-28
 - **Deciders:** The maintainers
-- **Amends:** 1018
+- **Amends:** 1018, 1021
 
 ## Context
 
@@ -28,9 +28,13 @@ work's place past the write before it turns them on. When the last byte differs,
 and the try ends as for any other byte.
 
 This changes one sentence of ADR-1018, "They are on through the rest of steps 2, 3 and 5": in step 5 they are off for
-the read-back's last byte. The rest of ADR-1018 stands. The head reads all through this stretch, so ADR-1021 stands as
-it is: the head writes only with interrupts off, and ATN that goes low in the stretch is served once the caller has
-moved its place, with the write whole.
+the read-back's last byte. The rest of ADR-1018 stands.
+
+It also changes ADR-1021 for that byte. Its decision 2 has ATN interrupt the read-back and drop the write, and its
+decision 5 has ATN served inside any step but for the stretches of decision 1, those in which the head writes. ATN that
+goes low once the interrupts are off for the read-back's last byte is served when the caller has moved its place, and
+drops nothing of that write. The rest of ADR-1021 stands: the head writes only with interrupts off, and it reads all
+through this stretch.
 
 ## Options considered
 
