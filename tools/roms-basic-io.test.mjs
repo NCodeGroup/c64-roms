@@ -7,6 +7,8 @@ import assert from 'node:assert/strict';
 import { booted, direct, screenRows, typedRows } from './c64sim/rig.mjs';
 import { romTest as test } from './test-needs.mjs';
 
+const STOP_KEY = 63;
+
 // A typed line, what it prints between itself and READY., and the row READY. lands on.
 const DIRECT = [
   ['PRINT ST', [' 0', ''], 9],
@@ -29,22 +31,24 @@ const SYS = [
   [[0x38, 0x60], 'SYS 49152:PRINT PEEK(783)AND1', ' 1'],
 ];
 
-// A typed line, the length of the name it hands over, the device, the secondary address and the verify flag.
+// A typed line, the length of the name it hands over, the device, the secondary address and the verify flag. On device
+// 1 the KERNAL waits for a key of the tape deck, and the STOP key ends the wait.
 const HANDED = [
   ['LOAD', 0, 1, 0, 0],
   ['LOAD"AB"', 2, 1, 0, 0],
+  ['VERIFY', 0, 1, 0, 1],
   ['LOAD"AB",3', 2, 3, 0, 0],
   ['LOAD"AB",3,5', 2, 3, 5, 0],
   ['SAVE"AB",3,5', 2, 3, 5, 0],
   ['VERIFY"AB",3,5', 2, 3, 5, 1],
 ];
 
-// A typed line and the error the KERNAL's LOAD or SAVE answers it with. SAVE that names no device is the tape's,
-// which tools/roms-kernal-tape.test.mjs tests.
+// A typed line and the error the KERNAL's LOAD or SAVE answers it with. A line that names no device is the tape's,
+// which tools/roms-kernal-tape.test.mjs and tools/roms-kernal-tape-load.test.mjs test.
 const DEVICES = [
-  ['LOAD', '?DEVICE NOT PRESENT  ERROR'],
+  ['LOAD"X",2', '?DEVICE NOT PRESENT  ERROR'],
   ['SAVE"X",2', '?DEVICE NOT PRESENT  ERROR'],
-  ['VERIFY', '?DEVICE NOT PRESENT  ERROR'],
+  ['VERIFY"X",2', '?DEVICE NOT PRESENT  ERROR'],
   ['LOAD"X",3', '?ILLEGAL DEVICE NUMBER  ERROR'],
 ];
 
@@ -78,6 +82,10 @@ for (const ntsc of [false, true]) {
       const m = booted({ ntsc });
       const ram = m.c64.ram;
       m.type(`${source}\r`);
+      if (device === 1) {
+        m.waitForText('PRESS PLAY ON TAPE', 1000000);
+        m.press(STOP_KEY);
+      }
       m.runUntil(() => ram[0xd6] > 7 && screenRows(m)[ram[0xd6] - 1] === 'READY.', 3000000);
       const handed = [ram[0xb7], ram[0xb8], ram[0xba], ram[0xb9], ram[0x0a]];
       assert.deepEqual(handed, [length, 0, device, secondary, verify]);

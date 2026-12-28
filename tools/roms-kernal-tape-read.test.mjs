@@ -257,8 +257,10 @@ for (const ntsc of [false, true]) {
       assert.deepEqual([c64.cpu.i, c64.vic[0x11] & 0x10, c64.motor, returned(m)], [true, 0, true, false]);
       c64.keys.add(STOP_KEY);
       // Timer B runs out 65,536 cycles after the last edge, and the key is looked at then.
-      m.runUntil(returned, 70000);
+      m.runUntil(() => c64.cpu.pc === label('tape_end'), 70000);
+      // The key goes up before interrupts are on again, so no scan puts its character in the buffer.
       c64.keys.delete(STOP_KEY);
+      m.runUntil(returned, 10000);
       assert.deepEqual([c64.ram[RESULT] & 1, c64.ram[RESULT + 1], c64.ram[0xc6]], [1, 0, 0]);
       assertRestored(m, ntsc);
     });

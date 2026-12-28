@@ -4,7 +4,8 @@
 ; Start", "The command channel" and "The Main Loop", and docs/designs/own-roms/iec.md. Reset, the main loop, the
 ; command channel and the status text are here; everything that touches the serial bus after reset is in bus.asm and
 ; the reading of a sector in disk.asm, the directory, files and channels in files.asm, the command N in commands.asm,
-; and a sector's write, with what it stands on, in write.asm.
+; and a sector's write, with what it stands on, in write.asm, and how a close and an open are kept as pending work in
+; pending.asm.
 
         .cpu "6502"
 
@@ -17,7 +18,6 @@ device          .byte ?
 role            .byte ?
 channel         .byte ?
 opening         .byte ?
-run             .byte ?
 under_atn       .byte ?
 last            .byte ?
 bus_byte        .byte ?
@@ -65,10 +65,10 @@ free            .word ?
 spin            .word ?
 ; Not 0 once the disk is up to speed (disk.asm).
 speed           .byte ?
-; The pending command: 0 when there is none, else the count of its characters in cmd_buf, and more than CMD_MAX for a
-; command that is too long.
+; The pending work: 0 when there is none. For a command, the count of its characters in cmd_buf, and more than CMD_MAX
+; for a command that is too long. For an open, $80, and $c0 once a close of its channel is kept with it.
 pending         .byte ?
-; The kept closes: not 0 for a slot whose channel a close has asked to free. The pending command's end frees the slot
+; The kept closes: not 0 for a slot whose channel a close has asked to free. The pending work's end frees the slot
 ; (close_kept in files.asm).
 slot_closing    .fill 3
 ; Writing a sector (write.asm): the disk's id, its second byte first, as a header holds it; the groups of a data block
@@ -78,6 +78,9 @@ disk_id         .fill 2
 encode_left     .byte ?
 encode_sum      .byte ?
 write_pass      .byte ?
+; The pending open's channel and the count of its name's bytes in cmd_buf, as cmd_len counted them.
+open_chan       .byte ?
+open_len        .byte ?
         .cerror * > $0100, "the variables run past the zero page"
         .endv
 
@@ -159,8 +162,8 @@ dos_clear
         lda #73
         sta status
 
-; The main loop: serve ATN when it is low. Otherwise count the polls; every 256th, about 4 ms, run the pending command
-; when there is one, turn the motor off two seconds after the last sector was read, and set the LED: blinking while
+; The main loop: serve ATN when it is low. Otherwise count the polls; every 256th, about 4 ms, run the pending work
+; when there is some, turn the motor off two seconds after the last sector was read, and set the LED: blinking while
 ; the status is an error, else on while a channel is open, else off.
 main
         lda $1800
@@ -218,15 +221,17 @@ set_error
         sta status_sector
         rts
 
-; Runs the pending command, when there is one, with the interrupts on: ATN going low drops it (atn_irq in bus.asm), and
-; the next run starts it from its top. It returns with the interrupts off, and no command is pending. The drive calls it
-; before it talks, so it stands within one page, as bus.asm says of the bus's pieces.
+; Runs the pending work, when there is some, with the interrupts on: ATN going low drops it (atn_irq in bus.asm), and
+; the next run starts it from its top. Bit 7 of `pending` tells an open (open_channel in files.asm) from a command,
+; whose code stands behind. It returns with the interrupts off, and nothing is pending. The drive calls it before it
+; talks, so it stands within one page, as bus.asm says of the bus's pieces.
         .alignblk 256, $ff
 work
         lda pending
         beq work_none
         cli
-        jmp command
+        bpl command
+        jmp open_channel
 work_none
         rts
         .endalignblk
@@ -393,6 +398,7 @@ BUS_START = $c260
         .include "files.asm"
         .include "commands.asm"
         .include "write.asm"
+        .include "pending.asm"
 
 ; The messages stand behind the code, at a fixed place in their page, so make_text takes the same cycles for a status
 ; whatever the code grows by: msg_map lies within a page, and `messages` begins at its byte $CE.
