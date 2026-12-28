@@ -726,6 +726,11 @@ emulator file formats](https://vice-emu.sourceforge.io/vice_17.html), "The raw t
   of 447 to 598 and long ones of 611 or more, and failed between. Those are the lengths that 18 cycles give; the test
   machine, with 17, read them up to 435, from 447 to 597 and from 609. Timer B read `$FFFF`, with `$08` in `$DC0F`,
   after it had run out in one-shot mode.
+- **`LOAD` and `VERIFY`.** On 2026-12-28, on VICE 3.7.1's `x64sc`, on PAL and NTSC, a program of two lines and 25 bytes
+  was typed, saved with `SAVE"HELLO",1` and wound back with REWIND. `VERIFY"HEL",1` found it and printed `OK`. After
+  `NEW`, with the tape wound back again, `LOAD` printed `PRESS PLAY ON TAPE`, `OK` once PLAY was down, `SEARCHING`,
+  `FOUND HELLO` and `LOADING`, and the program listed and ran. The status was 0 after both. With PLAY still down the
+  motor was off and `$C0` was `$7F`, and `TI` counted on.
 
 ## RS-232
 
