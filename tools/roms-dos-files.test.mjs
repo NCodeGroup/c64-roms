@@ -528,15 +528,16 @@ for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
     released(c64);
   });
 
-  // The KERNAL's TALK for a device that isn't there pulls ATN across the command, which the drive drops and starts
-  // again: at moments spread over the whole command, and at some counted from the head's first and second write.
+  // The KERNAL's TALK for a device that isn't there pulls ATN across the command, which the drive drops and goes on
+  // with at the step it left: at moments spread over the whole command, and at some counted from the head's first and
+  // second write. `begun` holds the sectors of track 18 that the head began to write, in that order.
   test(`${name}: ATN pulled anywhere in N:name leaves the same disk`, () => {
     const c64 = kernalReady({ ntsc, drive: true, disk: own });
     const { bus } = c64.c64;
     const { drive } = c64;
     const [pending, status] = ['pending', 'status'].map(dosLabel);
-    let [begun, low, most] = [0, null, 0];
-    onWrites(drive, { begins: () => begun += 1 });
+    let [begun, low, most] = [[], null, 0];
+    onWrites(drive, { begins: () => begun.push(Math.floor((drive.position % drive.disk[RING].length) / PLACE)) });
     const step = drive.step;
     drive.step = () => {
       step();
@@ -546,7 +547,7 @@ for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
     // Sends N:NEW DISK, for a disk that holds files again.
     const send = () => {
       drive.disk = diskFromD64(own);
-      begun = 0;
+      begun = [];
       drive.ram[status] = 1;
       c64.call(0xffb1, { a: 8 });
       c64.call(0xff93, { a: 0x6f });
@@ -575,7 +576,7 @@ for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
     const waits = [];
     for (const [write, at] of moments) {
       send();
-      while (begun < write) c64.idle(100);
+      while (begun.length < write) c64.idle(100);
       c64.idle(at);
       most = 0;
       c64.call(0xffb4, { a: 9 });
@@ -583,6 +584,9 @@ for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
       waits.push(most);
       ends();
       assert.deepEqual(drive.disk, whole, `ATN ${at} cycles after ${write} writes began`);
+      // One ATN has at most one write made again, and never the directory's once the BAM's has begun.
+      const may = write === 2 ? ['100'] : ['10', '110', '100'];
+      assert.ok(may.includes(begun.join('')), `sectors ${begun} written, ATN ${at} cycles after ${write} writes began`);
     }
     assert.ok(Math.max(...waits) > 5000 && Math.max(...waits) < WAITS, `ATN waited ${waits} cycles`);
     released(c64);
