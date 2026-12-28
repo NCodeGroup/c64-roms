@@ -64,6 +64,17 @@ export function undisturbed({ c64 }) {
   c64.read(0xdc0d);
 }
 
+// The cycles left to CIA 1's next interrupt that a key pressed clear of it has at least, and a limit for the wait: more
+// than the period of timer A, which times the interrupt, $4025 cycles on PAL and $4295 on NTSC.
+const CLEAR_CYCLES = 8000;
+const CLEAR_LIMIT = 20000;
+
+// Runs until timer A of CIA 1 has more than CLEAR_CYCLES cycles left, so a key pressed then goes down long before the
+// next interrupt scans the keyboard.
+export function runClearOfInterrupt(machine) {
+  machine.runUntil(() => machine.c64.cia1.counterA > CLEAR_CYCLES, CLEAR_LIMIT);
+}
+
 // A machine with the built ROMs, which loadRoms reads; the drive's ROM and a disk go in only when `drive` is true.
 export function machine({ ntsc = false, drive = false, disk } = {}) {
   const roms = loadRoms('c64-roms');

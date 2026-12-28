@@ -6,7 +6,7 @@
 // encoder writes, the STOP key, and the machine after a transfer. Each test runs on PAL and NTSC.
 
 import assert from 'node:assert/strict';
-import { booted, countNmis, kernalReady, label, screenRows, typedRows } from './c64sim/rig.mjs';
+import { booted, countNmis, kernalReady, label, runClearOfInterrupt, screenRows, typedRows } from './c64sim/rig.mjs';
 import { TapeDeck } from './c64sim/tape-deck.mjs';
 import {
   BLOCK_LEADER, LEADER, LONG, MEDIUM, SHORT, decodePrograms, decodeTape, encodeProgram, pulseType, tapeHeader,
@@ -158,7 +158,7 @@ for (const ntsc of [false, true]) {
     assert.deepEqual([returned(m), c64.motor, c64.cpu.i], [false, false, false]);
     assert.deepEqual(screenRows(m).slice(1, 3), [PROMPT, '']);
     // Interrupts are on in the wait: the key goes down long before one, so none comes once STOP emptied the buffer.
-    m.runUntil(() => c64.cia1.counterA > 8000, 20000);
+    runClearOfInterrupt(m);
     c64.keys.add(STOP_KEY);
     m.runUntil(returned, 100000);
     c64.keys.delete(STOP_KEY);

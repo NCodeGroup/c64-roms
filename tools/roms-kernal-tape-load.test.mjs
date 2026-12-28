@@ -8,7 +8,7 @@
 
 import assert from 'node:assert/strict';
 import { tokenize } from './basic-tokenize.mjs';
-import { booted, countNmis, direct, kernalReady, label, screenRows } from './c64sim/rig.mjs';
+import { booted, countNmis, direct, kernalReady, label, runClearOfInterrupt, screenRows } from './c64sim/rig.mjs';
 import { TapeDeck } from './c64sim/tape-deck.mjs';
 import { encodeBlock, encodeProgram, tapeHeader } from './c64sim/tape-format.mjs';
 import { romTest as test } from './test-needs.mjs';
@@ -195,7 +195,7 @@ for (const ntsc of [false, true]) {
       if (pulses === 0) {
         m.run(300000);
         // Interrupts are on here: the key goes down long before one, so none comes once STOP emptied the buffer.
-        m.runUntil(() => c64.cia1.counterA > 8000, 20000);
+        runClearOfInterrupt(m);
       } else {
         m.runUntil(() => c64.deck.position >= pulses, LIMIT);
       }
