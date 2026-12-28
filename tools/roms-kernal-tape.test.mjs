@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { booted, countNmis, kernalReady, label, runClearOfInterrupt, screenRows, typedRows } from './c64sim/rig.mjs';
 import { TapeDeck } from './c64sim/tape-deck.mjs';
 import {
-  BLOCK_LEADER, LEADER, LONG, MEDIUM, SHORT, decodePrograms, decodeTape, encodeProgram, pulseType, tapeHeader,
+  BLOCK_LEADER, LEADER, LONG, MEDIUM, QUIET, SHORT, decodePrograms, decodeTape, encodeProgram, pulseType, tapeHeader,
 } from './c64sim/tape-format.mjs';
 import { romTest as test } from './test-needs.mjs';
 
@@ -31,11 +31,15 @@ const TOLERANCE = 6;
 const NOMINAL = { S: SHORT, M: MEDIUM, L: LONG };
 // The cycles a test gives a SAVE to finish, well past the longest here, one with the end-of-tape block.
 const LIMIT = 60000000;
+// The most cycles of other code in the time or the pulse that holds one of ADR-1056's silences, beside its QUIET.
+const AROUND = 400;
 
 // jsr $FFD8, php, sta $C201, pla, sta $C200, and a jmp to itself at $C00B: the flags and A that SAVE returned.
 const CALL = [0x20, 0xd8, 0xff, 0x08, 0x8d, 0x01, 0xc2, 0x68, 0x8d, 0x00, 0xc2, 0x4c, 0x0b, 0xc0];
 
 const types = (pulses) => Array.from(pulses, pulseType).join('');
+// A tape without its silences: the pulse that holds one, the last of a gap, is a short one again.
+const audible = (pulses) => pulses.map((pulse) => (pulse >= QUIET ? SHORT : pulse));
 const clock = (ram) => (ram[0xa0] << 16) | (ram[0xa1] << 8) | ram[0xa2];
 
 // A machine after start-up with interrupts running and a deck plugged in: the program at $0801, its address at
@@ -119,11 +123,13 @@ for (const ntsc of [false, true]) {
       assert.equal(result.carry, false);
       assert.ok(clock(m.c64.ram) - before <= 1, 'the clock stops for the transfer');
       assert.deepEqual(screenRows(m).slice(1, 3), rows);
-      // The encoder's tape, pulse for pulse: ADR-1023's leaders and gaps, and the 80th pulse of the last gap.
+      // The encoder's tape, pulse for pulse, with ADR-1056's silences left out of the pulses that hold them:
+      // ADR-1023's leaders and gaps, and the 80th pulse of the last gap.
       const tape = encodeProgram({ name, start: START, bytes: PROGRAM, type, gap: GAP, endOfTape });
-      assert.equal(deck.tape.length, tape.length);
-      assert.equal(types(deck.tape), types(tape));
-      assertLengths(deck.tape);
+      const heard = audible(deck.tape);
+      assert.equal(heard.length, tape.length);
+      assert.equal(types(heard), types(tape));
+      assertLengths(heard);
       const header = tapeHeader({ type, start: START, end: END, name });
       const copies = [
         [LEADER, false, header], [GAP, true, header],
@@ -133,7 +139,7 @@ for (const ntsc of [false, true]) {
       // Each copy passes its checksum and its parity, and the end-of-data marker follows it.
       const sound = { checksum: true, parity: 0, ended: true };
       assert.deepEqual(
-        decodeTape(deck.tape),
+        decodeTape(heard),
         copies.map(([leader, second, payload]) => ({ leader, second, payload, ...sound })),
       );
       assert.deepEqual(decodePrograms(deck.tape),
@@ -149,10 +155,39 @@ for (const ntsc of [false, true]) {
     const nmis = countNmis(m);
     assert.equal(m.call(SAVE, { a: 0xfb, x: END & 0xff, y: END >> 8 }, LIMIT).carry, false);
     assert.deepEqual([nmis.blank, c64.cia2.mask], [0, 1]);
-    assertLengths(c64.deck.tape);
+    assertLengths(audible(c64.deck.tape));
     const before = nmis.all;
     m.idle(10000);
     assert.ok(nmis.all > before + 10, `${nmis.all - before} NMIs behind the SAVE`);
+  });
+
+  // A silence before each block (ADR-1056). SID Preservation's Tape Format has one between a header and its program
+  // and before an end-of-tape header, https://sidpreservation.6581.org/tape-format/, and Simon's Mostly Reliable
+  // Guide to the Commodore Tape Format has one before a header, on page 3,
+  // https://eden.mose.org.uk/download/Commodore%20Tape%20Format.pdf. The first begins as the motor starts. The
+  // others stand in the last pulse of the gap before their block, since a pulse on the tape runs from one rising
+  // edge of the write line to the next.
+  test(`${machine}: SAVE writes a silence before each block`, () => {
+    const m = setup({ ntsc, secondary: 3 });
+    const { c64 } = m;
+    const { deck } = c64;
+    // No interrupt starts the motor before tape_start does.
+    c64.cpu.i = true;
+    deck.record();
+    begin(m);
+    m.runUntil(() => c64.motor, 100000);
+    const started = c64.cycles;
+    m.runUntil(() => c64.tapeWrite, LIMIT);
+    const silences = [c64.cycles - started];
+    m.runUntil(returned, LIMIT);
+    const headerEnd = LEADER + 2 * ((9 + 192 + 1) * 20 + 1 + GAP);
+    const programEnd = headerEnd + BLOCK_LEADER + 2 * ((9 + PROGRAM.length + 1) * 20 + 1 + GAP);
+    silences.push(deck.tape[headerEnd - 1], deck.tape[programEnd - 1]);
+    for (const cycles of silences) {
+      assert.ok(cycles >= QUIET && cycles <= QUIET + AROUND, `SAVE writes no silence before a block: ${cycles} cycles`);
+    }
+    // No other pulse is longer than a long one.
+    assert.equal(deck.tape.filter((pulse) => pulse > LONG + TOLERANCE).length, 2);
   });
 
   // The prompt and OK whatever $9D holds: Mapping the Commodore 64 & 64C, location 63544. OK ends its row, so a message
