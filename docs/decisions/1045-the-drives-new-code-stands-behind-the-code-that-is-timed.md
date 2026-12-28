@@ -16,9 +16,9 @@
 - The writing of [phase 4](../designs/own-roms.md#rollout-and-phases) adds routines and two messages, those of the
   errors 25 and 29 that [ADR-1018](1018-the-drive-encodes-a-sector-before-it-writes-it-and-reads-every-write-back.md),
   which has the drive encode a sector before it writes it, gives a write. The two are 35 bytes with their places in
-  the list of messages. In the ROM of commit b3cc578, whose messages stand in front of `bus.asm`, they move it to
-  `$C283`, and the tests fail: the longest turnaround, Tdc, takes 112 cycles, and the tests hold it to 113, built and
-  run on 2026-12-28.
+  the list of messages. In the ROM of commit b3cc578, whose messages stand in front of `bus.asm` and whose pieces of
+  bus code aren't each held within a page, they move it to `$C283`, and that commit's tests fail: the longest
+  turnaround, Tdc, takes 112 cycles, and they hold it to 113, built and run on 2026-12-28.
 - Two changes that each pass the tests can shift a count together with no conflict in Git
   ([#239](https://github.com/NCodeGroup/c64-roms/issues/239)).
 - Step 1 of ADR-1018 has the ROM keep the disk's id each time it reads track 18, sector 0. The routine that reads a
@@ -46,7 +46,8 @@ What the writing adds stands behind the code that is timed, where it moves nothi
 ## Options considered
 
 - **Add the code and the messages where their like stand.** Each file stays about one thing. The messages move the
-  bus's loops against the pages, and the copy of the id, in `fetch_sector`, moves all of `files.asm`. Rejected.
+  loops of `disk.asm`, which are counted where they stand, against the pages, and the copy of the id, in
+  `fetch_sector`, moves all of `files.asm`. Rejected.
 - **Time the loops again after each change.** Nothing has to be held in place. Every story of the writing then changes
   figures of the bus and the disk that it has nothing to do with, and two stories in progress at once each make the
   other's figures wrong. Rejected.
