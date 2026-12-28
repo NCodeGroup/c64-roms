@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { booted, countNmis, kernalReady, label, runClearOfInterrupt, screenRows, typedRows } from './c64sim/rig.mjs';
 import { TapeDeck } from './c64sim/tape-deck.mjs';
 import {
-  BLOCK_LEADER, LEADER, LONG, MEDIUM, SHORT, decodePrograms, decodeTape, encodeProgram, pulseType, tapeHeader,
+  BLOCK_LEADER, LEADER, LONG, MEDIUM, QUIET, SHORT, decodePrograms, decodeTape, encodeProgram, pulseType, tapeHeader,
 } from './c64sim/tape-format.mjs';
 import { romTest as test } from './test-needs.mjs';
 
@@ -31,9 +31,7 @@ const TOLERANCE = 6;
 const NOMINAL = { S: SHORT, M: MEDIUM, L: LONG };
 // The cycles a test gives a SAVE to finish, well past the longest here, one with the end-of-tape block.
 const LIMIT = 60000000;
-// ADR-1056's silence before a block: tape_quiet from its jsr to its rts, 219 turns of 1,796 cycles less 1 and 16
-// around them, and the most cycles of other code in the time or the pulse that holds a silence.
-const QUIET = 393339;
+// The most cycles of other code in the time or the pulse that holds one of ADR-1056's silences, beside its QUIET.
 const AROUND = 400;
 
 // jsr $FFD8, php, sta $C201, pla, sta $C200, and a jmp to itself at $C00B: the flags and A that SAVE returned.

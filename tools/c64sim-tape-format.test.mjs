@@ -7,8 +7,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  BLOCK_LEADER, GAP, LEADER, LONG, MEDIUM, SHORT, decodePrograms, decodeTape, encodeBlock, encodeProgram, pulseType,
-  tapeHeader,
+  BLOCK_LEADER, GAP, LEADER, LONG, MEDIUM, QUIET, SHORT, decodePrograms, decodeTape, encodeBlock, encodeProgram,
+  pulseType, tapeHeader,
 } from './c64sim/tape-format.mjs';
 
 const types = (pulses) => pulses.map(pulseType).join('');
@@ -146,12 +146,12 @@ test('the decoder reads the layout ADR-1023 gives SAVE', () => {
   const gap = 80;
   const tape = encodeProgram({ name: 'SAVED', start: 0x0801, bytes: PROGRAM, leader: 27136, blockLeader: 6656, gap })
     .concat(encodeBlock(tapeHeader({ type: 5 }), { leader: 27136, gap }));
-  // ADR-1056's silence before a block, 393,339 cycles, stands in the 80th pulse of the gap before it: the last pulse
-  // of the header's block and of the program's, whose copies are 202 and 310 bytes.
+  // ADR-1056's silence before a block stands in the 80th pulse of the gap before it: the last pulse of the header's
+  // block and of the program's, whose copies are 202 and 310 bytes.
   const header = 27136 + 2 * (202 * 20 + 81);
   const program = header + 6656 + 2 * (310 * 20 + 81);
-  tape[header - 1] += 393339;
-  tape[program - 1] += 393339;
+  tape[header - 1] += QUIET;
+  tape[program - 1] += QUIET;
   // The gap after the header's first copy begins with the end-of-data marker, long then short.
   const end = 27136 + 202 * 20;
   assert.equal(types(tape.slice(end, end + 83)), 'L' + 'S'.repeat(80) + 'LM');
