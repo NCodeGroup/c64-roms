@@ -8,7 +8,7 @@
 
 import assert from 'node:assert/strict';
 import { tokenize } from './basic-tokenize.mjs';
-import { booted, countNmis, direct, kernalReady, label, screenRows } from './c64sim/rig.mjs';
+import { booted, countNmis, direct, kernalReady, label, runClearOfInterrupt, screenRows } from './c64sim/rig.mjs';
 import { TapeDeck } from './c64sim/tape-deck.mjs';
 import { encodeBlock, encodeProgram, tapeHeader } from './c64sim/tape-format.mjs';
 import { romTest as test } from './test-needs.mjs';
@@ -192,8 +192,13 @@ for (const ntsc of [false, true]) {
       const { c64 } = m;
       if (pulses === 0) c64.deck.stop();
       begin(m);
-      if (pulses === 0) m.run(300000);
-      else m.runUntil(() => c64.deck.position >= pulses, LIMIT);
+      if (pulses === 0) {
+        m.run(300000);
+        // Interrupts are on here: the key goes down long before one, so none comes once STOP emptied the buffer.
+        runClearOfInterrupt(m);
+      } else {
+        m.runUntil(() => c64.deck.position >= pulses, LIMIT);
+      }
       assert.equal(returned(m), false);
       c64.keys.add(STOP_KEY);
       m.runUntil(() => c64.cpu.pc === label('tape_end'), 100000);
