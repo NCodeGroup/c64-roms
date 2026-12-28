@@ -256,3 +256,53 @@ for (const ntsc of [false, true]) {
     assert.deepEqual(memory(c64), [0x9e00, 0x9f00, 0x9e00, 1]);
   });
 }
+
+for (const ntsc of [false, true]) {
+  const machine = ntsc ? 'NTSC' : 'PAL';
+
+  test(`CLOSE of device 2 gives the 512 bytes back once, with 240, and sets Sout and RTS high (${machine})`, () => {
+    const m = kernalReady({ ntsc });
+    const { c64 } = m;
+    const { ram } = c64;
+    const close = (number) => {
+      const { a, carry } = m.call(CLOSE, { a: number });
+      return carry ? a : 0;
+    };
+    openRs(m, 2);
+    openRs(m, 3);
+    // RTS and DTR are outputs that a program pulled low, and so is Sout.
+    c64.write(0xdd03, 0x06);
+    c64.write(0xdd01, 0x00);
+    c64.write(0xdd00, 0x03);
+    ram[0x9d] = 0xc0;
+    const screen = m.screenText();
+    assert.equal(close(2), 240);
+    assert.deepEqual(memory(c64), [0xa000, 0x0000, 0x0000, 1]);
+    assert.deepEqual([c64.sout, c64.read(0xdd01) & 0x06, c64.cia2.pra & 0x3f], [true, 0x02, 0x07]);
+    assert.equal(close(3), 0);
+    assert.deepEqual(memory(c64), [0xa000, 0x0000, 0x0000, 0]);
+    assert.equal(close(3), 0);
+    assert.equal(m.screenText(), screen);
+    // The next OPEN takes the bytes again, from a top of memory that a program lowered in between.
+    ram[0x0284] = 0x80;
+    assert.equal(openRs(m, 2), 240);
+    assert.deepEqual(memory(c64), [0x7e00, 0x7f00, 0x7e00, 1]);
+    assert.equal(close(2), 240);
+    assert.deepEqual(memory(c64), [0x8000, 0x0000, 0x0000, 0]);
+  });
+
+  test(`a file on device 3 closes without device 2's buffers, which outlast RESTOR and IOINIT (${machine})`, () => {
+    const m = kernalReady({ ntsc });
+    const { c64 } = m;
+    openRs(m, 2);
+    m.call(SETLFS, { a: 3, x: 3, y: 0 });
+    m.call(OPEN);
+    assert.equal(m.call(CLOSE, { a: 3 }).carry, false);
+    assert.deepEqual(memory(c64), [0x9e00, 0x9f00, 0x9e00, 1]);
+    // RESTOR and IOINIT, which the KERNAL runs for STOP with RESTORE.
+    m.call(0xff8a);
+    m.call(0xff84);
+    const { a, carry } = m.call(CLOSE, { a: 2 });
+    assert.deepEqual([carry, a, ...memory(c64)], [true, 240, 0xa000, 0, 0, 0]);
+  });
+}

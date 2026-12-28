@@ -166,14 +166,15 @@ chkout_not_output
         lda #7
         jmp io_error
 
-; A the logical number: a number that isn't open is no error. The last file moves into the closed one's place.
+; A the logical number: a number that isn't open is no error. The last file moves into the closed one's place. A file on
+; device 2 goes on in rs_close, of kernal/rs232.asm.
 #anchor $f291
 close
         jsr find_file
         bcs close_missing
         lda $0263,x
         cmp #4
-        bcc close_remove
+        bcc close_local
         txa
         pha
         lda $0263,x
@@ -201,6 +202,11 @@ close_remove
 close_missing
         clc
         rts
+close_local
+        cmp #2
+        bne close_remove
+        jsr close_remove
+        jmp rs_close
 
 ; Looks for the logical number in A among the open files: carry clear and X the file's place, or carry set.
 find_file

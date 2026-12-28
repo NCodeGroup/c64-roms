@@ -108,6 +108,24 @@ rs_unmoved
         clc
         rts
 
+; CLOSE of a file on device 2, behind close in kernal/channel.asm, which has taken it out of the table: Sout, bit 2 of
+; $DD00, and RTS, bit 1 of $DD01, go high, and the buffers' 512 bytes go back while $F8 is not 0.
+rs_close
+        lda $dd00
+        ora #$04
+        sta $dd00
+        lda $dd01
+        ora #$02
+        sta $dd01
+        lda $f8
+        beq rs_unmoved
+        inc $0284
+        inc $0284
+        lda #0
+        sta $f8
+        sta $fa
+        beq rs_moved
+
         .send
 
         .section rs_tables
