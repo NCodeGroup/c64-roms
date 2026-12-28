@@ -527,7 +527,7 @@ one that stops inside it.
   `LOADING`, `VERIFYING`, `SAVING <name>` and, on the tape, `SEARCHING` and `FOUND <name>`. The tape's `SEARCHING FOR`
   and `FOUND` show 16 characters of a name. The tape's prompts, `PRESS RECORD & PLAY ON TAPE` and `PRESS PLAY ON TAPE`,
   and the `OK` that answers a key print whatever `$9D` holds ([The Tape](#the-tape)). Each is a `$0D` and the words:
-  nothing after them.
+  nothing after them, but for a `$0D` behind the tape's `OK`.
 - **`$F5C1`** prints the file name `SETNAM` set on the screen, whatever `$9D` holds, for a program that has printed a
   message of its own.
 
@@ -561,7 +561,7 @@ which keeps pieces up to `$F6BB` for the tape, puts them: behind line input, and
 | `tape_find` | `$F443` | `$F492` | 80 | 90 | `tape_show` and `tape_match` |
 | `tape_motor` | `$F55B` | `$F5A6` | 76 | 90 | `tape_key`, `tape_start` and `tape_end` |
 | `tape_line` | `$F81E` | `$F99E` | 385 | 420 | `tape_pulse`, `tape_edge`, `tape_byte`, `tape_bit`, `tape_block`, `tape_stop`, `tape_read_pulse`, `tape_read_byte` and `tape_read_start` |
-| `tape_text` | `$FEE8` | `$FF2A` | 67 | 70 | The words `PRESS RECORD & PLAY ON TAPE`, `PRESS PLAY ON TAPE`, `OK`, `SEARCHING` and `FOUND` |
+| `tape_text` | `$FEE8` | `$FF2B` | 68 | 70 | The words `PRESS RECORD & PLAY ON TAPE`, `PRESS PLAY ON TAPE`, `OK`, `SEARCHING` and `FOUND` |
 
 `tape_copy`, `tape_header`, `tape_load` and `tape_find` are the four leases that ADR-1033 adds, in pieces of the ROM
 that had none; the last three are `LOAD`'s and `VERIFY`'s.
@@ -575,9 +575,13 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   VICE 3.9's `x64sc`, an emulator, for PLAY, F.FWD, REWIND and RECORD alike, so the KERNAL can't tell which key is
   down.
 - **`tape_prompt`**, X the prompt's place in `tape_words`. While the sense line reads 1, no key of the deck is down:
-  print the prompt, call `tape_key`, which returns once the line reads 0, and print `OK`. Interrupts stay on while it
-  waits. Both messages print whatever `$9D` holds, so also from a program. With a key down already it prints nothing and
-  returns, so a program that loads the next one from the same tape prints no prompt. This is what
+  print the prompt, call `tape_key`, which returns once the line reads 0, and print `OK` and a `$0D`. Interrupts stay on
+  while it waits. The `$0D` ends the row, so what a program prints next begins on the row below `OK`, as in the runs
+  that Charles D. Sternberg's [*Commodore 64 Programs for the Home*][sternberg] prints on pages 150 and 153, and
+  `SEARCHING` or `SAVING`, which begins with a `$0D` too, stands below an empty row, as on page 70 of
+  [Arthur and Elaine Aron's guide][aron]. Both messages print whatever `$9D` holds, so also from a program. With a key
+  down already it prints nothing and returns, so a program that loads the next one from the same tape prints no prompt.
+  This, but for the end of the row, is what
   [*Mapping the Commodore 64 & 64C*](https://archive.org/details/Compute_s_Mapping_the_64_and_64C) says of the two
   prompts (Sheldon Leemon, COMPUTE!, locations 63511 and 63544, pages 233 and 234), and
   [ADR-1047](../../decisions/1047-the-tape-prompts-only-for-a-key-whatever-9d-holds-and-found-names-every-file.md)
@@ -777,6 +781,9 @@ emulator file formats](https://vice-emu.sourceforge.io/vice_17.html), "The raw t
   characters. With the buffer filled with zeros, `LOAD"SIXTEEN LETTERS! ASKED FOR"` printed
   `SEARCHING FOR SIXTEEN LETTERS!`, `FOUND SIXTEEN LETTERS!` and `LOADING`. The four bytes stood at `$0351` with spaces
   behind them, `SYS849` ran them, and the program was whole.
+- **The row of `OK`.** On 2026-12-28, on VICE 3.9's `x64sc`, on PAL and NTSC, a program of `SAVE"HI",1` and
+  `PRINT"DONE"`, run with no key down, printed `PRESS RECORD & PLAY ON TAPE`, `OK` once RECORD was down, and `DONE` on a
+  row of its own. `LOAD` then read the program back from the rewound tape.
 
 ## RS-232
 
@@ -899,5 +906,7 @@ Three bytes each from `$FF81`: `CINT`, `IOINIT`, `RAMTAS`, `RESTOR`, `VECTOR`, `
 `OPEN`, `CLOSE`, `CHKIN`, `CHKOUT`, `CLRCHN`, `CHRIN`, `CHROUT`, `STOP`, `GETIN` and `CLALL` are `jmp ($031A)`
 to `jmp ($032C)`, in the order of [the vectors](#vectors). Every other entry is a `jmp` to its routine.
 
+[aron]: https://archive.org/details/doctor-arons-guide-to-the-care-feeding-and-training-of-your-commodore-64
+[sternberg]: https://archive.org/details/Commodore_64_Programs_for_the_Home
 [west]: https://archive.org/details/compute-s-programming-the-commodore-64-the-definitive-guide
 [adr-1040]: ../../decisions/1040-a-countdown-follows-16-short-pulses-and-a-second-copys-search-ends-at-a-leader.md

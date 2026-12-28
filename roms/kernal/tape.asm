@@ -111,7 +111,7 @@ tape_last
 tape_last_end
 
 ; X the offset of a prompt in tape_words: with no key of the deck down, prints it, waits in tape_key for a key and
-; prints OK, whatever $9D holds. With a key down it prints nothing.
+; prints OK and a new row behind it, whatever $9D holds. With a key down it prints nothing.
 tape_prompt
         lda #$10
         bit $01
@@ -465,7 +465,7 @@ tape_play
         .text "PRESS PLAY ON TAPE"
         .byte 0
 tape_ok
-        .text "OK"
+        .text "OK", $0d         ; a program's next text begins on a row of its own (ADR-1047)
         .byte 0
 tape_searching
         .text "SEARCHING"

@@ -155,8 +155,9 @@ for (const ntsc of [false, true]) {
     assert.ok(nmis.all > before + 10, `${nmis.all - before} NMIs behind the SAVE`);
   });
 
-  // The prompt and OK whatever $9D holds: Mapping the Commodore 64 & 64C, location 63544.
-  for (const [messages, row] of [[0x80, 'SAVING X'], [0, '']]) {
+  // The prompt and OK whatever $9D holds: Mapping the Commodore 64 & 64C, location 63544. OK ends its row, so a message
+  // stands below an empty one: Aron and Aron, Dr. Aron's Guide to [...] Your Commodore 64, page 70.
+  for (const [messages, rows] of [[0x80, ['', 'SAVING X']], [0, ['', '']]]) {
     test(`${machine}: SAVE with no key of the deck down and ${messages} in $9D prompts, waits and prints OK`, () => {
       const m = setup({ ntsc, messages });
       const { c64 } = m;
@@ -167,7 +168,9 @@ for (const ntsc of [false, true]) {
       c64.deck.record();
       m.runUntil(returned, LIMIT);
       assert.equal(c64.ram[RESULT] & 1, 0);
-      assert.deepEqual(screenRows(m).slice(1, 5), [PROMPT, 'OK', row, '']);
+      assert.deepEqual(screenRows(m).slice(1, 6), [PROMPT, 'OK', ...rows, '']);
+      // With no message the cursor stands at the start of the row behind OK.
+      if (messages === 0) assert.deepEqual([c64.ram[0xd6], c64.ram[0xd3]], [3, 0]);
       assert.deepEqual(decodePrograms(c64.deck.tape),
         [{ type: 1, start: START, end: END, name: 'X', bytes: PROGRAM }]);
     });

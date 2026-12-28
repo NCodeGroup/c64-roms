@@ -179,8 +179,9 @@ for (const ntsc of [false, true]) {
     }
   });
 
-  // The prompt and OK whatever $9D holds: Mapping the Commodore 64 & 64C, location 63511.
-  for (const [messages, rows] of [[0x80, [SEARCHING, 'FOUND FIRST', 'LOADING']], [0, ['', '', '']]]) {
+  // The prompt and OK whatever $9D holds: Mapping the Commodore 64 & 64C, location 63511. OK ends its row, so a message
+  // stands below an empty one: Aron and Aron, Dr. Aron's Guide to [...] Your Commodore 64, page 70.
+  for (const [messages, rows] of [[0x80, ['', SEARCHING, 'FOUND FIRST', 'LOADING']], [0, ['', '', '', '']]]) {
     test(`${machine}: LOAD with no key of the deck down and ${messages} in $9D prompts, waits and prints OK`, () => {
       const m = setup({ ntsc, messages });
       const { c64 } = m;
@@ -193,7 +194,9 @@ for (const ntsc of [false, true]) {
       m.runUntil(returned, LIMIT);
       assert.deepEqual([c64.ram[RESULT] & 1, c64.ram[0x90]], [0, 0]);
       assert.deepEqual(memory(m, TARGET, FIRST.bytes.length), FIRST.bytes);
-      assert.deepEqual(screenRows(m).slice(1, 7), [PLAY, OK, ...rows, '']);
+      assert.deepEqual(screenRows(m).slice(1, 8), [PLAY, OK, ...rows, '']);
+      // With no message the cursor stands at the start of the row behind OK.
+      if (messages === 0) assert.deepEqual([c64.ram[0xd6], c64.ram[0xd3]], [3, 0]);
     });
   }
 
@@ -373,8 +376,10 @@ for (const ntsc of [false, true]) {
     assertGoesOn(m, ntsc);
   });
 
+  // What a program prints behind OK begins on the next row: Charles D. Sternberg, Commodore 64 Programs for the Home,
+  // the listing and the run on pages 152 and 153.
   test(`${machine}: a BASIC program's LOAD with no key of the deck down prints the prompt and OK alone`, () => {
-    const m = atReady(ntsc, basic('NEXT', '10 PRINT:PRINT "NEXT"'));
+    const m = atReady(ntsc, basic('NEXT', '10 PRINT "NEXT"'));
     m.c64.deck.stop();
     m.type('10 LOAD\r\x93RUN\r');
     m.waitForText(PLAY, 1000000);

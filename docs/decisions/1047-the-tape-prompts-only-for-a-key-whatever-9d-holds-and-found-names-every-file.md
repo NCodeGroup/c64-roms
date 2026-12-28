@@ -25,6 +25,16 @@
   then `SAVING TEST`, and for a `LOAD` the prompt, `OK`, `SEARCHING FOR TEST`, `FOUND TEST` and `LOADING`.
 - The book leaves open whether `OK` prints when a key is down from the start. A user who tried it on a C64 reports that
   `LOAD` then "goes directly to SEARCHING", with neither the prompt nor `OK`.
+- What stands behind `OK`: Charles D. Sternberg's *Commodore 64 Programs for the Home* prints its programs with a run of
+  each. The one on pages 152 and 153 opens a file on the tape and reads it, and its next `PRINT`, with none before it,
+  is `SHALL I PRINT THE DATA (Y OR N)`. The run shows that text on the row right below `OK`. On page 150 the text of the
+  next `PRINT` begins below `OK` too and fills the 40 columns of its row, so it began in the first one. On page 115 two
+  empty rows stand between `OK` and `PROCESSING COMPLETE`, which the listing on page 111 prints behind two `PRINT`s
+  without a text.
+- Arthur and Elaine Aron's guide, page 70, shows the screen of a `VERIFY` at BASIC's prompt with an empty row between
+  the command and `PRESS PLAY ON TAPE`, `OK` right below that, an empty row, and `SEARCHING FOR` and `FOUND` on two rows
+  one below the other. The displays that West prints on pages 466 and 467 have no empty row at all, also none before
+  the prompt.
 - The PRG's account of `SETMSG`, page 298, gives `PRESS PLAY ON CASSETTE` as an example of a control message, which a
   bit of `$9D` would govern. The book contradicts that at three places: 63511, 63544 and 65048.
 - The PRG, page 59: "When the program is found, the screen clears to the background color and the 'FOUND' message is
@@ -67,7 +77,8 @@ The tape's messages are the official KERNAL's as published:
    `PRESS RECORD & PLAY ON TAPE`, only while no key of the deck is down. With one down they print no prompt and don't
    wait.
 2. **`OK` answers the prompt,** for `SAVE` as for `LOAD` and `VERIFY`, once a key goes down. Without a prompt there is
-   no `OK`.
+   no `OK`. A new row follows `OK`, so what a program prints next begins in the first column of the row below it, and
+   the next message, which begins with a new row of its own, stands below an empty one.
 3. **The prompts and their `OK` print whatever `$9D` holds,** so also from a running program. `SEARCHING`, `FOUND`,
    `LOADING`, `VERIFYING` and `SAVING` stay under bit 7 of `$9D`.
 4. **`FOUND` names every file whose header the search reads:** each program, also one whose name isn't the one asked
@@ -92,6 +103,8 @@ words, their order and the rest of the three items stay.
   once, and say nothing of a key that is down, of a program's `LOAD` or of a tape with other files. Rejected.
 - **`OK` with a key down as well.** The book's text can be read so. The user's report shows it is not so, and a program
   that loads the next one from the same tape would print `OK` into its own screen. Rejected.
+- **`OK` with no new row behind it,** as the KERNAL's other messages have none. A program's next text would then stand
+  on the row of `OK`, which neither Sternberg's runs nor the Arons' screen show. Rejected.
 - **`FOUND` whatever `$9D` holds, as the prompts.** Location 157 names it among the messages that the flag governs.
   Rejected.
 - **`FOUND` for programs alone.** The book says "a file header block", and a data file's header, type `$04`, is one. The
@@ -119,7 +132,8 @@ words, their order and the rest of the three items stay.
 - A `LOAD` or `VERIFY` typed at BASIC's prompt takes up to ten seconds more for each file it finds. A person who wants
   it sooner presses the Commodore key. A program that loads another takes no longer.
 - `tape_prompt` and `tape_show` in `roms/kernal/tape.asm` take 13, 7 and 10 bytes more in `tape_file`, `tape_header` and
-  `tape_find`, inside their leases. In `tape_load`, `load_tape` takes 8 more and the wait, `tape_pause`, 29.
+  `tape_find`, inside their leases. In `tape_load`, `load_tape` takes 8 more and the wait, `tape_pause`, 29. The new row
+  behind `OK` is one byte more in `tape_text`, 68 of its 70.
 - `SAVE` overwrites the whole of the tape's buffer, 192 bytes, so code that a program keeps there is gone after a
   `SAVE` to the tape, as it is after a `LOAD` from it.
 
@@ -130,12 +144,17 @@ words, their order and the rest of the three items stay.
   <https://archive.org/details/Compute_s_Mapping_the_64_and_64C>, locations 145, 157, 183, 828, 58592, 61629, 62885,
   63119, 63276, 63511, 63544 and 65048.
 - Read on 2026-12-28: Raeto Collin West, *Programming the Commodore 64: The Definitive Guide* (COMPUTE! Publications,
-  1985), <https://archive.org/details/compute-s-programming-the-commodore-64-the-definitive-guide>, pages 42, 47, 467
-  and 481.
+  1985), <https://archive.org/details/compute-s-programming-the-commodore-64-the-definitive-guide>, pages 42, 47, 466,
+  467 and 481.
 - Read on 2026-12-28: Jim Butterfield's answer to "64 Tape LOADs With Supermon", COMPUTE! 46, March 1984, p. 10,
   <https://www.atarimagazines.com/compute/issue46/005_1_READERS_FEEDRACK_64_Tape_LOADs_With_Supermon.php>.
 - Read on 2026-12-28: George Beekman, *The Commodore 64 Home Companion* (DATAMOST, 1984),
   <https://archive.org/details/The_Commodore_64_Home_Companion>, page 105.
+- Read on 2026-12-28: Charles D. Sternberg, *Commodore 64 Programs for the Home* (Hayden, 1983),
+  <https://archive.org/details/Commodore_64_Programs_for_the_Home>, pages 111, 115, 149, 150, 152 and 153.
+- Read on 2026-12-28: Arthur Aron and Elaine Aron, *Dr. Aron's Guide to the Care, Feeding, and Training of Your
+  Commodore 64* (Hayden, 1984),
+  <https://archive.org/details/doctor-arons-guide-to-the-care-feeding-and-training-of-your-commodore-64>, page 70.
 - Read on 2026-12-28: *Commodore 64 User's Guide* (Commodore, 1982),
   <https://archive.org/details/commodore-64-user-guide>, page 20.
 - Read on 2026-12-28: *Commodore 1530 Datassette Unit Model C2N Operating Instructions* (Commodore, 1983),
