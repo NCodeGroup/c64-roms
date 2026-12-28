@@ -610,7 +610,8 @@ const NINE = diskFromD64(writeD64({
 }));
 
 // LISTEN, the open of `channel` with `name`, for each byte of which the drive is ready within `limit` cycles, and
-// UNLISTEN, which leaves the open as the drive's pending work. It ends with the bus released.
+// UNLISTEN, which leaves the open as the drive's pending work. It ends with the bus released, and checks that the drive
+// lets go of DATA and CLK within LIMIT cycles of that, the 1000 µs "Under ATN" in iec.md gives.
 function opening(c, name, channel = 2, limit = LIMIT) {
   c.attention();
   c.send(0x28);
@@ -623,6 +624,11 @@ function opening(c, name, channel = 2, limit = LIMIT) {
   c.bus.c64Atn = false;
   c.bus.c64Clk = false;
   c.bus.c64Data = false;
+  const lines = c.fork(() => {
+    c.run(LIMIT);
+    return [c.bus.dataLow, c.bus.clkLow];
+  });
+  assert.deepEqual(lines, [false, false], 'the drive has let go of DATA and CLK behind the UNLISTEN');
 }
 
 // The opens of channel 2 that ATN is pulled across: what is opened, the disk, the channels that hold the file TWO
