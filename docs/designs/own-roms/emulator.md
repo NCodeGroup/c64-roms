@@ -57,7 +57,8 @@ node tools/vice.mjs 'monitor > c000 20 f3 ff 8e 00 c2 8c 01 c2 60' 'type SYS4915
   prompt of an `INPUT` included. After an 80th the cursor stands on a new line, and RETURN enters that one, as
   [the screen editor](kernal.md#the-screen) does with a person's keys: the screen shows the long line whole, and BASIC
   gets none of it, or only what follows its 80th character. For one key alone, which `GET` takes, use the monitor's own
-  command, such as `'monitor keybuf 1'`, or `'monitor keybuf \x0d'` for RETURN.
+  command, such as `'monitor keybuf 1'`, or `'monitor keybuf \x0d'` for RETURN. `keybuf` drops the spaces that its
+  text begins with, so write such a space as `\x20`, as `type` does.
 - **Memory.** `monitor m c0 c0` prints a byte, `monitor > c0 01` writes one, and every other command of VICE's monitor
   works the same way. The C64 stands still while the monitor answers and runs on with the next step that waits. A
   check that is a program of its own, such as `tools/vice-short-bits.mjs`, takes the bytes out of `m`'s rows with
@@ -65,8 +66,10 @@ node tools/vice.mjs 'monitor > c000 20 f3 ff 8e 00 c2 8c 01 c2 60' 'type SYS4915
 - **A refused command.** When the monitor refuses a line or a part of it, as in `monitor > c000 78 zz`, a row of its
   answer begins with `ERROR -- `. The step then fails with that answer, so no check runs on with half of its program in
   memory. A command that the monitor takes and can't do, such as a `load` of a file that isn't there, gives a text
-  without `ERROR -- `, and its step passes, so read what such a step prints. A `type` step whose line the monitor
-  refuses, whole or in part, fails as a `monitor` step does.
+  without `ERROR -- `, and its step passes, so read what such a step prints.
+- **A long command.** Keep the line of a `monitor` step within 260 characters. On VICE 3.7.1, on 2026-12-28, the
+  monitor carried out a `keybuf` line of 261 characters twice, without an error, and refused longer ones. `type` sends
+  a long line in parts, so it types any line that the C64 takes.
 - **A routine without a command.** Its caller stands at `$C000`, 49152, above BASIC's memory, which ends at `$A000`. The
   caller sets the registers and the zero page that the routine reads, stores what the check asks for where `monitor m`
   reads it, and ends with `RTS`, `60`, so BASIC goes on. A step the routine needs, such as `'deck play'`, stands before

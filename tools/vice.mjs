@@ -74,6 +74,10 @@ const CURSOR_OFF = 0xcc;
 // The most bytes that one m command of the monitor is asked for.
 const MONITOR_BYTES = 200;
 
+// The most characters that one keybuf command types. Each takes up to four of the 253 that the monitor takes behind
+// the command's name.
+const KEYS_TYPED = 60;
+
 // The monitor's prompt: the memory that its dev command chose, the C64's or a drive's, and an address there.
 const PROMPT = /\((?:C|8|9|10|11):\$[0-9a-f]{4}\) /i;
 
@@ -130,15 +134,21 @@ function parseStep(text) {
     && (name !== 'warp' || ['on', 'off'].includes(value));
   if (!valid) throw new Error(`"${text}" is no option and no step: tools/vice.mjs lists them at its top.`);
   // Called for its error alone, so a line that can't be typed is refused before x64sc starts.
-  if (name === 'type') keyboardLine(value);
+  if (name === 'type') keyboardParts(value);
   return { name, value };
 }
 
-/** A line and RETURN as the monitor's keybuf command takes them: all but letters, digits and spaces by code. */
-export function keyboardLine(text) {
+/**
+ * A line and RETURN in parts that the monitor's keybuf command takes one after the other: all but letters and digits
+ * by code, spaces too, since keybuf drops those that a part begins with.
+ */
+export function keyboardParts(text) {
   if (!/^[ -Z\[\]a-z]*$/.test(text)) throw new Error(`"${text}" holds a character that this tool can't type.`);
-  const codes = text.toLowerCase().replace(/[^a-z0-9 ]/g, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}`);
-  return `${codes}\\x0d`;
+  const keys = [...text.toLowerCase(), '\r'].map((key) => (
+    /[a-z0-9]/.test(key) ? key : `\\x${key.charCodeAt(0).toString(16).padStart(2, '0')}`));
+  const parts = [];
+  while (keys.length > 0) parts.push(keys.splice(0, KEYS_TYPED).join(''));
+  return parts;
 }
 
 /** The bytes that a sent or a feed step names. */
@@ -508,7 +518,7 @@ class Vice {
   async take({ name, value }) {
     switch (name) {
       case 'type':
-        await this.command(`keybuf ${keyboardLine(value)}`);
+        for (const part of keyboardParts(value)) await this.command(`keybuf ${part}`);
         return this.go(TYPE_MS);
       case 'wait':
         return this.until(async () => screenHolds(await this.screen(), value), WAIT_MS, `"${value}"`);

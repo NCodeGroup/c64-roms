@@ -12,7 +12,7 @@ import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { encodeProgram } from './c64sim/tape-format.mjs';
 import {
-  checkAnswer, checkFiles, checkRow, copyDisk, endGroup, hexBytes, hexText, INSTALL, installPrograms, keyboardLine,
+  checkAnswer, checkFiles, checkRow, copyDisk, endGroup, hexBytes, hexText, INSTALL, installPrograms, keyboardParts,
   makeTape, memoryBytes, memoryCommand, missingPrograms, monitorAnswer, newTape, parseArguments, Rs232Device,
   screenHolds, screenRows, sentAll, tapePulses, tapeReport, viceArguments, withDiskCopy,
 } from './vice.mjs';
@@ -36,7 +36,16 @@ test('an argument that is no option and no step is refused, and so is a step wit
 });
 
 test('a typed line ends with RETURN and gives its signs by code', () => {
-  assert.equal(keyboardLine('SAVE"A B",1'), 'save\\x22a b\\x22\\x2c1\\x0d');
+  assert.deepEqual(keyboardParts('SAVE"A B",1'), ['save\\x22a\\x20b\\x22\\x2c1\\x0d']);
+});
+
+test('a long line is typed in parts that the monitor takes whole, and none begins with a space', () => {
+  for (const line of ['.'.repeat(79), `${'A'.repeat(60)} B`, 'A'.repeat(59), 'A'.repeat(60)]) {
+    const parts = keyboardParts(line);
+    assert.ok(parts.every((part) => part.length > 0 && part.length <= 253 && !part.startsWith(' ')), line);
+    const typed = parts.join('').replace(/\\x(..)/g, (_, code) => String.fromCharCode(Number.parseInt(code, 16)));
+    assert.equal(typed, `${line.toLowerCase()}\r`);
+  }
 });
 
 test('VICE gets the ROMs of one folder for the C64 and its drive, and a drive only with a disk', () => {
