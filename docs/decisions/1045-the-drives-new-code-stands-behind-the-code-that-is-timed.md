@@ -26,8 +26,9 @@
 
 ## Decision
 
-What the writing adds stands behind the code that is timed. `bus.asm`, `disk.asm` and `files.asm` keep their bytes and
-their addresses while it is added.
+What the writing adds stands behind the code that is timed. `bus.asm`, `disk.asm` and `files.asm` keep their addresses
+while it is added, and their bytes but for operands that name what moved, such as that of the `jsr read_sector` in
+`files.asm`.
 
 1. **New routines** stand in a file of their own, `write.asm`, which `dos1541.asm` includes last, behind
    `commands.asm`.
@@ -53,16 +54,16 @@ their addresses while it is added.
 
 ## Consequences
 
-- A story of the writing changes no count of the bus's, and its review compares the built ROM's bytes in front of
-  `write.asm` instead: they differ only in `msg_map` and `messages`, the bytes they left, and the operands that name
-  what moved.
-- The bytes the messages left in front of `$C260` are free for the main loop and the command channel, which can grow
-  there and move nothing.
+- A change of the writing that adds nothing to `bus.asm`, `disk.asm` or `files.asm` changes no count of the bus's, and
+  its review compares those files' bytes in the built ROM with the base's: they differ only in operands that name what
+  moved.
+- The bytes of `$FF` in front of `$C260` are free for the main loop and the command channel, which can grow there and
+  move nothing.
 - A change that has to add to `bus.asm`, `disk.asm` or `files.asm` still moves what stands behind the place. It runs
   all the tests on a merge with the default branch, and counts again the figures of dos1541.md that it touches.
-- A read of a sector takes 24 to 51 cycles more, the most for track 18, sector 0, counted from the instructions, and
-  two bytes more of the stack.
-- A status number the list lacks takes two looks more, about 26 cycles, to get the syntax error's message.
+- A read of a sector that succeeds takes 24 to 51 cycles more, the most for track 18, sector 0, and one that fails 15
+  more, counted from the instructions. Every read takes two bytes more of the stack.
+- A status number the list lacks takes two looks more, 40 cycles, to get the syntax error's message.
 - Up to 255 bytes of `$FF` stand between the code and the messages.
 
 ## References
