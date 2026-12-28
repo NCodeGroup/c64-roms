@@ -81,6 +81,9 @@ write_pass      .byte ?
 ; The pending open's channel and the count of its name's bytes in cmd_buf, as cmd_len counted them.
 open_chan       .byte ?
 open_len        .byte ?
+; Not 0 once format_check (format.asm) has refused a disk, up to the next reset: a status 73 is then an error, and
+; before it the text of a drive just started.
+refused         .byte ?
         .cerror * > $0100, "the variables run past the zero page"
         .endv
 
@@ -164,7 +167,8 @@ dos_clear
 
 ; The main loop: serve ATN when it is low. Otherwise count the polls; every 256th, about 4 ms, run the pending work
 ; when there is some, turn the motor off two seconds after the last sector was read or written, and set the LED:
-; blinking while the status is an error, else on while a channel is open, else off.
+; blinking while the status is an error, else on while a channel is open, else off. The 73 of a reset is no error, and
+; the 73 of a refused disk is one.
 main
         lda $1800
         bpl main_idle
@@ -192,6 +196,8 @@ main_led
         cmp #20
         bcc main_steady
         cmp #73
+        bne main_blink
+        lda refused
         bne main_blink
 main_steady
         lda slot_state

@@ -183,6 +183,13 @@ const damaged = (first, sector) => (drive) => onWrites(drive, {
   },
 });
 
+// `own` with another byte at offset 2 of the BAM, which names the disk's format: $41 is the 1541's.
+function withFormat(byte) {
+  const image = own.slice();
+  image[BAM + 2] = byte;
+  return image;
+}
+
 // What `N:name` answers when it can't clear the disk, by the numbers of the 1541 User's Guide's Appendix B, pages 53 to
 // 56 (https://archive.org/details/Commodore_1541_Disk_Drive_Users_Guide_1982-09_Commodore): the error, the sector of
 // track 18 it is on, and what is done to the drive before.
@@ -477,6 +484,48 @@ for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
         assert.deepEqual(drive.disk, before, error);
       }
     }
+  });
+
+  // Error 73 is the 1541 User's Guide's, page 56, for a write to a disk "formatted in a non-compatible format", which
+  // it has the drive read. The byte's values are those of D64.TXT, "BAM layout"
+  // (https://ist.uwaterloo.ca/~schepers/formats/D64.TXT).
+  test(`${name}: N:name on a disk of another format gives error 73 and writes nothing`, () => {
+    for (const byte of [0x01, 0x40, 0x42, 0xc1]) {
+      const c64 = make(withFormat(byte));
+      const before = structuredClone(c64.drive.disk);
+      assert.deepEqual(program(c64, sent('N:NEW DISK'), LIMIT), [' 73 NCODE DOS V1 1541 0  0  64'], `${byte}`);
+      assert.deepEqual(program(c64, [READ], LIMIT), [OK]);
+      assert.deepEqual(c64.drive.disk, before, `${byte}`);
+      assert.deepEqual(listing(c64), OWN_LIST);
+      released(c64);
+    }
+  });
+
+  test(`${name}: N:name clears a disk whose format byte is 0`, () => {
+    const c64 = make(withFormat(0));
+    assert.deepEqual(program(c64, sent('N:NEW DISK'), LIMIT), [OK]);
+    assert.deepEqual(d64FromDisk(c64.drive.disk), cleared(own, 'NEW DISK'));
+    released(c64);
+  });
+
+  test(`${name}: the LED blinks for the 73 of a refused disk and stays off for the 73 of a reset`, () => {
+    const c64 = make(withFormat(0x42));
+    const stays = (at) => {
+      for (let i = 0; i < 100; i += 1) {
+        c64.run(10000);
+        assert.equal(c64.drive.led, false, at);
+      }
+    };
+    stays('after a reset');
+    assert.deepEqual(program(c64, ['10 OPEN 15,8,15,"N:NEW DISK":CLOSE 15'], LIMIT), []);
+    for (let i = 0; i < 3; i += 1) {
+      c64.runUntil(() => c64.drive.led, 4000000);
+      c64.runUntil(() => !c64.drive.led, 4000000);
+    }
+    assert.deepEqual(program(c64, ['10 OPEN 15,8,15,"UI":CLOSE 15'], LIMIT), []);
+    stays('after UI');
+    assert.deepEqual(program(c64, [READ], LIMIT), [' 73 NCODE DOS V1 1541 0  0  64']);
+    released(c64);
   });
 
   // The KERNAL's TALK for a device that isn't there pulls ATN across the command, which the drive drops and starts

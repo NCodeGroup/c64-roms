@@ -7,10 +7,10 @@
 ; N: `command` in dos1541.asm comes here. A fault in its form is that error, and an id is 26, since the DOS formats
 ; nothing: X is at the command's end when new_form finds none.
 ; Without an id it clears a formatted disk. It frees every channel, reads track 18, sector 0, whose header holds the
-; disk's id (read_sector in write.asm), and writes the directory's first sector and then the BAM, so the directory
-; never lists a file whose sectors the BAM calls free (ADR-1035). An N that ATN drops starts again from here and writes
-; the same bytes: the name waits in cmd_buf, and the header with the id is never written. An error of the read or of a
-; write has set the status, and ends the command there.
+; disk's id (read_sector in write.asm), checks the disk's format there, and writes the directory's first sector and then
+; the BAM, so the directory never lists a file whose sectors the BAM calls free (ADR-1035). An N that ATN drops starts
+; again from here and writes the same bytes: the name waits in cmd_buf, and the header with the id is never written. An
+; error of the read or of a write has set the status, and ends the command there.
 new_disk
         jsr new_form
         bcs new_set
@@ -29,6 +29,8 @@ new_disk
         sta job_sector
         jsr read_dir
         bcs new_failed
+        jsr format_check
+        bcs new_set
 ; The read left the interrupts off: they go on again for the writes.
         cli
         jsr new_directory
@@ -37,6 +39,23 @@ new_set
         jmp command_set
 new_failed
         jmp command_end
+
+; The disk's format, for a change that has read track 18, sector 0 into dir_buf and writes to the disk next (ADR-1048):
+; carry clear when the byte at offset 2 is $41, this DOS's, or 0, or carry set and 73 in A for any other. The caller has
+; the interrupts off, as the read leaves them, until it has set the status, so an ATN never comes between `refused` and
+; the 73 it is for.
+format_check
+        lda dir_buf+2
+        beq format_right
+        cmp #$41
+        beq format_right
+        lda #73
+        sta refused
+        sec
+        rts
+format_right
+        clc
+        rts
 
 ; Writes the directory's first sector, which lists nothing, and then the BAM of an empty disk, with the name that
 ; new_form found and the id in disk_id: carry clear and A 0, or carry set with the error in the status. The caller has
