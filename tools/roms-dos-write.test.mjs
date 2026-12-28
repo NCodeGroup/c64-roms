@@ -173,6 +173,9 @@ const FAULTS = [
     const header = encodeGcr([0x08, 0xff, 1, 18, 0x44, 0x53, 0x0f, 0x0f]);
     for (let at = 0; at < 5; at += 1) drive.disk[17].set(header, at * SECTOR + HEADER);
   }],
+  ["the sector's one header with a wrong checksum", 27, 18, 1, (drive) => {
+    drive.disk[17].set(encodeGcr([0x08, 0xff, 1, 18, 0x44, 0x53, 0x0f, 0x0f]), SECTOR + HEADER);
+  }],
   ['a disk taken out once the block is written', 21, 18, 1, (drive) => () => {
     drive.disk = null;
   }],
