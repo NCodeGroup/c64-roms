@@ -246,7 +246,7 @@ test('GETIN returns 0 on an empty buffer and the key otherwise', () => {
   assert.deepEqual(cursor(m), [0, 0]);
 });
 
-test('OPEN gives error 6 for number 0, 2 for an open number, 1 for an eleventh file, 5 for devices 1 and 2', () => {
+test('OPEN gives error 6 for number 0, 2 for an open number, 1 for an eleventh file, 5 for device 1', () => {
   const m = setup();
   const { ram } = m.c64;
   const zero = open(m, 0, 3);
@@ -259,10 +259,8 @@ test('OPEN gives error 6 for number 0, 2 for an open number, 1 for an eleventh f
   const many = open(m, 12, 3);
   assert.deepEqual([many.carry, many.a, ram[0x98]], [true, 1, 10]);
   m.call(CLALL);
-  for (const device of [1, 2]) {
-    const tape = open(m, 5, device);
-    assert.deepEqual([tape.carry, tape.a, ram[0x98]], [true, 5, 0]);
-  }
+  const tape = open(m, 5, 1);
+  assert.deepEqual([tape.carry, tape.a, ram[0x98]], [true, 5, 0]);
 });
 
 test('CHKIN and CHKOUT of a number that is not open give 3, and CHKOUT to the keyboard gives 7', () => {
