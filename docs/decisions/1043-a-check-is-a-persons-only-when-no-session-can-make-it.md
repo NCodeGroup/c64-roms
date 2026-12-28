@@ -10,9 +10,8 @@
 
 - [ADR-1026](1026-a-check-an-emulator-can-answer-is-an-agents-work-on-vice.md) makes a check that an emulator can answer
   an agent's work and leaves a person the checks that need real hardware. It doesn't say whether an emulator's answer
-  settles the question, so plans ask for the device to confirm it.
-  [#252](https://github.com/NCodeGroup/c64-roms/issues/252) is such a request: it asks for a real 1541 to confirm what
-  VICE shows, and the maintainer says that VICE answers it.
+  settles the question, which leaves room to ask for the device to confirm it, as
+  [#252](https://github.com/NCodeGroup/c64-roms/issues/252) does for a question that the maintainer says VICE answers.
 - An agent works in two kinds of session. One in the cloud has what the repository holds and what it can install, VICE
   included. One on the maintainer's own machine also reaches what only that machine has, such as files of Commodore's
   ROMs.
