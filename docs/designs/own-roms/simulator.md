@@ -441,7 +441,8 @@ The rig is checked by tests of its own, on code and small ROMs the tests write, 
   makes has to be the bus cycle at the place `elapsed` gives it;
 - `tools/c64sim-c64.test.mjs`, `tools/c64sim-drive.test.mjs` and `tools/c64sim-machine.test.mjs` run the memory
   map, the chips, the bus between the two machines and the helpers;
-- `tools/c64sim-rig.test.mjs` types lines of 79 and 80 characters through the helpers of `tools/c64sim/rig.mjs`;
+- `tools/c64sim-rig.test.mjs` types a line of 79 characters through the helpers of `tools/c64sim/rig.mjs` and refuses
+  one of 80;
 - `tools/c64sim-tape-format.test.mjs` decodes what the encoder writes, with each damage and the end-of-tape block, the
   layout ADR-1023 gives `SAVE`, a copy with a bad pulse or parity bit, a tape that runs fast or slow and the other
   descriptions' layouts; `tools/c64sim-tape-deck.test.mjs` runs the deck alone and under two programs that time a
