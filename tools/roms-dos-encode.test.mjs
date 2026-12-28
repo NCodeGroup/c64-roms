@@ -21,7 +21,7 @@ const SIZE = 256;
 const LEAVES = 500;
 const ENCODES = 100000;
 
-// Three sectors: every byte value once, zeros, and a file's last sector, whose bytes' exclusive-or isn't 0.
+// Three sectors: every byte value once, zeros, and one whose bytes' exclusive-or isn't 0, unlike the other two.
 const SECTORS = [
   Uint8Array.from({ length: SIZE }, (_, index) => index),
   new Uint8Array(SIZE),
