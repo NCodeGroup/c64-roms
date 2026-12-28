@@ -806,8 +806,9 @@ const PIECES = [
 // The lines of dos1541.asm that code of another length is put before: all of the code, and the files behind the bus's.
 const PLACES = ['        * = $c000\n        .byte $97, $aa, $aa\n', '        .include "disk.asm"\n'];
 
-// A branch taken across a page costs a cycle more, so a piece within one page takes the same cycles wherever it stands.
-// Each number of bytes up to a page is put before the code in turn, which moves it to every place in a page.
+// A branch taken across a page costs a cycle more (MCS6500 Microcomputer Family Programming Manual, MOS Technology,
+// January 1976, page 67), so a piece within one page takes the same cycles wherever it stands. Each number of bytes up
+// to a page is put before the code in turn, which moves it to every place in a page.
 tassTest('serial bus timing: each piece of the bus code stands within one page, whatever stands before it', () => {
   const folder = mkdtempSync(join(tmpdir(), 'dos1541-'));
   try {

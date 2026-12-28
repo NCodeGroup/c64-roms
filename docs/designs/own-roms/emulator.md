@@ -91,8 +91,12 @@ machine with VICE, run `./build/build.ps1` and then the tool.
 
 ## Short Bits on the Bus
 
-`node tools/vice-short-bits.mjs` checks that the drive reads the shortest bits the serial bus allows a talker, CLK 20
-cycles low and 20 high, which the KERNAL never sends. It needs 64tass beside VICE and the built ROMs. Run it after a
+`node tools/vice-short-bits.mjs` checks that the drive reads the shortest bits the serial bus allows a talker. The table
+"Serial Bus Timing" on page 365 of the Commodore 64 Programmer's Reference Guide, one of
+[the design's references](../own-roms.md#references), gives a talker 20 µs at least of CLK low and of CLK high. The
+check holds each for 20 of the C64's cycles, 20.3 µs on a PAL machine and just under the table's figure, 19.6, on an
+NTSC one, by the clocks on the Guide's page 351. The KERNAL here never sends such bits, as
+[iec.md](iec.md#the-published-timings) says. The check needs 64tass beside VICE and the built ROMs. Run it after a
 change of the drive's `bus_receive`: CI doesn't.
 
 - **The talker** is `tools/fixtures/short-bits.asm`. The tool assembles it and writes it to `$C000` with the monitor's

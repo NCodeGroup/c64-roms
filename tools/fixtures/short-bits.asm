@@ -3,17 +3,18 @@
 ; A talker for the C64 that sends the drive the shortest bits the serial bus allows, which tools/vice-short-bits.mjs
 ; runs: CLK 20 cycles low and 20 high. The table "Serial Bus Timing" on page 365 of the Commodore 64 Programmer's
 ; Reference Guide gives a talker 20 us at least of each, and 20 cycles are 20.3 us on a PAL machine and 19.6 on an NTSC
-; one, by the clocks on its page 351. The KERNAL here holds each for 112 cycles or more. SYS 49152 prints the drive's
-; status, sends LISTEN, channel 15, the command `text` and UNLISTEN, every byte in such bits, and prints the status
-; again. The screen is off while it sends: to draw it, the VIC-II may delay the CPU for 42 us at a time (Jim
-; Butterfield, "How The VIC/64 Serial Bus Works", COMPUTE! issue 38, page 180), which a blanked screen ends (Sheldon
-; Leemon, Mapping the Commodore 64 & 64C, location 53265). The interrupts are off too. The rest of a byte is as
-; docs/designs/own-roms/iec.md, "A Byte" and "Under ATN", says.
+; one, by the clocks on its page 351. The KERNAL here holds each for 112 cycles or more, as
+; docs/designs/own-roms/iec.md, "The Published Timings", counts. SYS 49152 prints the drive's status, sends LISTEN,
+; channel 15, the command `text` and UNLISTEN, every byte in such bits, and prints the status again. The screen is off
+; while it sends: to draw it, the VIC-II may delay the CPU for 42 us at a time (Jim Butterfield, "How The VIC/64 Serial
+; Bus Works", COMPUTE! issue 38, page 180), which a blanked screen ends (Sheldon Leemon, Mapping the Commodore 64 & 64C,
+; location 53265). The interrupts are off too. A device has 1000 us to answer ATN and to accept a byte, the table's Tat
+; and Tf. The rest of a byte is as iec.md, "A Byte" and "Under ATN", says.
 
         .cpu "6502"
 
-; CIA 2's port A: bits 3, 4 and 5 are the serial bus's ATN, CLK and DATA out, and bit 7 its DATA in (Mapping, location
-; 56576). A 1 written pulls a line, and bit 7 reads 1 while DATA is high, as iec.md, "The Lines", says.
+; CIA 2's port A: bits 3, 4 and 5 written 1 pull the serial bus's ATN, CLK and DATA low, and bit 7 reads 1 while DATA
+; is high ("Commodore 64 memory map", location $DD00, https://sta.c64.org/cbm64mem.html).
 PORT = $dd00
 ATN = $08
 CLK = $10
