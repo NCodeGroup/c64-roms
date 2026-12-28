@@ -148,6 +148,7 @@ for (const ntsc of [false, true]) {
     const m = setup({ ntsc, tape: program({ ...FIRST, damageHeader: 'first', damageData: 'first' }) });
     assert.deepEqual(load(m), [false, TARGET + FIRST.bytes.length, 0]);
     assert.deepEqual(memory(m, TARGET, FIRST.bytes.length), FIRST.bytes);
+    assertGoesOn(m, ntsc);
   });
 
   test(`${machine}: a header or a program whose two copies are damaged sets bits 4 and 5 of the status`, () => {
@@ -219,6 +220,7 @@ for (const ntsc of [false, true]) {
     deck.rewind();
     assert.deepEqual(load(m), [false, end, 0]);
     assert.deepEqual(memory(m, FIRST.start, FIRST.bytes.length), FIRST.bytes);
+    assertGoesOn(m, ntsc);
   });
 
   test(`${machine}: a scrolling screen with CTRL down leaves LOAD time for the program on a fast tape`, () => {
