@@ -163,8 +163,9 @@ export function start(roms, { ntsc = false, disk = false, deck = null } = {}) {
 }
 
 // Types a line and RETURN, and runs until BASIC waits for a key again. `running` is called once BASIC has taken the
-// line, and `limit` bounds, in cycles, only the wait behind it for BASIC to come back, which also ends once `givenUp`
-// returns true. The wait for BASIC to take the line keeps LINE_LIMIT, since no work on the tape has started then.
+// line, and `limit` bounds, in cycles, only the wait behind it for BASIC to come back. That wait throws at the limit,
+// and also once `givenUp` returns true, and `play` catches it, so the line counts as one that didn't come back. The
+// wait for BASIC to take the line keeps LINE_LIMIT, since no work on the tape has started then.
 function enter(m, line, { limit = LINE_LIMIT, running = () => {}, givenUp = () => false } = {}) {
   const { ram } = m.c64;
   m.type(`${keys(line)}\r`);
