@@ -142,10 +142,11 @@ What may be used, and how:
 5. **As test data:** SingleStepTests' 65x02 tests (MIT), whose first 25 tests for each documented opcode of the 6502
    are vendored in `vendor/65x02/` with their licence, for `tools/c64sim-cpu.test.mjs` to run on the test machine's
    CPU. Nothing in the ROMs comes from them.
-6. **Never:** Commodore's ROM images, their disassemblies and commented listings. They are not read while writing
-   or reviewing this code, and are never in the repository, the build, the tests or a release. A person who has the
-   images may run them beside these ROMs with [the comparison](own-roms/comparison.md), whose report holds nothing of
-   them but what its programs print.
+6. **Never:** Commodore's ROM images, their disassemblies and commented listings. They are not read while writing or
+   reviewing this code, and are never in the repository, the build, the tests or a release. A person who has the images
+   may run them beside these ROMs with [the comparison](own-roms/comparison.md), or a maintainer may have an agent do
+   it, which reads the report and nothing else of the files. The report holds nothing of them but what its programs
+   print.
 
 Each source file's first comment says where it comes from. In `roms/basic/`, a change to Microsoft's code carries a
 comment beginning `; C64:`. A test's expected output comes from published behaviour, never from a ROM image. Every
@@ -186,13 +187,16 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
   breaks that can't land). Any other question that the test machine can't answer, such as whether a tape that `SAVE`
   writes reads back on another model of the deck, is put to VICE by an agent with `tools/vice.mjs`, as
   [emulator.md](own-roms/emulator.md) says, and the result is recorded where it was asked for
-  ([ADR-1026](../decisions/1026-a-check-an-emulator-can-answer-is-an-agents-work-on-vice.md), by which only a check that
-  needs real hardware is a person's). A plan whose ROM change needs such a check before it lands says so in its Review
-  checklist. A project that ships the ROMs plays its own programs on them in its own tests.
+  ([ADR-1026](../decisions/1026-a-check-an-emulator-can-answer-is-an-agents-work-on-vice.md), by which such a check is
+  an agent's work). That answer settles the question, and a check is a person's only when no session can make it
+  ([ADR-1043](../decisions/1043-a-check-is-a-persons-only-when-no-session-can-make-it.md)). A plan whose ROM change
+  needs such a check before it lands says so in its Review checklist. A project that ships the ROMs plays its own
+  programs on them in its own tests.
 - **The comparison.** `node tools/roms-compare.mjs` types the same programs on these ROMs and on ROMs that a person
   supplies, on their own machine, and prints the rows of the screen that differ, as
-  [comparison.md](own-roms/comparison.md) says. The tests give it this repository's ROMs and bytes that they make up,
-  and no other maker's ROM.
+  [comparison.md](own-roms/comparison.md) says. That person runs it, or a maintainer has an agent run it there on the
+  files the maintainer names, as [When an Agent Runs It](own-roms/comparison.md#when-an-agent-runs-it) says. The tests
+  give it this repository's ROMs and bytes that they make up, and no other maker's ROM.
 
 ## Security Analysis
 
@@ -203,7 +207,7 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
 | A released ROM differs from its sources | `release-roms.yml` builds the ROMs from the tagged commit, tests them and attaches them with `SHA256SUMS` before the release is published; a published release is immutable | Trust in the build tools and in GitHub |
 | Code that runs in a release's build or tests changes a release | `release-roms.yml` builds and tests in a job whose token only reads; the job that may write a release runs no build, only `tools/release-publish.mjs`, which refuses a folder that isn't the seven files or whose `SHA256SUMS` doesn't match them; `tools/release-workflow.test.mjs` holds the workflow to that | The build job makes the files the release attaches: trust in the build tools and the pinned actions |
 | A Commodore ROM ends up in the repository or a release | `artifacts/` is ignored, so no built file is committed; a release attaches only the files the build wrote; the review checklist of each plan | Trust in the people and agents who write the ROMs |
-| A report of the comparison shares part of a Commodore ROM | `tools/roms-compare.mjs` prints typed lines and rows of the screen, and no error of the test machine for a supplied ROM; its programs are the repository's own, and `tools/roms-compare-programs.test.mjs` fails on one whose text, as typed, holds `PEEK`, `POKE`, `SYS`, `USR` or `WAIT` or sends a drive a command but `I0` ([ADR-1028](../decisions/1028-a-comparison-records-what-was-typed-and-shown-and-nothing-else-of-a-rom.md)) | Trust in the review of each program added to it, which alone sees what the editing keys compose |
+| A report of the comparison shares part of a Commodore ROM | `tools/roms-compare.mjs` prints typed lines and rows of the screen, and no error of the test machine for a supplied ROM; its programs are the repository's own, and `tools/roms-compare-programs.test.mjs` fails on one whose text, as typed, holds `PEEK`, `POKE`, `SYS`, `USR` or `WAIT` or sends a drive a command but `I0` ([ADR-1028](../decisions/1028-a-comparison-records-what-was-typed-and-shown-and-nothing-else-of-a-rom.md)) | Trust in the review of each program added to it, which alone sees what the editing keys compose, and in the agent that a maintainer has run the tool, which reads nothing of the files but the report ([ADR-1043](../decisions/1043-a-check-is-a-persons-only-when-no-session-can-make-it.md)) |
 | A program or disk image misuses the ROMs | The ROMs run inside an emulator or on a C64, and handle only what their user loads | None: the ROMs are no security boundary |
 
 ## Failure Modes

@@ -10,9 +10,9 @@
 ; hold off CIA 2's NMIs while RS-232 uses them (ADR-1006): they stand before the bus's first edge and behind its last.
 ; A branch taken across a page costs a cycle more, and the figures below count none. With this code no branch crosses
 ; a page while listen stands from $EF09 to $EF0E; a change of the code's length moves that range (ADR-1022).
-; line_ended stands between tape_file and the anchor, so tape_file has room for 248 of its lease's 270 bytes. The draft
-; of the tape's read path fills 242 of them (ADR-1033).
-        .cerror tape_file_lease + 242 + (* - line_ended) > $ef0e, "tape_file has room for fewer than 242 bytes"
+; tape_file, the last of editor.asm, has its lease's 270 bytes before the anchor (ADR-1042): the build fails when an
+; anchor that moves down, or editor.asm's code, leaves it fewer.
+        .cerror tape_file_lease + 270 > $ef0e, "tape_file has room for fewer than 270 bytes"
 #anchor $ef0e
 
 ; A the device: LISTEN. The command byte goes out under ATN, which stays low for SECOND. It clears status bits 0 and

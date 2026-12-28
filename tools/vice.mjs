@@ -65,6 +65,9 @@ const CURSOR_OFF = 0xcc;
 // The most bytes that one m command of the monitor is asked for.
 const MONITOR_BYTES = 200;
 
+// The monitor's prompt: the memory that its dev command chose, the C64's or a drive's, and an address there.
+const PROMPT = /\((?:C|8|9|10|11):\$[0-9a-f]{4}\) /i;
+
 const START_MS = 30_000;
 const WAIT_MS = 120_000;
 const TYPE_MS = 400;
@@ -176,6 +179,17 @@ export function tapeReport(pulses) {
       + `checksum ${checksum ? 'right' : 'wrong'}, ${parity} parity errors, end marker ${ended ? 'there' : 'missing'}`);
   }
   return lines;
+}
+
+/** What the monitor printed, without its prompts, or null while that doesn't end with a prompt. */
+export function monitorAnswer(text) {
+  const parts = text.split(PROMPT);
+  return parts.length > 1 && parts.at(-1) === '' ? parts.join('').trim() : null;
+}
+
+/** The m command for `size` bytes of the C64's memory, which it names, since dev may have chosen a drive's. */
+export function memoryCommand(from, size) {
+  return `m c:${from.toString(16)} ${(from + size - 1).toString(16)}`;
 }
 
 /** The bytes in the monitor's answer to an m command, whose rows end with the same bytes as text, three spaces on. */
@@ -355,9 +369,8 @@ class Vice {
       await sleep(5);
       quiet = this.text.length === length ? quiet + 1 : 0;
       length = this.text.length;
-      if (quiet >= 8 && /\(C:\$[0-9a-f]{4}\) $/i.test(this.text)) {
-        return this.text.replace(/\(C:\$[0-9a-f]{4}\) /gi, '').trim();
-      }
+      const answer = quiet >= 8 ? monitorAnswer(this.text) : null;
+      if (answer !== null) return answer;
     }
     throw new Error(`VICE's monitor didn't answer "${line}".`);
   }
@@ -373,7 +386,7 @@ class Vice {
     while (bytes.length < count) {
       const at = from + bytes.length;
       const size = Math.min(MONITOR_BYTES, count - bytes.length);
-      const read = memoryBytes(await this.command(`m ${at.toString(16)} ${(at + size - 1).toString(16)}`));
+      const read = memoryBytes(await this.command(memoryCommand(at, size)));
       if (read.length < size) throw new Error(`VICE's monitor gave no memory at $${at.toString(16)}.`);
       bytes.push(...read.slice(0, size));
     }

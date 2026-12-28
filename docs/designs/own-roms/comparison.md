@@ -30,7 +30,26 @@ or lies inside the repository, or when the supplied ROMs don't come to `READY.` 
 There is no option for a character ROM, because its glyphs are its bytes, and none for a program of your own, because a
 program can read a ROM and print it.
 
-A person runs the comparison, with ROMs they have. An agent never gives it another maker's ROM, nor looks for one.
+A person runs the comparison, with ROMs they have, or a maintainer has an agent run it, as the next section says.
+
+## When an Agent Runs It
+
+An agent runs it on another maker's ROMs only on the maintainer's own machine, and only when the maintainer asks for the
+run in that session ([ADR-1043](../../decisions/1043-a-check-is-a-persons-only-when-no-session-can-make-it.md), by which
+a check is a person's only when no session can make it). An issue, a comment or a plan is no such request.
+
+- **The files.** The maintainer names each one, and the agent hands its path to the tool. It doesn't open, copy,
+  measure, hash or compare the files by any other means, and never looks for a ROM. When the tool refuses a file, the
+  agent passes the tool's message on in the session, and the maintainer names another.
+- **The tool.** `tools/roms-compare.mjs`, its programs and the test machine are those of the default branch, so that no
+  unreviewed change reads a supplied ROM.
+- **The report.** The agent reads it and files it as [Sharing It](#sharing-it) says, with no path or file name of a ROM.
+  The numbers printed on the chips come from the maintainer.
+- **The session.** It runs the tool itself: no step of a plan, no test and no CI job does.
+
+An issue that asks for a run waits for a session on that machine: it has the label `needs-local`, and a session in the
+cloud leaves it alone. A session there that takes the issue asks the maintainer for the files when nobody has named them
+in the session.
 
 ## The Report
 
