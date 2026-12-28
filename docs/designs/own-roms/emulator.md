@@ -84,7 +84,9 @@ machine with VICE, run `./build/build.ps1` and then the tool.
   from the tape's start records over. An image that exists is changed by what is recorded on it.
 - **The keys.** `deck` sends the monitor's `tapectrl`: 0 is STOP, 1 PLAY, 2 F.FWD, 3 REWIND and 4 RECORD. Without an
   image, RECORD moves nothing and leaves the sense line at 1. VICE lets a key up itself at the end of the tape.
-- **The place.** `monitor tapeoffs` prints how far the tape has come.
+- **The place.** The monitor's `help` lists no command that prints how far the tape has come, on VICE 3.7.1. Of
+  `tapectrl`'s other numbers, 5 resets the deck and 6 its counter. The pulses that the tool prints at the end are the
+  whole image's, wherever the tape stopped.
 - **The result.** At the end the tool takes the image out, which writes it to its file, and reads its pulses with
   `decodeTape` and `decodePrograms` of [the tape format](simulator.md#the-tape-format). It prints the pulses' lengths,
   each copy of a block, and each program with whether the C64's memory holds the same bytes at its addresses.
