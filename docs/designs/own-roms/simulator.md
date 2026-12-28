@@ -33,6 +33,14 @@ Every class takes plain `Uint8Array` ROM images and never reads a file; `loadRom
   grows.
 - `reset()` loads `pc` from `$FFFC`, sets `i`, sets `sp` to `$FD` and adds 7 cycles.
 - `step()` runs one instruction, or takes one pending interrupt instead, and returns the cycles it took.
+- `elapsed` says which cycle of its instruction an access is made in: while the CPU calls `read` or `write`, it holds
+  the cycles of the instruction that came before that access, 0 for the opcode's and 3 for the read of `lda $dc0d`,
+  and between two instructions it is 0. The accesses fall on the bus cycles that SingleStepTests' tests give them
+  (`vendor/65x02/README.md`): an instruction reads or writes its operand in its last cycle, and one that changes a
+  byte of memory, a shift, `INC` or `DEC`, reads it in the third cycle from the end and writes it in the last. An
+  interrupt's pushes and vector reads get the cycles `BRK`'s have. The CPU makes only the accesses an instruction
+  needs: a cycle in which a 6502 reads or writes something else, such as the old value that a shift writes back
+  first, passes without one.
 - `irq` is a level: while it is true and `i` is clear, the next `step()` takes the interrupt through `$FFFE`.
   `nmi()` latches an edge, which the next `step()` takes through `$FFFA`. Both push `pc` and the flags with the break
   bit clear, set `i` and take 7 cycles. `BRK` pushes `pc + 2` and the flags with the break bit set.
@@ -86,9 +94,21 @@ rising edge. `restoreKey()` on the machine also calls `nmi()`.
 
 `flag()` is a falling edge on a CIA's FLAG pin: it sets bit 4 of the flags whether the mask enables it or not, as the
 [6526's data sheet](https://archive.6502.org/datasheets/mos_6526_cia_recreated.pdf) says of the pin. CIA 1's FLAG is the
-cassette port's read line and CIA 2's the user port's pin B, which is Sin. The machine runs a whole instruction at a
-time: the timers count its cycles when it ends, and an edge that falls within it is flagged then, so a program sees
-either from its next instruction on. `restoreKey()` sets no flag of CIA 2.
+cassette port's read line and CIA 2's the user port's pin B, which is Sin. `restoreKey()` sets no flag of CIA 2.
+
+The machine runs a whole instruction at a time: the timers count its cycles when it ends, and an edge that falls within
+it is flagged then, so a program sees either from its next instruction on. A read of register 13 is the exception,
+because the read clears what it gives. The cycles of its instruction that came before the read, which the CPU's
+`elapsed` holds, 3 for `lda $dc0d` and for `bit $dd0d`, count before it, on both CIAs' timers and on the deck and the
+peer, and the rest count when the instruction ends. So the read gives and clears the flag of a timer that ran out in
+those cycles and of an edge that fell in them, and a handler that reads the register a second time loses such a flag,
+which [ADR-1047](../../decisions/1047-an-nmi-reads-dd0d-once.md) rules out for an NMI: one NMI reads `$DD0D` once. A
+flag set in the read's own cycle or behind it stays for the next read. The machine counts whole cycles, and that
+boundary is its own rule. CIA 2's interrupt for a flag set before the read is an edge on the NMI line, which the CPU
+keeps although the read lets the line go again; CIA 1's is over before the next `step()` tests `irq`, and is not
+taken. A bad line's 40 cycles count behind the instruction they fall in. Every other access of a CIA finds the timers
+and the flags as they stood when its instruction began, a write to register 13 included, except the write of an
+instruction that has read register 13 first, as `inc $dc0d` does: it finds them as that read left them.
 
 CIA 1's ports are the keyboard and the joysticks. `keys` is a set of key numbers 0 to 63, `column * 8 + row`, as
 [kernal.md](kernal.md#the-keyboard) lists them. Port A's pins are the columns and port B's the rows:
@@ -253,12 +273,14 @@ each the cycles from one falling edge of the read line to the next, the same lis
   `keyDown` is true while a key is down: one switch serves every key.
 - The tape moves a cycle for each cycle of the C64, and only while the motor line is on and a key is down; that it needs
   a key is the model's rule. `position` is the index of the pulse at the head and `elapsed` its cycles gone by.
-- Playing: as a pulse ends, the read line falls, which is `flag()` on CIA 1 when that instruction ends.
+- Playing: as a pulse ends, the read line falls, which is `flag()` on CIA 1 when that instruction ends, or before the
+  instruction's read of register 13 for a pulse that ends in the cycles before that read ([CIAs](#cias)).
 - Recording: `record()` cuts the tape at the head. From then on each rising edge of the write line, taken when its
   instruction ends, adds a pulse of the cycles since the rising edge before it, so `n + 1` edges write `n` pulses: a
   pulse is measured between rising edges of the write line and falling edges of the read line (C64-Wiki,
   [Datassette Encoding](https://www.c64-wiki.com/wiki/Datassette_Encoding)), so a recorded tape plays back as written.
-- The C64 calls `run(cycles, motor, write)` after each instruction, which returns the read line's falling edges.
+- The C64 calls `run(cycles, motor, write)` after each instruction, and before an instruction's read of a CIA's
+  register 13 for the cycles before that read, which returns the read line's falling edges.
 
 ### The tape format
 
@@ -321,7 +343,8 @@ port's three-line RS-232 interface, and `c64.peer = peer` plugs it in, as a deck
 - A falling edge of Sout starts a frame. The peer samples half a cell later, where a high line is no start bit, then
   once a cell, up to the first stop bit. The byte goes to `received`; a wrong parity bit, where `'mark'` wants 1 and
   `'space'` 0, counts in `parityErrors`, and a low stop bit in `framingErrors`.
-- The C64 calls `run(cycles, sout)` after each instruction, which returns the falling edges the peer made on Sin.
+- The C64 calls `run(cycles, sout)` after each instruction, and before an instruction's read of a CIA's register 13
+  for the cycles before that read, which returns the falling edges the peer made on Sin.
 
 ## Machine
 
@@ -409,7 +432,8 @@ The rig is checked by tests of its own, on code and small ROMs the tests write, 
 
 - `tools/c64sim-cpu.test.mjs` runs the 6502 on small programs given as bytes, and on the 3,775 tests of
   `vendor/65x02/6502.jsonl`, the first 25 of SingleStepTests' tests for each documented opcode: each test is one
-  instruction, with the registers and the memory before and after it and the cycles it takes;
+  instruction, with the registers and the memory before and after it and its bus cycles, and each access the CPU
+  makes has to be the bus cycle at the place `elapsed` gives it;
 - `tools/c64sim-c64.test.mjs`, `tools/c64sim-drive.test.mjs` and `tools/c64sim-machine.test.mjs` run the memory
   map, the chips, the bus between the two machines and the helpers;
 - `tools/c64sim-tape-format.test.mjs` decodes what the encoder writes, with each damage and the end-of-tape block, the
