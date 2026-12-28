@@ -169,8 +169,8 @@ export function countNmis({ c64 }) {
   const nmis = { all: 0, blank: 0 };
   c64.ram.set([0x2c, 0x0d, 0xdd, 0x40], 0xc300);
   c64.ram.set([0x00, 0xc3], 0x0318);
-  // BITTS, $B4, is $FF, as between two characters with none waiting: rs_hold waits while it is 9 or below.
   c64.ram[0x02a1] = 0x01;
+  // BITTS, $B4, is $FF, as between two characters with none waiting: rs_hold waits while it is 9 or below.
   c64.ram[0xb4] = 0xff;
   for (const [register, value] of [[0xdd04, 0xf4], [0xdd05, 0x01], [0xdd0e, 0x11], [0xdd0d, 0x81]]) {
     c64.write(register, value);
