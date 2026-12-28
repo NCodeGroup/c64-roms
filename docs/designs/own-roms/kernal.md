@@ -574,17 +574,18 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   `$AE/$AF`, or passes `$FFFF`.
 - **`tape_byte`**: a long pulse and a medium one, the bits from bit 0 up, and a bit that makes the 1 bits odd in
   number. A 0 bit is a short pulse then a medium one, and a 1 bit a medium one then a short one.
-- **`tape_pulse`**, X 0 for a short pulse, 1 for a medium one and 2 for a long one: the write line is high for half
-  the pulse and low for the other half, 180, 262 or 344 cycles each, so a pulse is 360, 524 or 688 cycles. CIA 1's
-  timer B times each half in one-shot mode, in which it stops at its underflow and bit 0 of `$DC0F` reads 0 again (MOS
+- **`tape_pulse`**, X 0 for a short pulse, 1 for a medium one and 2 for a long one: the write line is high for half the
+  pulse and low for the other half, 180, 262 or 344 cycles each, so a pulse is 360, 524 or 688 cycles. CIA 1's timer B
+  times each half in one-shot mode, in which it stops at its underflow and bit 0 of `$DC0F` reads 0 again (MOS
   Technology, [6526 Complex Interface Adapter (CIA)](https://archive.6502.org/datasheets/mos_6526_cia_recreated.pdf),
   "One-Shot/Continuous" and control register B). `tape_edge` waits until that bit reads 0, writes `$19` to `$DC0F`,
   which loads the latch into the timer and starts it, and turns bit 3 of `$01` over. The latch is the half less 12
-  cycles, 168, 250 or 332: on the test machine, from one start of the timer to the next are the latch's count and 9
-  to 15 cycles, since the wait's loop is 7 cycles long. So a pulse there is its length to 6 cycles, on PAL and NTSC
-  alike, and `tools/roms-kernal-tape.test.mjs` holds every pulse of a tape to that; [on an emulator](#on-an-emulator)
-  it is its length to 12. The code between two pulses has to reach the wait before the timer stops, which is about 120
-  cycles in a short pulse's second half.
+  cycles, 168, 250 or 332: on the test machine, from one start of the timer to the next are the latch's count and 9 to
+  15 cycles, since the wait's loop is 7 cycles long. So a pulse there is its length to 6 cycles, on PAL and NTSC alike,
+  and `tools/roms-kernal-tape.test.mjs` holds every pulse of a tape to that; [on an emulator](#on-an-emulator) it is its
+  length to 12. A `.cerror` behind the loop's branch fails the build when the branch crosses a page, where the loop
+  would take 8. The code between two pulses has to reach the wait before the timer stops, which is about 120 cycles in a
+  short pulse's second half.
 - **`tape_stop`**: `read_stop_row`, then `STOP` `$FFE1`, since nothing else reads the key with interrupts off.
   `tape_key` calls it each time round its wait, `tape_block` after every 256 pulses of a leader but the last, and
   `tape_byte` in every byte, in its long pulse's second half. With the key down: the stack pointer from `$97`,
