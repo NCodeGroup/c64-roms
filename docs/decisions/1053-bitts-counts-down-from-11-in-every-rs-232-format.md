@@ -26,10 +26,11 @@
 `BITTS` says where a character is, with the same values in every format, and `rs_nmi` reads the format from `OPEN`'s
 registers while the character goes out.
 
-1. **The places.** `BITTS` is 11 while a character that `rs_nmi` has taken waits for its start bit, and 10 with the
-   start bit on the line. Behind that it is, as each bit is made ready, the word length plus 2 down to 3 for the data
-   bits, 2 for the parity bit, 1 for the first of two stop bits and 0 for the last or only one. A place that the format
-   doesn't have is left out. Below 0 the last stop bit is on the line.
+1. **The places.** `BITTS` is 11 while a character that `rs_nmi` has taken waits for its start bit. The interrupt
+   that puts the start bit on the line counts it down to 10, and `rs_nmi` gives it at once the word length plus 2.
+   Then, as each bit is made ready, it goes from there down to 3 for the data bits, 2 for the parity bit, 1 for the
+   first of two stop bits and 0 for the last or only one. A place that the format doesn't have is left out. Below 0
+   the last stop bit is on the line.
 2. **The hold-off.** In items 1 and 2 of ADR-1051, `rs_hold_wait` compares `BITTS` with 11 in place of 9, so a hold-off
    begins while the last stop bit is on the line, or later. In item 4, a call waits up to thirteen bits' lengths, one
    for a start bit and twelve for the longest frame, 0.26 s at 50 baud. The rest of ADR-1051 stands.

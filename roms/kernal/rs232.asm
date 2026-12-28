@@ -208,9 +208,10 @@ rs_nmi_cia
         bcc rs_nmi_done
 ; A bit's length has passed. NXTBIT, $B5, which is $04 or 0, goes to Sout, bit 2 of $DD00: the same instructions write
 ; every bit, so each is as late behind its interrupt as the one before it. Then the next bit is made ready. BITTS, $B4,
-; is the character's place (ADR-1053): 11 while it waits for its start bit, 10 with the start bit on the line, and
-; then, as each bit is made ready, from the word length plus 2 down to 3 for the data bits, 2 for the parity bit, 1 for
-; the first of two stop bits and 0 for the last or only one. Below 0 the last stop bit is on the line.
+; is the character's place (ADR-1053): 11 while it waits for its start bit. The interrupt that puts the start bit on the
+; line counts it down to 10, and the handler gives it at once the word length plus 2. Then, as each bit is made ready,
+; it goes from there down to 3 for the data bits, 2 for the parity bit, 1 for the first of two stop bits and 0 for the
+; last or only one. Below 0 the last stop bit is on the line.
         lda $dd00
         and #$fb
         ora $b5

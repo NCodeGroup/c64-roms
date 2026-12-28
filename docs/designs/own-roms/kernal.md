@@ -881,8 +881,8 @@ and of pages 348 to 359 of the *Commodore 64 Programmer's Reference Guide*, whic
   | `BITTS` | The character's place |
   | --- | --- |
   | 11 | `rs_nmi` has taken it, and it waits for its start bit |
-  | 10 | The start bit is on the line, and `BITTS` gets the word length of `$0298` plus 2 |
-  | 10 to 3 | A data bit is ready: the word length plus 2 for bit 0, 3 for the last one |
+  | The word length plus 2 | The start bit is on the line, and bit 0 is ready: `BITTS` goes to 10 and gets this at once |
+  | Below that, to 3 | The next data bit is ready, 3 for the last one |
   | 2 | The parity bit is ready, when bit 5 of `$0294` is 1 |
   | 1 | The first of two stop bits is ready, when bit 7 of `$0293` is 1 |
   | 0 | The last or only stop bit is ready |
@@ -935,7 +935,7 @@ and of pages 348 to 359 of the *Commodore 64 Programmer's Reference Guide*, whic
   on 2026-12-28, on a PAL and an NTSC machine, the device read each of the 250 bytes `00` to `F9` whole and in order
   behind the line `OPEN2,2,0,CHR$(8):FORI=0TO249:PRINT#2,CHR$(I);:NEXT:LOAD"$",8`, whose `LOAD` begins while bytes are
   still to go out, at 1200 baud and, with `CHR$(1)`, at 50 baud. That device reads 8 data bits and a stop bit, so a
-  frame of 10 bits in another format shows it the parity bit and a second stop bit
+  frame of 10 bits in another format shows it the parity bit and the first of two stop bits
   ([how](emulator.md#the-rs-232-lines)). On 2026-12-28, on the same VICE as a PAL and an NTSC machine, it read `HELLO`
   at 1200 baud as `C8 45 4C 4C 4F` with 7 data bits and odd parity, `48 C5 CC CC CF` with even, `C8 C5 CC CC CF` with
   mark and `48 45 4C 4C 4F` with space parity, as `C8 85 8C 8C 8F` with 6 data bits, even parity and two stop bits, and
