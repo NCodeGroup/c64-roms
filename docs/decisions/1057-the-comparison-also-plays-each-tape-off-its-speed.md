@@ -60,7 +60,7 @@ check is a person's only when no session can make it.
 
 - One run on the maintainer's machine shows, for PAL and, with `--ntsc`, for NTSC, between which two multiples a C64's
   own reader stops, or that it reads at all of them, and any multiple at which it reads a tape that these ROMs don't.
-- The run takes a minute or two, and up to about twice that when a set reads few of the tapes.
+- The run takes a minute or two, and up to about twice that when a set reads few of the tapes (both are estimates).
 - The deck gives every pulse the same multiple, so the table shows nothing of a speed that changes along the tape, a
   worn tape or a head out of line.
 - A `NO` is a lead like any other: these ROMs change on a published description, or as the maintainers decide on an
