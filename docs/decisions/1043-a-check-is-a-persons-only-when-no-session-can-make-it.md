@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-28
 - **Deciders:** The maintainers
+- **Supersedes:** project-template ADR-0099, in part: a check that a session can make is no person's work
 - **Amends:** 1026, 1028
 
 ## Context
@@ -47,8 +48,9 @@ maintainer's machine can make it.
    where item 2 says so, and says why on the issue.
 4. **An issue that asks only for a check, and so changes no file, needs no plan.** The session that is given it makes
    the check, records the result on the issue, files an issue for each fault it finds and closes it.
-5. **An agent runs the comparison on Commodore's ROMs when the maintainer asks it to,** in a session on the maintainer's
-   machine, for files that the maintainer names in that session. An issue, a comment or a plan is no such request.
+5. **An agent runs the comparison on another maker's ROMs only when the maintainer asks it to,** in a session on the
+   maintainer's machine, for files that the maintainer names in that session, and otherwise never gives the tool one.
+   An issue, a comment or a plan is no such request.
    - It hands the paths to `tools/roms-compare.mjs` and reads the report. It doesn't open, copy, measure, hash or
      compare the files by any other means, never looks for a ROM, and writes no path or file name of one into an issue.
    - The tool, its programs and the test machine are those of the default branch, so no unreviewed change reads a
@@ -59,6 +61,10 @@ Items 1 to 3 replace item 1 of ADR-1026 and its sentence that only a check that 
 5 replaces item 5 of ADR-1028 and lets an agent do, on the maintainer's request, what that record's last paragraph lets
 a person do. The rest of both stays: what a report holds, whose programs run, that a report is a lead and no source, and
 that VICE runs this repository's ROMs alone.
+
+Items 2 to 4 supersede, in part, decision 2 of ADR-0099 in the template's records, by which work only a person can do
+stays off the epic: a check that a session can make is no person's work, whatever it needs and whether or not it changes
+a file. The rest of that decision stays.
 
 ## Options considered
 
