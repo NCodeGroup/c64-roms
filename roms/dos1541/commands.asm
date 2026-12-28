@@ -4,9 +4,10 @@
 ; calls new_form. The code stands behind the bus's and the disk's, so it moves none of their loops in its page.
 
 ; The form of N: carry clear when it is right, and the disk's name is then the characters pat_at up to pat_end of
-; cmd_buf, or carry set and the error in A. X walks from the letter to the name's end. Y counts the colons passed, up to
-; two, and pat_at is the place of the last of them: what stands before the first isn't read, and a name that holds a
-; colon is what follows it. An open uses pat_at and pat_end too, but none runs while a command is pending.
+; cmd_buf, with X at the id's second character, or at the command's end when it has no id; or carry set and the error in
+; A. X walks from the letter to the name's end. Y counts the colons passed, up to two, and pat_at is the place of the
+; last of them: what stands before the first isn't read, and a name that holds a colon is what follows it. An open uses
+; pat_at and pat_end too, but none runs while a command is pending.
 new_form
         ldx #0
         ldy #0

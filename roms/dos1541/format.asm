@@ -1,34 +1,33 @@
 ; Copyright © NCode Group
 ; SPDX-License-Identifier: MIT
-; The command N: docs/designs/own-roms/dos1541.md, sections "The command channel" and "Clearing a disk". Its form is
-; checked in commands.asm. This file is included behind the code that is timed where it stands, so it moves none of
-; it (ADR-1045).
+; The command N: docs/designs/own-roms/dos1541.md, sections "The command channel", "Clearing a disk" and "Formatting a
+; disk". Its form is checked in commands.asm. This file is included behind the code that is timed where it stands, so it
+; moves none of it (ADR-1045).
 
-; N: `command` in dos1541.asm comes here. A fault in its form is that error, and an id is 26, since the DOS formats
-; nothing: X is at the command's end when new_form finds none.
-; Without an id it clears a formatted disk. It frees every channel, reads track 18, sector 0, whose header holds the
-; disk's id (read_sector in write.asm), checks the disk's format there, and writes the directory's first sector and then
-; the BAM, so the directory never lists a file whose sectors the BAM calls free (ADR-1035). An error of the read or of a
-; write has set the status, and ends the command there.
-; The command is made of steps, and cmd_step is its place (ADR-1021). While it is 0 nothing is written, and an N that
-; ATN drops starts again from here. With the read and the checks whole it is 1, and from then on a dropped N goes on at
-; new_next, at the top of the step it left. The name waits in cmd_buf, with pat_at and pat_end as new_form left them,
-; the id in disk_id, and the job's track and buffer as read_dir left them: no other work runs while a command is
-; pending.
+; N: `command` in dos1541.asm comes here. A fault in its form is that error. It frees every channel, and X, which
+; new_form leaves at the id's second character or, without an id, at the command's end, says which of two it is.
+; With an id it formats the disk, at new_format. Without one it clears a formatted disk: it reads track 18, sector 0,
+; whose header holds the disk's id (read_sector in write.asm), and checks the disk's format there.
+; Both end with the directory's first sector and then the BAM, so the directory never lists a file whose sectors the BAM
+; calls free (ADR-1035). An error of the read or of a write has set the status, and ends the command there.
+; The command is made of steps, and cmd_step is its place (ADR-1021). While it is 0 an N that ATN drops starts again
+; from here: without an id nothing is written yet, and a format begins again with track 1. With the read and the checks
+; whole, or with track 35, it is 1, and from then on a dropped N goes on at new_next, at the top of the step it left.
+; The name waits in cmd_buf, with pat_at and pat_end as new_form left them, the id in disk_id, the job's track is 18 and
+; its buffer dir_buf: no other work runs while a command is pending.
 new_disk
         lda cmd_step
         bne new_next
         jsr new_form
         bcs new_set
-        lda #26
-        cpx pending
-        bcc new_set
         sei
         lda #0
         sta slot_state
         sta slot_state+1
         sta slot_state+2
         cli
+        cpx pending
+        bcc new_format
         lda #18
         sta job_track
         lda #0
@@ -93,6 +92,42 @@ new_failed
 
 ; cmd_step at the command's last step, the BAM's write.
 NEW_LAST = 4
+
+; N with an id, whose second character is at X. The id becomes the disk's, its second byte first in disk_id. A protected
+; disk is error 26, on no sector, with the motor on and nothing written. Otherwise write_track in track.asm writes the
+; tracks 1 to 35, the first of them behind a homing, since nothing on a blank disk says where the head is (ADR-1019).
+; It leaves the interrupts off, and they go on behind each track, and behind the last once the place has moved.
+new_format
+        lda cmd_buf,x
+        sta disk_id
+        lda cmd_buf-1,x
+        sta disk_id+1
+        jsr motor_ready
+        lda $1c00
+        and #$10
+        bne new_blank
+        lda #26
+        bne new_set
+new_blank
+        lda #0
+        sta head_track
+        lda #ENCODE_ALL
+        sta encode_left
+        ldx #1
+new_lay
+        stx job_track
+        cli
+        jsr write_track
+        bcs new_failed
+        ldx job_track
+        inx
+        cpx #36
+        bne new_lay
+        lda #18
+        sta job_track
+        inc cmd_step
+        cli
+        jmp new_next
 
 ; The disk's format, for a change that has read track 18, sector 0 into dir_buf and writes to the disk next (ADR-1050):
 ; carry clear when the byte at offset 2 is $41, this DOS's, or 0, or carry set and 73 in A for any other. The caller has

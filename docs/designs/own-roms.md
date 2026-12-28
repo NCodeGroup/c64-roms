@@ -259,18 +259,19 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
   and without a browser.
 - **D6.** Each release attaches the four ROMs, their notices and `SHA256SUMS`, and a project that ships them pins
   each file by its SHA-256. Options: commit the built ROMs, which could differ from their sources.
-- **D7.** The drive's ROM reads disks and clears one with `N:name`: C64 Tank Wars loads and never saves. The rest of
-  writing is phase 4, and eleven records decide how. A sector's data block is encoded whole, written behind its header
-  and read back. A format writes each track in one pass, with gaps of 9 bytes, and reads it back. A file's next sector
-  is 10 further on its track and the directory's 3. ATN waits while the head writes, and work on the disk goes on at the
-  step it left. A command is taken by its first letter and checked before it writes. An open tells a type from a mode
-  by its letter, replaces a file after `@` and appends with `A`. The BAM's 140 bytes have RAM of their own, so each of
-  the three channels reads or writes. A sector is taken on the disk before a closed file holds it, so a change that
-  ends early leaves only what a validate removes. What writes stands behind the code that is timed, so the bus's code
-  keeps its address. The change that writes reads the disk's id before it does. A write to a disk whose format byte
-  names another DOS is error 73. Options: encode while writing; read back only a format's writes, or none; measure
-  each track to size its gaps; drop a write as a read is dropped; check a command's whole word; read a mode only after
-  the second comma; hold the BAM in a channel's buffer; erase a replaced file before the new one is written.
+- **D7.** The drive's ROM reads disks, formats one with `N:name,id` and clears one with `N:name`: C64 Tank Wars loads
+  and never saves. The rest of writing is phase 4, and eleven records decide how. A sector's data block is encoded
+  whole, written behind its header and read back. A format writes each track in one pass, with gaps of 9 bytes, and
+  reads it back. A file's next sector is 10 further on its track and the directory's 3. ATN waits while the head writes,
+  and work on the disk goes on at the step it left. A command is taken by its first letter and checked before it writes.
+  An open tells a type from a mode by its letter, replaces a file after `@` and appends with `A`. The BAM's 140 bytes
+  have RAM of their own, so each of the three channels reads or writes. A sector is taken on the disk before a closed
+  file holds it, so a change that ends early leaves only what a validate removes. What writes stands behind the code
+  that is timed, so the bus's code keeps its address. The change that writes reads the disk's id before it does. A write
+  to a disk whose format byte names another DOS is error 73. Options: encode while writing; read back only a format's
+  writes, or none; measure each track to size its gaps; drop a write as a read is dropped; check a command's whole word;
+  read a mode only after the second comma; hold the BAM in a channel's buffer; erase a replaced file before the new one
+  is written.
 - **D8.** The sources live in `roms/`, the built ROMs in `artifacts/roms/`, and a release's files in
   `artifacts/release/`.
 

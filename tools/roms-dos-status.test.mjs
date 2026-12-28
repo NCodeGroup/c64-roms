@@ -37,16 +37,21 @@ const long = (sends, count, letter, end = '') => [
   ...sends,
 ];
 
-// Forms of N and the number of the status each gives.
+// Forms of N and what each gives on a protected disk, which stays as it is: the number of a fault in the form; 26 on
+// track 18, sector 1 for a clearing, which finds the disk protected at its first write; and 26 on no sector for a
+// format, which looks before it writes a track.
+const CLEARS = [26, 18, 1];
+const FORMATS = 26;
 const FORMS = [
   ['N', 34], ['NEW', 34], ['N0', 34], ['N,01', 34],
   ['N:', 34], ['N0:', 34], ['N:  ', 34], ['N:,01', 34], ['N: ,1', 34], ['N:0:', 34],
   ['N:SEVENTEEN LETTERS', 30], ['N:SEVENTEEN LETTERS,01', 30], ['N:0:SEVENTEEN LETTERS:X,01', 30],
   ['N:X,1', 30], ['NEW0:X,1', 30],
-  ['N:X', 0], ['N:X,', 0], ['N,1:X', 0],
-  ['N:X,01', 26], ['N0:X,01', 26], ['NEW:X,01', 26], ['NEW0:X,01', 26],
-  ['N:SIXTEEN  LETTERS,01', 26], ['N: SIXTEEN  LETTERS ,01', 26], ['N:SEVENTEEN LETTERS:X:Y,01', 26],
-  ['N:*?,01', 26], ['N:X, 1', 26], ['N:X,:1', 26], ['N:X,012', 26], ['N:X,,,', 26],
+  ['N:X', CLEARS], ['N:X,', CLEARS], ['N,1:X', CLEARS],
+  ['N:X,01', FORMATS], ['N0:X,01', FORMATS], ['NEW:X,01', FORMATS], ['NEW0:X,01', FORMATS],
+  ['N:SIXTEEN  LETTERS,01', FORMATS], ['N: SIXTEEN  LETTERS ,01', FORMATS],
+  ['N:SEVENTEEN LETTERS:X:Y,01', FORMATS], ['N:*?,01', FORMATS], ['N:X, 1', FORMATS], ['N:X,:1', FORMATS],
+  ['N:X,012', FORMATS], ['N:X,,,', FORMATS],
 ];
 
 function released(c64) {
@@ -65,6 +70,12 @@ test('dos1541.rom is 16384 bytes and begins $97 $AA $AA', () => {
 
 for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
   const make = () => booted({ ntsc, drive: true, disk });
+  // With the disk protected, an N of the right form ends in error 26 instead of a format.
+  const makeProtected = () => {
+    const c64 = make();
+    c64.drive.writeProtected = true;
+    return c64;
+  };
 
   test(`${name}: reset leaves the status 73, and reading it makes it 0`, () => {
     const c64 = make();
@@ -94,7 +105,7 @@ for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
   });
 
   test(`${name}: commands sent with OPEN`, () => {
-    const c64 = make();
+    const c64 = makeProtected();
     const cases = [
       ['N:X,01', PROTECT], ['S:X', PROTECT], ['R:A=B', PROTECT], ['C:A=B', PROTECT], ['V0', PROTECT],
       ['Q', SYNTAX], ['S', SYNTAX], ['V', SYNTAX], ['U', SYNTAX], ['UX', SYNTAX],
@@ -108,34 +119,37 @@ for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
   });
 
   test(`${name}: commands sent with PRINT#`, () => {
-    const c64 = make();
+    const c64 = makeProtected();
     const line = (text) => `10 OPEN 15,8,15:PRINT#15,"${text}":INPUT#15,A,B$:PRINT A;B$:CLOSE 15`;
     assert.deepEqual(program(c64, [line('N:X,01')]), [' 26 WRITE PROTECT ON']);
     assert.deepEqual(program(c64, [line('I')]), [' 0 OK']);
   });
 
   test(`${name}: the form of N, sent with OPEN and with PRINT#`, () => {
-    const c64 = make();
+    const c64 = makeProtected();
     const rows = program(c64, [
       '10 PRINT"SENT";:OPEN 15,8,15',
       '20 READ N$:IF N$="END" THEN CLOSE 15:END',
-      '30 PRINT#15,N$:INPUT#15,A:CLOSE 15',
-      '40 OPEN 15,8,15,N$:INPUT#15,B:PRINT A;B;:GOTO 20',
+      '30 PRINT#15,N$:INPUT#15,A,B$,C,D:CLOSE 15:PRINT A;C;D;',
+      '40 OPEN 15,8,15,N$:INPUT#15,A,B$,C,D:PRINT A;C;D;:GOTO 20',
       ...FORMS.map(([text], i) => `${100 + i} DATA "${text}"`),
       '999 DATA END',
     ], LIMIT);
     // A number can begin at the end of a row and go on in the next.
     const numbers = rows.map((row) => row.padEnd(40)).join('').match(/\d+/g).map(Number);
-    assert.equal(numbers.length, 2 * FORMS.length);
+    assert.equal(numbers.length, 6 * FORMS.length);
     assert.deepEqual(
-      FORMS.map(([text], i) => [text, numbers[2 * i], numbers[2 * i + 1]]),
-      FORMS.map(([text, number]) => [text, number, number]),
+      FORMS.map(([text], i) => [text, ...numbers.slice(6 * i, 6 * i + 6)]),
+      FORMS.map(([text, status]) => {
+        const three = Array.isArray(status) ? status : [status, 0, 0];
+        return [text, ...three, ...three];
+      }),
     );
     released(c64);
   });
 
   test(`${name}: a command of 58 characters runs and one of 59 is error 32`, () => {
-    const c64 = make();
+    const c64 = makeProtected();
     for (const sends of [WITH_OPEN, WITH_PRINT]) {
       assert.deepEqual(program(c64, long(sends, 58, 'I')), [OK], sends[0]);
       assert.deepEqual(program(c64, long(sends, 58, 'A')), [SYNTAX], sends[0]);
