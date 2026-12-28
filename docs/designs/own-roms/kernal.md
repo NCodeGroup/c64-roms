@@ -777,8 +777,10 @@ and of pages 348 to 359 of the *Commodore 64 Programmer's Reference Guide*, whic
   brings both. While `$FA` is 0 there is no buffer, and the character is dropped. While bit 0 of `ENABL` is 0 nothing is
   being sent, and `rs_chrout` starts CIA 2's timer A: its latch is the length of a bit less 1, since the timer counts
   from its latch to 0 (the guide, page 430), it runs on, bit 0 of `ENABL` gets 1 and the timer's interrupt is let
-  through. That happens unless `$0318` holds its default, `$FE47`: after RUN/STOP with RESTORE, which puts it there, the
-  characters wait in the buffer for the next `OPEN`, and a handler of a program's own that goes on to `rs_nmi` sends.
+  through. That happens unless `$0318` holds its default, `$FE47`. After RUN/STOP with RESTORE, which puts it there, the
+  characters stay in the buffer unsent, and the next `OPEN` or `CLOSE` on device 2 drops them. Only when a program puts
+  a handler of its own that goes on to `rs_nmi` in `$0318` before that are they sent: the next `CHROUT` that finds room
+  in the buffer starts the timer.
 - **The handler.** `rs_nmi` pushes A and reads `$DD0D`. With bit 7 clear CIA 2 did not raise the NMI: the handler
   jumps to `nmi_passed`, behind the default handler's own read of `$DD0D`, so [RESTORE](#interrupts) works as with no
   channel open and one NMI reads the register once. A read clears the register (the guide, page 433), so a second one
