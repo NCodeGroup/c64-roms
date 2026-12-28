@@ -7,7 +7,7 @@
 // isn't what the talker sent. It needs the built ROMs, 64tass and x64sc. docs/designs/own-roms/emulator.md says how it
 // works, and docs/designs/own-roms/dos1541.md, "The published timings", what it showed.
 //
-// Usage: node tools/vice-short-bits.mjs [options of tools/vice.mjs, such as --roms <folder>]
+// Usage: node tools/vice-short-bits.mjs [--roms <folder>]
 
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -65,6 +65,12 @@ export function driveBytes(output) {
 }
 
 function main(options) {
+  // The tool chooses each run's machine and disk itself, so of the options of tools/vice.mjs it takes --roms alone.
+  if (options.length > 0 && (options.length !== 2 || options[0] !== '--roms')) {
+    console.error('Usage: node tools/vice-short-bits.mjs [--roms <folder>]');
+    process.exitCode = 1;
+    return;
+  }
   const program = talker();
   const steps = talkerSteps(program, dosLabel('cmd_buf'));
   const folder = mkdtempSync(join(tmpdir(), 'vice-short-bits-'));

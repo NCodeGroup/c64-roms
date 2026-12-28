@@ -102,7 +102,8 @@ change of the drive's `bus_receive`: CI doesn't.
   whose name is too long, which writes nothing. The tool also compares the command with the bytes in the drive's memory,
   which `monitor device 8: ; m 200 239 ; device c:` prints. It does all this on PAL and on NTSC, and exits 1 when one of
   them differs. The drive's annex has [what it showed](dos1541.md#the-published-timings).
-- **Other ROMs.** An option of `tools/vice.mjs`, such as `--roms <folder>` for the ROMs of another build, goes through.
+- **Other ROMs.** `--roms <folder>` runs the check on the ROMs of another build. It is the only option the tool takes,
+  since it chooses each run's machine and disk itself.
 
 `tools/vice-short-bits.test.mjs`, which needs no VICE, holds the talker to its 20 cycles on the test machine.
 

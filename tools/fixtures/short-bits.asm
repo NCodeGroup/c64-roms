@@ -1,15 +1,19 @@
 ; Copyright © NCode Group
 ; SPDX-License-Identifier: MIT
 ; A talker for the C64 that sends the drive the shortest bits the serial bus allows, which tools/vice-short-bits.mjs
-; runs: CLK 20 cycles low and 20 high, the least that the table "Serial Bus Timing" on page 365 of the Commodore 64
-; Programmer's Reference Guide gives a talker. The KERNAL here holds each for 112 cycles or more. SYS 49152 prints the
-; drive's status, sends LISTEN, channel 15, the command `text` and UNLISTEN, every byte in such bits, and prints the
-; status again. The screen is off while it sends, since the VIC-II stops the CPU for 40 cycles at a time to draw it, and
-; so are the interrupts. The rest of a byte is as docs/designs/own-roms/iec.md, "A Byte" and "Under ATN", says.
+; runs: CLK 20 cycles low and 20 high. The table "Serial Bus Timing" on page 365 of the Commodore 64 Programmer's
+; Reference Guide gives a talker 20 us at least of each, and 20 cycles are 20.3 us on a PAL machine and 19.6 on an NTSC
+; one, by the clocks on its page 351. The KERNAL here holds each for 112 cycles or more. SYS 49152 prints the drive's
+; status, sends LISTEN, channel 15, the command `text` and UNLISTEN, every byte in such bits, and prints the status
+; again. The screen is off while it sends: to draw it, the VIC-II may delay the CPU for 42 us at a time (Jim
+; Butterfield, "How The VIC/64 Serial Bus Works", COMPUTE! issue 38, page 180), which a blanked screen ends (Sheldon
+; Leemon, Mapping the Commodore 64 & 64C, location 53265). The interrupts are off too. The rest of a byte is as
+; docs/designs/own-roms/iec.md, "A Byte" and "Under ATN", says.
 
         .cpu "6502"
 
-; CIA 2's port A: bits 3, 4 and 5 written 1 pull ATN, CLK and DATA, and bit 7 reads 1 while DATA is high.
+; CIA 2's port A: bits 3, 4 and 5 are the serial bus's ATN, CLK and DATA out, and bit 7 its DATA in (Mapping, location
+; 56576). A 1 written pulls a line, and bit 7 reads 1 while DATA is high, as iec.md, "The Lines", says.
 PORT = $dd00
 ATN = $08
 CLK = $10
@@ -39,7 +43,8 @@ lines = $fe
         pha
         and #$6f
         sta $d011
-; The screen is off from the next frame on, which begins when bit 7 of $D011 goes from 1 to 0.
+; It sends from the next frame on. Bit 7 of $D011 is bit 8 of the raster line (Mapping, location 53265), and goes from
+; 1 to 0 as a new frame begins.
 frame_end
         bit $d011
         bpl frame_end
@@ -126,8 +131,9 @@ pause
         bne pause
         rts
 
-; Sends A as a command byte, which is never the last. A branch taken across a page costs a cycle more, and the bits
-; have none to spare, so .alignblk keeps the code from here to port_values within one page.
+; Sends A as a command byte, which is never the last. A branch taken across a page costs a cycle more (MCS6500
+; Microcomputer Family Programming Manual, MOS Technology, January 1976, page 67), and the bits have none to spare, so
+; .alignblk keeps the code from here to port_values within one page.
         .alignblk 256, $ff
 send_command
         ldy #0
