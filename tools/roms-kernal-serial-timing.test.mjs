@@ -412,9 +412,16 @@ function columns(screen) {
   const { times, add } = recorder();
   const bits = { TS: screen ? 60 : 20, TV: 60, TBB: 100 };
   for (const kind of MACHINES) {
-    const reads = [{ TNE: 0 }, { TNE: 200 }, { TRY: 0 }, { TRY: 60 }]
-      .map((sent) => read(kind, screen, 'TRY' in sent, { ...bits, ...sent }));
-    for (const run of [talk(kind, screen), turnaround(kind, screen), ...reads]) {
+    const reads = [{ TNE: 0 }, { TNE: 200 }, { TRY: 0 }, { TRY: 60 }].map((sent) => {
+      const last = 'TRY' in sent;
+      return [last ? ['TEI', 'TF', 'TYE'] : ['TF'], read(kind, screen, last, { ...bits, ...sent })];
+    });
+    const talks = [['TBB', 'TNE', 'TR', 'TRY', 'TS', 'TV'], talk(kind, screen)];
+    // Each run sees each of its times and no transfer goes wrong, so no column comes from only some of the runs.
+    for (const [names, run] of [talks, [['TTK'], turnaround(kind, screen)], ...reads]) {
+      const where = `${kind.name}, the run of ${names.join(', ')}`;
+      assert.deepEqual(Object.keys(run.times).sort(), names, where);
+      assert.equal(run.wrong?.length ?? run.missing, 0, `${where}: transfers that went wrong`);
       for (const [name, [least, most]] of Object.entries(run.times)) {
         add(name, Math.floor(least));
         add(name, Math.ceil(most));

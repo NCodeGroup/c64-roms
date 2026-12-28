@@ -1195,6 +1195,7 @@ test('counted cycles: ATN while the drive fills a buffer', () => {
     return mostToServe(c, whole + 500);
   });
   const counts = [0, 1].map((column) => Math.max(...most.map((pair) => pair[column])));
+  assert.ok(counts.every((cycles) => cycles > 0), "a filling has the CPU's interrupts on at times, and off at others");
   assertCounted(['dos1541.md', "within # with the CPU's interrupts on, and within # with them off", counts]);
 });
 
