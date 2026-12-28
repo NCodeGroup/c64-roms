@@ -19,7 +19,8 @@
   routines, the free pieces that hold as many are 40 bytes at `$E23C`, behind BASIC's `SAVE`, 29 at `$F5D0` and 32 at
   `$F69C`, behind the filename printer and `save`, 38 at `$F6C7`, behind `read_stop_row`, and 28 at `$FE4A`, in the NMI
   entry. Fragment B holds its 1,170 bytes of leases in the 1,220 from `$F81E` to `$FCE1`, which leaves 50.
-- ADR-1038, by which `OPEN` and `CLOSE` return 240 when RS-232's buffers move the top of memory
+- [ADR-1038](1038-open-and-close-return-240-when-rs-232s-buffers-move-the-top-of-memory.md), by which `OPEN` and
+  `CLOSE` return 240 when RS-232's buffers move the top of memory
   ([issue #234](https://github.com/NCodeGroup/c64-roms/issues/234)), counts on 6 of those 50 for BASIC's part.
 - Item 2 of ADR-1004 has the 38 bytes at `$F6C7` stay free, beside the pieces it keeps for
   [#12](https://github.com/NCodeGroup/c64-roms/issues/12). That epic, which places the published addresses, is closed on
