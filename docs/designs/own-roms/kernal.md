@@ -885,7 +885,7 @@ and of pages 348 to 359 of the *Commodore 64 Programmer's Reference Guide*, whic
   sets `ENABL` to 0. Both keep A, X, Y and the carry. An NMI would stretch a pulse of [the tape](#the-tape) too, so
   `tape_start` calls `rs_hold` and `tape_end` `rs_release`, and none of the channel's is taken in a transfer.
 - **A hold-off and a character.** A hold-off begins between two characters, as
-  [ADR-1050](../../decisions/1050-a-hold-off-begins-between-two-characters-that-rs-232-sends.md) says, since `rs_nmi`
+  [ADR-1051](../../decisions/1051-a-hold-off-begins-between-two-characters-that-rs-232-sends.md) says, since `rs_nmi`
   could write no bit of a character inside one. While bit 0 of `ENABL` is 1, `rs_hold_wait` first waits while `BITTS`
   is 9, which is while a character that `rs_nmi` has taken waits for its start bit: each call lets a waiting character
   go first, also when the calls follow each other within a bit's length, as `LOAD`'s do. Then it waits while `BITTS`
