@@ -1,6 +1,6 @@
 # 1048. The tape prompts only for a key, whatever $9D holds, and FOUND names every file
 
-- **Status:** Accepted
+- **Status:** Accepted (amended by 1055)
 - **Date:** 2026-12-28
 - **Deciders:** The maintainers
 - **Amends:** 1005
