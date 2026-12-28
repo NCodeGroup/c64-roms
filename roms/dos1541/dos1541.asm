@@ -84,6 +84,8 @@ open_len        .byte ?
 ; Not 0 once format_check (format.asm) has refused a disk, up to the next reset: a status 73 is then an error, and
 ; before it the text of a drive just started.
 refused         .byte ?
+; The pending command's place among its steps, 0 until its first write begins (new_disk in format.asm, ADR-1021).
+cmd_step        .byte ?
         .cerror * > $0100, "the variables run past the zero page"
         .endv
 
@@ -228,9 +230,10 @@ set_error
         rts
 
 ; Runs the pending work, when there is some, with the interrupts on: ATN going low drops it (atn_irq in bus.asm), and
-; the next run starts it from its top. Bit 7 of `pending` tells an open (open_channel in files.asm) from a command,
-; whose code stands behind. It returns with the interrupts off, and nothing is pending. The drive calls it before it
-; talks, so it stands within one page, as bus.asm says of the bus's pieces.
+; the next run starts it from its top, or, once a command has begun its first write, at the step it left (cmd_step).
+; Bit 7 of `pending` tells an open (open_channel in files.asm) from a command, whose code stands behind. It returns
+; with the interrupts off, and nothing is pending. The drive calls it before it talks, so it stands within one page, as
+; bus.asm says of the bus's pieces.
         .alignblk 256, $ff
 work
         lda pending
@@ -244,9 +247,10 @@ work_none
 
 ; The pending command: `pending` characters in cmd_buf. At its end and nowhere else it writes the status, clears
 ; `pending` and frees the slots of the closes kept for it (close_kept in files.asm), with the interrupts off, and it
-; returns with them off: a command that ATN drops has changed nothing the C64 can see, but for N, which writes the same
-; again (new_disk in format.asm). UI, UJ and U: don't come to that end: they jump to dos_reset, which clears `pending`,
-; the kept closes and the slots with the zero page.
+; returns with them off: a command that ATN drops has changed nothing the C64 can see, but for N, which frees the
+; channels and writes the disk step by step, and goes on at the step it left (new_disk in format.asm). UI, UJ and U:
+; don't come to that end: they jump to dos_reset, which clears `pending`, the kept closes and the slots with the zero
+; page.
 command
         ldx pending
         cpx #CMD_MAX + 1

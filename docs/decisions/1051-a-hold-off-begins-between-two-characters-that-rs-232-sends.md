@@ -1,6 +1,6 @@
 # 1051. A hold-off begins between two characters that RS-232 sends
 
-- **Status:** Accepted
+- **Status:** Accepted (amended by 1053)
 - **Date:** 2026-12-28
 - **Deciders:** The maintainers
 - **Amends:** 1006

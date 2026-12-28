@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { assertCounted, figures } from './annex-figures.mjs';
 import { Drive1541 } from './c64sim/drive1541.mjs';
-import { diskFromD64 } from './c64sim/gcr.mjs';
+import { d64FromDisk, diskFromD64 } from './c64sim/gcr.mjs';
 import { loadRoms } from './c64sim/machine.mjs';
 import { callDrive, designFigures, dosLabel, kernalReady, undisturbed } from './c64sim/rig.mjs';
 import { writeD64 } from './d64-write.mjs';
@@ -230,7 +230,7 @@ function controller(disk = null) {
   const at = (name) => drive.cpu.pc === dosLabel(name);
 
   // What `work` returns, with the drive and its bus put back as they were before it, so one run can try ATN at many
-  // moments. The disk isn't put back: nothing the tests here send writes to it.
+  // moments. The disk isn't put back: `forkDisk` below does that, for a command that writes to it.
   const fork = (work) => {
     const kept = [drive, drive.cpu, drive.via1, drive.via2, bus].map((part) => [part, { ...part }]);
     const ram = drive.ram.slice();
@@ -1676,4 +1676,159 @@ test('counted cycles: the way back from a byte that ATN going low ends', () => {
     ['dos1541.md', 'which leaves room for # more', [LEAVES - 1 - most]],
     ['dos1541.md', '`jsr serve_atn` takes # cycles when nothing is pending', [work]],
   );
+});
+
+// The command N:name as the drive's pending work, made of steps ("The pending command" and "Clearing a disk" in
+// dos1541.md): ATN drops it, and it goes on at the top of the step it left. STRETCH is the cycles ATN waits while the
+// head writes a block, by ADR-1018, and CLEARS those the command gets, with room. RING is track 18's ring of
+// `diskFromD64`, PLACE the bytes a sector takes there (simulator.md, "Drive"), and DIRECTORY the place of track 18,
+// sector 1 in a disk image.
+const STRETCH = 11168;
+const CLEARS = 3000000;
+const RING = 17;
+const PLACE = 363;
+const DIRECTORY = 358 * 256;
+
+// A drive with a disk of its own, which holds a file, that has taken the UNLISTEN of N:`name`, with what reads the
+// command's place and the count of its characters while it is pending.
+function clearing(name = 'NEW DISK') {
+  const c = controller(structuredClone(DISK));
+  c.command(`N:${name}`);
+  return { ...c, place: () => c.memory('cmd_step', 1)[0], pending: () => c.memory('pending', 1)[0] };
+}
+
+// What `work` returns, as `c.fork` gives it, with the disk put back too.
+function forkDisk(c, work) {
+  return c.fork(() => {
+    c.drive.disk = structuredClone(c.drive.disk);
+    return work();
+  });
+}
+
+// Calls `work` and returns the sectors of track 18 that the head began to write meanwhile, in that order.
+function written(c, work) {
+  const { drive } = c;
+  const sectors = [];
+  let writing = drive.via2.cb2 === false;
+  drive.step = () => {
+    const taken = Drive1541.prototype.step.call(drive);
+    const now = drive.via2.cb2 === false;
+    if (now && !writing) {
+      assert.equal(drive.halfTrack, 2 * RING, 'the head writes on track 18');
+      sectors.push(Math.floor((drive.position % drive.disk[RING].length) / PLACE));
+    }
+    writing = now;
+    return taken;
+  };
+  try {
+    work();
+  } finally {
+    delete drive.step;
+  }
+  return sectors;
+}
+
+test('ATN low at any time of N:name: the drive serves ATN, and the command goes on at the step it left', () => {
+  // An undisturbed command: the cycles from its UNLISTEN at which its place moves and at which the head is switched.
+  const first = clearing();
+  const start = first.clock();
+  const [moves, heads] = [[], []];
+  const order = written(first, () => {
+    for (let [was, wrote] = [0, false]; first.pending() !== 0; first.run(1)) {
+      const [now, writes] = [first.place(), first.drive.via2.cb2 === false];
+      if (now !== was) moves.push(first.clock() - start);
+      if (writes !== wrote) heads.push(first.clock() - start);
+      [was, wrote] = [now, writes];
+    }
+  });
+  const whole = first.clock() - start;
+  assert.deepEqual([order, moves.length, heads.length], [[1, 0], 5, 4], 'the directory, then the BAM, in five moves');
+  first.attention();
+  assert.equal(first.status(), '00');
+  const cleared = first.drive.disk;
+  // ATN at every 59,981st cycle of the command and once behind it, at every cycle around each move of its place, and
+  // at every 499th from before a write's header to behind its stretch. 250 cycles before the head writes, the
+  // header is passing and the interrupts are off.
+  const at = new Set([whole + 100]);
+  for (let cycles = 0; cycles < whole; cycles += 59981) at.add(cycles);
+  for (const move of moves) for (let cycles = move - 24; cycles < move + 24; cycles += 1) at.add(cycles);
+  for (const write of [0, 2]) {
+    for (let cycles = heads[write] - 1248; cycles < heads[write + 1] + 500; cycles += 499) at.add(cycles);
+  }
+  const c = clearing();
+  const begun = c.clock();
+  const [ways, waits] = [new Set(), []];
+  let [last, turn] = [-1, 0];
+  for (const cycles of [...at].sort((a, b) => a - b)) {
+    if (begun + cycles <= last) continue;
+    c.run(begun + cycles - c.clock());
+    last = c.clock();
+    turn += 1;
+    const from = `${last - begun} cycles into N:name`;
+    forkDisk(c, () => {
+      let [wrote, left, over] = [false, 0, false];
+      const after = written(c, () => {
+        c.bus.c64Clk = true;
+        c.bus.c64Atn = true;
+        c.bus.c64Data = false;
+        const took = c.until(() => {
+          wrote ||= c.drive.via2.cb2 === false;
+          return c.atna();
+        }, STRETCH + LEAVES);
+        assert.notEqual(took, null, `the drive has not served ATN, ${from}`);
+        assert.ok(took < (wrote ? STRETCH + LEAVES : LEAVES), `${took} cycles to serve ATN, ${from}`);
+        assert.notEqual(c.drive.via2.cb2, false, `the head reads when ATN is served, ${from}`);
+        if (wrote) waits.push(took);
+        [left, over] = [c.place(), c.pending() === 0];
+        c.run(LIMIT);
+        if (turn % 2 === 0) {
+          // A status read: the drive holds CLK until the command is whole.
+          c.talk();
+          assert.notEqual(c.until(() => !c.bus.clkLow, CLEARS), null, `the command ends, ATN ${from}`);
+          assert.deepEqual(c.drive.disk, cleared, `the disk is cleared before the status is sent, ATN ${from}`);
+          assert.equal(String.fromCharCode(c.receive(), c.receive()), '00', `ATN ${from}`);
+        } else {
+          // Bytes for another device, as the KERNAL's TALK and UNTALK send them: the command ends from the main loop.
+          c.send(0x49);
+          c.send(0x5f);
+          c.bus.c64Atn = false;
+          c.bus.c64Clk = false;
+          const free = c.until(() => !c.bus.dataLow && !c.bus.clkLow, LIMIT);
+          assert.notEqual(free, null, `the drive lets go of DATA and CLK, ATN ${from}`);
+          assert.notEqual(c.until(() => c.pending() === 0, CLEARS), null, `the command ends, ATN ${from}`);
+          assert.deepEqual(c.drive.disk, cleared, `the same disk, ATN ${from}`);
+          c.attention();
+          assert.equal(c.status(), '00', `ATN ${from}`);
+        }
+      });
+      // The directory's sector is written again only while its write isn't whole, and the BAM's sector follows it.
+      const may = over ? [''] : left > 2 ? ['0', '00'] : ['10', '110'];
+      assert.ok(may.includes(after.join('')), `sectors ${after} written behind ATN at step ${left}, ${from}`);
+      ways.add(over ? 'over' : `${left}:${after.join('')}`);
+    });
+  }
+  // ATN was served at every step, behind the command, and in the stretch of each write from its header on.
+  assert.deepEqual([...ways].sort(), ['0:10', '1:10', '2:10', '2:110', '3:0', '4:0', '4:00', 'over']);
+  assert.ok(Math.max(...waits) > STRETCH / 2, 'ATN early in a stretch waits for most of it');
+});
+
+test("a write's error ends N:name: what is written stands, and the next N:name starts from its top", () => {
+  const c = clearing();
+  assert.notEqual(c.until(() => c.place() === 4, CLEARS), null, "the directory's sector is written");
+  c.drive.writeProtected = true;
+  assert.notEqual(c.until(() => c.pending() === 0, CLEARS), null, 'the command ends');
+  assert.equal(c.place(), 0, 'the place is that of a command that has written nothing');
+  assert.deepEqual(c.memory('status', 3), [26, 18, 0], 'error 26 on track 18, sector 0');
+  const holds = d64FromDisk(DISK);
+  holds.fill(0, DIRECTORY, DIRECTORY + 256);
+  holds[DIRECTORY + 1] = 0xff;
+  assert.deepEqual(d64FromDisk(c.drive.disk), holds, 'the directory is empty, and the BAM is as it was');
+  c.drive.writeProtected = false;
+  c.command('N:AGAIN');
+  assert.notEqual(c.until(() => c.pending() === 0, CLEARS), null, 'the second command ends');
+  const again = clearing('AGAIN');
+  assert.notEqual(again.until(() => again.pending() === 0, CLEARS), null, 'an undisturbed command ends');
+  assert.deepEqual(c.drive.disk, again.drive.disk, 'the disk of the second command alone');
+  c.attention();
+  assert.equal(c.status(), '00');
 });
