@@ -91,7 +91,8 @@ chrout_bus
         clc
         rts
 
-; X the logical number: the keyboard and the screen become the input device, a serial device is told to talk.
+; X the logical number: the keyboard and the screen become the input device, a serial device is told to talk. A file on
+; device 2 is no input file, since the RS-232 channel doesn't receive.
 #anchor $f20e
 chkin
         txa
@@ -101,6 +102,7 @@ chkin
         beq chkin_local
         cmp #3
         beq chkin_local
+        bcc chk_not_input
         pha
         lda $026d,x
         pha
@@ -119,26 +121,30 @@ chkin_local
         clc
         rts
 
-; What chkin and chkout end in when no device answers, and for a number that isn't open.
+; What chkin and chkout end in when no device answers, for a device that isn't read, and for a number that isn't open.
 chk_absent_pop
         pla
         lda #5
+        jmp io_error
+chk_not_input
+        lda #6
         jmp io_error
 chk_not_open
         lda #3
         jmp io_error
 
 ; X the logical number: the screen becomes the output device, a serial device is told to listen, the keyboard is an
-; error.
+; error, and so is device 2, since the RS-232 channel doesn't send.
 #anchor $f250
 chkout
         txa
         jsr find_file
         bcs chk_not_open
         lda $0263,x
-        beq chkout_keyboard
+        beq chkout_not_output
         cmp #3
         beq chkout_screen
+        bcc chkout_not_output
         pha
         lda $026d,x
         pha
@@ -156,18 +162,19 @@ chkout_screen
         sta $9a
         clc
         rts
-chkout_keyboard
+chkout_not_output
         lda #7
         jmp io_error
 
-; A the logical number: a number that isn't open is no error. The last file moves into the closed one's place.
+; A the logical number: a number that isn't open is no error. The last file moves into the closed one's place. A file on
+; device 2 goes on in rs_close, of kernal/rs232.asm.
 #anchor $f291
 close
         jsr find_file
         bcs close_missing
         lda $0263,x
         cmp #4
-        bcc close_remove
+        bcc close_local
         txa
         pha
         lda $0263,x
@@ -195,6 +202,11 @@ close_remove
 close_missing
         clc
         rts
+close_local
+        cmp #2
+        bne close_remove
+        jsr close_remove
+        jmp rs_close
 
 ; Looks for the logical number in A among the open files: carry clear and X the file's place, or carry set.
 find_file
@@ -252,7 +264,8 @@ clall
 clrchn_entry
         jmp clrchn
 
-; The logical file, device and secondary address in $B8, $BA and $B9, with the file name in $B7 and $BB/$BC.
+; The logical file, device and secondary address in $B8, $BA and $B9, with the file name in $B7 and $BB/$BC. Device 2
+; goes on in rs_open, of kernal/rs232.asm.
 #anchor $f34a
 open
         lda #0
@@ -267,8 +280,6 @@ open
         lda $ba
         cmp #1
         beq open_absent
-        cmp #2
-        beq open_absent
         ldx $98
         lda $b8
         sta $0259,x
@@ -280,7 +291,7 @@ open
         inc $98
         lda $ba
         cmp #4
-        bcc open_done
+        bcc open_local
         lda $b7
         beq open_done
         lda $ba
@@ -308,6 +319,10 @@ open_name
 open_done
         clc
         rts
+open_local
+        cmp #2
+        bne open_done
+        jmp rs_open
 open_not_input
         lda #6
         jmp io_error
