@@ -459,7 +459,7 @@ write_lost
 write_other
         lda attempts
         bne write_other_look
-        jmp read_no_sector
+        jmp read_lost
 write_other_look
         dec attempts
         jsr wait_sync
@@ -532,3 +532,12 @@ write_other_again
 write_other_id
         lda #29
         jmp read_fail
+
+; 90 marks have passed without the sector, in a read or in a write's look for it: error 27 when a header of it was bad,
+; else error 20. It stands here because fetch_sector in disk.asm keeps its bytes (ADR-1045).
+read_lost
+        lda bad_headers
+        bne read_lost_bad
+        jmp read_no_sector
+read_lost_bad
+        jmp read_bad_headers

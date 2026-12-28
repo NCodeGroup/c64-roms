@@ -343,14 +343,15 @@ read_stepped
         jmp read_seek
 read_rate
         jsr set_rate
-; Up to 90 syncs: a header block that is the sector's, then the data block that follows it.
+; Up to 90 syncs: a header block that is the sector's, then the data block that follows it. read_lost in write.asm ends
+; a look without one.
 read_attempt
         lda #90
         sta attempts
 read_find
         lda attempts
         bne read_try
-        jmp read_no_sector
+        jmp read_lost
 read_try
         dec attempts
         jsr wait_sync
