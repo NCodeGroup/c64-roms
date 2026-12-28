@@ -751,11 +751,11 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   holds `LOAD` and `VERIFY` to the two speeds.
 - **Between two pulses** the code has to be back at its wait before the next edge. From the look at `tape_read_wait`
   that sees an edge to the next look, it takes 202 cycles at most before a short or a medium pulse. Before a long pulse
-  it takes 205 at most inside the copy that is read, in a read that compares, behind a byte that differs from memory and
-  ends a page, 231 behind the first byte of a second copy that a search for a first copy passes, and 273 between the
-  copies, behind a first copy whose checksum is wrong. An edge is seen up to 6 cycles late, so 208 cycles are taken at
-  most before a short pulse, which is 252 cycles on a tape that runs 30 percent fast, and 279 before a long one, which
-  is 482 there. The test "counted cycles: between two looks at the tape's read line" in
+  it takes 205 at most inside the copy that is read, in a read that compares, behind a byte that differs from memory,
+  ends a page and has a parity bit of 1; 231 behind the first byte of a second copy that a search for a first copy
+  passes; and 273 between the copies, behind a first copy whose checksum is wrong. An edge is seen up to 6 cycles late,
+  so 208 cycles are taken at most before a short pulse, which is 252 cycles on a tape that runs 30 percent fast, and 279
+  before a long one, which is 482 there. The test "counted cycles: between two looks at the tape's read line" in
   `tools/roms-kernal-tape-read.test.mjs` holds these counts on PAL and NTSC, and fails when a change of the reader moves
   one. They are for pulses that make bytes: behind a byte that can't be read the copy is given up, and a pulse missed
   there is one that the search for the next countdown passes.

@@ -351,7 +351,7 @@ function looks(ntsc, tape, mode, memory) {
 
 // The figures kernal.md gives for the time between two pulses. They depend on the mode and on the bytes: a byte takes
 // longest when it differs from memory in a read that compares, ends a page and has a parity bit of 1, as PAYLOAD's byte
-// 255 does. PAYLOAD also has bytes with a parity bit of 0, which take least.
+// 255 does. PAYLOAD also has bytes with a parity bit of 0, which take less.
 test("counted cycles: between two looks at the tape's read line", () => {
   const differs = PAYLOAD.map((byte) => byte ^ 0xff);
   const counts = [false, true].map((ntsc) => {
