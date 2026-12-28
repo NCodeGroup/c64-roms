@@ -46,9 +46,10 @@ and in order. The rule of ADR-1006's item 6 that a character in flight is lost h
    of `ENABL` stays 1 until the last character has gone.
 4. **What it costs.** A call of a serial bus routine, and the start of a tape transfer, waits up to eleven bits'
    lengths while the channel sends: one for a start bit and ten for the frame, 0.22 s at 50 baud. The wait stands
-   before the routine's first edge on the bus, and the routines' own times stay as
-   [iec.md](../designs/own-roms/iec.md) gives them. With `ENABL` at 0 the pair takes the cycles it took before.
-   RUN/STOP with RESTORE ends the wait, as it ends `CHROUT`'s wait for room.
+   before the routine's first edge on the bus, and the routines' own times are those
+   [iec.md](../designs/own-roms/iec.md) gives. With `ENABL` at 0 neither of the pair waits or touches CIA 2, so the
+   counted figures of the drive's and the bus's annexes hold. RUN/STOP with RESTORE ends the wait, as it ends
+   `CHROUT`'s wait for room.
 5. **Where the code stands.** The wait is the routine `rs_hold_wait`, whole in the lease `rs_io`, which `rs_hold`
    jumps to while `ENABL` is not 0. `rs_tables` keeps `rs_hold` and `rs_release`
    ([kernal.md](../designs/own-roms/kernal.md#rs-232)).
