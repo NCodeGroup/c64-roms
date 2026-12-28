@@ -109,6 +109,42 @@ for (const ntsc of [false, true]) {
     }
   });
 
+  // The handler's read of $DD0D lets CIA 2's line go, so an NMI of the receiver's can come behind each instruction of
+  // the sender's last one, which sets bit 0 of ENABL to 0 and stops timer A. While the timer doesn't run, rs_turn sets
+  // that bit to 0 itself, and a dec of the sender's behind that spoils the receiver's bits. The receiver's NMI is a
+  // start bit's edge and then a stop bit's sample, which timer B is made to raise.
+  test(`a receiver's NMI inside the sender's last one leaves ENABL right (${machine})`, () => {
+    const [next, done] = [label('rs_nmi_next'), label('rs_nmi_done')];
+    for (const sample of [false, true]) {
+      let count = 0;
+      for (let inside = true; inside; count += 1) {
+        const { m, c64, ram, cia2, peer, cell, state, wait, pause, get } = receiver(ntsc);
+        assert.equal(m.call(CHKOUT, { x: 2 }).carry, false);
+        m.call(CHROUT, { a: 0x41 });
+        pause(2.6 * cell);
+        const loop = c64.cpu.pc;
+        if (sample) peer.send([0x5a]);
+        // The last stop bit has had its length: BITTS is $FE.
+        m.runUntil(() => c64.cpu.pc === next && ram[BITTS] === 0xfe, 12 * cell);
+        for (let at = 0; at < count; at += 1) m.step();
+        inside = c64.cpu.pc !== done;
+        if (sample) {
+          // The sample is the character's tenth: BITCI, $A8, is 0.
+          assert.deepEqual([ram[0xa8], cia2.crb & 1], [0, 1]);
+          cia2.counterB = 0;
+        } else {
+          peer.send([0x5a]);
+        }
+        m.runUntil(() => c64.cpu.pc === loop, 2000);
+        const message = `${sample ? 'a sample' : 'an edge'} ${count} instructions into the sender's end spoils ENABL`;
+        assert.deepEqual([ram[ENABL], cia2.cra & 1], [sample ? 0x10 : 0x02, 0], message);
+        wait();
+        assert.deepEqual([...state(), get(1), peer.received], [0x10, 0x12, 0, [0x5a], [0x41]], message);
+      }
+      assert.ok(count > 10, `${count} places`);
+    }
+  });
+
   test(`an empty buffer and over 255 unread characters give their status, which READST clears (${machine})`, () => {
     const { m, ram, peer, wait, get } = receiver(ntsc);
     const status = () => [m.call(READST).a, m.call(READST).a];

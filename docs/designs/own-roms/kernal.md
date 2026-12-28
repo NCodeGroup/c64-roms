@@ -898,7 +898,7 @@ Programmer's Reference Guide*, which it cites.
   the one before it. Then it makes the next bit ready, as the format below has it. Behind the last stop bit it takes the
   next character out of `ROBUF` at `RODBS`, `$029D`, into `RODATA`, `$B6`, and that character's start bit follows the
   stop bit at once. With no character left the stop bit gets its length, and then the handler masks the timer's
-  interrupt, stops the timer and sets bit 0 of `ENABL` to 0. So the bit is 1 until the last character has gone, which
+  interrupt, sets bit 0 of `ENABL` to 0 and stops the timer. So the bit is 1 until the last character has gone, which
   the loop on page 356 of the guide waits for. The first start bit comes two bits' lengths after `CHROUT` started the
   timer.
 - **The format.** A character goes out as a start bit, its 5 to 8 data bits from bit 0 up, a parity bit unless there is
@@ -941,14 +941,16 @@ Programmer's Reference Guide*, which it cites.
   stop bit, whatever format `OPEN` was given, and no parity, framing or break status is set, until
   [#324](https://github.com/NCodeGroup/c64-roms/issues/324) lands: the word length goes where `BITCI` gets its 9, the
   parity bit between the last data bit and the stop bit, and the stop bit's level is in the carry at the tenth sample.
-- **Both at once.** The receiver's part of `rs_nmi` comes behind the sender's, so a sent bit is as late as ever, and
-  the handler's read of `$DD0D` lets CIA 2's line go, so an NMI of one direction can come inside the other's part.
-  The two share `ENABL`. The sender changes bit 0 with `inc` and `dec`, one instruction each. The receiver's change of
-  bits 4 and 1, in `rs_turn`, is a read and a write, and the sender's last NMI can come between them: the write would
-  set bit 0 again with no sender left to clear it, and the loop on page 356 of the guide would never end. So `rs_turn`
-  sets bit 0 to 0 behind its write while timer A doesn't run, and `rs_chrout` starts the timer before it sets the bit.
-  `rs_quiet` sets `ENABL` to 0 first, behind which an NMI of CIA 2 changes nothing, and stops timer B too: `OPEN` and
-  `CLOSE` end a character that is being received and leave the receiver off and the buffer empty.
+- **Both at once.** The receiver's part of `rs_nmi` comes behind the sender's, so each sent bit is as late behind its
+  interrupt as the one before it, and the handler's read of `$DD0D` lets CIA 2's line go, so an NMI of one direction can
+  come inside the other's part. The two share `ENABL`. The sender changes bit 0 with `inc` and `dec`, one instruction
+  each. The receiver's change of bits 4 and 1, in `rs_turn`, is a read and a write, and the sender's last NMI can come
+  between them: the write would set bit 0 again with no sender left to clear it, and the loop on page 356 of the guide
+  would never end. So `rs_turn` sets bit 0 to 0 behind its write while timer A doesn't run. The sender keeps the timer
+  running while the bit is 1: `rs_chrout` starts it before it sets the bit, and the last NMI sets the bit to 0 before it
+  stops it. So a receiver's NMI inside that last one finds the timer running, or the bit at 0 already, and `ENABL` is
+  right behind both. `rs_quiet` sets `ENABL` to 0 first, behind which an NMI of CIA 2 changes nothing, and stops timer B
+  too: `OPEN` and `CLOSE` end a character that is being received and leave the receiver off and the buffer empty.
 - **Reading.** `GETIN` on device 2 goes on in `rs_getin`: it returns the character in `RIBUF` at `RIDBS`, `$029C`,
   and sets bit 3 of RSSTAT to 0, or it returns a null and sets bit 3 to 1, from an empty buffer and while `$F8` is 0.
   `CHRIN` waits for a character that is not null, as `INPUT#` needs it, until RUN/STOP with RESTORE ends the wait,

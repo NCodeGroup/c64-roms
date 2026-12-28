@@ -15,6 +15,8 @@ const [SETLFS, SETNAM, OPEN, CLOSE, CHKOUT, CHROUT] = [0xffba, 0xffbd, 0xffc0, 0
 const [LISTEN, RESTOR, IOINIT] = [0xffb1, 0xff8a, 0xff84];
 const NAME = 0xc000;
 const STOP_KEY = 63;
+// Where the loop of the test machine's idle() stands.
+const IDLE = 0x0334;
 
 // The values of the eight standard rates, 50 to 1200 baud, as the table of ADR-1006 gives them, and a user rate's.
 // A bit is 2 * (value + 100) cycles long.
@@ -50,10 +52,11 @@ function sender(ntsc, code) {
   const state = () => [ram[ENABL] & 1, cia2.mask & 1, cia2.cra & 1, c64.sout, held()];
   // CHROUT of each byte, and the cycles each call took.
   const put = (bytes) => bytes.map((a) => m.call(CHROUT, { a }, 5000000).cycles);
-  // The idle loop until `done()`, by default until nothing is being sent.
+  // The idle loop until `done()`, by default until nothing is being sent, and until the loop itself runs again: a
+  // call that came inside rs_nmi would keep the handler from its end.
   const wait = (done = () => (ram[ENABL] & 1) === 0, limit = 60000000) => {
     m.idle(1);
-    m.runUntil(done, limit);
+    m.runUntil(() => c64.cpu.pc === IDLE && done(), limit);
   };
   return { m, c64, ram, cia2, peer, cell, held, state, put, wait };
 }
@@ -226,6 +229,8 @@ for (const ntsc of [false, true]) {
       while (c64.cpu.nmiPending) m.step();
       m.restoreKey();
     }
+    // The last press's NMI ends before wait() starts the idle loop anew.
+    m.runUntil(() => c64.cpu.pc === IDLE && !c64.cpu.nmiPending, 20000);
     wait();
     assert.equal(seen.reads, seen.nmis, 'an NMI read $DD0D twice');
     assert.deepEqual([peer.received, peer.framingErrors], [bytes, 0], 'a bit lasted two lengths');

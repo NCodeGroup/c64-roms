@@ -177,9 +177,11 @@ rs_chkin_end
 ; Turns bits of ENABL round: rs_flip bits 4 and 1, between waiting for a start bit and receiving, and rs_turn the bits
 ; in A. The sender changes bit 0 with inc and dec, which no NMI comes inside, but this read and this write are two
 ; instructions. The sender's last NMI, which sets bit 0 to 0 and stops timer A, can come between them, and the write
-; then sets bit 0 again, with no sender left to clear it. So while timer A doesn't run, bit 0 gets 0 behind the write:
-; rs_chrout starts the timer before it sets the bit. No NMI of CIA 2 comes inside that, since timer A is stopped and
-; every caller has FLAG's interrupt masked and timer B stopped.
+; then sets bit 0 again, with no sender left to clear it. So while timer A doesn't run, bit 0 gets 0 behind the write.
+; The bit is 1 only while the timer runs: rs_chrout starts the timer before it sets the bit, and rs_nmi_next sets the
+; bit to 0 before it stops the timer, since an NMI of the receiver's can come between those two. No NMI of CIA 2 comes
+; inside the last two changes here, since timer A is stopped and every caller has FLAG's interrupt masked and timer B
+; stopped.
 rs_flip
         lda #$12
 rs_turn
@@ -324,8 +326,10 @@ rs_nmi_stop_bit
         lda #$04
         bne rs_nmi_ready
 ; BITTS is below 0: the last stop bit is on the line. With no character between RODBS, $029D, and RODBE, $029E, the stop
-; bit first gets its length, where BITTS is $FF. At the interrupt behind it timer A's interrupt is masked, the timer
-; stops, BITTS gets 0, and bit 0 of ENABL goes to 0, last.
+; bit first gets its length, where BITTS is $FF. At the interrupt behind it timer A's interrupt is masked, bit 0 of
+; ENABL goes to 0, and then the timer stops and BITTS gets 0. An NMI of the receiver's can come between any two of
+; these, and rs_turn, inside it, sets bit 0 to 0 itself once the timer has stopped: a dec behind that would spoil the
+; receiver's bits.
 rs_nmi_next
         tya
         pha
@@ -337,10 +341,10 @@ rs_nmi_next
         beq rs_nmi_y
         lda #$01
         sta $dd0d
+        dec $02a1
         lda #0
         sta $dd0e
         sta $b4
-        dec $02a1
 rs_nmi_y
         pla
         tay
