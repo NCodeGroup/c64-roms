@@ -41,7 +41,7 @@ import { connect, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { decodePrograms, decodeTape, pulseType } from './c64sim/tape-format.mjs';
+import { decodePrograms, decodeTape, pulseType, SHORT } from './c64sim/tape-format.mjs';
 import { findOnPath } from './roms-build.mjs';
 
 /** What installs x64sc and the display it draws on where no screen is, on Ubuntu, from its multiverse component. */
@@ -57,11 +57,13 @@ const STEPS = {
 // The steps that are about the device of --rs232, and the highest rate that VICE's manual names for the user port.
 const RS232_STEPS = ['sent', 'feed'];
 const MOST_BAUD = 57600;
+// A TAP image's header, the most cycles that one byte of 8 cycles gives a pulse, and the most that three bytes give.
 const TAP_HEADER = 20;
+const TAP_BYTE_CYCLES = 255 * 8;
+const TAP_MOST_CYCLES = 0xffffff;
 
 // x64sc attaches no TAP image without data, so a new one begins with short pulses, which belong to its first leader.
 const FILLER = 64;
-const FILLER_BYTE = 360 / 8;
 
 // The screen after a reset, and what BASIC shows that it waits with: $C6 counts the keys that wait, and the cursor
 // blinks while $CC is 0 (docs/designs/own-roms/kernal.md).
@@ -171,13 +173,7 @@ export function sentAll(sent, expected) {
 
 /** A version 1 TAP image that holds only a few short pulses, for a tape to record on. */
 export function newTape(ntsc) {
-  const bytes = Buffer.alloc(TAP_HEADER + FILLER, FILLER_BYTE);
-  bytes.fill(0, 0, TAP_HEADER);
-  bytes.write('C64-TAPE-RAW', 0, 'latin1');
-  bytes[12] = 1;
-  bytes[14] = ntsc ? 1 : 0;
-  bytes.writeUInt32LE(FILLER, 16);
-  return bytes;
+  return tapeImage(new Array(FILLER).fill(SHORT), ntsc);
 }
 
 /** Makes a new tape at `file`, and leaves a file that is there as it is. */
@@ -187,6 +183,28 @@ export function makeTape(file, ntsc) {
   } catch (error) {
     if (error.code !== 'EEXIST') throw error;
   }
+}
+
+/**
+ * The version 1 TAP image, for a PAL machine or an NTSC one, that tapePulses reads `pulses` from, a list of cycles. A
+ * pulse is a byte of 8 cycles each where that gives its length, and else a 0 and the cycles in three bytes. One that is
+ * no whole number of cycles, as on a tape off its speed, is rounded to one.
+ */
+export function tapeImage(pulses, ntsc = false) {
+  const data = pulses.flatMap((pulse) => {
+    const cycles = Math.round(pulse);
+    if (!(cycles >= 1 && cycles <= TAP_MOST_CYCLES)) {
+      throw new RangeError(`A TAP image holds no pulse of ${pulse} cycles.`);
+    }
+    if (cycles % 8 === 0 && cycles <= TAP_BYTE_CYCLES) return [cycles / 8];
+    return [0, cycles & 0xff, (cycles >> 8) & 0xff, cycles >> 16];
+  });
+  const header = Buffer.alloc(TAP_HEADER);
+  header.write('C64-TAPE-RAW', 0, 'latin1');
+  header[12] = 1;
+  header[14] = ntsc ? 1 : 0;
+  header.writeUInt32LE(data.length, 16);
+  return Buffer.concat([header, Buffer.from(data)]);
 }
 
 /** A version 1 TAP image's pulses in cycles: a byte of 8 cycles each, or a 0 and the cycles in three bytes. */

@@ -3,9 +3,11 @@
 
 // Tests the KERNAL's read of a block of the tape (docs/designs/own-roms/kernal.md, section "The Tape"), by its labels,
 // on the test machine's deck playing tapes its encoder made: the pulses, the bytes, both copies, the countdowns and
-// the STOP key, as ADR-1005, ADR-1023 and ADR-1033 in docs/decisions/ fix them. Each test runs on PAL and NTSC.
+// the STOP key, as ADR-1005, ADR-1023 and ADR-1033 in docs/decisions/ fix them. Each test runs on PAL and NTSC. The one
+// whose name starts with "counted cycles" holds the annex's own counts to the reader (tools/annex-figures.mjs).
 
 import assert from 'node:assert/strict';
+import { assertCounted } from './annex-figures.mjs';
 import { kernalReady, label } from './c64sim/rig.mjs';
 import { TapeDeck } from './c64sim/tape-deck.mjs';
 import { BLOCK_LEADER, LONG, MEDIUM, SHORT, encodeBlock } from './c64sim/tape-format.mjs';
@@ -320,3 +322,62 @@ for (const ntsc of [false, true]) {
     });
   }
 }
+
+// Reads `tape` in `mode` and gives the most cycles from one look at the read line to the next: `edge`, for each length
+// of the pulse that comes under way when the first look sees an edge, and `none` when it sees none.
+function looks(ntsc, tape, mode, memory) {
+  const m = setup(ntsc, tape, memory);
+  const { cpu, deck } = m.c64;
+  const wait = label('tape_read_wait');
+  const most = { edge: { [SHORT]: 0, [MEDIUM]: 0, [LONG]: 0 }, none: 0 };
+  let last = null;
+  let pulse = null;
+  begin(m, mode);
+  m.runUntil(() => {
+    if (cpu.pc === wait) {
+      const took = last === null ? 0 : m.c64.cycles - last;
+      if (pulse === null) most.none = Math.max(most.none, took);
+      else most.edge[pulse] = Math.max(most.edge[pulse], took);
+      last = m.c64.cycles;
+      pulse = null;
+    } else if (cpu.pc === wait + 5) {
+      // Behind the look's bit and beq: the deck is in the pulse that the edge began.
+      pulse = deck.tape[deck.position];
+    }
+    return returned(m);
+  }, LIMIT);
+  return most;
+}
+
+// The figures kernal.md gives for the time between two pulses. They depend on the mode and on the bytes: a byte takes
+// longest when it differs from memory in a read that compares, ends a page and has a parity bit of 1, as PAYLOAD's byte
+// 255 does. PAYLOAD also has bytes with a parity bit of 0, which take less.
+test("counted cycles: between two looks at the tape's read line", () => {
+  const differs = PAYLOAD.map((byte) => byte ^ 0xff);
+  const counts = [false, true].map((ntsc) => {
+    const sound = [STORE, COMPARE, DROP].map((mode) => looks(ntsc, block(), mode, differs));
+    // The tape comes to the gap before a second copy first.
+    const passed = looks(ntsc, [...block().slice(LEADER + COPY + 1), ...block()], COMPARE, differs);
+    const failed = looks(ntsc, block(PAYLOAD, { damage: 'first' }), COMPARE, differs);
+    const all = [...sound, passed, failed];
+    return {
+      short: Math.max(...all.flatMap(({ edge }) => [edge[SHORT], edge[MEDIUM]])),
+      sound: Math.max(...sound.map(({ edge }) => edge[LONG])),
+      passed: passed.edge[LONG],
+      failed: failed.edge[LONG],
+      // A look that begins right before an edge is the last that doesn't see it.
+      late: Math.max(...all.map(({ none }) => none)) - 1,
+    };
+  });
+  // One number where PAL and NTSC take the same cycles, and both, which fails, where they don't.
+  const count = (cycles) => [...new Set(counts.map(cycles))];
+  assertCounted(
+    ['kernal.md', 'it takes # cycles at most before a short or a medium pulse', count(({ short }) => short)],
+    ['kernal.md', 'it takes # at most inside the copy that is read', count(({ sound }) => sound)],
+    ['kernal.md', '# behind the first byte of a second copy that a search', count(({ passed }) => passed)],
+    ['kernal.md', '# between the copies, behind a first copy whose checksum is wrong', count(({ failed }) => failed)],
+    ['kernal.md', 'An edge is seen up to # cycles late, so', count(({ late }) => late)],
+    ['kernal.md', 'so # cycles are taken at most before a short pulse', count(({ short, late }) => short + late)],
+    ['kernal.md', 'and # before a long one', count(({ failed, late }) => failed + late)],
+  );
+});

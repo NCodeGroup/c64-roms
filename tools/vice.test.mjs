@@ -14,7 +14,7 @@ import { encodeProgram } from './c64sim/tape-format.mjs';
 import {
   checkAnswer, checkFiles, checkRow, copyDisk, endGroup, hexBytes, hexText, INSTALL, installPrograms, keyboardParts,
   makeTape, memoryBytes, memoryCommand, missingPrograms, monitorAnswer, newTape, parseArguments, Rs232Device,
-  screenHolds, screenRows, sentAll, tapePulses, tapeReport, viceArguments, withDiskCopy,
+  screenHolds, screenRows, sentAll, tapeImage, tapePulses, tapeReport, viceArguments, withDiskCopy,
 } from './vice.mjs';
 
 test('the options and the steps are read in order', () => {
@@ -193,6 +193,25 @@ test('a TAP image gives a pulse for each byte and for each 0 with its three byte
   assert.deepEqual(tapePulses(tape), [360, 0x011234, 688]);
   assert.deepEqual(tapePulses(Buffer.concat([tape, Buffer.from([0, 1])])), [360, 0x011234, 688]);
   assert.throws(() => tapePulses(Buffer.alloc(40)), /no TAP image/);
+});
+
+test('an image made from pulses gives a byte where 8 cycles divide a pulse, and else a 0 and three bytes', () => {
+  for (const ntsc of [false, true]) {
+    const image = tapeImage([360, 8, 2040, 252.4, 361, 2048, 0x011234, 0xffffff], ntsc);
+    assert.deepEqual([...image.subarray(0, 20)],
+      [...Buffer.from('C64-TAPE-RAW', 'latin1'), 1, 0, ntsc ? 1 : 0, 0, 23, 0, 0, 0]);
+    assert.deepEqual([...image.subarray(20)], [45, 1, 255, 0, 252, 0, 0, 0, 0x69, 0x01, 0, 0, 0, 0x08, 0, 0, 0x34, 0x12,
+      0x01, 0, 0xff, 0xff, 0xff]);
+    assert.deepEqual(tapePulses(image), [360, 8, 2040, 252, 361, 2048, 0x011234, 0xffffff]);
+  }
+});
+
+test("an image of the encoder's pulses gives them back, and one of a pulse that no image holds is refused", () => {
+  const pulses = encodeProgram({ name: 'A', start: 0x0801, bytes: [1, 2, 3] });
+  assert.deepEqual(tapePulses(tapeImage(pulses)), pulses);
+  for (const pulse of [0, 0.4, -360, 0x1000000, Number.NaN]) {
+    assert.throws(() => tapeImage([360, pulse]), { name: 'RangeError', message: /holds no pulse of/ }, String(pulse));
+  }
 });
 
 test('the report on a tape counts its pulses and names each copy', () => {
