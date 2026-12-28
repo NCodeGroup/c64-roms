@@ -4,14 +4,15 @@
 // Tests the drive's side of the serial bus (docs/designs/own-roms/iec.md, sections "A Byte", "Under ATN" and "The
 // Turnaround", and docs/designs/own-roms/dos1541.md, sections "Receiving a byte" and "Sending a byte") on the test
 // machine's drive alone, with the test as the controller: it pulls the bus's lines itself and steps the drive's CPU,
-// so it can give up on a byte at any cycle of it, which the KERNAL does only when a byte goes wrong.
+// so it can give up on a byte at any cycle of it, which the KERNAL does only when a byte goes wrong. One test runs the
+// KERNAL, to hold the times this file takes from it to its code.
 
 import assert from 'node:assert/strict';
 import { assertCounted, figures } from './annex-figures.mjs';
 import { Drive1541 } from './c64sim/drive1541.mjs';
 import { diskFromD64 } from './c64sim/gcr.mjs';
 import { loadRoms } from './c64sim/machine.mjs';
-import { callDrive, dosLabel } from './c64sim/rig.mjs';
+import { callDrive, designFigures, dosLabel, kernalReady, undisturbed } from './c64sim/rig.mjs';
 import { writeD64 } from './d64-write.mjs';
 import { romTest as test } from './test-needs.mjs';
 
@@ -1047,12 +1048,64 @@ test('a close while the command I is pending: the UNLISTEN after it waits until 
 // then ATN high with CLK held, as SECOND leaves it, and ATN low again for UNLISTEN. The first two gaps are the
 // KERNAL's, from the write that lets ATN go to the write that pulls it (`second` and `unlsn` in
 // roms/kernal/serial.asm): its instructions alone, as "The pending command" in dos1541.md gives them, and the same
-// with three bad lines of 40 cycles. The other two long gaps end deep in the command and after its end. The short gaps,
-// each cycle up to 47, are a faster controller's: they fall around the drive's own clearing of CA1's flag, so the
-// command either runs on under ATN, and the UNLISTEN waits for it, or is dropped.
+// with three bad lines of 40 cycles. The next test holds both to the KERNAL. The other two long gaps end deep in the
+// command and after its end. The short gaps, each cycle up to 47, are a faster controller's: they fall around the
+// drive's own clearing of CA1's flag, so the command either runs on under ATN, and the UNLISTEN waits for it, or is
+// dropped.
 const [CLOSE_GAP] = figures('dos1541.md', 'pulls it again for UNLISTEN, # cycles later or more');
 const KERNAL_GAPS = [CLOSE_GAP, CLOSE_GAP + 3 * 40, 100000, 1200000];
 const SHORT_GAPS = Array.from({ length: 48 }, (_, gap) => gap);
+
+// The KERNAL's CLOSE of channel 2 on the drive, once for each place of the beam in 8 lines, which hold one bad line:
+// the shortest and the longest time in cycles from the write that lets ATN go after the close's byte to the write that
+// pulls it for UNLISTEN, with the screen on or off.
+function closeGaps(ntsc, screen) {
+  const m = kernalReady({ ntsc, drive: true });
+  const { c64 } = m;
+  const { bus, ram } = c64;
+  undisturbed(m);
+  if (screen) c64.write(0xd011, c64.vic[0x11] | 0x10);
+  let atn = bus.c64Atn;
+  let released = null;
+  let gap = null;
+  const step = c64.step.bind(c64);
+  c64.step = () => {
+    const added = step();
+    if (atn && !bus.c64Atn) released = c64.cycles;
+    if (!atn && bus.c64Atn && released !== null) gap = c64.cycles - released;
+    atn = bus.c64Atn;
+    return added;
+  };
+  const gaps = [];
+  for (let phase = 0; phase < 8 * c64.lineCycles; phase += 1) {
+    // One open file: number 2, device 8, secondary address 2 as OPEN keeps it.
+    ram[0x98] = 1;
+    ram[0x0259] = 2;
+    ram[0x0263] = 8;
+    ram[0x026d] = 0x62;
+    c64.rasterLine = 100 + Math.floor(phase / c64.lineCycles);
+    c64.lineCycle = phase % c64.lineCycles;
+    released = null;
+    gap = null;
+    m.call(0xffc3, { a: 2 });
+    assert.equal(ram[0x90], 0, 'the drive takes the close');
+    assert.notEqual(gap, null, 'the KERNAL pulls ATN for UNLISTEN');
+    gaps.push(gap);
+  }
+  return [Math.min(...gaps), Math.max(...gaps)];
+}
+
+test("from a close's byte to its UNLISTEN the KERNAL takes the first two of KERNAL_GAPS", () => {
+  for (const ntsc of [false, true]) {
+    const machine = ntsc ? 'NTSC' : 'PAL';
+    const [shortest, longest] = KERNAL_GAPS;
+    assert.deepEqual(closeGaps(ntsc, false), [shortest, shortest], `${machine}, the screen off`);
+    assert.equal(closeGaps(ntsc, true)[1], longest, `${machine}, the screen on`);
+  }
+  for (const figure of designFigures('dos1541.md', /bad lines add up to (\d+) cycles/g)) {
+    assert.equal(KERNAL_GAPS[1] - KERNAL_GAPS[0], figure, "the bad lines' cycles, then dos1541.md's");
+  }
+});
 
 test('a close as the KERNAL sends it while the command I is pending: the channel closes when the command ends', () => {
   for (const gap of [...KERNAL_GAPS, ...SHORT_GAPS]) {

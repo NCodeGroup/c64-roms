@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { assertCounted } from './annex-figures.mjs';
-import { booted, direct, label, program } from './c64sim/rig.mjs';
+import { booted, designFigures, direct, label, program, undisturbed } from './c64sim/rig.mjs';
 import { sampleDisk } from './c64sim/sample-disk.mjs';
 import { romTest as test } from './test-needs.mjs';
 
@@ -181,14 +181,15 @@ for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
     assert.deepEqual(rows, ['00, OK,00,00', ' 64']);
   });
 
-  test(`${name}: UNTLK, UNLSN, TALK and LISTEN pull ATN 60 cycles or more after ACPTR accepts a byte`, () => {
+  test(`${name}: the shortest time from ACPTR's accept to ATN is the one the designs give`, () => {
     const routines = [['UNTLK', 0xffab, 0], ['UNLSN', 0xffae, 0], ['TALK', 0xffb4, 8], ['LISTEN', 0xffb1, 8]];
-    for (const [routine, address, device] of routines) {
+    const gaps = routines.map(([routine, address, device]) => {
       const c64 = make();
       const cpu = c64.c64;
       const { bus } = cpu;
       c64.call(0xffb4, { a: 8 });
       c64.call(0xff96, { a: 0x6f });
+      undisturbed(c64);
       let accepted = 0;
       let pulled = 0;
       let data = bus.c64Data;
@@ -206,13 +207,24 @@ for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
       const pulledData = accepted;
       pulled = 0;
       c64.call(address, { a: device });
-      assert.ok(pulled - pulledData >= 60, `${routine} pulls ATN ${pulled - pulledData} cycles after ACPTR pulls DATA`);
+      assert.ok(pulled > pulledData, `${routine} pulls ATN`);
+      return pulled - pulledData;
+    });
+    const least = Math.min(...gaps);
+    for (const [file, pattern] of [
+      ['iec.md', /(\d+) cycles or more after (?:one|the accept)\b/g],
+      ['dos1541.md', /pull ATN (\d+) cycles or more after `ACPTR` pulls DATA/g],
+    ]) {
+      for (const figure of designFigures(file, pattern)) {
+        assert.equal(least, figure, `the KERNAL's cycles, then ${file}'s: UNTLK, UNLSN, TALK and LISTEN take ${gaps}`);
+      }
     }
   });
 
-  test(`${name}: RESTORE with the STOP key down pulls ATN 100 cycles or more after ACPTR accepts a byte`, () => {
+  test(`${name}: RESTORE with the STOP key down: the shortest time from the accept to ATN is dos1541.md's`, () => {
     const status = '73,NCODE DOS V1 1541,00,00';
     const warm = label('basic_warm');
+    let least = Infinity;
     // What CLRCHN sends for the output device in $9A and the input device in $99.
     for (const [sends, output, input] of [['UNTLK', 3, 8], ['UNLSN', 8, 0], ['nothing', 3, 0]]) {
       const c64 = make();
@@ -225,6 +237,7 @@ for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
       for (let after = 0; after < status.length; after += 1) {
         c64.call(0xffb4, { a: 8 });
         c64.call(0xff96, { a: 0x6f });
+        undisturbed(c64);
         ram[0x9a] = output;
         ram[0x99] = input;
         cpu.pc = 0xc000;
@@ -241,9 +254,13 @@ for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
         }, 200000);
         const at = `CLRCHN sends ${sends}, RESTORE ${after} instructions after the accept`;
         if (sends === 'nothing') assert.equal(gap, null, `${at}: ATN stays high`);
-        else assert.ok(gap >= 100, `${at}: ATN ${gap} cycles after the accept`);
+        else assert.notEqual(gap, null, `${at}: ATN is pulled`);
+        if (gap !== null) least = Math.min(least, gap);
       }
       assert.equal(taken, status, `CLRCHN sends ${sends}: the drive sends each byte once`);
+    }
+    for (const figure of designFigures('dos1541.md', /serial device: (\d+) cycles or more after `ACPTR` pulls DATA/g)) {
+      assert.equal(least, figure, "the KERNAL's cycles, then dos1541.md's");
     }
   });
 

@@ -1,6 +1,6 @@
 # 1026. A check an emulator can answer is an agent's work, on VICE
 
-- **Status:** Accepted (amended by 1027)
+- **Status:** Accepted (amended by 1027 and 1043)
 - **Date:** 2026-12-23
 - **Deciders:** The maintainers
 - **Amends:** 1001

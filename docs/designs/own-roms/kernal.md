@@ -45,7 +45,7 @@ bytes, `$85 $56 $20`, are `STOLD`'s code and what vc64web knows the KERNAL by.
 | `$EB48` | `$EB80` | `kernal/keyboard.asm` | `scan_setup`, the default of `$028F` |
 | `$EB81` | `$EBC1` | `kernal/keyboard.asm` | The plain [key table](#key-tables) |
 | `$EBC2` | `$ECB6` | `kernal/keyboard.asm` | The shifted, the C= and the control table, their addresses and `scan_down` |
-| `$ECB7` | `$EF0D` | `kernal/editor.asm`, `kernal/tape.asm` | Line input, from `$EDD9` the tape's lease `tape_file` ([The Tape](#the-tape)), and behind it `line_ended`, the end of a line |
+| `$ECB7` | `$EF0D` | `kernal/editor.asm`, `kernal/tape.asm` | Line input, then `line_ended`, the end of a line, and from `$EDF8` the tape's lease `tape_file` ([The Tape](#the-tape)) |
 | `$EF0E` | `$F13D` | `kernal/serial.asm` | The serial bus |
 | `$F13E` | `$F156` | `kernal/channel.asm` | `getin` |
 | `$F157` | `$F1C9` | `kernal/channel.asm` | `chrin`, then `clrchn` |
@@ -59,8 +59,8 @@ bytes, `$85 $56 $20`, are `STOLD`'s code and what vc64web knows the KERNAL by.
 | `$F4A5` | `$F5BC` | `kernal/loadsave.asm`, `kernal/tape.asm` | `load`, and from `$F55B` the tape's lease `tape_motor` |
 | `$F5BD` | `$F5EC` | `kernal/loadsave.asm` | `ls_print_name`, and `ls_name` at `$F5C1`, which print the file name |
 | `$F5ED` | `$F6BB` | `kernal/loadsave.asm` | `save`, then the messages |
-| `$F6BC` | `$F6EC` | `kernal/time.asm` | `read_stop_row`, then the clock |
-| `$F6ED` | `$FCE1` | `kernal/time.asm`, `kernal/basic_io.asm`, `kernal/pool.asm`, `kernal/tape.asm`, `kernal/rs232.asm` | `jmp stop_default`, then BASIC's `LOAD` and `VERIFY` and what `OPEN` and `CLOSE` do for BASIC's memory ([basic.md](basic.md#io-statements)), the small routines (`setlfs`, `setnam`, `setmsg`, `settmo`, `memtop`, `membot`, `iobase`), whatever a fuller region hands on, from `$F81E` the tape's lease `tape_line`, and behind it RS-232's lease `rs_channel` ([RS-232](#rs-232)) |
+| `$F6BC` | `$F6EC` | `kernal/time.asm` | `read_stop_row`, then `buffer_take`, which takes a character out of the keyboard buffer |
+| `$F6ED` | `$FCE1` | `kernal/time.asm`, `kernal/basic_io.asm`, `kernal/pool.asm`, `kernal/tape.asm`, `kernal/rs232.asm` | `jmp stop_default`, then the clock, BASIC's `LOAD` and `VERIFY` and what `OPEN` and `CLOSE` do for BASIC's memory ([basic.md](basic.md#io-statements)), the small routines (`setlfs`, `setnam`, `setmsg`, `settmo`, `memtop`, `membot`, `iobase`), whatever a fuller region hands on, from `$F81E` the tape's lease `tape_line`, and behind it RS-232's lease `rs_channel` ([RS-232](#rs-232)) |
 | `$FCE2` | `$FD14` | `kernal/init.asm` | `jmp reset`, then reset |
 | `$FD15` | `$FE42` | `kernal/init.asm` | `RESTOR`, then `IOINIT`, `set_timer`, `RAMTAS`, `VECTOR` and the vectors' defaults |
 | `$FE43` | `$FE46` | `kernal/nmi.asm` | `sei`, `jmp ($0318)` |
@@ -85,12 +85,11 @@ to another of them that has room before it moves to the pool.
 at `$EF09` to `$EF0E`, and a test in `tools/roms-kernal-serial.test.mjs` fails when one does.
 A change of that file's length moves the range, and
 [ADR-1022](../../decisions/1022-the-serial-bus-stands-before-the-channels-and-rs-channel-moves-to-fragment-b.md),
-which puts the serial bus before the channels and has the anchor move with the code, also says which pieces of `$EDD9`
-to `$F6BB` are kept for the tape and RS-232. `line_ended` stands between `tape_file` and the anchor, so `tape_file` has
-room for 248 of its lease's 270 bytes.
-[ADR-1033](../../decisions/1033-the-tapes-read-path-gets-four-more-leases-and-its-status-is-settled.md), which gives the
-tape's read path its leases, has a draft of it fill 242 of them, and has a story take the bytes its build gives where
-they differ from the record's. A `.cerror` before the anchor fails the build when the room is less than 242 bytes.
+which puts the serial bus before the channels and has the anchor move with the code, also says which pieces behind line
+input and up to `$F6BB` are kept for the tape and RS-232. `tape_file` stands right before the anchor, where
+[ADR-1042](../../decisions/1042-buffer-take-moves-behind-read-stop-row-so-tape-file-has-its-270-bytes.md)
+puts it and keeps `buffer_take` apart from line input, so that the lease has room for its 270 bytes: it has 278, and a
+`.cerror` before the anchor fails the build when they are fewer than 270.
 
 ## Memory Locations
 
@@ -532,15 +531,16 @@ the tape's read path. No command calls that reader: `LOAD` and `VERIFY` on devic
 The code is `roms/kernal/tape.asm`, in five sections. Each is a lease of
 [ADR-1004](../../decisions/1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md), which
 shares the KERNAL's free bytes out between the tape and RS-232: the file whose code ends the lease's region places the
-section with `.dsection`, and a `.cerror` behind it fails the build when the section passes its lease. `tape_file`
-and `tape_motor` stand where
+section with `.dsection`, and a `.cerror` behind it fails the build when the section passes its lease. The labels
+`<lease>_lease` before the section and `<lease>_end` behind it are what `tools/roms-kernal-leases.test.mjs` holds the
+tables of leases here and under [RS-232](#rs-232) to. `tape_file` and `tape_motor` stand where
 [ADR-1022](../../decisions/1022-the-serial-bus-stands-before-the-channels-and-rs-channel-moves-to-fragment-b.md),
-which keeps pieces of `$EDD9` to `$F6BB` for the tape, puts them: behind line input, and behind `load`, before `$F5C1`.
+which keeps pieces up to `$F6BB` for the tape, puts them: behind line input, and behind `load`, before `$F5C1`.
 
 | Lease | From | To | Bytes | Of | Holds |
 | --- | --- | --- | --- | --- | --- |
 | `tape_copy` | `$E4B9` | `$E53D` | 133 | 139 | `tape_read_copy` |
-| `tape_file` | `$EDD9` | `$EEC6` | 238 | 270 | `tape_save`, the end-of-tape header's bytes, `tape_message` and `tape_read_block` |
+| `tape_file` | `$EDF8` | `$EEE5` | 238 | 270 | `tape_save`, the end-of-tape header's bytes, `tape_message` and `tape_read_block` |
 | `tape_motor` | `$F55B` | `$F5A1` | 71 | 90 | `tape_key`, `tape_start` and `tape_end` |
 | `tape_line` | `$F81E` | `$F99E` | 385 | 420 | `tape_pulse`, `tape_edge`, `tape_byte`, `tape_bit`, `tape_block`, `tape_stop`, `tape_read_pulse`, `tape_read_byte` and `tape_read_start` |
 | `tape_text` | `$FEE8` | `$FF03` | 28 | 70 | The words `PRESS RECORD & PLAY ON TAPE` |
@@ -718,7 +718,7 @@ shares the KERNAL's free bytes out between the tape and RS-232, placed as [the t
 
 | Lease | From | To | Bytes | Of | Holds |
 | --- | --- | --- | --- | --- | --- |
-| `rs_channel` | `$F90B` | `$F91D` | 19 | 280 | `readst` |
+| `rs_channel` | `$F99F` | `$F9B1` | 19 | 280 | `readst` |
 | `rs_tables` | `$FE73` | `$FE91` | 31 | 58 | `rs_release` and `rs_hold` |
 
 `rs_tables` has its lease's 50 bytes and the 8 that ADR-1006 adds for the pair's test of `ENABL`. The pair takes 31
