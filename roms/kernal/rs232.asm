@@ -23,8 +23,9 @@ readst_rs
 ; OPEN on device 2, behind open in kernal/channel.asm, which has put the file into the table. The name's first four
 ; characters go to $0293-$0296: the control register, the command register and the user rate, low byte first. A
 ; character the name lacks is 0, and so are RSSTAT and the locations behind it, up to the buffers' four indices at
-; $029B-$029E: both buffers are empty.
+; $029B-$029E: both buffers are empty. Before that rs_quiet ends what the channel of an earlier OPEN sends.
 rs_open
+        jsr rs_quiet
         ldy #11
 rs_open_store
         lda #0
@@ -87,6 +88,11 @@ rs_open_double
         tya
         rol a
         sta $029a
+; $0318 gets the channel's NMI handler.
+        lda #<rs_nmi
+        sta $0318
+        lda #>rs_nmi
+        sta $0319
 ; The buffers: while $F8 is 0 there are none, and the 512 bytes below the top of memory become RIBUF, $F7/$F8, and below
 ; it ROBUF, $F9/$FA. A call that moves the top of memory returns 240 with the carry set (ADR-1038).
         lda $f8
@@ -108,15 +114,18 @@ rs_unmoved
         clc
         rts
 
-; CLOSE of a file on device 2, behind close in kernal/channel.asm, which has taken it out of the table: Sout, bit 2 of
-; $DD00, and RTS, bit 1 of $DD01, go high, and the buffers' 512 bytes go back while $F8 is not 0.
+; CLOSE of a file on device 2, behind close in kernal/channel.asm, which has taken it out of the table: rs_quiet ends
+; what the channel sends, RTS, bit 1 of $DD01, goes high, $0318 gets its default, $FE47, and the buffers' 512 bytes go
+; back while $F8 is not 0.
 rs_close
-        lda $dd00
-        ora #$04
-        sta $dd00
+        jsr rs_quiet
         lda $dd01
         ora #$02
         sta $dd01
+        lda #<nmi_entry
+        sta $0318
+        lda #>nmi_entry
+        sta $0319
         lda $f8
         beq rs_unmoved
         inc $0284
@@ -125,6 +134,21 @@ rs_close
         sta $f8
         sta $fa
         beq rs_moved
+
+; Ends at once what the channel sends: CIA 2's interrupts are masked, timer A stops, ENABL and BITTS, $B4, get 0, and
+; NXTBIT, $B5, and Sout, bit 2 of $DD00, go high, as between two characters.
+rs_quiet
+        lda #$7f
+        sta $dd0d
+        lda #0
+        sta $dd0e
+        sta $02a1
+        sta $b4
+        lda #$04
+        sta $b5
+        ora $dd00
+        sta $dd00
+        rts
 
         .send
 
@@ -163,5 +187,79 @@ rs_rates_low
 rs_rates_high
         .byte >$278f, >$1a3e, >$11c5, >$0e76, >$0ced, >$0645, >$02f0, >$0146
         .byte >$2618, >$1944, >$111a, >$0deb, >$0c70, >$0606, >$02d1, >$0137
+
+        .send
+
+        .section rs_nmi
+
+; The NMI handler that rs_open puts in $0318 (ADR-1006). It reads $DD0D, which lets CIA 2's line go. With bit 7 clear
+; CIA 2 did not ask: A comes back and the NMI goes on at $FE47, so RESTORE works as with no channel open. Otherwise the
+; handler works on the bits that are also set in ENABL, $02A1: bit 0 is timer A, the sender's.
+rs_nmi
+        pha
+        lda $dd0d
+        bmi rs_nmi_cia
+        pla
+        jmp nmi_entry
+rs_nmi_cia
+        and $02a1
+        lsr a
+        bcc rs_nmi_done
+; A bit's length has passed. NXTBIT, $B5, which is $04 or 0, goes to Sout, bit 2 of $DD00: the same instructions write
+; every bit, so each is as late behind its interrupt as the one before it. Then the next bit is made ready. BITTS, $B4,
+; counts the bits left of the character in RODATA, $B6, and its stop bit: each shift takes a bit out and a 1 in, so the
+; stop bit comes out behind the eighth data bit.
+        lda $dd00
+        and #$fb
+        ora $b5
+        sta $dd00
+        dec $b4
+        bmi rs_nmi_next
+        sec
+        ror $b6
+        lda #0
+        rol a
+        asl a
+        asl a
+        sta $b5
+rs_nmi_done
+        pla
+        rti
+; BITTS is below 0: the stop bit is on the line. With no character between RODBS, $029D, and RODBE, $029E, the stop
+; bit first gets its length, where BITTS is $FF. At the interrupt behind it timer A's interrupt is masked, the timer
+; stops, BITTS gets 0, and bit 0 of ENABL goes to 0, last.
+rs_nmi_next
+        tya
+        pha
+        ldy $029d
+        cpy $029e
+        bne rs_nmi_take
+        ldy $b4
+        iny
+        beq rs_nmi_y
+        lda #$01
+        sta $dd0d
+        lda #0
+        sta $dd0e
+        sta $b4
+        lda $02a1
+        and #$fe
+        sta $02a1
+rs_nmi_y
+        pla
+        tay
+        pla
+        rti
+; The next character comes out of ROBUF at RODBS, and its start bit is next. The 9 is its 8 data bits and one stop bit:
+; a character has 8 data bits, no parity and one stop bit, whatever $0293, $0294 and $0298 hold.
+rs_nmi_take
+        lda ($f9),y
+        sta $b6
+        inc $029d
+        lda #0
+        sta $b5
+        lda #9
+        sta $b4
+        bne rs_nmi_y
 
         .send
