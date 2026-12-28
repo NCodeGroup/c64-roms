@@ -1890,3 +1890,49 @@ test("ATN behind a whole read-back of N:name: the sector isn't written again", (
     });
   }
 });
+
+// A format's track is whole once the last byte of its read-back is compared, and write_track turns the interrupts off
+// before that byte is read. From there on ATN drops nothing until the command's place has moved past the track: the
+// drive serves it with the track whole, and the head's next write is the next step's. The directory's sector, on track
+// 18, follows track 35. FORMATS is the cycles the format gets, with room.
+test("ATN behind a whole track of N:name,id: the track isn't written again", () => {
+  const FORMATS = 30000000;
+  const track = (c) => c.memory('job_track', 1)[0];
+  const formatting = () => {
+    const c = clearing('NEW DISK,01');
+    assert.notEqual(c.until(() => c.place() !== 0, CLEARS), null, 'the format looks at the tab');
+    return c;
+  };
+  const [first, c] = [formatting(), formatting()];
+  assert.equal(first.clock(), c.clock());
+  for (const [whole, next] of [[1, 2], [35, 18]]) {
+    // The clock where the interrupts go off before the place moves past the track, and where it moves.
+    assert.notEqual(first.until(() => track(first) === whole, FORMATS), null, `the format comes to track ${whole}`);
+    let [held, off] = [null, false];
+    while (track(first) === whole) {
+      const { i } = first.drive.cpu;
+      if (i && !off) held = first.clock();
+      off = i;
+      first.run(1);
+    }
+    assert.ok(off, `the place moves past track ${whole} with the interrupts off`);
+    const moved = first.clock();
+    c.run(held - c.clock());
+    for (; c.clock() < moved + 40; c.run(1)) {
+      const from = `${c.clock() - moved} cycles from the move past track ${whole}`;
+      forkDisk(c, () => {
+        c.bus.c64Clk = true;
+        c.bus.c64Atn = true;
+        c.bus.c64Data = false;
+        served(c.until(() => c.atna()), 'behind a track', c.clock() - moved);
+        c.run(LIMIT);
+        c.send(0x49);
+        c.send(0x5f);
+        c.bus.c64Atn = false;
+        c.bus.c64Clk = false;
+        assert.notEqual(c.until(() => c.drive.via2.cb2 === false, CLEARS), null, `the format goes on, ATN ${from}`);
+        assert.deepEqual([track(c), c.drive.halfTrack], [next, 2 * (next - 1)], `the head's next write, ATN ${from}`);
+      });
+    }
+  }
+});
