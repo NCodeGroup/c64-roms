@@ -186,14 +186,16 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
   `tools/roms-dos-bus.test.mjs`, `tools/roms-dos-encode.test.mjs`, `tools/roms-dos-status.test.mjs` and
   `tools/roms-kernal-serial-timing.test.mjs`, count figures of the two annexes again and hold each to the annex's own
   words with `assertCounted` of `tools/annex-figures.mjs`. When a change of the ROMs' code moves one, its test fails and
-  prints what the annex says and what it should say. After `./build/build.ps1`,
-  `node --test --test-name-pattern "^counted cycles" "tools/roms-*.test.mjs"` runs these tests alone. A figure with
-  such a test needs no date. Other tests hold other figures, as the annexes say beside them, and a figure that no test
-  holds, such as the length of a loop, is checked against the routine's instructions by a change of that routine.
-  In another design document, a cycle figure counted on the built ROMs that a change adds has such a test too, or gives
-  the date and the commit of `main` it was counted on, and then a change that edits the code behind it counts it again.
-  In a decision record it gives that date and commit, and stays the count of its day. A figure worked out from a
-  routine's instructions or taken from a published source names the routine or source and needs no test, date or commit.
+  prints what the annex says and what it should say. It checks only the numbers, so the change that moves one, or the
+  code under it, also rereads the text around it, in the annex, in the test's comment and in a decision record the
+  change adds, and corrects what no longer holds. After `./build/build.ps1`,
+  `node --test --test-name-pattern "^counted cycles" "tools/roms-*.test.mjs"` runs these tests alone. A figure with such
+  a test needs no date. Other tests hold other figures, as the annexes say beside them, and a figure that no test holds,
+  such as the length of a loop, is checked against the routine's instructions by a change of that routine. In another
+  design document, a cycle figure counted on the built ROMs that a change adds has such a test too, or gives the date
+  and the commit of `main` it was counted on, and then a change that edits the code behind it counts it again. In a
+  decision record it gives that date and commit, and stays the count of its day. A figure worked out from a routine's
+  instructions or taken from a published source names the routine or source and needs no test, date or commit.
 - **An emulator.** `./build/test.ps1` runs none, so it needs neither a browser nor VICE. CI's `build-and-test` job plays
   the sample disk on the ROMs in VICE after the tests, on a PAL and an NTSC machine, with `tools/vice-sample-disk.mjs`
   ([ADR-1027](../decisions/1027-ci-plays-the-sample-disk-on-vice-before-a-change-lands.md), by which a change that
