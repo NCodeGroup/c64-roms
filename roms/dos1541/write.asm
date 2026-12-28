@@ -1,8 +1,8 @@
 ; Copyright © NCode Group
 ; SPDX-License-Identifier: MIT
-; What a sector's write stands on: docs/designs/own-roms/dos1541.md, sections "The disk's id" and "Encoding a sector".
-; This file is included behind the code that is timed where it stands, so new code goes here and moves none of it
-; (ADR-1045).
+; A sector's write and what it stands on: docs/designs/own-roms/dos1541.md, sections "The disk's id", "Encoding a
+; sector" and "Writing a sector". This file is included behind the code that is timed where it stands, so new code goes
+; here and moves none of it (ADR-1045).
 
 ; Reads a sector as fetch_sector in disk.asm does, with its job and its carry. A read of track 18, sector 0 also keeps
 ; the disk's id, which that sector's header holds and fetch_sector leaves decoded in hdr_raw. The two bytes change with
@@ -217,3 +217,318 @@ encode_group
         ora codes+7
         sta (dst),y
         rts
+
+; Writes the 256 bytes job_buffer points at to sector job_sector of track job_track and reads them back, as ADR-1018
+; has it: carry clear when the disk holds them, carry set with the error in the status and the interrupts off, as a
+; read. The caller sets encode_left to ENCODE_ALL with the job, has the disk's id in disk_id (ADR-1046) and restarts the
+; motor's two seconds as read_job does. A caller that ATN drops calls again with the job, encode_left, encode_sum and
+; raw_buf as they were, and the same bytes are written.
+; The interrupts are the caller's but for the stretch: off from a header's first byte until a byte of it differs, and
+; behind the wanted header until the head reads again. So ATN never meets a writing head (ADR-1021).
+write_sector
+        lda job_track
+        beq write_bad_track
+        cmp #36
+        bcc write_track_ok
+write_bad_track
+        jmp read_no_sector
+write_track_ok
+        jsr encode_block
+        jsr encode_header
+        lda #0
+        sta seen_sync
+        sta bad_headers
+        lda #5
+        sta tries
+; The motor, the LED and the head, as fetch_sector in disk.asm has them: its code is no subroutine and keeps its bytes.
+        lda $1c00
+        and #$04
+        beq write_spin_up
+        lda speed
+        bne write_spinning
+write_spin_up
+        lda #0
+        sta speed
+        lda $1c00
+        ora #$04
+        sta $1c00
+        ldx #150
+        jsr delay_ms
+        ldx #150
+        jsr delay_ms
+        inc speed
+write_spinning
+        lda $1c00
+        ora #$08
+        sta $1c00
+write_position
+        lda head_track
+        bne write_seek
+        lda #90
+        sta count
+write_home
+        lda #3
+        jsr step_head
+        dec count
+        bne write_home
+write_home_phase
+        lda $1c00
+        and #$03
+        beq write_homed
+        lda #3
+        jsr step_head
+        jmp write_home_phase
+write_homed
+        lda #1
+        sta head_track
+write_seek
+        lda head_track
+        cmp job_track
+        beq write_rate
+        sta count
+        lda #0
+        sta head_track
+        bcc write_inward
+        lda #3
+        jsr step_head
+        lda #3
+        jsr step_head
+        dec count
+        bne write_stepped
+write_inward
+        lda #1
+        jsr step_head
+        lda #1
+        jsr step_head
+        inc count
+write_stepped
+        lda count
+        sta head_track
+        jmp write_seek
+write_rate
+        jsr set_rate
+        jmp write_try
+
+; A try. Its loops are bound by a byte's 26 cycles, so they stand within one page, where no branch of theirs takes a
+; cycle more, and a jump leads in: a branch would not reach across the fill in front. write_pass is 0 while the try
+; looks for the header to write behind, and 1 while it looks for it to read the block back, up to 90 sync marks each.
+        .alignblk 256, $ff
+write_try
+        lda #0
+        sta write_pass
+write_search
+        lda #90
+        sta attempts
+write_find
+        lda attempts
+        bne write_look
+        jmp write_lost
+write_look
+        dec attempts
+        jsr wait_sync
+        bcc write_first
+        jmp read_timeout
+; The header's 10 bytes are compared as they arrive, 21 cycles a byte, with the interrupts off once the first is there.
+write_first
+        bvc write_first
+        php
+        sei
+        ldy #0
+        beq write_byte
+write_header
+        bvc write_header
+write_byte
+        clv
+        lda $1c01
+        cmp want_hdr,y
+        bne write_differs
+        iny
+        cpy #10
+        bne write_header
+        lda write_pass
+        bne write_verify
+        lda $1c00
+        and #$10
+        beq write_protected
+; 8 bytes of the gap pass. Then the head writes: the three stores end 20 cycles after the eighth byte.
+        lda #$ce
+        ldy #$ff
+        ldx #8
+write_gap
+        bvc write_gap
+        clv
+        dex
+        bne write_gap
+        sty $1c01
+        sty $1c03
+        sta $1c0c
+; Four more $FF of the sync mark, the block's 325 bytes, 17 and 19 cycles a byte, and one $55.
+        ldx #4
+write_mark
+        bvc write_mark
+        clv
+        sty $1c01
+        dex
+        bne write_mark
+        iny
+write_low
+        lda raw_buf,y
+write_low_wait
+        bvc write_low_wait
+        clv
+        sta $1c01
+        iny
+        bne write_low
+write_high
+        lda raw_buf+256,y
+write_high_wait
+        bvc write_high_wait
+        clv
+        sta $1c01
+        iny
+        cpy #GROUPS * 5 - 256
+        bne write_high
+        lda #$55
+write_tail
+        bvc write_tail
+        clv
+        sta $1c01
+; At the byte after that the head reads again, and the interrupts are the caller's.
+        lda #$00
+        ldx #$ee
+write_end
+        bvc write_end
+        stx $1c0c
+        sta $1c03
+        plp
+        inc write_pass
+        jmp write_search
+write_differs
+        plp
+        jmp write_find
+write_protected
+        plp
+        lda #26
+        jmp read_fail
+; The read-back: the block behind the header is compared as it arrives, 19 and 21 cycles a byte.
+write_verify
+        plp
+        jsr wait_sync
+        bcs write_try_ends
+        ldy #0
+write_check_low
+        bvc write_check_low
+        clv
+        lda $1c01
+        cmp raw_buf,y
+        bne write_try_ends
+        iny
+        bne write_check_low
+write_check_high
+        bvc write_check_high
+        clv
+        lda $1c01
+        cmp raw_buf+256,y
+        bne write_try_ends
+        iny
+        cpy #GROUPS * 5 - 256
+        bne write_check_high
+        clc
+        rts
+; The fifth try that ends is error 25. The next try steps first: the look below may have found the head on another
+; track.
+write_try_ends
+        dec tries
+        beq write_failed
+        jmp write_position
+write_failed
+        lda #25
+        jmp read_fail
+        .cerror (>write_try) != (>(* - 1)), "write_sector's timed loops cross a page, so a branch takes a cycle more"
+        .endalignblk
+
+; 90 marks without the wanted header. A read-back's try ends. A write looks at up to 90 more for the sector as step 3
+; of a read does, by the ten bits of its number, and decodes the header at once, since it reads no block behind it: 20,
+; 21, 27 or 74 as a read, and 29 for another id than the disk's. With the disk's id the try ends, and the head is on the
+; track the header names.
+write_lost
+        lda write_pass
+        bne write_try_ends
+        lda #90
+        sta attempts
+write_other
+        lda attempts
+        bne write_other_look
+        jmp read_no_sector
+write_other_look
+        dec attempts
+        jsr wait_sync
+        bcc write_other_first
+        jmp read_timeout
+write_other_first
+        bvc write_other_first
+        clv
+        lda $1c01
+        cmp #$52
+        bne write_other
+        sta hdr_raw
+        ldy #1
+write_other_rest
+        bvc write_other_rest
+        clv
+        lda $1c01
+        sta hdr_raw,y
+        iny
+        cpy #10
+        bne write_other_rest
+        lda hdr_raw+2
+        eor want_hdr+2
+        and #$0f
+        bne write_other
+        lda hdr_raw+3
+        eor want_hdr+3
+        and #$fc
+        bne write_other
+        lda #<hdr_raw
+        sta src
+        sta dst
+        lda #>hdr_raw
+        sta src+1
+        sta dst+1
+        lda #2
+        sta groups
+        jsr decode
+        bcs write_bad_header
+        lda hdr_raw
+        cmp #$08
+        bne write_bad_header
+        lda hdr_raw+2
+        eor hdr_raw+3
+        eor hdr_raw+4
+        eor hdr_raw+5
+        cmp hdr_raw+1
+        bne write_bad_header
+        lda hdr_raw+3
+        beq write_bad_header
+        cmp #36
+        bcs write_bad_header
+        lda hdr_raw+4
+        cmp disk_id
+        bne write_other_id
+        lda hdr_raw+5
+        cmp disk_id+1
+        bne write_other_id
+        lda hdr_raw+3
+        sta head_track
+        jmp write_try_ends
+write_bad_header
+        inc bad_headers
+        lda bad_headers
+        cmp #5
+        bcc write_other_again
+        jmp read_bad_headers
+write_other_again
+        jmp write_other
+write_other_id
+        lda #29
+        jmp read_fail

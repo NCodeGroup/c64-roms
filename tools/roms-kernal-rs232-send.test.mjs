@@ -60,6 +60,40 @@ function sender(ntsc, code) {
 
 const vector = (ram) => ram[0x0318] + 256 * ram[0x0319];
 
+// Makes the machine exact to the cycle where an instruction reads $DD0D, and returns the counts of those reads and of
+// the NMIs taken. The test machine counts an instruction's cycles on the timers when the instruction ends
+// (docs/designs/own-roms/simulator.md, "CIAs"), so there no timer runs out between an instruction's start and its read.
+// An instruction with an absolute address reads in its fourth cycle (MCS6500 Microcomputer Family Programming Manual,
+// MOS Technology, January 1976, page 60, https://archive.org/details/mos_microcomputers_programming_manual), so here
+// CIA 2 counts the three cycles before the read ahead of it. An interrupt of theirs is an edge on the NMI line, which
+// the CPU keeps (the manual, page 142) although the read lets the line go again.
+function exact(c64) {
+  const { cpu, cia2 } = c64;
+  const seen = { reads: 0, nmis: 0 };
+  const count = cia2.step.bind(cia2);
+  let early = 0;
+  cia2.step = (cycles) => {
+    count(cycles - early);
+    early = 0;
+  };
+  const { read } = cpu;
+  cpu.read = (address) => {
+    if (address === 0xdd0d) {
+      seen.reads += 1;
+      early = 3;
+      count(early);
+      c64.updateInterrupts();
+    }
+    return read(address);
+  };
+  const interrupt = cpu.interrupt.bind(cpu);
+  cpu.interrupt = (to, brk) => {
+    if (to === 0xfffa) seen.nmis += 1;
+    interrupt(to, brk);
+  };
+  return seen;
+}
+
 for (const ntsc of [false, true]) {
   const machine = ntsc ? 'NTSC' : 'PAL';
 
@@ -176,7 +210,7 @@ for (const ntsc of [false, true]) {
     const { m, c64, peer, cell, put, wait } = sender(ntsc, 8);
     const bytes = Array.from({ length: 40 }, (_, at) => (at * 37 + 5) & 0xff);
     put(bytes);
-    const passed = label('nmi_default');
+    const passed = label('nmi_passed');
     m.idle(1);
     // A press every bit and 3 cycles, so the presses fall on every part of a bit, the handler's own run included.
     let presses = 0;
@@ -189,6 +223,27 @@ for (const ntsc of [false, true]) {
     }
     wait();
     assert.deepEqual([peer.received, peer.framingErrors], [bytes, 0]);
+  });
+
+  test(`an NMI reads $DD0D once, so RESTORE loses no bit on a machine that is exact to the cycle (${machine})`, () => {
+    const { m, c64, peer, cell, put, wait } = sender(ntsc, 8);
+    const bytes = Array.from({ length: 100 }, (_, at) => (at * 37 + 5) & 0xff);
+    put(bytes);
+    const seen = exact(c64);
+    m.idle(1);
+    // A press every bit and 1 cycle, so that one falls on each instruction of a bit, the handler's own included. A read
+    // clears $DD0D (the Commodore 64 Programmer's Reference Guide, https://archive.org/details/c64-programmer-ref, page
+    // 433): a second read in one NMI clears the bit of a timer A that ran out since the first, and nothing writes the
+    // next bit.
+    for (let presses = 0; presses < 900; presses += 1) {
+      m.run(cell + 1);
+      // CIA 2's NMI that is taken next and RESTORE's would be one edge: the press waits for the handler.
+      while (c64.cpu.nmiPending) m.step();
+      m.restoreKey();
+    }
+    wait();
+    assert.equal(seen.reads, seen.nmis, 'an NMI read $DD0D twice');
+    assert.deepEqual([peer.received, peer.framingErrors], [bytes, 0], 'a bit lasted two lengths');
   });
 
   test(`a serial bus call lets the channel go on, and RESTOR with IOINIT leave CHROUT to buffer (${machine})`, () => {

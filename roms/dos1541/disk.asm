@@ -245,6 +245,7 @@ read_track_ok
         sta tries
 ; The motor, with 300 ms for the disk to come up to speed when it was off, or when a read was left during that wait,
 ; and the LED.
+; write_sector in write.asm has a copy of this code, from here to read_spinning's end: a change here goes there too.
         lda $1c00
         and #$04
         beq read_spin_up
@@ -292,6 +293,7 @@ read_spinning
 ; where the stepper's phase is its half track's own, 0 on track 1, so behind the 90 half steps that bring the head
 ; against the stop the homing goes on until the phase is 0: with any other the steps inwards end a track short or
 ; between two tracks (ADR-1039).
+; write_sector in write.asm has a copy of this code, from read_position to read_rate: a change here goes there too.
 read_position
         lda head_track
         bne read_seek
@@ -402,6 +404,8 @@ read_raw_high
         cpy #69
         bne read_raw_high
 ; The header: decoded, its checksum, its sector and its track.
+; write_other in write.asm has a copy of the decoding and of the checks of the first byte, the checksum and the track's
+; range: a change of these goes there too.
         lda #<hdr_raw
         sta src
         sta dst

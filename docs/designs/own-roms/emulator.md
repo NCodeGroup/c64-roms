@@ -87,6 +87,12 @@ node tools/vice.mjs 'monitor > c000 20 f3 ff 8e 00 c2 8c 01 c2 60' 'type SYS4915
   comes to that address, which the tool drops: `'monitor logname "head.log"'` and `monitor log on` before it keep them
   in a file, among the monitor's other answers. [The check of the homing](dos1541.md#the-homing-on-an-emulator) is
   made this way.
+- **A routine of the drive without a command.** Nothing the C64 sends runs code of the check's in the drive, so the
+  check builds a ROM for itself: in a copy of the repository outside it, a command of the DOS gets a call of the
+  routine and keeps what the check asks for in free bytes of the drive's zero page, `./build/build.ps1` builds the ROMs
+  there, and `--roms <the copy's artifacts/roms>` runs them, with `--disk-out` when the routine writes and
+  `'monitor m 8:60 67'` for the bytes. No commit holds such a ROM. The check of
+  [a sector's write](dos1541.md#writing-a-sector) is made this way.
 
 ## In CI
 
