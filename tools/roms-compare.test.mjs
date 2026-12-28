@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 // Tests tools/roms-compare.mjs with this repository's ROMs, as they are and with a few bytes changed, and with bytes
-// that the tests make up: no test has or needs another maker's ROM (ADR-1028).
+// that the tests make up: no test has or needs another maker's ROM (ADR-1028). tools/roms-compare-tape.test.mjs tests
+// the programs on tape, but for the one run of every program that the command makes here.
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -105,7 +106,7 @@ for (const ntsc of [false, true]) {
 
   romTest(`${name}: every line comes back on the C64 ROMs, which don't differ from themselves`, () => {
     const roms = loadRoms('c64-roms');
-    for (const program of PROGRAMS) {
+    for (const program of PROGRAMS.filter(({ saved }) => !saved)) {
       const screens = play(roms, program, { ntsc });
       assert.equal(screens.length, program.typed.length, program.name);
       assert.deepEqual(differences(program.typed, screens, play(roms, program, { ntsc })), [], program.name);
@@ -134,7 +135,8 @@ romTest('a changed message shows in the report with both texts', () => {
     '            supplied |?SINTAX  ERROR',
     '',
     '1 of 2 programs differ.',
-    'This report holds the lines typed and the text they left on the screen, and nothing else of the supplied ROMs.',
+    'This report holds the lines typed, the text they left on the screen and which set loaded which tape,',
+    'and nothing else of the supplied ROMs.',
     'How to share it: docs/designs/own-roms/comparison.md',
   ]);
 });
@@ -172,6 +174,9 @@ romTest('the command reads the files, prints its report and writes nothing', () 
     assert.equal(result.stderr, '');
     assert.equal(result.status, 0);
     assert.match(result.stdout, new RegExp(`^0 of ${PROGRAMS.length} programs differ\\.$`, 'm'));
+    const tapes = result.stdout.split('\n').filter((line) => line.startsWith('  saved by '));
+    assert.equal(tapes.length, 2 * PROGRAMS.filter(({ saved }) => saved).length);
+    for (const line of tapes) assert.match(line, / loaded by the C64 ROMs, loaded by the supplied ROMs$/);
     assert.deepEqual(readdirSync(folder).sort(), ['b.bin', 'k.bin']);
   });
 });

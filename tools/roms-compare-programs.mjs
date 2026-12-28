@@ -27,6 +27,11 @@ export const DISK = {
  * The programs. `lines` are a program's numbered lines, typed first. Then each of `typed` is typed on a cleared screen,
  * with a RETURN behind it, and the screen it leaves is compared. A key in braces is one of KEYS: what follows a
  * {return} is typed ahead: a further line, or the answer to an INPUT or a GET.
+ *
+ * A program with `saved` is swapped on tape. Behind `lines`, each of `saved` is typed as a line of `typed` is, on both
+ * sets, and saves on the tape. Then each set's tape goes into a machine of each set that has just started, and `typed`
+ * is typed there, with the tape wound back before each line that reads it. Its LIST shows whether `lines` came off the
+ * tape (ADR-1052).
  */
 export const PROGRAMS = [
   {
@@ -317,5 +322,11 @@ export const PROGRAMS = [
       '60 CLOSE 2:CLOSE 15',
     ],
     typed: ['RUN'],
+  },
+  {
+    name: 'a program swapped on tape',
+    lines: ['10 PRINT "HELLO FROM THE TAPE"', '20 FOR I=1 TO 5:PRINT I;I*I:NEXT', '30 END'],
+    saved: ['SAVE "FIRST"', 'SAVE "SECOND",1,3'],
+    typed: ['LOAD', 'PRINT ST', 'LIST', 'RUN', 'VERIFY "SECOND"', 'LOAD "THIRD"'],
   },
 ];
