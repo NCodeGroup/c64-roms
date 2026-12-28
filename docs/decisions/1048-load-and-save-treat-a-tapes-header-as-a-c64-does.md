@@ -33,7 +33,10 @@
 
 ## Decision
 
-Where the descriptions of a C64 agree, `LOAD`, `VERIFY` and `SAVE` on tape do what they say.
+Where the descriptions of a C64 agree, `LOAD`, `VERIFY` and `SAVE` on tape do what they say. This changes ADR-1005
+where its item 2 gives a header 16 characters of name, and where its item 3 loads to the caller's address with
+secondary address 0 whatever the type and has a data file end the search as an end-of-tape header does, with error 4
+and bit 7 of the status. The rest of ADR-1005 holds.
 
 1. **The name.** `LOAD` and `VERIFY` match as item 3 of ADR-1005 says: the header's name begins with the characters
    asked for, 16 at most. `SAVE` writes the name's first 187 characters, which fill the header's 192 bytes, with spaces
