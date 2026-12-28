@@ -16,9 +16,10 @@ import { loaded, play } from './roms-compare.mjs';
 import { romTest } from './test-needs.mjs';
 
 // What each tape's name promises: the short pulses behind a first and a second copy's long one, whether a silence
-// stands before each block of a file but its first, and a short, a medium and a long pulse's cycles. The counts are
-// those of ADR-1023's table of the published descriptions, where SID Preservation's 79 and 78 follow the marker's own
-// short pulse, and the silence and the lengths are the ones tools/roms-compare-tapes.mjs cites.
+// stands before each block of a file but its first, a short, a medium and a long pulse's cycles, and, where it isn't
+// 27,136, the count of short pulses before the end-of-tape block. The counts are those of ADR-1023's table of the
+// published descriptions, where SID Preservation's 79 and 78 follow the marker's own short pulse and the C64-Wiki's 2
+// seconds are 6,656, and the silence and the lengths are the ones tools/roms-compare-tapes.mjs cites.
 const LAYOUTS = {
   'as SAVE lays it out': [80, 80, false, [360, 524, 688]],
   'with the lengths SAVE writes most': [80, 80, false, [364, 518, 688]],
@@ -26,7 +27,7 @@ const LAYOUTS = {
   'with a silence before a block': [80, 80, true, [360, 524, 688]],
   'with pulses of 384, 528 and 688': [80, 80, false, [384, 528, 688]],
   'as SID Preservation gives it': [80, 79, true, [384, 528, 688]],
-  'as the C64-Wiki gives it': [60, 60, false, [360, 524, 688]],
+  'as the C64-Wiki gives it': [60, 60, false, [360, 524, 688], 6656],
 };
 const SILENCE = 400_000;
 
@@ -49,13 +50,13 @@ function savedTape({ lines, saved }) {
 test('each tape is laid out as its name says, and the decoder reads its programs back', () => {
   assert.deepEqual(TAPES.map(({ name }) => name), Object.keys(LAYOUTS));
   for (const tape of TAPES) {
-    const [between, behind, silent, lengths] = LAYOUTS[tape.name];
+    const [between, behind, silent, lengths, end = 27136] = LAYOUTS[tape.name];
     const pulses = makeTape(TWO, tape);
     assert.deepEqual([...new Set(pulses)].sort((a, b) => a - b), silent ? [...lengths, SILENCE] : lengths, tape.name);
-    // A header's block, a program's and the end-of-tape block begin with 27,136, 6,656 and 27,136 short pulses, and
+    // A header's block, a program's and the end-of-tape block begin with 27,136, 6,656 and `end` short pulses, and
     // the pulses behind the block before count with them unless a silence stands between.
     const before = silent ? 0 : behind;
-    const leaders = [27136, 6656 + before, 27136 + behind, 6656 + before, 27136 + before];
+    const leaders = [27136, 6656 + before, 27136 + behind, 6656 + before, end + before];
     const copies = decodeTape(pulses);
     assert.deepEqual(copies.map(({ leader }) => leader), leaders.flatMap((leader) => [leader, between]), tape.name);
     assert.ok(copies.every(({ checksum, parity, ended }) => checksum && parity === 0 && ended), tape.name);

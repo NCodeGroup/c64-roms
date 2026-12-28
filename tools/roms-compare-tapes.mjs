@@ -23,10 +23,14 @@ const TAP_LENGTHS = { [SHORT]: 384, [MEDIUM]: 528, [LONG]: 688 };
 const SAVE_LENGTHS = { [SHORT]: 364, [MEDIUM]: 518, [LONG]: 688 };
 
 /**
- * The tapes, each { name, between, behind, silence, lengths }: `between` short pulses follow the long one behind a
- * block's first copy and `behind` those behind its second, `silence` is the length of one pulse before each block of a
- * file but its first, 0 for none, and `lengths` gives a pulse of the encoder's another length. `name` follows "made"
- * in a report. The first is the layout of ADR-1023, which SAVE writes, and Simon's guide's.
+ * The tapes, each { name, between, behind, silence, lengths, endLeader }: `between` short pulses follow the long one
+ * behind a block's first copy and `behind` those behind its second, `silence` is the length of one pulse before each
+ * block of a file but its first, 0 for none, `lengths` gives a pulse of the encoder's another length, and `endLeader`,
+ * where a tape has one, is the count of short pulses before its end-of-tape block, LEADER where it has none. `name`
+ * follows "made" in a report. The counts of short pulses are those of the table in ADR-1023, which cites each
+ * description: the first tape's, 80 behind each copy, are SAVE's and Simon's guide's, 79 behind a second copy is SID
+ * Preservation's, and 60 behind each copy, with 2 seconds of leader before the end-of-tape block, are the C64-Wiki's,
+ * <https://www.c64-wiki.com/wiki/Datassette_Encoding>.
  */
 export const TAPES = [
   { name: 'as SAVE lays it out', between: 80, behind: 80, silence: 0, lengths: {} },
@@ -35,7 +39,7 @@ export const TAPES = [
   { name: 'with a silence before a block', between: 80, behind: 80, silence: SILENCE, lengths: {} },
   { name: 'with pulses of 384, 528 and 688', between: 80, behind: 80, silence: 0, lengths: TAP_LENGTHS },
   { name: 'as SID Preservation gives it', between: 80, behind: 79, silence: SILENCE, lengths: TAP_LENGTHS },
-  { name: 'as the C64-Wiki gives it', between: 60, behind: 60, silence: 0, lengths: {} },
+  { name: 'as the C64-Wiki gives it', between: 60, behind: 60, silence: 0, lengths: {}, endLeader: BLOCK_LEADER },
 ];
 
 /**
@@ -50,11 +54,11 @@ export function savedPrograms(pulses, saved) {
 }
 
 /** The pulses of a tape that holds `programs`, which `savedPrograms` gives, in the layout of one of TAPES. */
-export function makeTape(programs, { between, behind, silence, lengths }) {
+export function makeTape(programs, { between, behind, silence, lengths, endLeader = LEADER }) {
   let pulses = [];
   for (const { type, start, name, bytes, endOfTape } of programs) {
     const blocks = [[tapeHeader({ type, start, end: start + bytes.length, name }), LEADER], [bytes, BLOCK_LEADER]];
-    if (endOfTape) blocks.push([tapeHeader({ type: 5 }), LEADER]);
+    if (endOfTape) blocks.push([tapeHeader({ type: 5 }), endLeader]);
     for (const [index, [payload, leader]] of blocks.entries()) {
       if (index > 0 && silence > 0) pulses.push(silence);
       const block = encodeBlock(payload, { leader, gap: between });
