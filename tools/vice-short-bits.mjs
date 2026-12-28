@@ -59,11 +59,6 @@ export function talkerSteps(program, buffer) {
   ];
 }
 
-/** The bytes of the drive's memory in what tools/vice.mjs printed: the monitor marks their rows with 8, not C. */
-export function driveBytes(output) {
-  return memoryBytes(output.replace(/^>8:/gm, '>C:'));
-}
-
 function main(options) {
   // The tool chooses each run's machine and disk itself, so of the options of tools/vice.mjs it takes --roms alone.
   if (options.length > 0 && (options.length !== 2 || options[0] !== '--roms')) {
@@ -84,7 +79,7 @@ function main(options) {
         join(import.meta.dirname, 'vice.mjs'), ...options, ...(ntsc ? ['--ntsc'] : []), '--disk', disk, ...steps,
       ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
       console.log(`Bits of 20 cycles low and 20 high on ${name}:\n${stdout}`);
-      const read = driveBytes(stdout);
+      const read = memoryBytes(stdout);
       // Without the drive's memory there is nothing to compare: tools/vice.mjs has said above why it stopped.
       if (read.length === 0) {
         console.error(`tools/vice.mjs stopped before it printed the drive's memory on ${name}.\n`);
