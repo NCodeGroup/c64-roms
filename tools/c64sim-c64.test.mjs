@@ -404,8 +404,6 @@ test("a read of $DC0D or $DD0D gives a FLAG edge that the deck or the peer made 
   const falling = (after, runs) => {
     let left = after;
     return {
-      keyDown: false,
-      sin: true,
       run(cycles) {
         runs.push(cycles);
         const before = left;
