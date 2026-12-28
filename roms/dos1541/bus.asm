@@ -39,15 +39,6 @@ bus_read
         ora #0
         rts
 
-; A the port's value once two reads agree, with bit 7 turned around under ATN: bit 7, and with it the N flag, is set
-; when ATN has left the state the byte is received in, low under ATN and high otherwise.
-bus_rx_read
-        lda $1800
-        cmp $1800
-        bne bus_rx_read
-        eor under_atn
-        rts
-
 ; A times 5 cycles plus 13, from the jsr to the next instruction; A is not 0.
 bus_delay
         sec
@@ -57,28 +48,36 @@ bus_delay_loop
         rts
 
 ; Receives a byte: carry clear and the byte in A, or carry set when it gave up. Under ATN it gives up when ATN goes
-; high, otherwise when it goes low: every wait for CLK gives up when ATN changes, except the 9 looks of bus_rx_look,
-; which run out.
+; high, otherwise when it goes low: every wait for CLK gives up when ATN changes, except the 27 looks of bus_rx_look,
+; which run out. A look is one read of the port: the bus lets a talker hold CLK low for 20 us before a bit and high
+; for 20 us, and a loop that reads until two reads agree takes 20 cycles or more a look, with 4 between its reads. The
+; read that sees CLK high has the bit too, which the talker set 20 us or more before. In a bit the looks are 16 cycles
+; apart while the drive waits for CLK high and 14 while it waits for CLK low; the first look for CLK low comes 15
+; cycles after the one that saw CLK high, and the first for CLK high 21 after the one that saw CLK low. A branch taken
+; across a page costs a cycle more, so .alignblk keeps the routine within one page: it fills up to the next page with
+; $FF when the routine would cross one. dos1541.md, "Receiving a byte", gives the reasons.
+        .alignblk 256, $ff
 bus_receive
 bus_rx_wait
-        jsr bus_rx_read
+        lda $1800
+        eor under_atn
         bmi bus_rx_giveup
         and #$04
         bne bus_rx_wait
+        ldy #27
         lda $1800
         and #$fd
         sta $1800
-        ldy #9
-; Looks for CLK low 9 times, 33 cycles apart, in a loop that reads the port until two reads agree: 296 cycles from the
-; first look to bus_rx_eoi. Then, with ATN high, the byte is the last: DATA is pulled 15 cycles later, 313 cycles
-; after it was released, and held 85 cycles, from the write that pulls it to the write that releases it: the bus asks
-; 80 us at least of an external device that listens, and a count of 11 would make exactly 80 cycles, with no room. The
-; bus gives the listener's EOI response time 200 us at least and 250 us typically, with no maximum: the 296 cycles are
-; this ROM's own figure, and dos1541.md gives its reasons. Under ATN no byte is the last, and the looks run out into
-; the wait for CLK low.
+        lda #$04
+; Looks for CLK low 27 times, 11 cycles apart, the first of them 2 cycles after the write that releases DATA: 296
+; cycles from the first look to bus_rx_eoi. Then, with ATN high, the byte is the last: DATA is pulled 15 cycles later,
+; 313 cycles after it was released, and held 85 cycles, from the write that pulls it to the write that releases it: the
+; bus asks 80 us at least of an external device that listens, and a count of 11 would make exactly 80 cycles, with no
+; room. The bus gives the listener's EOI response time 200 us at least and 250 us typically, with no maximum: the 296
+; cycles are this ROM's own figure, and dos1541.md gives its reasons. Under ATN no byte is the last, and the looks run
+; out into the wait for CLK low.
 bus_rx_look
-        jsr bus_read
-        and #$04
+        bit $1800
         bne bus_rx_bits
         dey
         bne bus_rx_look
@@ -94,38 +93,42 @@ bus_rx_eoi
         and #$fd
         sta $1800
 bus_rx_clk_low
-        jsr bus_rx_read
+        lda $1800
+        eor under_atn
         bmi bus_rx_giveup
         and #$04
         beq bus_rx_clk_low
+; The bits come into bus_byte from the top, each turned around, as the port reads 1 while DATA is low: the 1 that
+; bus_byte starts with leaves it with the eighth.
 bus_rx_bits
-        ldx #8
+        lda #$80
+        sta bus_byte
 bus_rx_bit
-        jsr bus_rx_read
+        lda $1800
+        eor under_atn
         bmi bus_rx_giveup
-        tay
-        and #$04
-        bne bus_rx_bit
-        tya
-        eor #$01
         lsr a
-        ror bus_byte
+        and #$02
+        bne bus_rx_bit
 bus_rx_low
-        jsr bus_rx_read
+        lda $1800
+        eor under_atn
         bmi bus_rx_giveup
         and #$04
         beq bus_rx_low
-        dex
-        bne bus_rx_bit
+        ror bus_byte
+        bcc bus_rx_bit
         lda $1800
         ora #$02
         sta $1800
         lda bus_byte
+        eor #$ff
         clc
         rts
 bus_rx_giveup
         sec
         rts
+        .endalignblk
 
 ; Sends bus_byte, as the last one when `last` isn't 0: carry clear when the listener took it, carry set when ATN
 ; went low or nobody took it. It looks at ATN in every wait for DATA and once in each bit: that look and the count
