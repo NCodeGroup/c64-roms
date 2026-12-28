@@ -5,7 +5,7 @@
 // them, each set on a test machine of its own, and prints where the two screens differ. A program with `saved` lines is
 // saved on tape with each set, and each of the two tapes is loaded with both, as it was written and with its pulses at
 // multiples of their lengths. A person runs it, on their own machine, or a maintainer has an agent run it there, as
-// ADR-1043 says: no test and no CI job gives it another maker's ROM. ADR-1028, ADR-1052 and ADR-1057 say what the
+// ADR-1043 says: no test and no CI job gives it another maker's ROM. ADR-1028, ADR-1052 and ADR-1059 say what the
 // report may hold: the typed lines, the rows of text they leave on the screen and which set loaded which tape at which
 // multiple. So nothing here prints a byte, a size, a checksum, an address, an instruction or a time of a ROM that was
 // supplied, nor a pulse of a tape it wrote or the test machine's own error for one, and nothing here writes a file.
@@ -59,7 +59,7 @@ const LINE_LIMIT = 60_000_000;
 // A line that saves on the tape or reads it, on a machine with a deck. In cycles: how long it may run, three minutes of
 // the C64's time, since a file on tape takes about twenty seconds, and how long behind it the deck's key goes down, a
 // second, so that the prompt shows. While it reads, the Commodore key is down, which ends the wait behind FOUND
-// (ADR-1048). A line that reads is given up ten seconds behind the tape's last pulse (ADR-1057).
+// (ADR-1048). A line that reads is given up ten seconds behind the tape's last pulse (ADR-1059).
 const TAPE_LINE = /\b(?:SAVE|LOAD|VERIFY)\b/;
 const TAPE_LIMIT = 180_000_000;
 const TAPE_END_LIMIT = 10_000_000;

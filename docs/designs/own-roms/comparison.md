@@ -8,7 +8,7 @@ written and [off its speed](#a-tape-off-its-speed).
 [ADR-1028](../../decisions/1028-a-comparison-records-what-was-typed-and-shown-and-nothing-else-of-a-rom.md)
 decides what the report holds: the typed lines and the text they leave, and nothing else of a supplied ROM.
 [ADR-1052](../../decisions/1052-the-comparison-swaps-a-tape-and-says-which-set-loaded-it.md) adds which set loaded which
-tape, and [ADR-1057](../../decisions/1057-the-comparison-also-plays-each-tape-off-its-speed.md) at which multiples of the
+tape, and [ADR-1059](../../decisions/1059-the-comparison-also-plays-each-tape-off-its-speed.md) at which multiples of the
 lengths of its pulses.
 
 ## Running It

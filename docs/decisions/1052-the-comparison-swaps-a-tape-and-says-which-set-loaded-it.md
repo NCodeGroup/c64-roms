@@ -1,6 +1,6 @@
 # 1052. The comparison swaps a tape and says which set loaded it
 
-- **Status:** Accepted (amended by 1057 and 1058)
+- **Status:** Accepted (amended by 1058 and 1059)
 - **Date:** 2026-12-28
 - **Deciders:** The maintainers
 - **Amends:** 1028

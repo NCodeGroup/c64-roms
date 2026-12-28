@@ -32,7 +32,7 @@ export const DISK = {
  * sets, and saves on the tape. Then each set's tape goes into a machine of each set that has just started, and `typed`
  * is typed there, with the tape wound back before each line that reads it. Its LIST shows whether `lines` came off the
  * tape (ADR-1052). Its `atMultiples`, a LOAD that names the first program saved and a LIST, are typed the same way for
- * each tape with its pulses at each of several multiples of their lengths (ADR-1057).
+ * each tape with its pulses at each of several multiples of their lengths (ADR-1059).
  */
 export const PROGRAMS = [
   {

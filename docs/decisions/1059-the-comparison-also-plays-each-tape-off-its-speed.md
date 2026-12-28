@@ -1,4 +1,4 @@
-# 1057. The comparison also plays each tape off its speed
+# 1059. The comparison also plays each tape off its speed
 
 - **Status:** Accepted
 - **Date:** 2026-12-28
