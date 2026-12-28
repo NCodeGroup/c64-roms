@@ -12,8 +12,11 @@ const FORBIDDEN = /PEEK|POKE|SYS|USR|WAIT/;
 
 const KEY = /\{([^}]*)\}/g;
 
-// Every line of a program that is typed: its numbered ones, those that save it on tape and those behind them.
-const allLines = ({ lines = [], saved = [], typed }) => [...lines, ...saved, ...typed];
+// Every line of a program that is typed: its numbered ones, those that save it on tape, those behind them and those for
+// a tape off its speed.
+const allLines = ({ lines = [], saved = [], typed, atMultiples = [] }) => (
+  [...lines, ...saved, ...typed, ...atMultiples]
+);
 const listings = DISK.files.map(([name, listing]) => [name, listing.split('\n')]);
 
 test('no program reads a ROM, by PEEK or another way', () => {
@@ -102,12 +105,13 @@ test('only a program with the disk loads from the drive', () => {
 test('a program on tape saves in its saved lines, reads in its typed ones, and lists lines of one row each', () => {
   const swapped = PROGRAMS.filter(({ saved }) => saved);
   assert.ok(swapped.length > 0);
-  for (const { name, lines, saved, typed, disk } of swapped) {
+  for (const { name, lines, saved, typed, atMultiples, disk } of swapped) {
     assert.equal(disk, undefined, name);
     for (const line of saved) assert.match(line, /^SAVE "[A-Z]+"(?:,1(?:,[0-3])?)?$/, name);
     assert.match(typed[0], /^LOAD\b/, name);
     assert.equal(typed.filter((line) => line === 'LIST').length, 1, name);
     for (const line of typed) assert.doesNotMatch(line, /SAVE/, name);
+    assert.deepEqual(atMultiples, [`LOAD ${/"[A-Z]+"/.exec(saved[0])[0]}`, 'LIST'], name);
     for (const line of lines) assert.ok(line.length < 40, `${name}: ${line}`);
   }
 });

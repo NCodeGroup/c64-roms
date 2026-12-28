@@ -1,6 +1,6 @@
 # 1028. A comparison records what was typed and shown, and nothing else of a ROM
 
-- **Status:** Accepted (amended by 1043 and 1052)
+- **Status:** Accepted (amended by 1043, 1052 and 1059)
 - **Date:** 2026-12-27
 - **Deciders:** The maintainers
 - **Amends:** 1001

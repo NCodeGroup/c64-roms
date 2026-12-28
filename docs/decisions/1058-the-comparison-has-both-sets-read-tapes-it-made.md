@@ -1,6 +1,6 @@
 # 1058. The comparison has both sets read tapes it made
 
-- **Status:** Accepted
+- **Status:** Accepted (amended by 1059)
 - **Date:** 2026-12-28
 - **Deciders:** The maintainers
 - **Amends:** 1052

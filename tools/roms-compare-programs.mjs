@@ -31,7 +31,8 @@ export const DISK = {
  * A program with `saved` is swapped on tape. Behind `lines`, each of `saved` is typed as a line of `typed` is, on both
  * sets, and saves on the tape. Then each set's tape goes into a machine of each set that has just started, and `typed`
  * is typed there, with the tape wound back before each line that reads it. Its LIST shows whether `lines` came off the
- * tape (ADR-1052).
+ * tape (ADR-1052). Its `atMultiples`, a LOAD that names the first program saved and a LIST, are typed the same way for
+ * each tape with its pulses at each of several multiples of their lengths (ADR-1059).
  */
 export const PROGRAMS = [
   {
@@ -328,5 +329,6 @@ export const PROGRAMS = [
     lines: ['10 PRINT "HELLO FROM THE TAPE"', '20 FOR I=1 TO 5:PRINT I;I*I:NEXT', '30 END'],
     saved: ['SAVE "FIRST"', 'SAVE "SECOND",1,3'],
     typed: ['LOAD', 'PRINT ST', 'LIST', 'RUN', 'VERIFY "SECOND"', 'LOAD "THIRD"'],
+    atMultiples: ['LOAD "FIRST"', 'LIST'],
   },
 ];

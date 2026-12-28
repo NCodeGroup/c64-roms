@@ -13,7 +13,9 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { loadRoms } from './c64sim/machine.mjs';
 import { PROGRAMS } from './roms-compare-programs.mjs';
-import { compare, differences, keys, parseArguments, play, readRom, report, run, screenRows } from './roms-compare.mjs';
+import {
+  compare, differences, keys, MULTIPLES, parseArguments, play, readRom, report, run, screenRows,
+} from './roms-compare.mjs';
 import { romTest } from './test-needs.mjs';
 
 const TOOL = join(import.meta.dirname, 'roms-compare.mjs');
@@ -139,8 +141,8 @@ romTest('a changed message shows in the report with both texts', () => {
     '            supplied |?SINTAX  ERROR',
     '',
     '1 of 2 programs differ.',
-    'This report holds the lines typed, the text they left on the screen and which set loaded which tape,',
-    'and nothing else of the supplied ROMs.',
+    'This report holds the lines typed, the text they left on the screen and which set loaded which tape at which',
+    'multiple of its pulses, and nothing else of the supplied ROMs.',
     'How to share it: docs/designs/own-roms/comparison.md',
   ]);
 });
@@ -181,6 +183,9 @@ romTest('the command reads the files, prints its report and writes nothing', () 
     const tapes = result.stdout.split('\n').filter((line) => line.startsWith('  saved by '));
     assert.equal(tapes.length, 2 * PROGRAMS.filter(({ saved }) => saved).length);
     for (const line of tapes) assert.match(line, / loaded by the C64 ROMs, loaded by the supplied ROMs$/);
+    const table = result.stdout.split('\n').filter((line) => /^ {4}the (?:C64|supplied) ROMs /.test(line));
+    assert.equal(table.length, 4 * PROGRAMS.filter(({ atMultiples }) => atMultiples).length);
+    for (const line of table) assert.equal(line.slice(21), '  yes'.repeat(MULTIPLES.length));
     assert.deepEqual(readdirSync(folder).sort(), ['b.bin', 'k.bin']);
   });
 });

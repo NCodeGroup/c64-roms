@@ -3,12 +3,13 @@
 
 // Types the programs of tools/roms-compare-programs.mjs on this repository's ROMs and on the ROMs of a person who has
 // them, each set on a test machine of its own, and prints where the two screens differ. A program with `saved` lines is
-// saved on tape with each set, and each of the two tapes is loaded with both. A person runs it, on their own machine,
-// or a maintainer has an agent run it there, as ADR-1043 says: no test and no CI job gives it another maker's ROM.
-// ADR-1028 and ADR-1052 say what the report may hold: the typed lines, the rows of text they leave on the screen and
-// which set loaded which tape. So nothing here prints a byte, a size, a checksum, an address, an instruction or a time
-// of a ROM that was supplied, nor a pulse of a tape it wrote or the test machine's own error for one, and nothing here
-// writes a file. docs/designs/own-roms/comparison.md says how to use it and to share a report.
+// saved on tape with each set, and each of the two tapes is loaded with both, as it was written and with its pulses at
+// multiples of their lengths. A person runs it, on their own machine, or a maintainer has an agent run it there, as
+// ADR-1043 says: no test and no CI job gives it another maker's ROM. ADR-1028, ADR-1052 and ADR-1059 say what the
+// report may hold: the typed lines, the rows of text they leave on the screen and which set loaded which tape at which
+// multiple. So nothing here prints a byte, a size, a checksum, an address, an instruction or a time of a ROM that was
+// supplied, nor a pulse of a tape it wrote or the test machine's own error for one, and nothing here writes a file.
+// docs/designs/own-roms/comparison.md says how to use it and to share a report.
 //
 // Usage: node tools/roms-compare.mjs --kernal <file> --basic <file> [--dos1541 <file>] [--ntsc] [--tapes]
 //
@@ -58,11 +59,15 @@ const LINE_LIMIT = 60_000_000;
 // A line that saves on the tape or reads it, on a machine with a deck. In cycles: how long it may run, three minutes of
 // the C64's time, since a file on tape takes about twenty seconds, and how long behind it the deck's key goes down, a
 // second, so that the prompt shows. While it reads, the Commodore key is down, which ends the wait behind FOUND
-// (ADR-1048).
+// (ADR-1048). A line that reads is given up ten seconds behind the tape's last pulse (ADR-1059).
 const TAPE_LINE = /\b(?:SAVE|LOAD|VERIFY)\b/;
 const TAPE_LIMIT = 180_000_000;
+const TAPE_END_LIMIT = 10_000_000;
 const DECK_KEY_DELAY = 1_000_000;
 const COMMODORE_KEY = 61;
+
+/** The multiples of its pulses' lengths at which a tape is played, 0.7 to 1.4: below 1 it runs fast, above 1 slow. */
+export const MULTIPLES = Array.from({ length: 15 }, (_, index) => (70 + 5 * index) / 100);
 
 /** The options of a command line: { ntsc, tapes, files }, with a path for each ROM slot named. */
 export function parseArguments(argv) {
@@ -160,14 +165,18 @@ export function start(roms, { ntsc = false, disk = false, deck = null } = {}) {
 }
 
 // Types a line and RETURN, and runs until BASIC waits for a key again. `running` is called once BASIC has taken the
-// line, and `limit` bounds, in cycles, only the wait behind it for BASIC to come back. The wait for BASIC to take the
-// line keeps LINE_LIMIT, since no work on the tape has started then.
-function enter(m, line, { limit = LINE_LIMIT, running = () => {} } = {}) {
+// line, and `limit` bounds, in cycles, only the wait behind it for BASIC to come back. That wait throws at the limit,
+// and also once `givenUp` returns true, and `play` catches it, so the line counts as one that didn't come back. The
+// wait for BASIC to take the line keeps LINE_LIMIT, since no work on the tape has started then.
+function enter(m, line, { limit = LINE_LIMIT, running = () => {}, givenUp = () => false } = {}) {
   const { ram } = m.c64;
   m.type(`${keys(line)}\r`);
   m.runUntil(() => ram[CURSOR_OFF] !== 0, LINE_LIMIT);
   running();
-  m.runUntil(() => ram[CURSOR_OFF] === 0 && ram[CURSOR_REVERSED] === 0, limit);
+  m.runUntil(() => {
+    if (givenUp()) throw new Error('The tape has run out.');
+    return ram[CURSOR_OFF] === 0 && ram[CURSOR_REVERSED] === 0;
+  }, limit);
 }
 
 // Types a line on a machine with a deck and presses the deck's keys for it: one that saves writes behind what the tape
@@ -189,7 +198,13 @@ function enterWithDeck(m, line) {
       held.add(COMMODORE_KEY);
     }
   };
-  enter(m, line, { limit: TAPE_LIMIT, running });
+  let ranOut = null;
+  const givenUp = () => {
+    if (saves || deck.position < deck.tape.length) return false;
+    ranOut ??= m.c64.cycles;
+    return m.c64.cycles - ranOut > TAPE_END_LIMIT;
+  };
+  enter(m, line, { limit: TAPE_LIMIT, running, givenUp });
   deck.stop();
   held.delete(COMMODORE_KEY);
 }
@@ -246,20 +261,27 @@ export function loaded({ lines, typed }, screens) {
  * Saves a program on tape with each set and loads each of the two tapes with both, each time on a machine that has just
  * started. Returns { program, found, tapes }. `found` is what `differences` gives, for the lines that save and then for
  * those typed behind each tape, with `tape`, the set that saved it. `tapes` holds { tape, ours, supplied } for each:
- * whether each set loaded it. A set that didn't come back from a line that saves has { tape } alone.
+ * whether each set loaded it. A set that didn't come back from a line that saves has { tape } alone. For a program with
+ * `atMultiples` lines, each tape that was saved also has `multiples`, a list of { multiple, ours, supplied }: whether
+ * each set loaded the tape with those lines while each pulse was that multiple of its length, one of the option's.
  *
  * Then both sets read each tape of `made`, which are of TAPES in tools/roms-compare-tapes.mjs: the programs on the tape
  * that `ours` saved, laid out anew (ADR-1058). Such a tape has `made`, its name, where another has `tape`, in `found`
  * and in `tapes`, and { made } alone when the test machine's decoder doesn't find the programs on that tape. Nothing
  * of the tape that `supplied` saved goes into one.
  */
-export function swap(ours, supplied, program, { ntsc = false, made = [] } = {}) {
-  const { lines, saved, typed } = program;
+export function swap(ours, supplied, program, { ntsc = false, multiples = MULTIPLES, made = [] } = {}) {
+  const { lines, saved, typed, atMultiples } = program;
   const save = (roms) => {
     const deck = new TapeDeck();
     return { screens: play(roms, { lines, typed: saved }, { ntsc, deck }), pulses: deck.tape };
   };
-  const load = (roms, pulses) => play(roms, { typed }, { ntsc, deck: new TapeDeck({ tape: pulses }) });
+  const load = (roms, tape, text = typed) => play(roms, { typed: text }, { ntsc, deck: new TapeDeck({ tape }) });
+  const loadAt = (multiple, pulses) => {
+    const tape = pulses.map((pulse) => pulse * multiple);
+    const loads = (roms) => loaded({ lines, typed: atMultiples }, load(roms, tape, atMultiples));
+    return { multiple, ours: loads(ours), supplied: loads(supplied) };
+  };
   const written = { ours: save(ours), supplied: save(supplied) };
   const found = differences(saved, written.ours.screens, written.supplied.screens);
   const tapes = [];
@@ -267,7 +289,9 @@ export function swap(ours, supplied, program, { ntsc = false, made = [] } = {}) 
   const read = (pulses, by) => {
     const [a, b] = [load(ours, pulses), load(supplied, pulses)];
     found.push(...differences(typed, a, b).map((entry) => ({ ...entry, ...by })));
-    tapes.push({ ...by, ours: loaded(program, a), supplied: loaded(program, b) });
+    const entry = { ...by, ours: loaded(program, a), supplied: loaded(program, b) };
+    if (atMultiples && by.tape) entry.multiples = multiples.map((multiple) => loadAt(multiple, pulses));
+    tapes.push(entry);
   };
   for (const [tape, { screens, pulses }] of Object.entries(written)) {
     if (screens.length < saved.length) tapes.push({ tape });
@@ -285,8 +309,8 @@ export function swap(ours, supplied, program, { ntsc = false, made = [] } = {}) 
  * Plays each program on both sets and returns { program, found } for each, and what `swap` gives for one on tape,
  * which also reads the tapes of `made`.
  */
-export function compare(ours, supplied, { ntsc = false, programs = PROGRAMS, made = [] } = {}) {
-  return programs.map((program) => (program.saved ? swap(ours, supplied, program, { ntsc, made }) : {
+export function compare(ours, supplied, { ntsc = false, programs = PROGRAMS, multiples = MULTIPLES, made = [] } = {}) {
+  return programs.map((program) => (program.saved ? swap(ours, supplied, program, { ntsc, multiples, made }) : {
     program,
     found: differences(program.typed, play(ours, program, { ntsc }), play(supplied, program, { ntsc })),
   }));
@@ -312,6 +336,27 @@ function tapeLines(tapes) {
   });
 }
 
+// The width of a set's name in the table below, which indents it by four.
+const TABLE_NAME_WIDTH = Math.max(...Object.values(SETS).map((name) => name.length)) + 4;
+
+// Which set loaded each tape of `swap` at which multiple of its pulses' lengths, as a table of the report with a column
+// for each multiple. No lines when no tape has `multiples`.
+function multiplesTable({ program, tapes }) {
+  const played = tapes.filter(({ multiples }) => multiples);
+  if (played.length === 0) return [];
+  const row = (name, cells) => `${name.padEnd(TABLE_NAME_WIDTH)}${cells.map((cell) => cell.padStart(5)).join('')}`;
+  const setRow = (set, multiples) => row(`    ${SETS[set]}`, multiples.map((entry) => (entry[set] ? 'yes' : 'NO')));
+  return [
+    '',
+    `${program.name}, with each pulse at a multiple of its length`,
+    row('  multiple', played[0].multiples.map(({ multiple }) => multiple.toFixed(2))),
+    ...played.flatMap(({ tape, multiples }) => [
+      `  the tape of ${SETS[tape]}, loaded by`,
+      ...Object.keys(SETS).map((set) => setRow(set, multiples)),
+    ]),
+  ];
+}
+
 /** The report: each program that differs, its lines, both texts of each row that differs, and who loaded each tape. */
 export function report(results, { ntsc = false, drive = false } = {}) {
   const lines = [
@@ -333,11 +378,11 @@ export function report(results, { ntsc = false, drive = false } = {}) {
     }
   }
   for (const { program, tapes } of results.filter((result) => result.tapes)) {
-    lines.push('', program.name, ...tapeLines(tapes));
+    lines.push('', program.name, ...tapeLines(tapes), ...multiplesTable({ program, tapes }));
   }
   lines.push('', `${differing.length} of ${results.length} programs differ.`,
-    'This report holds the lines typed, the text they left on the screen and which set loaded which tape,',
-    'and nothing else of the supplied ROMs.',
+    'This report holds the lines typed, the text they left on the screen and which set loaded which tape at which',
+    'multiple of its pulses, and nothing else of the supplied ROMs.',
     'How to share it: docs/designs/own-roms/comparison.md');
   return lines.join('\n');
 }

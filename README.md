@@ -87,8 +87,9 @@ built ROMs on a test machine in Node.js, `tools/c64sim/`, so build first.
 
 If you have Commodore's ROMs, `tools/roms-compare.mjs` types the same programs on them and on these, on your own
 machine, and prints the rows of the screen that differ. It also saves a program on tape with each set and says which set
-loads which tape. It stores nothing of your files, and its report holds only that and what the programs printed, so you
-can share it: [docs/designs/own-roms/comparison.md](docs/designs/own-roms/comparison.md) says how.
+loads which tape, at its own speed and off it. It stores nothing of your files, and its report holds only that and what
+the programs printed, so you can share it:
+[docs/designs/own-roms/comparison.md](docs/designs/own-roms/comparison.md) says how.
 
 ### Install 64tass
 

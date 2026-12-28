@@ -211,10 +211,11 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
   needs such a check before it lands says so in its Review checklist. A project that ships the ROMs plays its own
   programs on them in its own tests.
 - **The comparison.** `node tools/roms-compare.mjs` types the same programs on these ROMs and on ROMs that a person
-  supplies, on their own machine, prints the rows of the screen that differ, and swaps a tape between the two sets, as
-  [comparison.md](own-roms/comparison.md) says. That person runs it, or a maintainer has an agent run it there on the
-  files the maintainer names, as [When an Agent Runs It](own-roms/comparison.md#when-an-agent-runs-it) says. The tests
-  give it this repository's ROMs and bytes that they make up, and no other maker's ROM.
+  supplies, on their own machine, prints the rows of the screen that differ, and swaps a tape between the two sets, at
+  its own speed and off it, as [comparison.md](own-roms/comparison.md) says. That person runs it, or a maintainer has an
+  agent run it there on the files the maintainer names, as
+  [When an Agent Runs It](own-roms/comparison.md#when-an-agent-runs-it) says. The tests give it this repository's ROMs
+  and bytes that they make up, and no other maker's ROM.
 
 ## Security Analysis
 
@@ -225,7 +226,7 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
 | A released ROM differs from its sources | `release-roms.yml` builds the ROMs from the tagged commit, tests them and attaches them with `SHA256SUMS` before the release is published; a published release is immutable | Trust in the build tools and in GitHub |
 | Code that runs in a release's build or tests changes a release | `release-roms.yml` builds and tests in a job whose token only reads; the job that may write a release runs no build, only `tools/release-publish.mjs`, which refuses a folder that isn't the seven files or whose `SHA256SUMS` doesn't match them; `tools/release-workflow.test.mjs` holds the workflow to that | The build job makes the files the release attaches: trust in the build tools and the pinned actions |
 | A Commodore ROM ends up in the repository or a release | `artifacts/` is ignored, so no built file is committed; a release attaches only the files the build wrote; the review checklist of each plan | Trust in the people and agents who write the ROMs |
-| A report of the comparison shares part of a Commodore ROM | `tools/roms-compare.mjs` prints typed lines, rows of the screen and which set loaded which tape, never an error of the test machine for a supplied ROM or a pulse of a tape it wrote; its programs are the repository's own, and `tools/roms-compare-programs.test.mjs` fails on one whose text, as typed, holds `PEEK`, `POKE`, `SYS`, `USR` or `WAIT` or sends a drive a command but `I0` ([ADR-1028](../decisions/1028-a-comparison-records-what-was-typed-and-shown-and-nothing-else-of-a-rom.md), [ADR-1052](../decisions/1052-the-comparison-swaps-a-tape-and-says-which-set-loaded-it.md)) | Trust in the review of each program added to it, which alone sees what the editing keys compose, and in the agent that a maintainer has run the tool, which reads nothing of the files but the report ([ADR-1043](../decisions/1043-a-check-is-a-persons-only-when-no-session-can-make-it.md)) |
+| A report of the comparison shares part of a Commodore ROM | `tools/roms-compare.mjs` prints typed lines, rows of the screen and which set loaded which tape at which multiple of its pulses, never an error of the test machine for a supplied ROM or a pulse of a tape it wrote; its programs are the repository's own, and `tools/roms-compare-programs.test.mjs` fails on one whose text, as typed, holds `PEEK`, `POKE`, `SYS`, `USR` or `WAIT` or sends a drive a command but `I0` ([ADR-1028](../decisions/1028-a-comparison-records-what-was-typed-and-shown-and-nothing-else-of-a-rom.md), [ADR-1052](../decisions/1052-the-comparison-swaps-a-tape-and-says-which-set-loaded-it.md), [ADR-1059](../decisions/1059-the-comparison-also-plays-each-tape-off-its-speed.md)) | Trust in the review of each program added to it, which alone sees what the editing keys compose, and in the agent that a maintainer has run the tool, which reads nothing of the files but the report ([ADR-1043](../decisions/1043-a-check-is-a-persons-only-when-no-session-can-make-it.md)) |
 | A program or disk image misuses the ROMs | The ROMs run inside an emulator or on a C64, and handle only what their user loads | None: the ROMs are no security boundary |
 
 ## Failure Modes
@@ -315,7 +316,8 @@ a disk of another format.
   with [#15](https://github.com/NCodeGroup/c64-roms/issues/15), the story of [phase 6](#rollout-and-phases): the lines
   typed and the rows of text that differ on the screen, and nothing else of the ROM.
   [ADR-1052](../decisions/1052-the-comparison-swaps-a-tape-and-says-which-set-loaded-it.md) adds which set loaded a tape
-  that the other saved.
+  that the other saved, and [ADR-1059](../decisions/1059-the-comparison-also-plays-each-tape-off-its-speed.md) at which
+  multiples of the lengths of its pulses.
 - **Q3.** Which of BASIC's routines XC=BASIC's runtime calls. Decided with
   [#8](https://github.com/NCodeGroup/c64-tank-wars/issues/8): XC=BASIC 2 calls 21 ROM addresses outside the jump
   table, and XC=BASIC 3 uses `$E566`, `$EA7E`, `$EA81` and `jmp ($A002)`. Both are under the MIT License
@@ -363,7 +365,9 @@ ships in no release.
    decides that its report holds the typed lines and the text they leave, and nothing else of a ROM. The tool also
    saves a program on tape with each set and loads each tape with both
    ([ADR-1052](../decisions/1052-the-comparison-swaps-a-tape-and-says-which-set-loaded-it.md), by which the report says
-   which set loaded which tape). The story is [#15](https://github.com/NCodeGroup/c64-roms/issues/15).
+   which set loaded which tape), also while the tape runs fast or slow
+   ([ADR-1059](../decisions/1059-the-comparison-also-plays-each-tape-off-its-speed.md), by which it says so for each of
+   15 speeds). The story is [#15](https://github.com/NCodeGroup/c64-roms/issues/15).
 
 ## References
 
