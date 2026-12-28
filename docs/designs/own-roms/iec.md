@@ -114,15 +114,14 @@ step 6, however much later, and to work with a side that takes only its minimum.
   `tools/roms-dos-bus.test.mjs` hold. While it fills a channel's buffer from the disk, ATN interrupts it, as
   [dos1541.md](dos1541.md#the-interrupt) says: it serves ATN within 500 cycles there too, and the stream goes on at the
   byte it was at. While it runs a command or an open, ATN interrupts it the same way: the work starts again from its top
-  once ATN is served, or, when it is a command that has begun to write, goes on at the step it left, where the 35 tracks
-  of a format are one step, and where the C64 then asks for what needs it whole, the drive holds DATA as a listener or
-  CLK as a talker until it is, as dos1541.md says of [a command](dos1541.md#the-pending-command) and of [an
-  open](dos1541.md#the-pending-open). A close that comes meanwhile is kept, and its channel is closed when the work
-  ends. When the byte is not for it (another device's number, or a secondary address while it is not addressed), it
-  stops pulling DATA within 1000 µs of ATN going high and stays off the bus until ATN is pulled again: the drive's ROM
-  here takes under 100 cycles, which the test "after commands for another device the drive lets go of DATA within 100
-  cycles of ATN high" in `tools/roms-dos-status.test.mjs` holds. A device told to listen keeps DATA low, without a gap,
-  from ATN going high until the talker is ready to send.
+  once ATN is served, or, when it is a command that has begun to write, goes on at the step it left. Where the C64 then
+  asks for what needs it whole, the drive holds DATA as a listener or CLK as a talker until it is, as dos1541.md says of
+  [a command](dos1541.md#the-pending-command) and of [an open](dos1541.md#the-pending-open). A close that comes
+  meanwhile is kept, and its channel is closed when the work ends. When the byte is not for it (another device's number,
+  or a secondary address while it is not addressed), it stops pulling DATA within 1000 µs of ATN going high and stays
+  off the bus until ATN is pulled again: the drive's ROM here takes under 100 cycles, which the test "after commands for
+  another device the drive lets go of DATA within 100 cycles of ATN high" in `tools/roms-dos-status.test.mjs` holds. A
+  device told to listen keeps DATA low, without a gap, from ATN going high until the talker is ready to send.
 - **A late answer.** While the drive's head writes, its CPU's interrupts are off, for up to 11,168 cycles for a block
   and up to 213,856 for a track of a format, and the ROM here serves ATN within 500 cycles of their end: later than the
   1000 µs above, by
@@ -133,7 +132,7 @@ step 6, however much later, and to work with a side that takes only its minimum.
   [dos1541.md](dos1541.md#the-pending-command) gives its steps. The test "ATN low at any time of N:name: the drive
   serves ATN, and the command goes on at the step it left" in `tools/roms-dos-bus.test.mjs` holds the cycles, for a
   block, and "ATN pulled anywhere in N:name leaves the same disk" in `tools/roms-dos-files.test.mjs` that the KERNAL
-  here waits them out, PAL and NTSC. "N:name,id that ATN interrupts once leaves the disk of one left alone" in
+  here waits them out, PAL and NTSC. "N:name,id that ATN interrupts goes on at the track it left" in
   `tools/roms-dos-format.test.mjs` holds both for a track.
 - **After LISTEN** and its secondary address, the C64 releases ATN, keeps CLK low, waits 1000 µs and reads DATA. The
   listener still pulls it, and every other device has let go. If DATA is high, no device took the listener's role: the
