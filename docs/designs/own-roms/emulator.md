@@ -73,8 +73,7 @@ node tools/vice.mjs 'monitor > c000 20 f3 ff 8e 00 c2 8c 01 c2 60' 'type SYS4915
   is. After the last step the tool takes the copy out of the drive, which has VICE write to it what the head wrote,
   and puts it at that path, where no file may be yet. A run whose copy can't be made or read back exits 1, and one
   whose step fails gives none. On VICE 3.7.1, on 2026-12-28, the disk of a run that only loaded `SAMPLE` was the image
-  byte for byte, and with a ROM built for the check, which changed one byte of a sector and wrote the sector back
-  behind its header, it differed from the image in that one byte.
+  byte for byte.
 - **The drive.** With `--disk`, `monitor dev 8:` turns the monitor to the 1541 until `monitor dev c:` turns it back.
   Meanwhile its commands for memory and registers ask the drive, while `monitor keybuf 1` still types on the C64.
   There `monitor io 1c00` prints the registers of the drive's second VIA and the track that its head is on,
