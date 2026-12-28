@@ -43,8 +43,9 @@ new_disk
 ; The step at cmd_step. 1 builds the directory's first sector in dir_buf, which lists nothing, and 3 the BAM, each from
 ; its top, whatever dir_buf holds. Behind it the sector's number, encode_left and the place change in one stretch with
 ; the interrupts off. So 2 and 4, the two writes, find the block as a dropped write left it: write_sector goes on at
-; the group its encoding was at, and writes the bytes it wrote before. A write is whole when the place moves past it,
-; and the last one ends the command in the same stretch, so no step that is whole is made again.
+; the group its encoding was at, and writes the bytes it wrote before. It returns from a whole write with the interrupts
+; off (ADR-1057), and the place moves past the write before they go on, where the last one ends the command. So no write
+; that was read back whole is made again.
 new_next
         lda cmd_step
         lsr a
@@ -68,8 +69,7 @@ new_built
 new_put
         jsr write_sector
         bcs new_failed
-; The write restarts the two seconds before the motor goes off, as a read does.
-        sei
+; The write left the interrupts off. It restarts the two seconds before the motor goes off, as a read does.
         lda #0
         sta spin
         sta spin+1

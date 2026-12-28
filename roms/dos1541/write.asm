@@ -221,12 +221,14 @@ encode_group
         rts
 
 ; Writes the 256 bytes job_buffer points at to sector job_sector of track job_track and reads them back, as ADR-1018
-; has it: carry clear when the disk holds them, carry set with the error in the status and the interrupts off, as a
-; read. The caller sets encode_left to ENCODE_ALL with the job, has the disk's id in disk_id (ADR-1046) and restarts the
-; motor's two seconds as read_job does. A call made again behind an ATN drop, with the job, encode_left, encode_sum and
-; raw_buf as they were, writes the same bytes. The command N makes that call (new_next in format.asm).
-; The interrupts are the caller's but for the stretch: off from a header's first byte until a byte of it differs, and
-; behind the wanted header until the head reads again. So ATN never meets a writing head (ADR-1021).
+; has it: carry clear when the disk holds them, carry set with the error in the status, and the interrupts off either
+; way (ADR-1057). The caller sets encode_left to ENCODE_ALL with the job, has the disk's id in disk_id (ADR-1046) and
+; restarts the motor's two seconds as read_job does. A call made again behind an ATN drop, with the job, encode_left,
+; encode_sum and raw_buf as they were, writes the same bytes. The command N makes that call (new_next in format.asm).
+; The interrupts are the caller's but for two stretches. They are off from a header's first byte until a byte of it
+; differs, and behind the wanted header until the head reads again, so ATN never meets a writing head (ADR-1021). And
+; they go off before a read-back's last byte is read and stay off when it is equal, so the caller moves its place past a
+; whole write before ATN can drop the work.
 write_sector
         lda job_track
         beq write_bad_track
@@ -412,7 +414,9 @@ write_protected
         plp
         lda #26
         jmp read_fail
-; The read-back: the block behind the header is compared as it arrives, 19 and 21 cycles a byte.
+; The read-back: the block behind the header is compared as it arrives, 19 and 21 cycles a byte. The interrupts go off
+; 25 cycles behind the last byte but one, before the last is read, and stay off when it is equal: a whole write returns
+; with them off (ADR-1057). When it differs they are the caller's again, and the try ends.
 write_verify
         plp
         jsr wait_sync
@@ -433,10 +437,20 @@ write_check_high
         cmp raw_buf+256,y
         bne write_try_ends
         iny
-        cpy #GROUPS * 5 - 256
+        cpy #GROUPS * 5 - 257
         bne write_check_high
+        php
+        sei
+write_check_last
+        bvc write_check_last
+        lda $1c01
+        cmp raw_buf + GROUPS * 5 - 1
+        bne write_last_differs
+        pla
         clc
         rts
+write_last_differs
+        plp
 ; The fifth try that ends is error 25. The next try steps first: the look below may have found the head on another
 ; track.
 write_try_ends
