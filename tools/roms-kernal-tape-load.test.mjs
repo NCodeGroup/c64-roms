@@ -192,9 +192,10 @@ for (const ntsc of [false, true]) {
     // $4F behind the end-of-data marker, so a gap of 80, about 0.4 seconds of silence between a header and its program,
     // and pulses that a .tap image holds as $30, $42 and $56, of eight cycles each.
     const header = tapeHeader({ start: FIRST.start, end: FIRST.start + FIRST.bytes.length, name: FIRST.name });
-    const tape = [
-      ...encodeBlock(header, { leader: 0x6a00, gap: 80 }), 400000, ...encodeBlock(FIRST.bytes, { gap: 80 }),
-    ].map((pulse) => ({ [SHORT]: 0x30, [MEDIUM]: 0x42, [LONG]: 0x56 })[pulse] * 8 || pulse);
+    const cycles = { [SHORT]: 0x30 * 8, [MEDIUM]: 0x42 * 8, [LONG]: 0x56 * 8 };
+    const block = (bytes, options) => encodeBlock(bytes, { gap: 80, ...options }).map((pulse) => cycles[pulse]);
+    const silence = 400000;
+    const tape = [...block(header, { leader: 0x6a00 }), silence, ...block(FIRST.bytes)];
     const m = setup({ ntsc, tape, name: 'FIRST' });
     assert.deepEqual(load(m), [false, TARGET + FIRST.bytes.length, 0]);
     assert.deepEqual(memory(m, TARGET, FIRST.bytes.length), FIRST.bytes);
