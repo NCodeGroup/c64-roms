@@ -6,14 +6,15 @@
 
 import assert from 'node:assert/strict';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { encodeProgram } from './c64sim/tape-format.mjs';
 import {
-  checkFiles, checkRow, copyDisk, endGroup, INSTALL, installPrograms, keyboardLine, makeTape, memoryBytes,
-  memoryCommand, missingPrograms, monitorAnswer, newTape, parseArguments, screenHolds, screenRows, tapePulses,
-  tapeReport, viceArguments, withDiskCopy,
+  checkFiles, checkRow, copyDisk, endGroup, hexBytes, hexText, INSTALL, installPrograms, keyboardLine, makeTape,
+  memoryBytes, memoryCommand, missingPrograms, monitorAnswer, newTape, parseArguments, Rs232Device, screenHolds,
+  screenRows, sentAll, tapePulses, tapeReport, viceArguments, withDiskCopy,
 } from './vice.mjs';
 
 test('the options and the steps are read in order', () => {
@@ -91,6 +92,70 @@ test("a copy of the disk that can't be made or read back is an error that names 
   assert.throws(() => copyDisk(image, join(folder, 'none', 'b.d64')), names(image, 'b.d64'));
   assert.throws(() => copyDisk(image, image), names(image, image));
   assert.equal(readFileSync(image, 'utf8'), 'the image');
+});
+
+test('--rs232 takes a rate that VICE has, and the steps sent and feed take bytes and need it', () => {
+  const options = parseArguments(['--rs232', '1200', 'feed 41', 'sent 48 4F 0d']);
+  assert.equal(options.rs232, 1200);
+  assert.deepEqual(options.steps.map(({ name, value }) => [name, value]), [['feed', '41'], ['sent', '48 4F 0d']]);
+  for (const rate of [[], ['fast'], ['0'], ['134.5'], ['-300'], ['57601']]) {
+    assert.throws(() => parseArguments(['--rs232', ...rate]), /--rs232 needs a rate/, rate[0]);
+  }
+  for (const step of ['sent', 'sent HELLO', 'sent 4', 'sent 48,4f', 'feed', 'feed 48  4f', 'feed 48 ']) {
+    assert.throws(() => parseArguments(['--rs232', '1200', step]), /is no option and no step/, step);
+  }
+  assert.throws(() => parseArguments(['ready', 'sent 48']), /The step sent needs --rs232/);
+  assert.throws(() => parseArguments(['feed 48']), /The step feed needs --rs232/);
+});
+
+test('VICE gets the RS-232 device of the user port, its rate and where to connect only with --rs232', () => {
+  const options = { ntsc: false, roms: 'roms' };
+  const argv = viceArguments({ ...options, rs232: 300 }, 6510, 6526);
+  assert.equal(argv[argv.indexOf('-userportdevice') + 1], '2');
+  assert.equal(argv[argv.indexOf('-rsuserdev') + 1], '0');
+  assert.equal(argv[argv.indexOf('-rsuserbaud') + 1], '300');
+  assert.equal(argv[argv.indexOf('-rsdev1') + 1], '127.0.0.1:6526');
+  assert.equal(viceArguments(options, 6510).some((argument) => /^-(userport|rs)/.test(argument)), false);
+});
+
+test('the bytes sent are all of those expected or more are to come, and any other byte is an error', () => {
+  assert.deepEqual(hexBytes('00 4F ff'), [0x00, 0x4f, 0xff]);
+  assert.equal(hexText([0x00, 0x4f, 0xff]), '00 4f ff');
+  assert.equal(sentAll([], [0x48, 0x0d]), false);
+  assert.equal(sentAll([0x48], [0x48, 0x0d]), false);
+  assert.equal(sentAll([0x48, 0x0d], [0x48, 0x0d]), true);
+  assert.throws(() => sentAll([0x49], [0x48, 0x0d]), { message: 'The C64 sent 49, not 48 0d.' });
+  assert.throws(() => sentAll([0x48, 0x0d, 0x0a], [0x48, 0x0d]), { message: 'The C64 sent 48 0d 0a, not 48 0d.' });
+});
+
+test('the RS-232 device keeps what it gets, and sends what it was fed, also before a connection', async (t) => {
+  const device = new Rs232Device();
+  const port = await device.listen();
+  device.feed([0x41, 0x00]);
+  const socket = connect(port, '127.0.0.1');
+  t.after(() => {
+    socket.destroy();
+    device.close();
+  });
+  const fed = [];
+  socket.on('data', (data) => { fed.push(...data); });
+  const until = async (done) => {
+    for (let tries = 0; !done() && tries < 1000; tries += 1) await new Promise((next) => { setTimeout(next, 5); });
+  };
+  await until(() => fed.length === 2);
+  device.feed([0xff]);
+  await until(() => fed.length === 3);
+  assert.deepEqual(fed, [0x41, 0x00, 0xff]);
+  socket.write(Buffer.from([0x48, 0x0d]));
+  await until(() => device.sent.length === 2);
+  assert.equal(device.has([0x48, 0x0d]), true);
+  assert.throws(() => device.has([0x48]), /The C64 sent 48 0d, not 48/);
+  device.take();
+  assert.equal(device.has([0x49]), false);
+  socket.write(Buffer.from([0x49]));
+  await until(() => device.sent.length === 3);
+  assert.equal(device.has([0x49]), true);
+  assert.deepEqual(device.sent, [0x48, 0x0d, 0x49]);
 });
 
 test('a new tape is a TAP image of short pulses that says how long it is', () => {
