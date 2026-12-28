@@ -1,6 +1,6 @@
 # 1039. The homing ends on phase 0, and the test machine's head follows the phase
 
-- **Status:** Accepted
+- **Status:** Accepted (amended by 1041)
 - **Date:** 2026-12-27
 - **Deciders:** The maintainers
 - **Amends:** 1019
