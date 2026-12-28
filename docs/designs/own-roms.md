@@ -182,9 +182,10 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
   [ADR-1008](../decisions/1008-the-roms-keep-their-fast-start-and-their-own-load-speed.md), and BASIC's speed to the two
   published times of whole programs that name their source.
 - **Counted cycles.** [dos1541.md](own-roms/dos1541.md) and [iec.md](own-roms/iec.md) give cycle figures counted on the
-  built ROMs, such as how soon the drive serves ATN. The tests whose names start with "counted cycles", in
-  `tools/roms-dos-bus.test.mjs`, `tools/roms-dos-encode.test.mjs`, `tools/roms-dos-status.test.mjs` and
-  `tools/roms-kernal-serial-timing.test.mjs`, count figures of the two annexes again and hold each to the annex's own
+  built ROMs, such as how soon the drive serves ATN, and [kernal.md](own-roms/kernal.md#the-tape) gives those between
+  two pulses of a tape. The tests whose names start with "counted cycles", in `tools/roms-dos-bus.test.mjs`,
+  `tools/roms-dos-encode.test.mjs`, `tools/roms-dos-status.test.mjs`, `tools/roms-kernal-serial-timing.test.mjs` and
+  `tools/roms-kernal-tape-read.test.mjs`, count figures of the three annexes again and hold each to the annex's own
   words with `assertCounted` of `tools/annex-figures.mjs`. When a change of the ROMs' code moves one, its test fails and
   prints what the annex says and what it should say. It checks only the numbers, so the change that moves one, or the
   code under it, also rereads the text around it, in the annex, in the test's comment and in a decision record the
@@ -193,11 +194,11 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
   a test needs no date. Where a routine's cycles depend on its data, the test runs the data that takes longest and the
   data that takes least, and the annex says which data each figure is for. Other tests hold other figures, as the
   annexes say beside them, and a figure that no test holds, such as the length of a loop, is checked against the
-  routine's instructions by a change of that routine. In another design document, a cycle figure counted on the built
-  ROMs that a change adds has such a test too, or gives the date and the commit of `main` it was counted on, and then a
-  change that edits the code behind it counts it again. In a decision record it gives that date and commit, and stays
-  the count of its day. A figure worked out from a routine's instructions or taken from a published source names the
-  routine or source and needs no test, date or commit.
+  routine's instructions by a change of that routine. In the rest of `kernal.md` and in another design document, a cycle
+  figure counted on the built ROMs that a change adds has such a test too, or gives the date and the commit of `main` it
+  was counted on, and then a change that edits the code behind it counts it again. In a decision record it gives that
+  date and commit, and stays the count of its day. A figure worked out from a routine's instructions or taken from a
+  published source names the routine or source and needs no test, date or commit.
 - **An emulator.** `./build/test.ps1` runs none, so it needs neither a browser nor VICE. CI's `build-and-test` job plays
   the sample disk on the ROMs in VICE after the tests, on a PAL and an NTSC machine, with `tools/vice-sample-disk.mjs`
   ([ADR-1027](../decisions/1027-ci-plays-the-sample-disk-on-vice-before-a-change-lands.md), by which a change that
