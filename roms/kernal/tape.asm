@@ -138,10 +138,11 @@ tape_key
         bne tape_key
         rts
 
-; A transfer begins: interrupts off, the screen blank, CIA 1's interrupts masked, timer B stopped in one-shot mode,
-; the write line low and the motor on. $C0 isn't 0 from here until the interrupt finds the deck's keys up, so the
-; motor that tape_end turns off stays off while a key is still down.
+; A transfer begins: RS-232's interrupts held off (ADR-1006), interrupts off, the screen blank, CIA 1's interrupts
+; masked, timer B stopped in one-shot mode, the write line low and the motor on. $C0 isn't 0 from here until the
+; interrupt finds the deck's keys up, so the motor that tape_end turns off stays off while a key is still down.
 tape_start
+        jsr rs_hold
         sei
         lda $d011
         and #$6f
@@ -157,7 +158,7 @@ tape_start
         rts
 
 ; A transfer ends: the motor off, the write line low, the screen on, timer B stopped, CIA 1's flags read, timer A's
-; interrupt on and interrupts on.
+; interrupt on, interrupts on and RS-232's hold-off released.
 tape_end
         lda $01
         and #$f7
@@ -173,7 +174,7 @@ tape_end
         lda #$81
         sta $dc0d
         cli
-        rts
+        jmp rs_release
 
         .send
 

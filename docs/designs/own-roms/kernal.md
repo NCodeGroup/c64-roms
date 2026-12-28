@@ -555,7 +555,7 @@ which keeps pieces up to `$F6BB` for the tape, puts them: behind line input, and
 | --- | --- | --- | --- | --- | --- |
 | `tape_copy` | `$E4B9` | `$E53D` | 133 | 139 | `tape_read_copy` |
 | `tape_file` | `$EDF8` | `$EEE5` | 238 | 270 | `tape_save`, the end-of-tape header's bytes, `tape_message` and `tape_read_block` |
-| `tape_motor` | `$F55B` | `$F5A1` | 71 | 90 | `tape_key`, `tape_start` and `tape_end` |
+| `tape_motor` | `$F55B` | `$F5A6` | 76 | 90 | `tape_key`, `tape_start` and `tape_end` |
 | `tape_line` | `$F81E` | `$F99E` | 385 | 420 | `tape_pulse`, `tape_edge`, `tape_byte`, `tape_bit`, `tape_block`, `tape_stop`, `tape_read_pulse`, `tape_read_byte` and `tape_read_start` |
 | `tape_text` | `$FEE8` | `$FF03` | 28 | 70 | The words `PRESS RECORD & PLAY ON TAPE` |
 
@@ -607,12 +607,14 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
 - **`tape_start`** begins a transfer: interrupts off; `$D011` with bit 4 clear, which blanks the screen, and bit 7
   clear; `$7F` to `$DC0D`, which masks CIA 1's interrupts, and to `$C0`; `$08` to `$DC0F`, timer B stopped in one-shot
   mode; bit 3 of `$01` clear, the write line low, and bit 5 clear, the motor on. The motor may run already, since the
-  interrupt starts it once the key that `tape_key` waits for is down.
+  interrupt starts it once the key that `tape_key` waits for is down. Before all of it, `tape_start` calls `rs_hold`,
+  which holds off [RS-232](#rs-232)'s interrupts.
 - **`tape_end`** ends one: bit 5 of `$01` set and bit 3 clear; `$D011` with bit 4 set and bit 7 clear; 0 to `$DC0F`;
   a read of `$DC0D`, which clears what built up; `$81` to `$DC0D`, timer A's interrupt; interrupts on. Timer A runs
   on through the transfer with its interrupt masked, so the clock stands still for it and counts on afterwards. The
   motor stays off while the deck's key is still down, because `$C0` isn't 0, and once the key is up
-  [the interrupt](#interrupts) makes `$C0` 0, so the next key runs the motor.
+  [the interrupt](#interrupts) makes `$C0` 0, so the next key runs the motor. Behind all of it, `tape_end` goes on in
+  `rs_release`.
 - **`tape_read_block`** reads a block: A the mode, `$00` to store the block's bytes, `$40` to compare them with memory
   and `$80` to drop them, X the zero-page address of the pointer to the first byte and `$AE/$AF` the address after the
   last. Its caller has stored the stack pointer in `$97` and called `tape_start`, leaves interrupts off from one block
@@ -738,12 +740,14 @@ those of the record and of pages 348 to 359 of the *Commodore 64 Programmer's Re
   writes `$7F` to `$DD0D`, which masks every interrupt of CIA 2. `rs_release` reads `$DD0D`, which drops the
   interrupts that built up, and writes `$80` ORed with `ENABL`, `$02A1`, to it. While `ENABL` is 0 neither touches
   CIA 2, so a program's own CIA 2 interrupts are left alone, and `IOINIT` sets `ENABL` to 0. Both keep A, X, Y and
-  the carry.
+  the carry. An NMI would stretch a pulse of [the tape](#the-tape) too, so `tape_start` calls `rs_hold` and `tape_end`
+  `rs_release`, and none of the channel's is taken in a transfer.
 - **The status.** While `$02A5` is not 0, `READST` returns RSSTAT, `$0297`, and sets it to 0; otherwise it returns
   `$90`. `$02A5` says that the RS-232 channel was the last I/O used: `rs_hold` sets it to 0, so every serial bus call
   does, `clrchn` leaves it alone, and no routine sets it, since the channel moves no byte. The byte is the
   project's choice: the published memory map (C64-Wiki, [Page 2](https://www.c64-wiki.com/wiki/Page_2)) gives it to
-  the screen's scrolling as a temporary index, which this KERNAL's screen does not use.
+  the screen's scrolling as a temporary index, which this KERNAL's screen does not use. A transfer on the tape sets it
+  to 0 too, through `rs_hold`.
 - **BASIC's memory.** BASIC follows each move of the top of memory, behind its two statements and at `$E1C1`, `$E1CC`
   and `$E0F9` ([basic.md](basic.md#io-statements)). That takes 70 bytes of `kernal/basic_io.asm`, where ADR-1006
   estimates 60, and none of the bytes that stay free behind the leases of [the tape](#the-tape) and of RS-232.
