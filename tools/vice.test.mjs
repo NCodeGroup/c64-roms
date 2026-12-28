@@ -5,15 +5,15 @@
 // reads the monitor's answers.
 
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { encodeProgram } from './c64sim/tape-format.mjs';
 import {
-  checkFiles, checkRow, endGroup, INSTALL, installPrograms, keyboardLine, makeTape, memoryBytes, memoryCommand,
-  missingPrograms, monitorAnswer, newTape, parseArguments, screenHolds, screenRows, tapePulses, tapeReport,
-  viceArguments,
+  checkFiles, checkRow, copyDisk, endGroup, INSTALL, installPrograms, keyboardLine, makeTape, memoryBytes,
+  memoryCommand, missingPrograms, monitorAnswer, newTape, parseArguments, screenHolds, screenRows, tapePulses,
+  tapeReport, viceArguments, withDiskCopy,
 } from './vice.mjs';
 
 test('the options and the steps are read in order', () => {
@@ -31,6 +31,7 @@ test('an argument that is no option and no step is refused, and so is a step wit
   }
   assert.throws(() => parseArguments(['--tape']), /--tape needs a path/);
   assert.throws(() => parseArguments(['type é']), /can't type/);
+  assert.throws(() => parseArguments(['--disk-out', 'b.d64', 'ready']), /--disk-out needs --disk/);
 });
 
 test('a typed line ends with RETURN and gives its signs by code', () => {
@@ -50,7 +51,46 @@ test('VICE gets the ROMs of one folder for the C64 and its drive, and a drive on
   assert.equal(both[both.indexOf('-drive8type') + 1], '1541');
   assert.equal(both[both.indexOf('-8') + 1], 'b.d64');
   assert.equal(both[both.indexOf('-1') + 1], 'a.tap');
-  assert.ok(both.includes('-ntsc') && both.includes('-attach8ro'));
+  assert.ok(both.includes('-ntsc') && both.includes('-attach8ro') && !both.includes('-attach8rw'));
+});
+
+test('with --disk-out VICE gets a copy of the disk that it can write to, and the image stays as it is', (t) => {
+  const folder = mkdtempSync(join(tmpdir(), 'vice-test-'));
+  const image = join(folder, 'image.d64');
+  t.after(() => {
+    chmodSync(image, 0o644);
+    rmSync(folder, { recursive: true, force: true });
+  });
+  const out = join(folder, 'out.d64');
+  writeFileSync(image, 'the image');
+  // An image that can't be written to has a copy that can.
+  chmodSync(image, 0o444);
+  const options = parseArguments(['--disk', image, '--disk-out', out, 'ready']);
+  const started = withDiskCopy(options, folder);
+  const argv = viceArguments(started, 6510);
+  const copy = argv[argv.indexOf('-8') + 1];
+  assert.ok(argv.includes('-attach8rw') && !argv.includes('-attach8ro') && !argv.includes(image));
+  assert.equal(readFileSync(copy, 'utf8'), 'the image');
+  writeFileSync(copy, 'the image, written to');
+  copyDisk(started.disk, out);
+  assert.equal(readFileSync(out, 'utf8'), 'the image, written to');
+  assert.equal(readFileSync(image, 'utf8'), 'the image');
+  const alone = parseArguments(['--disk', image, 'ready']);
+  assert.equal(withDiskCopy(alone, folder), alone, 'without --disk-out VICE gets the image itself, read-only');
+});
+
+test("a copy of the disk that can't be made or read back is an error that names both files", (t) => {
+  const folder = mkdtempSync(join(tmpdir(), 'vice-test-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const missing = join(folder, 'missing.d64');
+  const image = join(folder, 'image.d64');
+  writeFileSync(image, 'the image');
+  const names = (from, to) => (error) => error.message.includes(from) && error.message.includes(to);
+  assert.throws(() => copyDisk(missing, join(folder, 'a.d64')), names(missing, 'a.d64'));
+  assert.equal(existsSync(join(folder, 'a.d64')), false);
+  assert.throws(() => copyDisk(image, join(folder, 'none', 'b.d64')), names(image, 'b.d64'));
+  assert.throws(() => copyDisk(image, image), names(image, image));
+  assert.equal(readFileSync(image, 'utf8'), 'the image');
 });
 
 test('a new tape is a TAP image of short pulses that says how long it is', () => {
@@ -141,9 +181,11 @@ test('--install stands alone, and runs the install command only where a program 
   assert.deepEqual(run.mock.calls[0].arguments.slice(0, 2), ['sh', ['-c', INSTALL]]);
 });
 
-test('a disk image or a ROM that is missing is named', () => {
+test('a disk image or a ROM that is missing is named, and so is a file where the written disk is to go', () => {
   assert.throws(() => checkFiles({ roms: 'no-such-folder', disk: 'no-such.d64' }), /no disk image at no-such\.d64/);
   assert.throws(() => checkFiles({ roms: 'no-such-folder' }), /holds no kernal\.rom/);
+  const file = import.meta.filename;
+  assert.throws(() => checkFiles({ roms: 'no-such-folder', disk: file, diskOut: file }), /--disk-out makes a new one/);
 });
 
 test('ending a process group that has ended is no error, and any other failure is one', (t) => {

@@ -3,8 +3,8 @@
 ; The 1541's DOS, written from the annexes alone: docs/designs/own-roms/dos1541.md, sections "Hardware", "The ROM's
 ; Start", "The command channel" and "The Main Loop", and docs/designs/own-roms/iec.md. Reset, the main loop, the
 ; command channel and the status text are here; everything that touches the serial bus after reset is in bus.asm and
-; the reading of a sector in disk.asm, the directory, files and channels in files.asm, and the command N in
-; commands.asm.
+; the reading of a sector in disk.asm, the directory, files and channels in files.asm, the command N in commands.asm,
+; and what a sector's write stands on in write.asm.
 
         .cpu "6502"
 
@@ -71,6 +71,11 @@ pending         .byte ?
 ; The kept closes: not 0 for a slot whose channel a close has asked to free. The pending command's end frees the slot
 ; (close_kept in files.asm).
 slot_closing    .fill 3
+; Writing a sector (write.asm): the disk's id, its second byte first, as a header holds it; the groups of a data block
+; still to encode, 0 once it is whole; and the exclusive-or of the block's 256 bytes.
+disk_id         .fill 2
+encode_left     .byte ?
+encode_sum      .byte ?
         .cerror * > $0100, "the variables run past the zero page"
         .endv
 
@@ -86,7 +91,20 @@ cmd_buf         .fill CMD_MAX + 1
 ; The status text.
         .virtual $0240
 text_buf        .fill 31
-        .cerror * > $0260, "the status text runs past $025F"
+        .cerror * > bam, "the status text runs past $025F"
+        .endv
+
+; The BAM's entries, four bytes for each of the 35 tracks (ADR-1034).
+        .virtual $0260
+bam             .fill 140
+        .cerror * > raw_buf, "the BAM runs into the raw buffer"
+        .endv
+
+; The header a write looks for, as the disk holds it: behind the raw buffer's 325 bytes and before the raw header.
+        .virtual $0445
+want_hdr        .fill 10
+        .cerror want_hdr < raw_buf + 325, "the raw buffer runs into the header a write looks for"
+        .cerror * > hdr_raw, "the header a write looks for runs into the raw header"
         .endv
 
         * = $c000
@@ -362,7 +380,25 @@ put_units
         inx
         rts
 
-; Each status number and the offset of its message in `messages`; a number that isn't here has the syntax error's.
+; bus.asm starts at $C260, whatever stands before it, and so disk.asm and files.asm keep their places: loops there are
+; timed where they stand, and a taken branch across a page costs a cycle (ADR-1045).
+BUS_START = $c260
+        .cerror * > BUS_START, "the code before the bus's runs past $C25F"
+        .fill BUS_START - *, $ff
+
+        .include "bus.asm"
+        .include "disk.asm"
+        .include "files.asm"
+        .include "commands.asm"
+        .include "write.asm"
+
+; The messages stand behind the code, at a fixed place in their page, so make_text takes the same cycles for a status
+; whatever the code grows by: msg_map lies within a page, and `messages` begins at its byte $CE.
+MESSAGES_AT = $ce
+        .fill (MESSAGES_AT - (msg_map_end - msg_map) - *) & $ff, $ff
+
+; Each status number and the offset of its message in `messages`; a number that isn't here has the syntax error's. A
+; number is found in the cycles its place in the list gives, so a new one goes last.
 msg_map
         .byte 0, msg_ok - messages
         .byte 20, msg_read - messages
@@ -378,7 +414,10 @@ msg_map
         .byte 70, msg_no_channel - messages
         .byte 73, msg_version - messages
         .byte 74, msg_not_ready - messages
+        .byte 25, msg_write - messages
+        .byte 29, msg_id - messages
         .byte $ff
+msg_map_end
 
 ; The messages, each ended by a 0.
 messages
@@ -412,12 +451,16 @@ msg_version
 msg_not_ready
         .text " DRIVE NOT READY"
         .byte 0
+msg_write
+        .text " WRITE ERROR"
+        .byte 0
+msg_id
+        .text " DISK ID MISMATCH"
+        .byte 0
 messages_end
-
-        .include "bus.asm"
-        .include "disk.asm"
-        .include "files.asm"
-        .include "commands.asm"
+        .cerror (<messages) != MESSAGES_AT, "the messages have moved in their page"
+        .cerror (>msg_map) != >messages, "the message map crosses a page"
+        .cerror messages_end - messages > $100, "a message's offset doesn't fit a byte"
 
         .cerror * > $eaa0, "the DOS runs past its start at $EAA0"
         .fill $eaa0 - *, $ff
