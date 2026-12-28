@@ -33,7 +33,9 @@
 right before the serial bus, with room for its 270 bytes.
 
 1. **`buffer_take` takes 30 of the 38 bytes behind `read_stop_row`.** What item 2 of ADR-1004 says of four further
-   fragments, that they stay free, holds for the 2, 28 and 34 bytes and not for these 38.
+   fragments, that they stay free, holds for the 2 and 28 bytes and not for these 38. Of the 34 at `$FF5E`, 5 stay free:
+   [ADR-1022](1022-the-serial-bus-stands-before-the-channels-and-rs-channel-moves-to-fragment-b.md), which places the
+   serial bus, has `cint` stand at `$FF5B` itself, in the other 29.
 2. **`line_ended` stands before `tape_file`.** The lease is the last code before the anchor, as item 1 of ADR-1004 says,
    so a story that fills it moves no other routine. A `.cerror` before the anchor fails the build when the lease has
    room for fewer than 270 bytes, whichever of the two sides takes them.
