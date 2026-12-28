@@ -3,14 +3,15 @@
 
 // Tests LOAD and VERIFY on the tape, device 1 (docs/designs/own-roms/kernal.md, section "The Tape"), on the test
 // machine's deck playing tapes that its encoder made or SAVE wrote: the KERNAL's call and BASIC's statements, the
-// search, the address, both copies, the errors and the STOP key, as ADR-1005 and ADR-1033 in docs/decisions/ fix them.
+// search, the address, both copies, the errors and the STOP key, as ADR-1005, ADR-1033 and ADR-1048 in docs/decisions/
+// fix them.
 // Each test runs on PAL and NTSC.
 
 import assert from 'node:assert/strict';
 import { tokenize } from './basic-tokenize.mjs';
 import { booted, countNmis, direct, kernalReady, label, screenRows } from './c64sim/rig.mjs';
 import { TapeDeck } from './c64sim/tape-deck.mjs';
-import { encodeBlock, encodeProgram, tapeHeader } from './c64sim/tape-format.mjs';
+import { LONG, MEDIUM, SHORT, encodeBlock, encodeProgram, tapeHeader } from './c64sim/tape-format.mjs';
 import { romTest as test } from './test-needs.mjs';
 
 const SETLFS = 0xffba;
@@ -81,11 +82,13 @@ function begin(m) {
 
 const returned = (m) => m.c64.cpu.pc === CALLER + 11;
 
-// The name asked for, the secondary address, the program that loads, where it goes, and what is printed below OK.
+// The name asked for, the secondary address, the program that loads, where it goes, and what is printed below OK. A
+// program of type 3 goes where it was saved, whatever the secondary address, and one of type 1 only when bit 0 is set.
 const SEARCHES = [
   ['', 0, FIRST, TARGET, [SEARCHING, 'FOUND FIRST']],
   ['', 1, FIRST, FIRST.start, [SEARCHING, 'FOUND FIRST']],
-  ['SEC', 0, SECOND, TARGET, [`${FOR} SEC`, `FOUND ${SECOND.name}`]],
+  ['FIR', 16, FIRST, TARGET, [`${FOR} FIR`, 'FOUND FIRST']],
+  ['SEC', 0, SECOND, SECOND.start, [`${FOR} SEC`, `FOUND ${SECOND.name}`]],
   ['SECOND PROGRAM!!', 1, SECOND, SECOND.start, [`${FOR} SECOND PROGRAM!!`, `FOUND ${SECOND.name}`]],
   ['SECOND PROGRAM!! TOO', 1, SECOND, SECOND.start, [`${FOR} SECOND PROGRAM!! TOO`, `FOUND ${SECOND.name}`]],
 ];
@@ -130,8 +133,8 @@ for (const ntsc of [false, true]) {
   test(`${machine}: LOAD with bit 7 of $9D clear prints nothing, and passes a program whose copies are damaged`, () => {
     const tape = [...program({ ...FIRST, damageData: 'both' }), ...program(SECOND)];
     const m = setup({ ntsc, tape, name: 'SEC', messages: 0 });
-    assert.deepEqual(load(m), [false, TARGET + SECOND.bytes.length, 0]);
-    assert.deepEqual(memory(m, TARGET, SECOND.bytes.length), SECOND.bytes);
+    assert.deepEqual(load(m), [false, SECOND.start + SECOND.bytes.length, 0]);
+    assert.deepEqual(memory(m, SECOND.start, SECOND.bytes.length), SECOND.bytes);
     assert.equal(m.screenText().trim(), '');
   });
 
@@ -160,14 +163,34 @@ for (const ntsc of [false, true]) {
     }
   });
 
-  test(`${machine}: an end-of-tape block or a data file's ends the search with error 4 and bit 7 of the status`, () => {
-    const data = (type) => encodeBlock(tapeHeader({ type }), { leader: 1000 });
-    for (const tape of [TAPE, [...program(FIRST), ...data(2)], [...program(FIRST), ...data(4)]]) {
-      const m = setup({ ntsc, tape, name: 'THIRD' });
-      assert.deepEqual(load(m), [true, 4, 0x80]);
-      assert.deepEqual(screenRows(m).slice(1, 5), [PLAY, OK, `${FOR} THIRD`, '']);
-      assertGoesOn(m, ntsc);
-    }
+  test(`${machine}: an end-of-tape block ends the search with error 5 and leaves the status at 0`, () => {
+    // The program behind the block is never reached.
+    const m = setup({ ntsc, tape: [...TAPE, ...program({ ...FIRST, name: 'THIRD' })], name: 'THIRD' });
+    assert.deepEqual(load(m), [true, 5, 0]);
+    assert.deepEqual(screenRows(m).slice(1, 5), [PLAY, OK, `${FOR} THIRD`, '']);
+    assertGoesOn(m, ntsc);
+  });
+
+  test(`${machine}: LOAD passes a data file, though it has the name asked for, and a block of no known type`, () => {
+    const block = (type) => encodeBlock(tapeHeader({ type, name: SECOND.name }), { leader: 1000 });
+    const m = setup({ ntsc, tape: [4, 2, 2, 6].flatMap(block).concat(program(SECOND)), name: 'SEC' });
+    assert.deepEqual(load(m), [false, SECOND.start + SECOND.bytes.length, 0]);
+    assert.deepEqual(memory(m, SECOND.start, SECOND.bytes.length), SECOND.bytes);
+    assert.deepEqual(screenRows(m).slice(1, 6), [PLAY, OK, `${FOR} SEC`, `FOUND ${SECOND.name}`, 'LOADING']);
+    assertGoesOn(m, ntsc);
+  });
+
+  test(`${machine}: LOAD reads the tape that SID Preservation says a C64 writes`, () => {
+    // Its page "Tape Format" (https://sidpreservation.6581.org/tape-format/): leaders of $6A00 and $1A00 short pulses,
+    // $4F behind the end-of-data marker, so a gap of 80, about 0.4 seconds of silence between a header and its program,
+    // and pulses that a .tap image holds as $30, $42 and $56, of eight cycles each.
+    const header = tapeHeader({ start: FIRST.start, end: FIRST.start + FIRST.bytes.length, name: FIRST.name });
+    const tape = [
+      ...encodeBlock(header, { leader: 0x6a00, gap: 80 }), 400000, ...encodeBlock(FIRST.bytes, { gap: 80 }),
+    ].map((pulse) => ({ [SHORT]: 0x30, [MEDIUM]: 0x42, [LONG]: 0x56 })[pulse] * 8 || pulse);
+    const m = setup({ ntsc, tape, name: 'FIRST' });
+    assert.deepEqual(load(m), [false, TARGET + FIRST.bytes.length, 0]);
+    assert.deepEqual(memory(m, TARGET, FIRST.bytes.length), FIRST.bytes);
   });
 
   test(`${machine}: LOAD waits for a key of the deck, and goes on when one goes down`, () => {
@@ -279,7 +302,7 @@ for (const ntsc of [false, true]) {
     for (const [typed, tape, rows] of [
       ['LOAD', basic('HELLO', HELLO, { damageData: 'both' }), [...found, '?LOAD  ERROR']],
       ['LOAD', basic('HELLO', HELLO, { damageHeader: 'both' }), [...found.slice(0, 3), '?LOAD  ERROR']],
-      ['LOAD"X"', basic('HELLO', HELLO, { endOfTape: true }), [PLAY, OK, `${FOR} X`, '?FILE NOT FOUND  ERROR']],
+      ['LOAD"X"', basic('HELLO', HELLO, { endOfTape: true }), [PLAY, OK, `${FOR} X`, '?DEVICE NOT PRESENT  ERROR']],
     ]) {
       const m = atReady(ntsc, tape);
       assert.deepEqual(direct(m, typed, LIMIT), rows);
