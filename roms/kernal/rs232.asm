@@ -159,7 +159,7 @@ rs_quiet
 ; comes while a pulse is timed. Both keep A, X, Y and the carry, and touch CIA 2 only while ENABL is not 0, so a
 ; program's own CIA 2 interrupts are left alone.
 ; rs_hold sets $02A5 to 0, since its caller is not the RS-232 channel. While ENABL is not 0 it goes on in rs_hold_wait,
-; of the lease rs_io, which masks every interrupt of CIA 2 once no character is on its way (ADR-1048).
+; of the lease rs_io, which masks every interrupt of CIA 2 once no character is on its way (ADR-1050).
 rs_hold
         pha
         lda #0
@@ -321,7 +321,7 @@ rs_chrout_end
 ; once more: an NMI that the timer raised as the mask was written is taken behind the next instruction at the latest,
 ; which is before BITTS is read again. With a character begun after all, ENABL's bits go back as the mask and the
 ; wait goes on. So a hold-off begins while Sout is high between two characters, and only lengthens a stop bit
-; (ADR-1048). RUN/STOP with RESTORE ends the wait, as it ends rs_chrout's.
+; (ADR-1050). RUN/STOP with RESTORE ends the wait, as it ends rs_chrout's.
 rs_hold_wait
         php
         lsr a

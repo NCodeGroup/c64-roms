@@ -1,4 +1,4 @@
-# 1048. A hold-off begins between two characters that RS-232 sends
+# 1050. A hold-off begins between two characters that RS-232 sends
 
 - **Status:** Accepted
 - **Date:** 2026-12-28
