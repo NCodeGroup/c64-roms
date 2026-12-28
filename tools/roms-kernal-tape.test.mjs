@@ -6,7 +6,7 @@
 // encoder writes, the STOP key, and the machine after a transfer. Each test runs on PAL and NTSC.
 
 import assert from 'node:assert/strict';
-import { booted, kernalReady, screenRows, typedRows } from './c64sim/rig.mjs';
+import { booted, countNmis, kernalReady, screenRows, typedRows } from './c64sim/rig.mjs';
 import { TapeDeck } from './c64sim/tape-deck.mjs';
 import {
   BLOCK_LEADER, LEADER, LONG, MEDIUM, SHORT, decodePrograms, decodeTape, encodeProgram, pulseType, tapeHeader,
@@ -136,6 +136,19 @@ for (const ntsc of [false, true]) {
       assertRestored(m, ntsc);
     });
   }
+
+  test(`${machine}: no NMI of CIA 2 is taken while SAVE writes, and ENABL's are on again behind it`, () => {
+    const m = setup({ ntsc });
+    const { c64 } = m;
+    c64.deck.record();
+    const nmis = countNmis(m);
+    assert.equal(m.call(SAVE, { a: 0xfb, x: END & 0xff, y: END >> 8 }, LIMIT).carry, false);
+    assert.deepEqual([nmis.blank, c64.cia2.mask], [0, 1]);
+    assertLengths(c64.deck.tape);
+    const before = nmis.all;
+    m.idle(10000);
+    assert.ok(nmis.all > before + 10, `${nmis.all - before} NMIs behind the SAVE`);
+  });
 
   test(`${machine}: SAVE waits for a key of the deck, and the STOP key ends the wait with error 0`, () => {
     const m = setup({ ntsc });

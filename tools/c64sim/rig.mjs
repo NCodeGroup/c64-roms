@@ -150,6 +150,28 @@ export function program(c64, lines, limit = 50000000) {
   return rows().slice(1, ram[0xd6] - 1).filter((row) => row !== '');
 }
 
+// Has CIA 2's timer A raise an NMI every 500 cycles, as RS-232's channel has it, with bit 0 in ENABL, $02A1. $0318
+// leads to a handler at $C300 that reads $DD0D and returns. Gives the NMIs taken from now on, those in `blank` with the
+// screen off, as it is for a transfer on the tape.
+export function countNmis({ c64 }) {
+  const nmis = { all: 0, blank: 0 };
+  c64.ram.set([0x2c, 0x0d, 0xdd, 0x40], 0xc300);
+  c64.ram.set([0x00, 0xc3], 0x0318);
+  c64.ram[0x02a1] = 0x01;
+  for (const [register, value] of [[0xdd04, 0xf4], [0xdd05, 0x01], [0xdd0e, 0x11], [0xdd0d, 0x81]]) {
+    c64.write(register, value);
+  }
+  const interrupt = c64.cpu.interrupt.bind(c64.cpu);
+  c64.cpu.interrupt = (vector, brk) => {
+    if (vector === 0xfffa) {
+      nmis.all += 1;
+      if ((c64.vic[0x11] & 0x10) === 0) nmis.blank += 1;
+    }
+    interrupt(vector, brk);
+  };
+  return nmis;
+}
+
 // The screen's 25 rows of text.
 export function screenRows(c64) {
   return c64.screenText().split('\n');
