@@ -24,7 +24,7 @@ it binds the party it names). [iec.md](iec.md#a-byte) says how the ROMs keep the
 
 ## Figures
 
-The measured values were taken on 2026-12-27. They change with the ROMs' code, the interrupt's lengths most of all:
+The measured values were taken on 2026-12-28. They change with the ROMs' code, the interrupt's lengths most of all:
 `node tools/timings.mjs` prints the current ones.
 
 Each row holds on both machines, unless it names one or gives a value for each. Where the measured values of a row
@@ -44,12 +44,11 @@ aren't all the same, it gives the most frequent one, then the lowest and the hig
 | Interrupt with SPACE held, cycles | - | none found | 1422 (1415 to 1479) | no published figure |
 | `LOAD` of 8 blocks, seconds, PAL | 7 | [COMPUTE!](#sources) | 6.60 | matches |
 | `LOAD` of 8 blocks, seconds, NTSC | 7 | [COMPUTE!](#sources) | 6.35 | matches |
-| `LOAD` of 31 blocks, seconds, PAL | 21 | [COMPUTE!](#sources) | 22.57 | matches |
+| `LOAD` of 31 blocks, seconds, PAL | 21 | [COMPUTE!](#sources) | 22.58 | matches |
 | `LOAD` of 31 blocks, seconds, NTSC | 21 | [COMPUTE!](#sources) | 21.75 | matches |
-| `LOAD` of 122 blocks, seconds, PAL | 75 | [COMPUTE!](#sources) | 86.09 | differs: accepted, [ADR-1008](../../decisions/1008-the-roms-keep-their-fast-start-and-their-own-load-speed.md) |
+| `LOAD` of 122 blocks, seconds, PAL | 75 | [COMPUTE!](#sources) | 86.10 | differs: accepted, [ADR-1008](../../decisions/1008-the-roms-keep-their-fast-start-and-their-own-load-speed.md) |
 | `LOAD` of 122 blocks, seconds, NTSC | 75 | [COMPUTE!](#sources) | 82.93 | matches |
-| `LOAD` of 8 blocks, jiffies `TI` loses, PAL | - | [C64-Wiki](#sources): "a small number", no count | 66 | no published figure |
-| `LOAD` of 8 blocks, jiffies `TI` loses, NTSC | - | [C64-Wiki](#sources): "a small number", no count | 62 | no published figure |
+| `LOAD` of 8 blocks, jiffies `TI` loses | - | [C64-Wiki](#sources): "a small number", no count | 0 | no published figure |
 | Creative Computing benchmark, seconds | 1:53 | [Creative Computing](#sources), page 6 | 124.69 PAL, 121.05 NTSC | matches |
 | Delay loop of 10,000 passes, seconds | `000011` | [Programmer's Reference Guide](#sources), page 89 | 11.38 PAL, 11.05 NTSC | matches |
 | PCW benchmark 1, seconds | 1.2 | [Wikipedia](#sources) | 1.36 PAL, 1.32 NTSC | no verdict: uncited |
@@ -64,8 +63,9 @@ aren't all the same, it gives the most frequent one, then the lowest and the hig
 `tools/timings.test.mjs` holds the latch, the clock and the blink to their figures on both machines, `LOAD` to
 [its limits](#load), and the Creative Computing benchmark and the delay loop to 10% of theirs.
 `tools/roms-kernal-keyboard.test.mjs` holds a held key's repeats. No test holds the interrupt's length, which changes
-with the code of the interrupt, or the jiffies `TI` loses: the report gives today's. None holds the PCW benchmarks'
-times either, because an uncited figure judges nothing.
+with the code of the interrupt, or the jiffies `TI` loses in a `LOAD`: the report gives today's, and
+`tools/timings.test.mjs` checks only that lost jiffies are counted right. None holds the PCW benchmarks' times either,
+because an uncited figure judges nothing.
 
 ## What Is Measured
 
@@ -86,8 +86,9 @@ Every row starts from a machine whose `READY.` has just shown after a reset. Onl
 - **`LOAD`'s time:** `LOAD"*",8,1` is typed at the prompt, and the time runs from the moment the editor takes RETURN
   until the next `READY.` with the cursor below it. The file is the only one on the disk, its blocks are full, and the
   bytes after its two-byte load address are zeros, which hold no BASIC line, so nothing but `LOAD` takes time.
-- **The jiffies `TI` loses:** the time of the same `LOAD` in jiffies of the timer, less those `$A0`-`$A2` counted,
-  rounded to a whole jiffy.
+- **The jiffies `TI` loses:** the times CIA 1's timer A reaches its end in the same `LOAD`, one for each jiffy, less the
+  jiffies `$A0`-`$A2` counted. An interrupt asked for as the count begins or ends is served first, so a jiffy that is
+  only late isn't lost.
 - **The BASIC programs:** the time from the RETURN key of `RUN` until `READY.` shows and the cursor blinks, in cycles
   over the machine's clock. The delay loop's is the jiffy clock's count at that point, which the program sets to 0 as it
   starts: the loop prints `000011` on both machines.
@@ -146,9 +147,16 @@ The test machine runs the drive at the C64's clock, not at a 1541's 1 MHz, so th
 on PAL and up to 2.3% too short on NTSC
 ([ADR-1009](../../decisions/1009-the-test-machine-runs-the-drive-at-the-c64s-clock.md)).
 
-`TI` stands still in one wait before the file's first byte, so a longer file loses no more jiffies. Once the drive has
-the name it opens the file, and `TALK`'s command byte waits until the drive takes it. The KERNAL serves no interrupt
-from there until a byte is sent, as [iec.md](iec.md) says of a talker, so the clock counts one jiffy for the whole wait.
+`TI` counts on through a `LOAD`, however long the file is. The drive takes `TALK`'s command byte at once and opens the
+file while it holds CLK, as [dos1541.md](dos1541.md#the-pending-open) says, and the KERNAL serves interrupts while it
+[waits for CLK high](iec.md#the-c64-listening). It serves none while it moves a byte, which takes less than a jiffy
+here, so the clock counts some jiffies late and misses none.
+
+The report keeps the row, though it has no figure to match, because the C64-Wiki says that the bus costs a C64 some
+jiffies: a wait for the drive in which the KERNAL serves no interrupt shows there as a number above 0. `TI` does stand
+still in such a wait where the KERNAL talks to a drive at work, as in `OPEN 1,8,15,"I":PRINT#1,"I"`: the drive holds
+DATA until its command is whole, and [a talker](iec.md#a-byte) serves no interrupt from its "ready to send" until the
+byte is sent.
 
 ## Adding a Timing
 
