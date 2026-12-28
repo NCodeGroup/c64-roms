@@ -1,4 +1,4 @@
-# 1039. buffer_take moves behind read_stop_row, so tape_file has its 270 bytes
+# 1040. buffer_take moves behind read_stop_row, so tape_file has its 270 bytes
 
 - **Status:** Accepted
 - **Date:** 2026-12-27

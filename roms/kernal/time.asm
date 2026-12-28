@@ -12,7 +12,7 @@ read_stop_row
         rts
 
 ; Takes the first character out of the keyboard buffer, the rest moving down, and returns it in A. The caller has
-; interrupts off and the buffer not empty; X is kept. The room behind read_stop_row holds it (ADR-1039).
+; interrupts off and the buffer not empty; X is kept. The room behind read_stop_row holds it (ADR-1040).
 buffer_take
         txa
         pha
