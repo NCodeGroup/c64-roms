@@ -75,11 +75,9 @@ track_copy
         sta tries
         jmp track_try
 
-; The motor, the LED and the head for track job_track, at its bit rate, as fetch_sector in disk.asm has them: 300 ms
-; for the disk to come up to speed, the homing when head_track is 0, and two half steps for each track. The code is a
-; copy of fetch_sector's, which is no subroutine and keeps its bytes (ADR-1045), and write_sector in write.asm has
-; another: a change of one goes into all three. motor_ready is its first part, the motor and the LED, which the command
-; N calls before it looks whether the disk is protected (new_format in format.asm).
+; The motor and the LED, as fetch_sector in disk.asm has them: 300 ms for the disk to come up to speed when the motor
+; was off, or when a read was left during that wait. It is the first part of head_ready, and the command N calls it by
+; itself before it looks whether the disk is protected (new_format in format.asm).
 motor_ready
         lda $1c00
         and #$04
@@ -102,6 +100,11 @@ head_spinning
         ora #$08
         sta $1c00
         rts
+
+; The motor, the LED and the head for track job_track, at its bit rate, as fetch_sector in disk.asm has them: behind
+; motor_ready the homing when head_track is 0, and two half steps for each track. The code, motor_ready's too, is a copy
+; of fetch_sector's, which is no subroutine and keeps its bytes (ADR-1045), and write_sector in write.asm has another: a
+; change of one goes into all three.
 head_ready
         jsr motor_ready
         lda head_track
