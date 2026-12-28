@@ -31,6 +31,10 @@ const TOLERANCE = 6;
 const NOMINAL = { S: SHORT, M: MEDIUM, L: LONG };
 // The cycles a test gives a SAVE to finish, well past the longest here, one with the end-of-tape block.
 const LIMIT = 60000000;
+// ADR-1056's silence before a block: tape_quiet from its jsr to its rts, 219 turns of 1,796 cycles less 1 and 16
+// around them, and the most cycles of other code in the time or the pulse that holds a silence.
+const QUIET = 393339;
+const AROUND = 400;
 
 // jsr $FFD8, php, sta $C201, pla, sta $C200, and a jmp to itself at $C00B: the flags and A that SAVE returned.
 const CALL = [0x20, 0xd8, 0xff, 0x08, 0x8d, 0x01, 0xc2, 0x68, 0x8d, 0x00, 0xc2, 0x4c, 0x0b, 0xc0];
@@ -153,6 +157,35 @@ for (const ntsc of [false, true]) {
     const before = nmis.all;
     m.idle(10000);
     assert.ok(nmis.all > before + 10, `${nmis.all - before} NMIs behind the SAVE`);
+  });
+
+  // A silence before each block (ADR-1056). SID Preservation's Tape Format has one between a header and its program
+  // and before an end-of-tape header, https://sidpreservation.6581.org/tape-format/, and Simon's Mostly Reliable
+  // Guide to the Commodore Tape Format has one before a header, on page 3,
+  // https://eden.mose.org.uk/download/Commodore%20Tape%20Format.pdf. The first begins as the motor starts. The
+  // others stand in the last pulse of the gap before their block, since a pulse on the tape runs from one rising
+  // edge of the write line to the next.
+  test(`${machine}: SAVE writes a silence before each block`, () => {
+    const m = setup({ ntsc, secondary: 3 });
+    const { c64 } = m;
+    const { deck } = c64;
+    // No interrupt starts the motor before tape_start does.
+    c64.cpu.i = true;
+    deck.record();
+    begin(m);
+    m.runUntil(() => c64.motor, 100000);
+    const started = c64.cycles;
+    m.runUntil(() => c64.tapeWrite, LIMIT);
+    const silences = [c64.cycles - started];
+    m.runUntil(returned, LIMIT);
+    const headerEnd = LEADER + 2 * ((9 + 192 + 1) * 20 + 1 + GAP);
+    const programEnd = headerEnd + BLOCK_LEADER + 2 * ((9 + PROGRAM.length + 1) * 20 + 1 + GAP);
+    silences.push(deck.tape[headerEnd - 1], deck.tape[programEnd - 1]);
+    for (const cycles of silences) {
+      assert.ok(cycles >= QUIET && cycles <= QUIET + AROUND, `SAVE writes no silence before a block: ${cycles} cycles`);
+    }
+    // No other pulse is longer than a long one.
+    assert.equal(deck.tape.filter((pulse) => pulse > LONG + TOLERANCE).length, 2);
   });
 
   // The prompt and OK whatever $9D holds: Mapping the Commodore 64 & 64C, location 63544. OK ends its row, so a message
