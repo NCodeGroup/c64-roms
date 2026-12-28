@@ -84,7 +84,14 @@ function main(options) {
         join(import.meta.dirname, 'vice.mjs'), ...options, ...(ntsc ? ['--ntsc'] : []), '--disk', disk, ...steps,
       ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
       console.log(`Bits of 20 cycles low and 20 high on ${name}:\n${stdout}`);
-      const same = driveBytes(stdout).join() === sentCommand(program).join();
+      const read = driveBytes(stdout);
+      // Without the drive's memory there is nothing to compare: tools/vice.mjs has said above why it stopped.
+      if (read.length === 0) {
+        console.error(`tools/vice.mjs stopped before it printed the drive's memory on ${name}.\n`);
+        process.exitCode = 1;
+        continue;
+      }
+      const same = read.join() === sentCommand(program).join();
       if (!same) console.error("The command in the drive's memory isn't the one the talker sent.");
       if (same && status === 0) {
         console.log(`The drive reads them on ${name}.\n`);
