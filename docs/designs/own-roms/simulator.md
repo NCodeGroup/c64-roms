@@ -276,7 +276,7 @@ the encoder writes one of them and the decoder reads them all.
 - `encodeBlock(payload, { leader, gap, damage })` gives `leader` short pulses, then two copies: the countdown `$89` to
   `$81`, `$09` to `$01` in the second, the payload, the exclusive-or of its bytes, a long pulse and `gap` short ones.
   `tapeHeader({ type, start, end, name })` gives a header's 192 bytes: type 1 or 3, or 5 for the end of the tape, the
-  start address, the address after the last byte, 16 characters of name and spaces.
+  start address, the address after the last byte, up to 187 characters of name, and spaces behind a shorter one.
 - `damage` is `'none'`, the default, `'first'` or `'both'`, the copies to damage. A damaged copy has the third byte of
   its payload, or the last of a shorter one, inverted, with a parity bit that fits the inverted byte: its checksum
   fails and its parity holds. That byte is the start address's high byte in a header and the first line number's low
@@ -296,10 +296,10 @@ the encoder writes one of them and the decoder reads them all.
   before it, whether its countdown starts at `$09`, whether its checksum holds, its bytes with a wrong parity bit, and
   whether a long and a short pulse, the end-of-data marker, follow. It passes over every pulse outside a copy, so any
   gap, a silence and a second copy straight after the first's marker read too.
-- `decodePrograms(pulses)` gives `{ type, start, end, name, bytes }` for each header of type 1 or 3, with `bytes` the
-  next block's payload, or `null`. A block's payload is that of its first copy whose checksum and parity hold and
-  whose length is the block's, 192 bytes for a header and `end - start` for a program: a copy cut short at a bad pulse
-  can pass its checksum.
+- `decodePrograms(pulses)` gives `{ type, start, end, name, bytes }` for each header of type 1 or 3, with `name` the 16
+  characters that `FOUND` shows, less the spaces at their end, and `bytes` the next block's payload, or `null`. A
+  block's payload is that of its first copy whose checksum and parity hold and whose length is the block's, 192 bytes
+  for a header and `end - start` for a program: a copy cut short at a bad pulse can pass its checksum.
 
 ## The RS-232 peer
 
