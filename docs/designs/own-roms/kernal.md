@@ -171,7 +171,7 @@ locations. It uses none of the locations that map leaves to programs: `$02`, `$F
 | `$02A5` | | Not 0 while the RS-232 channel was the last I/O used |
 | `$02A6` | | 1 on a PAL machine, 0 on NTSC |
 | `$0314`-`$0333` | | [The vectors](#vectors) |
-| `$033C`-`$03FB` | | The tape's buffer: `SAVE` builds a header's first 21 bytes in it, and `LOAD` and `VERIFY` read a header's 192 bytes into it |
+| `$033C`-`$03FB` | | The tape's buffer: `SAVE` builds a header's 192 bytes in it, and `LOAD` and `VERIFY` read them into it |
 
 ## Reset
 
@@ -524,9 +524,10 @@ one that stops inside it.
   `LISTEN`, `SECOND` `$61`; `CIOUT` the start address, low byte first, then each byte, with `STOP` checked as for
   `LOAD`; `UNLSN`; close with `$E1`.
 - **Messages**, printed only while bit 7 of `$9D` is set, each beginning on a new line: `SEARCHING FOR <name>`,
-  `LOADING`, `VERIFYING`, `SAVING <name>` and, on the tape, `SEARCHING` and `FOUND <name>`. The tape's prompts,
-  `PRESS RECORD & PLAY ON TAPE` and `PRESS PLAY ON TAPE`, and the `OK` that answers a key print whatever `$9D` holds
-  ([The Tape](#the-tape)). Each is a `$0D` and the words: nothing after them.
+  `LOADING`, `VERIFYING`, `SAVING <name>` and, on the tape, `SEARCHING` and `FOUND <name>`. The tape's `SEARCHING FOR`
+  and `FOUND` show 16 characters of a name. The tape's prompts, `PRESS RECORD & PLAY ON TAPE` and `PRESS PLAY ON TAPE`,
+  and the `OK` that answers a key print whatever `$9D` holds ([The Tape](#the-tape)). Each is a `$0D` and the words:
+  nothing after them.
 - **`$F5C1`** prints the file name `SETNAM` set on the screen, whatever `$9D` holds, for a program that has printed a
   message of its own.
 
@@ -555,7 +556,7 @@ which keeps pieces up to `$F6BB` for the tape, puts them: behind line input, and
 | --- | --- | --- | --- | --- | --- |
 | `tape_copy` | `$E4B9` | `$E53D` | 133 | 139 | `tape_read_copy` |
 | `tape_header` | `$E6AD` | `$E708` | 92 | 105 | `tape_read_header` |
-| `tape_load` | `$E9AD` | `$EA11` | 101 | 132 | `load_tape` and `tape_pause` |
+| `tape_load` | `$E9AD` | `$EA21` | 117 | 132 | `load_tape` and `tape_pause` |
 | `tape_file` | `$EDF8` | `$EEF2` | 251 | 270 | `tape_save`, the end-of-tape header's bytes, `tape_prompt`, `tape_message` and `tape_read_block` |
 | `tape_find` | `$F443` | `$F492` | 80 | 90 | `tape_show` and `tape_match` |
 | `tape_motor` | `$F55B` | `$F5A6` | 76 | 90 | `tape_key`, `tape_start` and `tape_end` |
@@ -583,14 +584,21 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   has the ROMs follow it.
 - **`tape_save`**, from `save` when `$BA` is 1. Store the stack pointer in `$97`. `tape_prompt` with
   `PRESS RECORD & PLAY ON TAPE`. `$90` = 0; print `SAVING` and the name. Build the header in the buffer `$B2/$B3` points
-  to: the type, `$01`, or `$03` when bit 0 of the secondary address is set; `$C1/$C2`; `$AE/$AF`; the name's first 16
-  characters, with spaces after a shorter name. `tape_start`. Write the header's block: a leader of 27,136 short pulses,
-  the buffer's 21 bytes and 171 spaces. Write the program's block: a leader of 6,656, and the bytes from `$C1/$C2` up to
+  to: the type, `$01`, or `$03` when bit 0 of the secondary address is set; `$C1/$C2`; `$AE/$AF`; the name's characters,
+  up to 187, and spaces up to the buffer's 192 bytes. `tape_start`. Write the header's block: a leader of 27,136 short
+  pulses and the buffer's 192 bytes. Write the program's block: a leader of 6,656, and the bytes from `$C1/$C2` up to
   `$AE/$AF`. When bit 1 of the secondary address is set, write the end-of-tape block: a leader of 27,136, the bytes
   `$05 $00 $00 $00 $00` and 187 spaces. Write one short pulse more: a pulse on the tape runs from one rising edge of the
   write line to the next ([simulator.md](simulator.md#the-tape-deck)), so this pulse's rising edge ends the 80th pulse
   of the last gap. `tape_end`; return with carry clear. It changes `$AC/$AD`, and after an end-of-tape block `$C3/$C4`
   and `$AE/$AF` hold addresses in the ROM.
+- **A name's length.** `SAVE` writes up to 187 characters of the name on the tape, all that a header has room for, and
+  `LOAD` leaves them in the buffer from `$0341` on, so code behind the name's 16th character stands at `$0351`, 849.
+  `SEARCHING FOR` and `FOUND` show 16 characters, `LOAD` and `VERIFY` compare 16, and `SAVING` shows the whole name.
+  Item 6 of
+  [ADR-1047](../../decisions/1047-the-tape-prompts-only-for-a-key-whatever-9d-holds-and-found-names-every-file.md),
+  which has the tape follow the official KERNAL, gives this and its context the sources: location 183 of *Mapping the
+  Commodore 64 & 64C*, page 33, and pages 467 and 481 of Raeto Collin West's [*Programming the Commodore 64*][west].
 - **`tape_block`**, A the leader in units of 256 short pulses, X the zero-page address of the pointer to the first
   byte, `$AE/$AF` the address after the last byte and Y the spaces that follow the bytes: the leader; then twice the
   countdown, `$89` down to `$81` in the first copy and `$09` down to `$01` in the second, the bytes, the spaces, the
@@ -628,14 +636,14 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   `rs_release`.
 - **`load_tape`** is `LOAD` and `VERIFY`: `ls_check` jumps there for device 1 and takes its own return address off the
   stack, so `load_tape` returns to the caller of `load`. Store the stack pointer in `$97`; `$90` = 0; `tape_prompt` with
-  `PRESS PLAY ON TAPE`; print `SEARCHING FOR` and the name, or `SEARCHING` with an empty one. `tape_start`. Then for
-  each program on the tape: `tape_read_header`, `tape_match`, and `tape_read_block` with the mode that `tape_match`
-  returned. After a program whose name doesn't match, the bytes dropped and any fault in them ignored, go on with the
-  next header. At the end `tape_end`; the status to `$90`, 0 for a program that was read whole or found equal; and
-  return with carry clear and X and Y = `$AE/$AF`, the address after the last byte. A header or a program whose two
-  copies fail ends it the same way with the status that `tape_read_block` gives, and so does a `VERIFY` that finds a
-  difference, with bit 4: BASIC prints `?LOAD ERROR` or `?VERIFY ERROR`. When the search ends at a header that is no
-  program's, the status is `$80` and error 4 goes through `io_error`, so BASIC prints `?FILE NOT FOUND ERROR`.
+  `PRESS PLAY ON TAPE`; print `SEARCHING FOR` and the name's first 16 characters, or `SEARCHING` with an empty one.
+  `tape_start`. Then for each program on the tape: `tape_read_header`, `tape_match`, and `tape_read_block` with the mode
+  that `tape_match` returned. After a program whose name doesn't match, the bytes dropped and any fault in them ignored,
+  go on with the next header. At the end `tape_end`; the status to `$90`, 0 for a program that was read whole or found
+  equal; and return with carry clear and X and Y = `$AE/$AF`, the address after the last byte. A header or a program
+  whose two copies fail ends it the same way with the status that `tape_read_block` gives, and so does a `VERIFY` that
+  finds a difference, with bit 4: BASIC prints `?LOAD ERROR` or `?VERIFY ERROR`. When the search ends at a header that
+  is no program's, the status is `$80` and error 4 goes through `io_error`, so BASIC prints `?FILE NOT FOUND ERROR`.
 - **`tape_read_header`** reads the next block into the 192 bytes at `$B2/$B3`. A type of `$01` or `$03` is a program's
   header. Every other type ends the search: ADR-1005 names the end-of-tape block's `$05` and a data file's `$02` and
   `$04`, and the KERNAL takes a type that no description names the same way, since nothing says how long the block
@@ -764,6 +772,11 @@ emulator file formats](https://vice-emu.sourceforge.io/vice_17.html), "The raw t
   of `$01` at 1, though PLAY was down. No key was pressed. The clock, set to 0 while `FOUND TWO` stood there, was at 568
   on PAL and 588 on NTSC when the load went on, and the program loaded whole. A program's `LOAD"TWO"` from the same tape
   passed `HI` with the screen off, and the clock, set to 0 as the transfer began, was still at 0 when `TWO` ran.
+- **A long name.** On 2026-12-28, on VICE 3.9's `x64sc`, on PAL and NTSC, a program was saved under
+  `"SIXTEEN LETTERS!"+CHR$(238)+CHR$(0)+CHR$(195)+CHR$(96)`, a name with the code `INC $C300` and `RTS` behind its 16
+  characters. With the buffer filled with zeros, `LOAD"SIXTEEN LETTERS! ASKED FOR"` printed
+  `SEARCHING FOR SIXTEEN LETTERS!`, `FOUND SIXTEEN LETTERS!` and `LOADING`. The four bytes stood at `$0351` with spaces
+  behind them, `SYS849` ran them, and the program was whole.
 
 ## RS-232
 

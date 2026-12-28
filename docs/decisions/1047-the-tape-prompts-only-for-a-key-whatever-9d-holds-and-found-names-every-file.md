@@ -44,6 +44,18 @@
   105, says 15 seconds of "some C-64s".
 - The *Commodore 64 User's Guide* of 1982, page 20, has the Commodore key load the program that `FOUND` names, and
   RUN/STOP abandon the loading.
+- *Mapping the Commodore 64 & 64C*, location 183, page 33: tape names "range from 0 to 187 characters in length. If the
+  tape name is longer than 16 characters, the excess will be truncated by the SEARCHING and FOUND messages, but will
+  still be present on the tape. This means that machine language programs meant to run in the cassette buffer may be
+  saved as tape filenames." Location 828, page 77: a header holds the name "padded with blanks so that the total length
+  of the name portion equals 187 bytes". The C64-Wiki's page
+  [Datassette Encoding](https://www.c64-wiki.com/wiki/Datassette_Encoding), read on 2026-12-28, calls a name's bytes
+  behind the 16th valid and not displayed after `FOUND`.
+- West, page 467: `SAVE` writes a long name "with the full name as it is given. Although LOAD checks only the first 16
+  characters, the others are in fact saved". On page 481 a `CHR$(96)` behind 16 characters of name is code that
+  `SYS 849` runs once the program is loaded. The guides for users, such as the C2N's, give 16 characters as a name's
+  limit.
+- No source read says that `SAVING` cuts a name, or what becomes of a name of more than 187 characters.
 - The maintainers want the ROMs fully compatible with the originals
   ([#284](https://github.com/NCodeGroup/c64-roms/issues/284)).
 
@@ -64,10 +76,15 @@ The tape's messages are the official KERNAL's as published:
    stops and the screen is on. A key of the STOP key's row ends the wait: the Commodore key, CTRL, the left arrow, the
    space bar, 1, 2 or Q. Then the screen is blank again, and the load, the comparison or the search goes on. STOP itself
    ends `LOAD` or `VERIFY` with error 0. With bit 7 of `$9D` clear, as in a program, nothing prints and nothing waits.
+6. **A name keeps up to 187 characters on the tape.** `SAVE` writes them into the header, with spaces behind a shorter
+   name, and `LOAD` and `VERIFY` read them into the tape's buffer. A longer name loses the rest, for which a header has
+   no room. `SEARCHING FOR` and `FOUND` show the first 16 characters, and `LOAD` and `VERIFY` compare 16 at most, as
+   item 3 of ADR-1005 says. `SAVING` shows the whole name.
 
-These replace the sentence of ADR-1005's item 3 by which `FOUND` prints once, and in its item 6 the prompt with a key
-down, the missing `OK` of `SAVE`, the two sentences by which the transfer goes on at once after `FOUND`, and the last
-sentence, by which `$9D` governs every message. Its words, their order and the rest of both items stay.
+These replace in item 2 of ADR-1005 the 16 characters that a header's name has, the sentence of its item 3 by which
+`FOUND` prints once, and in its item 6 the prompt with a key down, the missing `OK` of `SAVE`, the two sentences by
+which the transfer goes on at once after `FOUND`, and the last sentence, by which `$9D` governs every message. Item 6's
+words, their order and the rest of the three items stay.
 
 ## Options considered
 
@@ -85,6 +102,12 @@ sentence, by which `$9D` governs every message. Its words, their order and the r
   looks for a program the time to read what is on the tape. Rejected.
 - **Another length.** Butterfield's few seconds are no number, and the 15 are one book's, for some machines. West gives
   about ten, twice, with the most detail. Chosen: ten.
+- **A name of 16 characters on the tape, as ADR-1005 has it.** A program that brings code behind its name, as the book
+  and West describe, would load without it. Rejected.
+- **A comparison of the whole name.** West says `LOAD` checks 16 characters, and no source read says otherwise.
+  Rejected.
+- **`SAVING` cut to 16 characters too.** The book names `SEARCHING` and `FOUND` alone, and location 63119, page 232, has
+  the routine print "SAVING and Filename". Rejected.
 
 ## Consequences
 
@@ -96,16 +119,19 @@ sentence, by which `$9D` governs every message. Its words, their order and the r
 - A `LOAD` or `VERIFY` typed at BASIC's prompt takes up to ten seconds more for each file it finds. A person who wants
   it sooner presses the Commodore key. A program that loads another takes no longer.
 - `tape_prompt` and `tape_show` in `roms/kernal/tape.asm` take 13, 7 and 10 bytes more in `tape_file`, `tape_header` and
-  `tape_find`, inside their leases. In `tape_load`, `load_tape` takes 8 fewer and the wait, `tape_pause`, 29.
+  `tape_find`, inside their leases. In `tape_load`, `load_tape` takes 8 more and the wait, `tape_pause`, 29.
+- `SAVE` overwrites the whole of the tape's buffer, 192 bytes, so code that a program keeps there is gone after a
+  `SAVE` to the tape, as it is after a `LOAD` from it.
 
 ## References
 
 - [Issue #284](https://github.com/NCodeGroup/c64-roms/issues/284).
 - Read on 2026-12-28: Sheldon Leemon, *Mapping the Commodore 64 & 64C* (COMPUTE! Publications),
-  <https://archive.org/details/Compute_s_Mapping_the_64_and_64C>, locations 145, 157, 58592, 61629, 62885, 63119, 63276,
-  63511, 63544 and 65048.
+  <https://archive.org/details/Compute_s_Mapping_the_64_and_64C>, locations 145, 157, 183, 828, 58592, 61629, 62885,
+  63119, 63276, 63511, 63544 and 65048.
 - Read on 2026-12-28: Raeto Collin West, *Programming the Commodore 64: The Definitive Guide* (COMPUTE! Publications,
-  1985), <https://archive.org/details/compute-s-programming-the-commodore-64-the-definitive-guide>, pages 42 and 47.
+  1985), <https://archive.org/details/compute-s-programming-the-commodore-64-the-definitive-guide>, pages 42, 47, 467
+  and 481.
 - Read on 2026-12-28: Jim Butterfield's answer to "64 Tape LOADs With Supermon", COMPUTE! 46, March 1984, p. 10,
   <https://www.atarimagazines.com/compute/issue46/005_1_READERS_FEEDRACK_64_Tape_LOADs_With_Supermon.php>.
 - Read on 2026-12-28: George Beekman, *The Commodore 64 Home Companion* (DATAMOST, 1984),

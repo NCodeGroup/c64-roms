@@ -94,8 +94,8 @@ const SEARCHES = [
   ['', 1, FIRST, FIRST.start, [SEARCHING, 'FOUND FIRST']],
   ['SEC', 0, SECOND, TARGET, [`${FOR} SEC`, 'FOUND FIRST', `FOUND ${SECOND.name}`]],
   ['SECOND PROGRAM!!', 1, SECOND, SECOND.start, [`${FOR} SECOND PROGRAM!!`, 'FOUND FIRST', `FOUND ${SECOND.name}`]],
-  ['SECOND PROGRAM!! TOO', 1, SECOND, SECOND.start,
-    [`${FOR} SECOND PROGRAM!! TOO`, 'FOUND FIRST', `FOUND ${SECOND.name}`]],
+  // SEARCHING FOR shows 16 characters too: Mapping the Commodore 64 & 64C, location 183.
+  ['SECOND PROGRAM!! TOO', 1, SECOND, SECOND.start, [`${FOR} SECOND PROGRAM!!`, 'FOUND FIRST', `FOUND ${SECOND.name}`]],
 ];
 
 // BASIC programs for the tape, tokenized. ONE loads the next program, which runs with ONE's variable.
@@ -291,6 +291,35 @@ for (const ntsc of [false, true]) {
     assert.deepEqual(load(m), [false, end, 0]);
     assert.deepEqual(memory(m, FIRST.start, FIRST.bytes.length), FIRST.bytes);
     assertGoesOn(m, ntsc);
+  });
+
+  // Raeto Collin West, Programming the Commodore 64: LOAD checks the first 16 characters and SAVE writes the others too
+  // (page 467), so a name can bring code to 849, behind its 16 characters in the tape's buffer (page 481).
+  test(`${machine}: a name keeps the characters behind its 16 on the tape, and LOAD leaves them in the buffer`, () => {
+    // The code behind the name is INC $C300 and RTS.
+    const name = `SIXTEEN LETTERS!${String.fromCharCode(0xee, 0x00, 0xc3, 0x60)}`;
+    const m = setup({ ntsc, tape: [], name });
+    const { deck, ram } = m.c64;
+    ram.set(FIRST.bytes, FIRST.start);
+    ram.set([FIRST.start & 0xff, FIRST.start >> 8], 0xfb);
+    const end = FIRST.start + FIRST.bytes.length;
+    deck.record();
+    assert.equal(m.call(SAVE, { a: 0xfb, x: end & 0xff, y: end >> 8 }, LIMIT).carry, false);
+    ram.fill(0, 0x033c, 0x03fc);
+    ram[0xc300] = 0;
+    // The name asked for has the same 16 characters and others behind them.
+    const asked = 'SIXTEEN LETTERS! ASKED FOR';
+    ram.set(Array.from(asked, (char) => char.charCodeAt(0)), NAME);
+    m.call(SETNAM, { a: asked.length, x: NAME & 0xff, y: NAME >> 8 });
+    m.call(0xffd2, { a: 0x93 });
+    deck.rewind();
+    deck.play();
+    assert.deepEqual(load(m), [false, TARGET + FIRST.bytes.length, 0]);
+    assert.deepEqual(screenRows(m).slice(1, 5),
+      [`${FOR} SIXTEEN LETTERS!`, 'FOUND SIXTEEN LETTERS!', 'LOADING', '']);
+    assert.deepEqual(memory(m, 0x033c, 192), tapeHeader({ start: FIRST.start, end, name }));
+    m.call(849);
+    assert.equal(ram[0xc300], 1);
   });
 
   test(`${machine}: a scrolling screen with CTRL down leaves LOAD time for the program on a fast tape`, () => {

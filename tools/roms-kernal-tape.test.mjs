@@ -90,11 +90,15 @@ function assertRestored(m, ntsc) {
   assert.equal(c64.motor, false);
 }
 
+// 200 characters, of which a header holds 187: Mapping the Commodore 64 & 64C, locations 183 and 828.
+const LONG_NAME = 'A NAME OF 200 CHARACTERS '.repeat(8);
+
 // A secondary address, the name, $9D and the screen's rows 1 and 2 after a SAVE with the deck's keys down.
 const SAVES = [
   [0, 'X', 0x80, ['SAVING X', '']],
   [1, 'A NAME OF 20 LETTERS', 0x80, ['SAVING A NAME OF 20 LETTERS', '']],
   [2, 'SIXTEEN LETTERS!', 0x80, ['SAVING SIXTEEN LETTERS!', '']],
+  [0, LONG_NAME, 0, ['', '']],
   [3, '', 0, ['', '']],
 ];
 
@@ -133,7 +137,7 @@ for (const ntsc of [false, true]) {
         copies.map(([leader, second, payload]) => ({ leader, second, payload, ...sound })),
       );
       assert.deepEqual(decodePrograms(deck.tape),
-        [{ type, start: START, end: END, name: name.slice(0, 16), bytes: PROGRAM }]);
+        [{ type, start: START, end: END, name: name.slice(0, 187), bytes: PROGRAM }]);
       assertRestored(m, ntsc);
     });
   }

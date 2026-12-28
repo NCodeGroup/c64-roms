@@ -276,7 +276,7 @@ the encoder writes one of them and the decoder reads them all.
 - `encodeBlock(payload, { leader, gap, damage })` gives `leader` short pulses, then two copies: the countdown `$89` to
   `$81`, `$09` to `$01` in the second, the payload, the exclusive-or of its bytes, a long pulse and `gap` short ones.
   `tapeHeader({ type, start, end, name })` gives a header's 192 bytes: type 1 or 3, or 5 for the end of the tape, the
-  start address, the address after the last byte, 16 characters of name and spaces.
+  start address, the address after the last byte, and up to 187 characters of name with spaces behind a shorter one.
 - `damage` is `'none'`, the default, `'first'` or `'both'`, the copies to damage. A damaged copy has the third byte of
   its payload, or the last of a shorter one, inverted, with a parity bit that fits the inverted byte: its checksum
   fails and its parity holds. That byte is the start address's high byte in a header and the first line number's low
