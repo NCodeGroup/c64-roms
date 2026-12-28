@@ -69,7 +69,7 @@ node tools/vice.mjs 'monitor > c000 20 f3 ff 8e 00 c2 8c 01 c2 60' 'type SYS4915
   without `ERROR -- `, and its step passes, so read what such a step prints.
 - **A long command.** Keep the line of a `monitor` step within 260 characters. On VICE 3.7.1, on 2026-12-28, the
   monitor carried out a `keybuf` line of 261 characters twice, without an error, and refused longer ones. `type` sends
-  a long line in parts, so it types any line that the C64 takes.
+  a long line in parts, so a line's length doesn't stop it.
 - **A routine without a command.** Its caller stands at `$C000`, 49152, above BASIC's memory, which ends at `$A000`. The
   caller sets the registers and the zero page that the routine reads, stores what the check asks for where `monitor m`
   reads it, and ends with `RTS`, `60`, so BASIC goes on. A step the routine needs, such as `'deck play'`, stands before
