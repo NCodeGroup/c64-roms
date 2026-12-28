@@ -3,7 +3,8 @@
 ; LOAD and SAVE: docs/designs/own-roms/kernal.md, section "LOAD and SAVE". The commands on the bus are the annex's
 ; own: $F0, $60 and $E0 for LOAD, $F1, $61 and $E1 for SAVE. $93 is 0 for a load and 1 for a verify.
 
-; $FFD5: A 0 to load or 1 to verify, X and Y the address to load to when the secondary address is 0.
+; $FFD5: A 0 to load or 1 to verify, X and Y the address to load to when the secondary address is 0, or on the tape
+; as load_tape says, in kernal/tape.asm.
 load_entry
         sta $93
         stx $c3

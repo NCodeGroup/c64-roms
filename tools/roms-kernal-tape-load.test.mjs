@@ -23,7 +23,8 @@ const STOP_KEY = 63;
 const NAME = 0xc100;
 const CALLER = 0xc000;
 const RESULT = 0xc200;
-// Where a program is loaded with secondary address 0, and the addresses that the two on TAPE were saved from.
+// Where a program of type 1 is loaded when bit 0 of the secondary address is clear, and the addresses that the two on
+// TAPE were saved from.
 const TARGET = 0x4000;
 const FIRST = { name: 'FIRST', start: 0x2000, bytes: Uint8Array.from({ length: 300 }, (_, at) => (at * 7 + 3) & 0xff) };
 const SECOND = { name: 'SECOND PROGRAM!!', start: 0x3000, bytes: FIRST.bytes.map((byte) => byte ^ 0xff), type: 3 };

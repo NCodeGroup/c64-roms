@@ -506,8 +506,9 @@ one that stops inside it.
 
 ## LOAD and SAVE
 
-- **`LOAD`** `$FFD5`, A 0 to load or 1 to verify, X and Y the address to load to when the secondary address is 0:
-  store them in `$93` and `$C3/$C4` and jump through `($0330)` to `load`. Devices 0 and 3 are error 9; 2 is
+- **`LOAD`** `$FFD5`, A 0 to load or 1 to verify, X and Y the address to load to when the secondary address is 0, or,
+  on the tape, as [The Tape](#the-tape) says: store them in `$93` and `$C3/$C4` and jump through `($0330)` to `load`.
+  Devices 0 and 3 are error 9; 2 is
   error 5; an empty name is error 8. Print `SEARCHING FOR` and the name. `LISTEN`, `SECOND` `$F0`, the name,
   `UNLSN`; `TALK`, `TKSA` `$60`; read two bytes with `ACPTR`. Status bit 7 after `LISTEN`, after `SECOND` or after
   `TKSA` is error 5, with nothing more sent. Status bit 1 after either byte is error 4, after `UNTLK` and the close
@@ -536,12 +537,12 @@ messages and the STOP key's checks of
 [ADR-1005](../../decisions/1005-programs-on-tape-use-the-published-datassette-format-and-data-files-are-left-out.md),
 which fixes the tape's format, and the leaders and gaps of
 [ADR-1023](../../decisions/1023-save-writes-a-gap-after-each-copy-and-leaders-of-27136-and-6656-pulses.md), which fixes
-what `SAVE` writes around a block's copies. `LOAD` and `VERIFY` read such a tape, with the search, the messages and the
-errors of ADR-1005 and the leases, the failures, the status and the STOP check of
+what `SAVE` writes around a block's copies. `LOAD` and `VERIFY` read such a tape, with the messages of ADR-1005, the
+leases, the failures, the status and the STOP check of
 [ADR-1033](../../decisions/1033-the-tapes-read-path-gets-four-more-leases-and-its-status-is-settled.md), which settles
-the tape's read path, and take a header as
-[ADR-1048](../../decisions/1048-load-and-save-treat-a-tapes-header-as-a-c64-does.md) says, by which they and `SAVE`
-treat it as a C64 does. `OPEN` on device 1 gives error 5: the tape keeps no data files.
+the tape's read path, and the search and its errors as ADR-1005 has them and
+[ADR-1048](../../decisions/1048-load-and-save-treat-a-tapes-header-as-a-c64-does.md) amends them, so that they and
+`SAVE` treat a header as a C64 does. `OPEN` on device 1 gives error 5: the tape keeps no data files.
 
 The code is `roms/kernal/tape.asm`, in eight sections. Each is a lease of
 [ADR-1004](../../decisions/1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md), which
