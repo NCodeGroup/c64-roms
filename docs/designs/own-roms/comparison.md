@@ -28,9 +28,9 @@ node tools/roms-compare.mjs --kernal ~/roms/kernal.bin --basic ~/roms/basic.bin 
 | `--ntsc` | NTSC machines. PAL without it |
 | `--tapes` | Both sets also read [the made tapes](#the-made-tapes), which takes about a minute more |
 
-It takes less than a minute, most of it for the tape, and exits 0 whether the ROMs differ or not. It exits 1 when a
-file is missing, has another size or lies inside the repository, or when the supplied ROMs don't come to `READY.` on
-the test machine.
+Without `--tapes` it takes less than a minute, most of it for the tape. It exits 0 whether the ROMs differ or not, and 1
+when a file is missing, has another size or lies inside the repository, or when the supplied ROMs don't come to `READY.`
+on the test machine.
 
 There is no option for a character ROM, because its glyphs are its bytes, and none for a program of your own, because a
 program can read a ROM and print it.

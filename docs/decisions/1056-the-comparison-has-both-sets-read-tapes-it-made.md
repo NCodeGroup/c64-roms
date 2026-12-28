@@ -74,8 +74,9 @@ Items 1 to 3 add to items 1 and 2 of ADR-1052. The rest of that record stays.
 - One run on the maintainer's machine, on PAL and on NTSC, narrows what the supplied KERNAL misses on a tape of these
   ROMs to a count of pulses, a silence or the pulses' lengths, or shows that it reads no published layout that the
   encoder writes.
-- A made tape that one line reads can fail on another: on the tape of these ROMs the supplied KERNAL finds a block on
-  PAL that it misses on NTSC. So a run counts, for each made tape, the lines that differ on both machines.
+- A made tape that one line reads can fail on another: in the run of #312 the supplied KERNAL found a block of the tape
+  of these ROMs on PAL that it missed on NTSC. So a run counts, for each made tape, the lines that differ on both
+  machines.
 - `tools/roms-compare-tapes.test.mjs` reads each made tape with this repository's ROMs, so a layout that they can't
   read fails there.
 - A layout or a length that another description gives is one more entry in `tools/roms-compare-tapes.mjs`.
