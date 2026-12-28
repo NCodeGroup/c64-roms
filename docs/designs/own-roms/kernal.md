@@ -34,8 +34,8 @@ bytes, `$85 $56 $20`, are `STOLD`'s code and what vc64web knows the KERNAL by.
 | `$E38B` | `$E393` | `kernal/basic_init.asm` | `basic_error`, the default of `$0300`, [basic.md](basic.md#errors) |
 | `$E394` | `$E543` | `kernal/basic_init.asm`, `kernal/tape.asm` | `jmp basic_cold`, then BASIC's start-up, [basic.md](basic.md#start-up), and from `$E4B9` the tape's lease `tape_copy` ([The Tape](#the-tape)) |
 | `$E544` | `$E565` | `kernal/screen.asm` | `jmp clear_screen`, then `run_key`, which types `LOAD` and `RUN` for [SHIFT with RUN/STOP](#line-input) |
-| `$E566` | `$E715` | `kernal/screen.asm` | `control_home`, then the cursor's pointers and a row's, opening, blanking and copying a row, clearing, `PLOT`, `SCREEN` and `screen_init`; free from `$E6AD` |
-| `$E716` | `$EA30` | `kernal/screen.asm`, `kernal/irq.asm` | `print_screen`, then the control bytes, the cursor's moves and scrolling, and from `$E993` `irq_deck`, the interrupt's part for [the deck's motor](#interrupts); free from `$E9AD` |
+| `$E566` | `$E715` | `kernal/screen.asm`, `kernal/tape.asm` | `control_home`, then the cursor's pointers and a row's, opening, blanking and copying a row, clearing, `PLOT`, `SCREEN` and `screen_init`, and from `$E6AD` the tape's lease `tape_header` ([The Tape](#the-tape)) |
+| `$E716` | `$EA30` | `kernal/screen.asm`, `kernal/irq.asm`, `kernal/tape.asm` | `print_screen`, then the control bytes, the cursor's moves and scrolling, and from `$E993` `irq_deck`, the interrupt's part for [the deck's motor](#interrupts), and from `$E9AD` the tape's lease `tape_load` ([The Tape](#the-tape)) |
 | `$EA31` | `$EA7D` | `kernal/irq.asm` | The interrupt handler's body |
 | `$EA7E` | `$EA80` | `kernal/irq.asm` | `irq_release`: `lda $DC0D`, and on into `$EA81` |
 | `$EA81` | `$EA86` | `kernal/irq.asm` | `pla`, `tay`, `pla`, `tax`, `pla`, `rti` |
@@ -54,7 +54,7 @@ bytes, `$85 $56 $20`, are `STOLD`'s code and what vc64web knows the KERNAL by.
 | `$F291` | `$F32E` | `kernal/channel.asm` | `close`, then the search for an open file and the errors' ending |
 | `$F32F` | `$F332` | `kernal/channel.asm` | `clall`, and on into `$F333` |
 | `$F333` | `$F349` | `kernal/channel.asm` | `jmp clrchn` |
-| `$F34A` | `$F4A4` | `kernal/channel.asm`, `kernal/loadsave.asm` | `open`, then `load_entry`, `save_entry` and what `LOAD` and `SAVE` share |
+| `$F34A` | `$F4A4` | `kernal/channel.asm`, `kernal/loadsave.asm`, `kernal/tape.asm` | `open`, then `load_entry`, `save_entry` and what `LOAD` and `SAVE` share, and from `$F443` the tape's lease `tape_find` ([The Tape](#the-tape)) |
 | `$F4A5` | `$F5BC` | `kernal/loadsave.asm`, `kernal/tape.asm` | `load`, and from `$F55B` the tape's lease `tape_motor` |
 | `$F5BD` | `$F5EC` | `kernal/loadsave.asm` | `ls_print_name`, and `ls_name` at `$F5C1`, which print the file name |
 | `$F5ED` | `$F6BB` | `kernal/loadsave.asm` | `save`, then the messages |
@@ -542,7 +542,7 @@ the STOP check of
 the tape's read path. No command calls that reader: `LOAD` and `VERIFY` on device 1 are
 [#200](https://github.com/NCodeGroup/c64-roms/issues/200)'s.
 
-The code is `roms/kernal/tape.asm`, in five sections. Each is a lease of
+The code is `roms/kernal/tape.asm`, in eight sections. Each is a lease of
 [ADR-1004](../../decisions/1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md), which
 shares the KERNAL's free bytes out between the tape and RS-232: the file whose code ends the lease's region places the
 section with `.dsection`, and a `.cerror` behind it fails the build when the section passes its lease. The labels
@@ -554,13 +554,16 @@ which keeps pieces up to `$F6BB` for the tape, puts them: behind line input, and
 | Lease | From | To | Bytes | Of | Holds |
 | --- | --- | --- | --- | --- | --- |
 | `tape_copy` | `$E4B9` | `$E53D` | 133 | 139 | `tape_read_copy` |
+| `tape_header` | `$E6AD` | `$E701` | 85 | 105 | `tape_read_header` |
+| `tape_load` | `$E9AD` | `$E9FC` | 80 | 132 | `load_tape` |
 | `tape_file` | `$EDF8` | `$EEE5` | 238 | 270 | `tape_save`, the end-of-tape header's bytes, `tape_message` and `tape_read_block` |
+| `tape_find` | `$F443` | `$F488` | 70 | 90 | `tape_match` |
 | `tape_motor` | `$F55B` | `$F5A6` | 76 | 90 | `tape_key`, `tape_start` and `tape_end` |
 | `tape_line` | `$F81E` | `$F99E` | 385 | 420 | `tape_pulse`, `tape_edge`, `tape_byte`, `tape_bit`, `tape_block`, `tape_stop`, `tape_read_pulse`, `tape_read_byte` and `tape_read_start` |
-| `tape_text` | `$FEE8` | `$FF03` | 28 | 70 | The words `PRESS RECORD & PLAY ON TAPE` |
+| `tape_text` | `$FEE8` | `$FF2A` | 67 | 70 | The words `PRESS RECORD & PLAY ON TAPE`, `PRESS PLAY ON TAPE`, `OK`, `SEARCHING` and `FOUND` |
 
-`tape_copy` is one of the four leases that ADR-1033 adds, in a piece of the ROM that had none; the other three are for
-`LOAD` and `VERIFY`.
+`tape_copy`, `tape_header`, `tape_load` and `tape_find` are the four leases that ADR-1033 adds, in pieces of the ROM
+that had none; the last three are `LOAD`'s and `VERIFY`'s.
 
 The work bytes are the ones the published memory map gives the tape (C64-Wiki,
 [Zeropage](https://www.c64-wiki.com/wiki/Zeropage)), and [Memory Locations](#memory-locations) lists them.

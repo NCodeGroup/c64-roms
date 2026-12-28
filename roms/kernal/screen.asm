@@ -234,6 +234,12 @@ screen_sprites
 sprite_colours
         .byte 1, 2, 3, 4, 5, 6, 7, 12
 
+; The tape's read of a header, the section tape_header of kernal/tape.asm: a lease of 105 bytes (ADR-1033).
+tape_header_lease
+        .dsection tape_header
+tape_header_end
+        .cerror * - tape_header_lease > 105, "tape_header passes its lease of 105 bytes"
+
 ; Prints the byte in A at the cursor and keeps A, X and Y. $D7 holds the byte meanwhile.
 #anchor $e716
 print_screen

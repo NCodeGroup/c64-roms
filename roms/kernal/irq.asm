@@ -23,6 +23,12 @@ irq_deck_off
         lda #0
         rts
 
+; The tape's LOAD and VERIFY, the section tape_load of kernal/tape.asm: a lease of 132 bytes (ADR-1033).
+tape_load_lease
+        .dsection tape_load
+tape_load_end
+        .cerror * - tape_load_lease > 132, "tape_load passes its lease of 132 bytes"
+
 ; The handler: the clock, the cursor, the deck's motor, the keyboard, then the release of the CIA's interrupt. It uses
 ; neither $AC/$AD nor $AE/$AF, and calls nothing below $E000. The cursor blinks while $CC is 0: every 20 interrupts it
 ; flips the character at the cursor and its colour, keeping the original in $CE and, for the colour, in $0287.
