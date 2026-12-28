@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-28
 - **Deciders:** The maintainers
-- **Amends:** 1028, 1052
+- **Amends:** 1028, 1052, 1058
 
 ## Context
 
@@ -41,9 +41,11 @@ length, from 0.7 to 1.4 times, and its report says for each multiple which set l
    pulse, and counts as one that didn't come back.
 
 This adds to item 1 of ADR-1028 and to items 1, 2 and 5 of ADR-1052, and replaces two of that record's consequences:
-that a swap shows nothing of another deck's speed, and that a run stays under a minute. The rest of both stays, as do
-the rules for a run by an agent in [ADR-1043](1043-a-check-is-a-persons-only-when-no-session-can-make-it.md), by which a
-check is a person's only when no session can make it.
+that a swap shows nothing of another deck's speed, and that a run stays under a minute. It changes item 6 of
+[ADR-1058](1058-the-comparison-has-both-sets-read-tapes-it-made.md), by which `--tapes` has both sets read made tapes:
+without the option, the tool does what ADR-1052 says and also plays each saved tape off its speed. The rest of all three
+stays, as do the rules for a run by an agent in [ADR-1043](1043-a-check-is-a-persons-only-when-no-session-can-make-it.md), by
+which a check is a person's only when no session can make it.
 
 ## Options considered
 
