@@ -82,8 +82,10 @@ close_kept_done
 ; annex's "Opening", in order. It runs with the interrupts on (work in dos1541.asm), and ATN going low drops it at any
 ; instruction but those behind a read and those of its end. Until that end it writes only its working variables, the
 ; buffer and the variables of a slot that is free, and it frees the slot its channel had: a read or a close of that
-; channel waits for the open's end. At its end and nowhere else it takes the slot, writes the status, clears `pending`
-; and frees the slots of the closes kept for it, with the interrupts off, and it returns with them off.
+; channel waits for the open's end. A read of track 18, sector 0, such as the listing's, keeps the disk's id
+; (read_sector in write.asm). At its end and nowhere else it takes the slot, writes the status, clears `pending` and
+; frees the slots of the closes kept for it, with the interrupts off, and it returns with them off; only a read that
+; fails writes the status before that, with the interrupts off from there to the end.
 open_channel
         lda open_len
         cmp #CMD_MAX + 1

@@ -1674,6 +1674,6 @@ test('counted cycles: the way back from a byte that ATN going low ends', () => {
   assertCounted(
     ['dos1541.md', 'the answer to a last byte in it, takes # of the 500 cycles', [most]],
     ['dos1541.md', 'which leaves room for # more', [LEAVES - 1 - most]],
-    ['dos1541.md', '`jsr serve_atn` takes # cycles when no command is pending', [work]],
+    ['dos1541.md', '`jsr serve_atn` takes # cycles when nothing is pending', [work]],
   );
 });
