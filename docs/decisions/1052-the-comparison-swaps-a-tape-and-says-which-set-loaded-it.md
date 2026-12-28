@@ -58,7 +58,8 @@ session can make it.
 
 ## Consequences
 
-- One run of the tool on the maintainer's machine answers both questions of #305, for PAL and, with `--ntsc`, for NTSC.
+- One run of the tool on the maintainer's machine answers both questions of [#305][issue-305], for PAL and, with
+  `--ntsc`, for NTSC.
 - The swap takes most of a run's time, and the run stays under a minute.
 - The deck passes a tape's pulses on as they were written, so a swap shows nothing of a worn tape, another deck's speed
   or a head out of line.
