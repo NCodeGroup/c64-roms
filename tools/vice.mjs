@@ -28,7 +28,7 @@
 //   ready            runs until BASIC waits for a key
 //   deck <key>       play, record, rewind, forward or stop, a key of the tape deck
 //   sent <bytes>     with --rs232: runs until the C64 has sent these bytes, such as 48 49 0d, behind those of the sent
-//                    step before, and fails when it sends another one or one more
+//                    step before, and fails when it sends another one, or one more right behind them
 //   feed <bytes>     with --rs232: sends these bytes to the C64
 //   run <ms>         runs for that many milliseconds of this computer's time
 //   warp <on|off>    as fast as it goes, as it starts, or at the C64's own speed
