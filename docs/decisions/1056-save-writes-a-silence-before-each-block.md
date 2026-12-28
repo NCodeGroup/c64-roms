@@ -73,7 +73,7 @@
 
 - A `SAVE` takes 0.8 seconds longer, and 1.2 with an end-of-tape block.
 - Whether a C64's own KERNAL then searches this tape to its end is not known until the comparison runs again on the
-  maintainer's machine. [#319][issue-319] and [#320][issue-320] are the leads, and an issue of its own tracks that run.
+  maintainer's machine. [#319][issue-319] and [#320][issue-320] are the leads, and [#334][issue-334] tracks that run.
   If the difference stays, the silences still stand as the descriptions have them, and the cause lies elsewhere.
 - On the test machine a silence lengthens the 80th pulse of the gap before it, since a pulse there runs from one rising
   edge of the write line to the next, and the first silence shows on no tape.
@@ -96,6 +96,7 @@
 [issue-312]: https://github.com/NCodeGroup/c64-roms/issues/312
 [issue-319]: https://github.com/NCodeGroup/c64-roms/issues/319
 [issue-320]: https://github.com/NCodeGroup/c64-roms/issues/320
+[issue-334]: https://github.com/NCodeGroup/c64-roms/issues/334
 [sid]: https://sidpreservation.6581.org/tape-format/
 [simon]: https://eden.mose.org.uk/download/Commodore%20Tape%20Format.pdf
 [wiki]: https://www.c64-wiki.com/wiki/Datassette_Encoding
