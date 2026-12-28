@@ -661,7 +661,7 @@ const TABLE = {
 // ROM shows even where the table leaves it room. TDA has no longest here: the drive makes the status text in it, whose
 // cycles the table doesn't limit, and they change with the place of the text's tables.
 const COUNTS = {
-  TDC: [30, 113],
+  TDC: [30, 112],
   TDA: [334, Infinity],
   TNE: [105, 128],
   TRY: [23, 30],
@@ -800,7 +800,7 @@ test('serial bus timing: the drive takes the role of the talker and talks within
 // The pieces of the DOS that COUNTS and the counts of the last byte come from, each as its first label and its last.
 const PIECES = [
   ['bus_read', 'bus_rx_giveup'], ['bus_send', 'send_end'], ['serve_atn', 'serve_status'], ['work', 'work_none'],
-  ['find_slot', 'find_found'], ['send_channel', 'send_step'],
+  ['find_slot', 'find_found'], ['send_channel', 'send_step'], ['serve_byte', 'serve_open'],
 ];
 
 // The lines of dos1541.asm that code of another length is put before: all of the code, and the files behind the bus's.

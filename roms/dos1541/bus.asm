@@ -31,9 +31,10 @@ atn_drop
         sta spin+1
         jmp main
 
-; The bus's times are counts of this ROM's cycles, and a branch taken across a page costs a cycle more. So each piece
-; the counts come from stands in an .alignblk block, which fills up to the next page with $FF where the piece would
-; cross into it: bus_read to bus_rx_giveup, bus_send to send_end and serve_atn to serve_status here, work in
+; The bus's times are counts of this ROM's cycles, and a branch taken across a page costs a cycle more (MCS6500
+; Microcomputer Family Programming Manual, MOS Technology, January 1976, page 67). So each piece the counts come from
+; stands in an .alignblk block, which fills up to the next page with $FF where the piece would cross into it: bus_read
+; to bus_rx_giveup, bus_send to send_end, serve_atn to serve_status and serve_byte to serve_open here, work in
 ; dos1541.asm, and find_slot and send_channel in files.asm. Code of another length before a piece then changes none of
 ; its counts, which dos1541.md, "The published timings", gives.
 
@@ -361,7 +362,9 @@ serve_status
         jmp serve_talk_end
         .endalignblk
 
-; A the command byte received under ATN.
+; A the command byte received under ATN. What the drive does with the last one is part of Tdc, so it stands within one
+; page, as the comment above bus_read says.
+        .alignblk 256, $ff
 serve_byte
         cmp #$3f
         bne serve_not_unlisten
@@ -461,3 +464,4 @@ serve_open
         lda #0
         sta cmd_len
         rts
+        .endalignblk
