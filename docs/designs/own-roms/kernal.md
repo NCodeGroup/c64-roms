@@ -571,9 +571,9 @@ which keeps pieces up to `$F6BB` for the tape, puts them: behind line input, and
 | `tape_copy` | `$E4B9` | `$E540` | 136 | 139 | `tape_read_copy` |
 | `tape_header` | `$E6AD` | `$E715` | 105 | 105 | `tape_read_header` |
 | `tape_load` | `$E9AD` | `$EA2C` | 128 | 132 | `load_tape` and `tape_pause` |
-| `tape_file` | `$EDF8` | `$EEFB` | 260 | 270 | `tape_save`, the end-of-tape header's bytes, `tape_prompt`, `tape_message`, `tape_read_block` and `tape_target` |
+| `tape_file` | `$EDF8` | `$EF04` | 269 | 270 | `tape_save`, the end-of-tape header's bytes, `tape_prompt`, `tape_message`, `tape_read_block` and `tape_target` |
 | `tape_find` | `$F443` | `$F492` | 80 | 90 | `tape_show` and `tape_match` |
-| `tape_motor` | `$F55B` | `$F5A6` | 76 | 90 | `tape_key`, `tape_start` and `tape_end` |
+| `tape_motor` | `$F55B` | `$F5B2` | 88 | 90 | `tape_key`, `tape_start`, `tape_quiet` and `tape_end` |
 | `tape_line` | `$F81E` | `$F9B9` | 412 | 420 | `tape_pulse`, `tape_edge`, `tape_byte`, `tape_bit`, `tape_block`, `tape_stop`, `tape_read_pulse`, `tape_read_leader`, `tape_read_byte` with `tape_read_first`, and `tape_read_start` |
 | `tape_text` | `$FEE8` | `$FF2B` | 68 | 70 | The words `PRESS RECORD & PLAY ON TAPE`, `PRESS PLAY ON TAPE`, `OK`, `SEARCHING` and `FOUND` |
 

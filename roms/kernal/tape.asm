@@ -76,6 +76,7 @@ tape_save_named
         adc #0
         sta $af
         jsr tape_start
+        jsr tape_quiet          ; a silence before each block (ADR-1056)
         lda #106                ; the header's block: 27,136 pulses and the 192 bytes
         ldx #$b2
         ldy #0
@@ -86,6 +87,7 @@ tape_save_named
         iny
         lda ($b2),y
         sta $af
+        jsr tape_quiet
         lda #26                 ; the program's block: 6,656 pulses and the program
         ldx #$c1
         ldy #0
@@ -101,6 +103,7 @@ tape_save_named
         sta $ae
         lda #>tape_last_end
         sta $af
+        jsr tape_quiet
         lda #106
         ldx #$c3
         ldy #TAPE_NAME_MAX
@@ -174,6 +177,21 @@ tape_start
         lda $01
         and #$d7
         sta $01
+        rts
+
+; A silence before a block (ADR-1056): the motor runs and the write line stays low for 393,339 cycles from the jsr to
+; the rts, 0.40 seconds on PAL and 0.38 on NTSC: 219 turns of 1,796 cycles less 1, and 16 around them. It looks at no
+; key, changes X and Y and keeps A.
+tape_quiet
+        ldx #219
+        ldy #0
+tape_quiet_wait
+        dey
+        nop
+        bne tape_quiet_wait
+        dex
+        bne tape_quiet_wait
+        .cerror (>tape_quiet_wait) != (>*), "tape_quiet_wait crosses a page, so a turn of the silence takes longer"
         rts
 
 ; A transfer ends: the motor off, the write line low, the screen on, timer B stopped, CIA 1's flags read, timer A's

@@ -40,6 +40,8 @@ const AROUND = 400;
 const CALL = [0x20, 0xd8, 0xff, 0x08, 0x8d, 0x01, 0xc2, 0x68, 0x8d, 0x00, 0xc2, 0x4c, 0x0b, 0xc0];
 
 const types = (pulses) => Array.from(pulses, pulseType).join('');
+// A tape without its silences: the pulse that holds one, the last of a gap, is a short one again.
+const audible = (pulses) => pulses.map((pulse) => (pulse >= QUIET ? SHORT : pulse));
 const clock = (ram) => (ram[0xa0] << 16) | (ram[0xa1] << 8) | ram[0xa2];
 
 // A machine after start-up with interrupts running and a deck plugged in: the program at $0801, its address at
@@ -123,11 +125,13 @@ for (const ntsc of [false, true]) {
       assert.equal(result.carry, false);
       assert.ok(clock(m.c64.ram) - before <= 1, 'the clock stops for the transfer');
       assert.deepEqual(screenRows(m).slice(1, 3), rows);
-      // The encoder's tape, pulse for pulse: ADR-1023's leaders and gaps, and the 80th pulse of the last gap.
+      // The encoder's tape, pulse for pulse, with ADR-1056's silences left out of the pulses that hold them:
+      // ADR-1023's leaders and gaps, and the 80th pulse of the last gap.
       const tape = encodeProgram({ name, start: START, bytes: PROGRAM, type, gap: GAP, endOfTape });
-      assert.equal(deck.tape.length, tape.length);
-      assert.equal(types(deck.tape), types(tape));
-      assertLengths(deck.tape);
+      const heard = audible(deck.tape);
+      assert.equal(heard.length, tape.length);
+      assert.equal(types(heard), types(tape));
+      assertLengths(heard);
       const header = tapeHeader({ type, start: START, end: END, name });
       const copies = [
         [LEADER, false, header], [GAP, true, header],
@@ -137,7 +141,7 @@ for (const ntsc of [false, true]) {
       // Each copy passes its checksum and its parity, and the end-of-data marker follows it.
       const sound = { checksum: true, parity: 0, ended: true };
       assert.deepEqual(
-        decodeTape(deck.tape),
+        decodeTape(heard),
         copies.map(([leader, second, payload]) => ({ leader, second, payload, ...sound })),
       );
       assert.deepEqual(decodePrograms(deck.tape),
@@ -153,7 +157,7 @@ for (const ntsc of [false, true]) {
     const nmis = countNmis(m);
     assert.equal(m.call(SAVE, { a: 0xfb, x: END & 0xff, y: END >> 8 }, LIMIT).carry, false);
     assert.deepEqual([nmis.blank, c64.cia2.mask], [0, 1]);
-    assertLengths(c64.deck.tape);
+    assertLengths(audible(c64.deck.tape));
     const before = nmis.all;
     m.idle(10000);
     assert.ok(nmis.all > before + 10, `${nmis.all - before} NMIs behind the SAVE`);
