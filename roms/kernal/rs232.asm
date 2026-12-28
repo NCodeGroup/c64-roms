@@ -158,6 +158,15 @@ rs_quiet
 ; CIA 2 comes while it reads and writes $DD00. A transfer on the tape calls them in tape_start and tape_end, so none
 ; comes while a pulse is timed. Both keep A, X, Y and the carry, and touch CIA 2 only while ENABL is not 0, so a
 ; program's own CIA 2 interrupts are left alone.
+; rs_hold sets $02A5 to 0, since its caller is not the RS-232 channel. While ENABL is not 0 it goes on in rs_hold_wait,
+; of the lease rs_io, which masks every interrupt of CIA 2 once no character is on its way (ADR-1048).
+rs_hold
+        pha
+        lda #0
+        sta $02a5
+        lda $02a1
+        beq rs_done
+        jmp rs_hold_wait
 ; rs_release reads $DD0D, which drops the interrupts that built up, and writes ENABL's bits back as the mask.
 rs_release
         pha
@@ -165,16 +174,6 @@ rs_release
         beq rs_done
         bit $dd0d
         ora #$80
-        bne rs_mask
-; rs_hold sets $02A5 to 0, since its caller is not the RS-232 channel, and masks every interrupt of CIA 2.
-rs_hold
-        pha
-        lda #0
-        sta $02a5
-        lda $02a1
-        beq rs_done
-        lda #$7f
-rs_mask
         sta $dd0d
 rs_done
         pla
@@ -312,6 +311,48 @@ rs_chrout_start
         lda #$81
         sta $dd0d
 rs_chrout_end
+        rts
+
+; rs_hold goes on here while ENABL is not 0: A is ENABL, and the caller's A is on the stack. While bit 0 of ENABL is 1
+; the channel sends, and a hold-off must not begin inside a character, whose bits rs_nmi could then not write. So a
+; character that rs_nmi has taken, with BITTS at 9, first gets its start bit: a call that follows another within a
+; bit's length would otherwise hold it back each time. Then the routine waits while BITTS is below 9, which is while
+; a start bit or a data bit is on the line. It writes $7F to $DD0D, which masks every interrupt of CIA 2, and looks
+; once more: an NMI that the timer raised as the mask was written is taken behind the next instruction at the latest,
+; which is before BITTS is read again. With a character begun after all, ENABL's bits go back as the mask and the
+; wait goes on. So a hold-off begins while Sout is high between two characters, and only lengthens a stop bit
+; (ADR-1048). RUN/STOP with RESTORE ends the wait, as it ends rs_chrout's.
+rs_hold_wait
+        php
+        lsr a
+        bcc rs_hold_mask
+rs_hold_first
+        lda $b4
+        cmp #9
+        beq rs_hold_first
+rs_hold_flight
+        lda $02a1
+        lsr a
+        bcc rs_hold_mask
+        lda $b4
+        cmp #9
+        bcc rs_hold_flight
+rs_hold_mask
+        lda #$7f
+        sta $dd0d
+        lda $02a1
+        lsr a
+        bcc rs_hold_held
+        lda $b4
+        cmp #9
+        bcs rs_hold_held
+        lda $02a1
+        ora #$80
+        sta $dd0d
+        bne rs_hold_flight
+rs_hold_held
+        plp
+        pla
         rts
 
         .send

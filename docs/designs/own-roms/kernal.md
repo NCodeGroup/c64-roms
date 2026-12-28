@@ -823,8 +823,8 @@ shares the KERNAL's free bytes out between the tape and RS-232, placed as [the t
 | --- | --- | --- | --- | --- | --- |
 | `rs_channel` | `$F99F` | `$FA7A` | 220 | 280 | `readst`, `rs_open`, `rs_close` and `rs_quiet` |
 | `rs_nmi` | `$FA7B` | `$FADC` | 98 | 300 | The NMI handler, `rs_nmi` |
-| `rs_io` | `$FADD` | `$FB26` | 74 | 170 | `rs_chrout` |
-| `rs_tables` | `$FE73` | `$FEB1` | 63 | 63 | `rs_release`, `rs_hold`, `rs_rates_low` and `rs_rates_high` |
+| `rs_io` | `$FADD` | `$FB5A` | 126 | 170 | `rs_chrout` and `rs_hold_wait` |
+| `rs_tables` | `$FE73` | `$FEB0` | 62 | 63 | `rs_hold`, `rs_release`, `rs_rates_low` and `rs_rates_high` |
 
 `rs_tables` has its lease's 50 bytes, the 8 that ADR-1006 adds for the pair's test of `ENABL` and 5 of the 15 spare
 bytes behind them, as items 3 and 4 of
