@@ -141,20 +141,27 @@ test('the encoder ends a tape with a block of a blank header of type 5, behind a
 });
 
 test('the decoder reads the layout ADR-1023 gives SAVE', () => {
-  // A long pulse and 80 short ones after each copy, and no silence: 27,136 short pulses before each header's block,
-  // the end-of-tape header's too, and 6,656 before the program's.
+  // A long pulse and 80 short ones after each copy, 27,136 short pulses before each header's block, the end-of-tape
+  // header's too, and 6,656 before the program's.
   const gap = 80;
   const tape = encodeProgram({ name: 'SAVED', start: 0x0801, bytes: PROGRAM, leader: 27136, blockLeader: 6656, gap })
     .concat(encodeBlock(tapeHeader({ type: 5 }), { leader: 27136, gap }));
-  // The header's first copy is 202 bytes. The gap after it begins with the end-of-data marker, long then short.
+  // ADR-1056's silence before a block, 393,339 cycles, stands in the 80th pulse of the gap before it: the last pulse
+  // of the header's block and of the program's, whose copies are 202 and 310 bytes.
+  const header = 27136 + 2 * (202 * 20 + 81);
+  const program = header + 6656 + 2 * (310 * 20 + 81);
+  tape[header - 1] += 393339;
+  tape[program - 1] += 393339;
+  // The gap after the header's first copy begins with the end-of-data marker, long then short.
   const end = 27136 + 202 * 20;
   assert.equal(types(tape.slice(end, end + 83)), 'L' + 'S'.repeat(80) + 'LM');
+  // A silence ends as a long pulse, so the leader behind it is counted from there.
   assert.deepEqual(
     decodeTape(tape).map((copy) => [copy.leader, copy.second, copy.payload.length, copy.checksum, copy.ended]),
     [
       [27136, false, 192, true, true], [80, true, 192, true, true],
-      [80 + 6656, false, 300, true, true], [80, true, 300, true, true],
-      [80 + 27136, false, 192, true, true], [80, true, 192, true, true],
+      [6656, false, 300, true, true], [80, true, 300, true, true],
+      [27136, false, 192, true, true], [80, true, 192, true, true],
     ],
   );
   assert.deepEqual(decodePrograms(tape),

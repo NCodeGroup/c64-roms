@@ -609,7 +609,7 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   `$05 $00 $00 $00 $00` and 187 spaces. Write one short pulse more: a pulse on the tape runs from one rising edge of the
   write line to the next ([simulator.md](simulator.md#the-tape-deck)), so this pulse's rising edge ends the 80th pulse
   of the last gap. `tape_end`; return with carry clear. It changes `$AC/$AD`, and after an end-of-tape block `$C3/$C4`
-  and `$AE/$AF` hold addresses in the ROM.
+  and `$AE/$AF` hold addresses in the ROM. Before each block it calls `tape_quiet`, so a silence stands there.
 - **A name's length.** `SAVE` writes up to 187 characters of the name on the tape, all that a header has room for, and
   `LOAD` leaves them in the buffer from `$0341` on, so code behind the name's 16th character stands at `$0351`, 849.
   `SEARCHING FOR` and `FOUND` show 16 characters, `LOAD` and `VERIFY` compare 16, and `SAVING` shows the whole name.
@@ -622,6 +622,18 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   countdown, `$89` down to `$81` in the first copy and `$09` down to `$01` in the second, the bytes, the spaces, the
   exclusive-or of the bytes and the spaces, a long pulse and 80 short ones. The bytes end where the pointer meets
   `$AE/$AF`, or passes `$FFFF`.
+- **`tape_quiet`**: a silence, in which the motor runs and the write line stays low. `tape_save` calls it before each
+  block, so one stands before the header's leader, between the header's block and the program's leader, and before the
+  end-of-tape block's leader, as on a C64's tape: SID Preservation's
+  [Tape Format](https://sidpreservation.6581.org/tape-format/) has about 0.4 seconds between a header and its program
+  and about 0.34 before the end-of-tape header behind a data file, and
+  [Simon's guide](https://eden.mose.org.uk/download/Commodore%20Tape%20Format.pdf) has one before a header, on page 3
+  ([ADR-1056](../../decisions/1056-save-writes-a-silence-before-each-block.md), which has `SAVE` write them). The
+  routine is a loop of 219 turns of 1,796 cycles: by its instructions 393,339 cycles pass from its `jsr` to its `rts`,
+  0.40 seconds on PAL and 0.38 on NTSC. It looks at no key, and a `.cerror` behind its branches fails the build when
+  one crosses a page. A pulse on the tape runs from one rising edge of the write line to the next, so a silence
+  lengthens the 80th pulse of the gap before it, and the test machine's deck, which keeps no time before a tape's
+  first edge, shows none before the first header ([simulator.md](simulator.md#the-tape-deck)).
 - **`tape_byte`**: a long pulse and a medium one, the bits from bit 0 up, and a bit that makes the 1 bits odd in
   number. A 0 bit is a short pulse then a medium one, and a 1 bit a medium one then a short one.
 - **`tape_pulse`**, X 0 for a short pulse, 1 for a medium one and 2 for a long one: the write line is high for half the
@@ -832,6 +844,11 @@ emulator file formats](https://vice-emu.sourceforge.io/vice_17.html), "The raw t
   two blocks, a program `STAR` of type `$03` saved from `$C000`, and an end-of-tape block. `LOAD"STAR"`, with no
   secondary address, printed `FOUND STAR` for each of the two files and put the program at `$C000`, where `SYS49152`
   ran it, with the status 0. `LOAD"NONE"` then printed `?DEVICE NOT PRESENT  ERROR`, and `PRINT ST` gave -128, bit 7.
+- **The silences.** On 2026-12-28, on VICE 3.7.1's `x64sc`, on PAL and NTSC, a program of one line was saved with
+  `SAVE"HI",1,3`. The image held a silence of 0.4 seconds in the last pulse of the gap before the program's leader and
+  in the last pulse of the gap before the end-of-tape block's leader. Its six copies passed their checksums, behind
+  27,136, 80, 6,656, 80, 27,136 and 80 short pulses. From the rewound tape, `LOAD"NONE"` printed `FOUND HI` and
+  `?DEVICE NOT PRESENT  ERROR`, and `PRINT ST` gave -128.
 - **A tape off its speed.** On 2026-12-28, on VICE 3.7.1's `x64sc`, on PAL and NTSC, the ROMs with the reader of
   ADR-1054 played TAP images that `encodeProgram` made of a one-line program, `SPEED`, each with every pulse at one
   multiple of its length: 0.6, 0.65, 0.7, 0.8, 1, 1.25, 1.4, 1.5 and 1.6 times, for pulses of 360, 524 and 688 cycles
