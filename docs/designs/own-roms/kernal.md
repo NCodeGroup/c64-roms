@@ -87,7 +87,7 @@ A change of that file's length moves the range, and
 [ADR-1022](../../decisions/1022-the-serial-bus-stands-before-the-channels-and-rs-channel-moves-to-fragment-b.md),
 which puts the serial bus before the channels and has the anchor move with the code, also says which pieces behind line
 input and up to `$F6BB` are kept for the tape and RS-232. `tape_file` stands right before the anchor, where
-[ADR-1041](../../decisions/1041-buffer-take-moves-behind-read-stop-row-so-tape-file-has-its-270-bytes.md)
+[ADR-1042](../../decisions/1042-buffer-take-moves-behind-read-stop-row-so-tape-file-has-its-270-bytes.md)
 puts it and keeps `buffer_take` apart from line input, so that the lease has room for its 270 bytes: it has 278, and a
 `.cerror` before the anchor fails the build when they are fewer than 270.
 
