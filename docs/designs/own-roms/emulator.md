@@ -67,6 +67,13 @@ node tools/vice.mjs 'monitor > c000 20 f3 ff 8e 00 c2 8c 01 c2 60' 'type SYS4915
   `$030C` to `$030F` and stores them there, as [basic.md](basic.md#io-statements) says.
 - **Speed.** The C64 runs as fast as it can. Put `warp off` before a step whose result depends on how long it runs, such
   as how far a tape has come, because `run` counts this computer's milliseconds.
+- **The disk.** `--disk` attaches the image read-only, so VICE shows no write to it. With a file to make as well, as
+  in `--disk sample.d64 --disk-out written.d64`, the drive gets a copy that it can write to, and the image stays as it
+  is. After the last step the tool takes the copy out of the drive, which has VICE write to it what the head wrote,
+  and puts it at that path, where no file may be yet. A run whose copy can't be made or read back exits 1, and one
+  whose step fails gives none. On VICE 3.7.1, on 2026-12-28, the disk of a run that only loaded `SAMPLE` was the image
+  byte for byte, and with a ROM built for the check, which changed one byte of a sector and wrote the sector back
+  behind its header, it differed from the image in that one byte.
 - **The drive.** `monitor m 8:1c00 1c00` prints a byte of the drive's memory, and
   `'monitor device 8: ; io 1c00 ; device c:'` its second VIA with the track the head is on. End such a step with
   `device c:`, because the tool waits for the prompt of the C64's memory. `monitor trace exec 8:c508` prints two lines
