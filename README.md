@@ -32,7 +32,7 @@ The sources are in `roms/`, and `./build/build.ps1` builds four files from them:
 | KERNAL | `kernal.rom` | 8192 | The operating system: the screen editor, the keyboard, the interrupt, the serial bus, `LOAD`, and the jump table programs call. Written here from the machine's published interface. |
 | BASIC V2 | `basic.rom` | 8192 | The BASIC interpreter, ported from the source of Microsoft BASIC for the 6502 that Microsoft published under the MIT License, and changed into Commodore 64 BASIC V2. |
 | Character set | `chargen.rom` | 4096 | Both character sets, upper case with graphics and lower with upper case, each with its reversed half. Every glyph is drawn here. |
-| 1541 DOS | `dos1541.rom` | 16384 | The disk drive's ROM: it reads a disk's directory and files over the serial bus, and clears a disk with the command `N:name`. Written here; it doesn't format a disk or write files yet. |
+| 1541 DOS | `dos1541.rom` | 16384 | The disk drive's ROM: it reads a disk's directory and files over the serial bus, formats a disk with the command `N:name,id` and clears one with `N:name`. Written here; it doesn't write files yet. |
 
 With them an emulator starts to BASIC's `READY.`, runs machine-code and BASIC programs and loads them from a
 disk or a tape. They don't match Commodore's ROMs in everything yet:
