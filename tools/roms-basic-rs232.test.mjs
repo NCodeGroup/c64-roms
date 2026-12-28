@@ -1,11 +1,11 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: MIT
 
-// Tests what BASIC keeps ready for the RS-232 channel (docs/designs/own-roms/basic.md, sections "Statements and
+// Tests what BASIC does for the RS-232 channel, device 2 (docs/designs/own-roms/basic.md, sections "Statements and
 // Functions That Differ" and "I/O Statements"), on a PAL and an NTSC machine.
 
 import assert from 'node:assert/strict';
-import { booted, direct, program } from './c64sim/rig.mjs';
+import { booted, direct, label, program } from './c64sim/rig.mjs';
 import { romTest as test } from './test-needs.mjs';
 
 for (const ntsc of [false, true]) {
@@ -32,12 +32,12 @@ const MEMSIZ = 0x37;
 
 // A machine whose IOPEN and ICLOSE, the vectors at $031A and $031C, are a program's own routines at $C000 and $C100:
 // the first lowers the KERNAL's top of memory by 512 bytes and the second raises it by as much, as RS-232's OPEN and
-// CLOSE do for its buffers, and both return with the carry clear: dec $0284 or inc $0284, twice; clc; rts.
-function hooked(ntsc) {
+// CLOSE do for its buffers: dec $0284 or inc $0284, twice, and then the bytes of `end`, by default clc; rts.
+function hooked(ntsc, end = [0x18, 0x60]) {
   const c64 = booted({ ntsc });
   const { ram } = c64.c64;
-  ram.set([0xce, 0x84, 0x02, 0xce, 0x84, 0x02, 0x18, 0x60], 0xc000);
-  ram.set([0xee, 0x84, 0x02, 0xee, 0x84, 0x02, 0x18, 0x60], 0xc100);
+  ram.set([0xce, 0x84, 0x02, 0xce, 0x84, 0x02, ...end], 0xc000);
+  ram.set([0xee, 0x84, 0x02, 0xee, 0x84, 0x02, ...end], 0xc100);
   ram.set([0x00, 0xc0, 0x00, 0xc1], 0x031a);
   return c64;
 }
@@ -88,5 +88,68 @@ for (const ntsc of [false, true]) {
     assert.deepEqual(direct(c64, 'CLOSE 2'), ['?DEVICE NOT PRESENT  ERROR']);
     assert.deepEqual(direct(c64, 'PRINT A'), [' 5']);
     assert.deepEqual([word(ram, MEMTOP), word(ram, MEMSIZ)], [0x9e00, 0xa000]);
+  });
+}
+
+// Has the machine run the bytes at $C200 for a statement `!`, as a program that adds a statement to BASIC does with the
+// vector at $0308: jsr CHRGET; cmp #"!"; beq +3; jmp $A7E7, BASIC's own statements; jsr CHRGET; jsr $C200; jmp NEWSTT.
+function statement(c64, bytes) {
+  const { ram } = c64.c64;
+  const next = label('NEWSTT');
+  ram.set([
+    0x20, 0x73, 0x00, 0xc9, 0x21, 0xf0, 0x03, 0x4c, 0xe7, 0xa7, 0x20, 0x73, 0x00, 0x20, 0x00, 0xc2,
+    0x4c, next & 0xff, next >> 8,
+  ], 0xc300);
+  ram.set([0x00, 0xc3], 0x0308);
+  ram.set(bytes, 0xc200);
+}
+
+// lda #2; ldx #2; ldy #0; jsr SETLFS; lda #1; ldx #$F0; ldy #$C2; jsr SETNAM: file 2 on device 2, whose name is the
+// byte at $C2F0.
+const FILE_2 = [
+  0xa9, 0x02, 0xa2, 0x02, 0xa0, 0x00, 0x20, 0xba, 0xff, 0xa9, 0x01, 0xa2, 0xf0, 0xa0, 0xc2, 0x20, 0xbd, 0xff,
+];
+const OPEN_AT_E1C1 = [...FILE_2, 0x4c, 0xc1, 0xe1]; // jmp $E1C1
+const OPEN_AND_E0F9 = [...FILE_2, 0x20, 0xc0, 0xff, 0x4c, 0xf9, 0xe0]; // jsr OPEN; jmp $E0F9 with the 240 it returns
+const CLOSE_AT_E1CC = [0xa9, 0x02, 0x4c, 0xcc, 0xe1]; // lda #2; jmp $E1CC
+
+// A statement that opens device 2 at $E1C1, or at $FFC0 and sends the 240 to $E0F9, and one that closes it at $E1CC do
+// for BASIC's memory what OPEN and CLOSE do, and print no error.
+function addressesFollow(c64) {
+  const { ram } = c64.c64;
+  for (const open of [OPEN_AT_E1C1, OPEN_AND_E0F9]) {
+    statement(c64, open);
+    ram[0xc2f0] = 6;
+    assert.deepEqual(direct(c64, 'A=5:A$="X"+"Y":!:PRINT A;LEN(A$)'), [' 0  0']);
+    assert.deepEqual([word(ram, MEMTOP), word(ram, MEMSIZ), word(ram, FRETOP)], [0x9e00, 0x9e00, 0x9e00]);
+    statement(c64, CLOSE_AT_E1CC);
+    assert.deepEqual(direct(c64, 'A=7:!:PRINT A'), [' 7']);
+    assert.deepEqual([word(ram, MEMTOP), word(ram, MEMSIZ)], [0xa000, 0xa000]);
+  }
+}
+
+for (const ntsc of [false, true]) {
+  const machine = ntsc ? 'NTSC' : 'PAL';
+
+  test(`BASIC takes 240 from a program's own OPEN and CLOSE as success, at $E0F9 too (${machine})`, () => {
+    // lda #240; sec; rts behind the two moves.
+    const c64 = hooked(ntsc, [0xa9, 0xf0, 0x38, 0x60]);
+    const { ram } = c64.c64;
+    const rows = program(c64, ['10 A=5:OPEN 2,2', '20 PRINT A;PEEK(56)', '30 A=6:CLOSE 2:PRINT A;PEEK(56)']);
+    assert.deepEqual(rows, [' 0  158', ' 6  160']);
+    addressesFollow(c64);
+  });
+
+  test(`an open at $E1C1 and a close at $E1CC that end well return with the carry clear (${machine})`, () => {
+    const c64 = booted({ ntsc });
+    const { ram } = c64.c64;
+    // $C200: file 2 on device 3, no name; jsr $E1C1; rol $FB; lda #2; jsr $E1CC; rol $FB; rts.
+    ram.set([
+      0xa9, 0x02, 0xa2, 0x03, 0xa0, 0x00, 0x20, 0xba, 0xff, 0xa9, 0x00, 0x20, 0xbd, 0xff, 0x20, 0xc1, 0xe1, 0x26, 0xfb,
+      0xa9, 0x02, 0x20, 0xcc, 0xe1, 0x26, 0xfb, 0x60,
+    ], 0xc200);
+    ram[0xfb] = 0xff;
+    assert.deepEqual(direct(c64, 'SYS 49664'), []);
+    assert.deepEqual([ram[0xfb], ram[0x98]], [0xfc, 0]);
   });
 }

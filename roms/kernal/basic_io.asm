@@ -59,9 +59,12 @@ load_run
 load_error
         jmp basic_io_error
 
-; OPEN goes on here once the KERNAL has opened the file. After an open on device 2, for which ADR-1006 takes
-; RS-232's buffers from the top of memory, BASIC takes a MEMTOP below MEMSIZ into MEMSIZ, and in either case clears
-; what CLR clears and closes no file. CLEARV ends as CLR does, in STKINI, which keeps the statement's return address.
+; open_go goes on here behind the KERNAL's OPEN: a set carry is an error, but for 240, which basic_io_error sends to
+; open_memory (ADR-1038). After an open on device 2, for which ADR-1006 takes RS-232's buffers from the top of memory,
+; BASIC takes a MEMTOP below MEMSIZ into MEMSIZ, and in either case clears what CLR clears and closes no file. CLEARV
+; ends as CLR does, in STKINI, which keeps the statement's return address.
+open_end
+        bcs load_error
 open_memory
         lda $ba
         cmp #2
@@ -81,19 +84,20 @@ open_clear
         sty FRETOP+1
         jmp CLEARV
 
-; CLOSE: when MEMSIZ holds MEMTOP before the KERNAL closes the file and MEMTOP is higher after, as when RS-232's
-; buffers go, MEMSIZ takes the new MEMTOP (ADR-1006). A MEMSIZ that a program set itself stays.
+; close_go goes on here with the file's number in A and MEMTOP in X and Y. When MEMSIZ holds MEMTOP before the KERNAL
+; closes the file and MEMTOP is higher after, as when RS-232's buffers go, MEMSIZ takes the new MEMTOP (ADR-1006). A
+; MEMSIZ that a program set itself stays. A set carry is an error, but for 240 (ADR-1038).
 close_memory
-        jsr open_params
-        sec
-        jsr $ff99
         cpx MEMSIZ
         bne close_held
         cpy MEMSIZ+1
 close_held
         php
-        lda $b8
-        jsr close_go
+        jsr $ffc3
+        bcc close_closed
+        cmp #240
+        bne load_error
+close_closed
         plp
         bne memory_end
         sec
@@ -105,4 +109,5 @@ close_held
         stx MEMSIZ
         sty MEMSIZ+1
 memory_end
+        clc
         rts
