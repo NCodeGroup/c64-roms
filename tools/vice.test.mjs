@@ -11,8 +11,9 @@ import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { encodeProgram } from './c64sim/tape-format.mjs';
 import {
-  checkFiles, checkRow, endGroup, INSTALL, installPrograms, keyboardLine, makeTape, memoryBytes, missingPrograms,
-  newTape, parseArguments, screenHolds, screenRows, tapePulses, tapeReport, viceArguments,
+  checkFiles, checkRow, endGroup, INSTALL, installPrograms, keyboardLine, makeTape, memoryBytes, memoryCommand,
+  missingPrograms, monitorAnswer, newTape, parseArguments, screenHolds, screenRows, tapePulses, tapeReport,
+  viceArguments,
 } from './vice.mjs';
 
 test('the options and the steps are read in order', () => {
@@ -85,6 +86,19 @@ test('the report on a tape counts its pulses and names each copy', () => {
   assert.match(lines[1], /^ {2}S: 360 x\d+$/);
   assert.equal(lines.filter((line) => line.startsWith('copy ')).length, 4);
   assert.equal(lines[4], 'copy 1: leader 100, 192 bytes, checksum right, 0 parity errors, end marker there');
+});
+
+test("an answer of the monitor ends with the C64's prompt or a drive's, and is given without prompts", () => {
+  assert.equal(monitorAnswer('(C:$07e8) >C:00c0  7f\n(C:$00c1) '), '>C:00c0  7f');
+  assert.equal(monitorAnswer("Setting default device to `Disk8'\n(8:$c062) "), "Setting default device to `Disk8'");
+  assert.equal(monitorAnswer('(8:$C064) VIA2:\n(8:$1c10) '), 'VIA2:');
+  assert.equal(monitorAnswer('(11:$0000) '), '');
+  for (const text of ['', 'VIA2:\n', '(8:$c064) VIA2:\n', '(8:$1c1']) assert.equal(monitorAnswer(text), null, text);
+});
+
+test("the tool's own reads name the C64's memory, so they hold while the monitor is turned to the drive", () => {
+  assert.equal(memoryCommand(0x0400, 200), 'm c:400 4c7');
+  assert.equal(memoryCommand(0xc6, 7), 'm c:c6 cc');
 });
 
 test("the monitor's rows give their bytes and not the text beside them", () => {

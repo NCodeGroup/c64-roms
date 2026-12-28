@@ -68,12 +68,17 @@ node tools/vice.mjs 'monitor > c000 20 f3 ff 8e 00 c2 8c 01 c2 60' 'type SYS4915
   `$030C` to `$030F` and stores them there, as [basic.md](basic.md#io-statements) says.
 - **Speed.** The C64 runs as fast as it can. Put `warp off` before a step whose result depends on how long it runs, such
   as how far a tape has come, because `run` counts this computer's milliseconds.
-- **The drive.** `monitor m 8:1c00 1c00` prints a byte of the drive's memory, and
-  `'monitor device 8: ; io 1c00 ; device c:'` its second VIA with the track the head is on. End such a step with
-  `device c:`, because the tool waits for the prompt of the C64's memory. `monitor trace exec 8:c508` prints two lines
-  each time the drive's CPU comes to that address, which the tool drops: `'monitor logname "head.log"'` and
-  `monitor log on` before it keep them in a file, among the monitor's other answers.
-  [The check of the homing](dos1541.md#the-homing-on-an-emulator) is made this way.
+- **The drive.** With `--disk`, `monitor dev 8:` turns the monitor to the 1541 until `monitor dev c:` turns it back.
+  Meanwhile its commands for memory and registers ask the drive, while `monitor keybuf 1` still types on the C64.
+  There `monitor io 1c00` prints the registers of the drive's second VIA and the track that its head is on,
+  `Head is on track: 17.0` after the `LOAD"SAMPLE",8` above on VICE 3.7.1, and `monitor r` prints its processor's
+  registers. Every step but `monitor` is about the C64 all the while, so `type`, `wait` and `screen` still work. An
+  address that starts with `8:` or `c:` names a memory for one command, such as `monitor m 8:1c00 1c01`, but `io`
+  prints nothing for a memory that the monitor isn't turned to. One step can turn the monitor, ask and turn it back,
+  `'monitor device 8: ; io 1c00 ; device c:'`. `monitor trace exec 8:c508` prints two lines each time the drive's CPU
+  comes to that address, which the tool drops: `'monitor logname "head.log"'` and `monitor log on` before it keep them
+  in a file, among the monitor's other answers. [The check of the homing](dos1541.md#the-homing-on-an-emulator) is
+  made this way.
 
 ## In CI
 
@@ -98,7 +103,9 @@ machine with VICE, run `./build/build.ps1` and then the tool.
   from the tape's start records over. An image that exists is changed by what is recorded on it.
 - **The keys.** `deck` sends the monitor's `tapectrl`: 0 is STOP, 1 PLAY, 2 F.FWD, 3 REWIND and 4 RECORD. Without an
   image, RECORD moves nothing and leaves the sense line at 1. VICE lets a key up itself at the end of the tape.
-- **The place.** `monitor tapeoffs` prints how far the tape has come.
+- **The place.** The monitor's `help` lists no command that prints how far the tape has come, on VICE 3.7.1. Of
+  `tapectrl`'s other numbers, 5 resets the deck and 6 its counter. The pulses that the tool prints at the end are the
+  whole image's, wherever the tape stopped.
 - **The result.** At the end the tool takes the image out, which writes it to its file, and reads its pulses with
   `decodeTape` and `decodePrograms` of [the tape format](simulator.md#the-tape-format). It prints the pulses' lengths,
   each copy of a block, and each program with whether the C64's memory holds the same bytes at its addresses.
