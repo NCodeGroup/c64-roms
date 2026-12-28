@@ -8,13 +8,18 @@
 // KERNAL, to hold the times this file takes from it to its code.
 
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { assertCounted, figures } from './annex-figures.mjs';
 import { Drive1541 } from './c64sim/drive1541.mjs';
 import { diskFromD64 } from './c64sim/gcr.mjs';
 import { loadRoms } from './c64sim/machine.mjs';
 import { callDrive, designFigures, dosLabel, kernalReady, undisturbed } from './c64sim/rig.mjs';
 import { writeD64 } from './d64-write.mjs';
-import { romTest as test } from './test-needs.mjs';
+import { findTass, readLabels } from './roms-build.mjs';
+import { romTest as test, tassTest } from './test-needs.mjs';
 
 // The cycles iec.md gives a device to answer on the bus, the cycles within which the drive's ROM leaves a byte or
 // serves ATN, the cycles the drive gets to make its status text, the cycles a byte takes from the talker's "ready to
@@ -677,10 +682,11 @@ const TABLE = {
 };
 
 // The shortest and the longest of each time in cycles on this machine, as dos1541.md gives them, so a change of the
-// ROM shows even where the table leaves it room.
+// ROM shows even where the table leaves it room. TDA has no longest here: the drive makes the status text in it, whose
+// cycles the table doesn't limit, and they change with the place of the text's tables.
 const COUNTS = {
-  TDC: [30, 113],
-  TDA: [334, 706],
+  TDC: [30, 112],
+  TDA: [334, Infinity],
   TNE: [105, 128],
   TRY: [23, 30],
   TS: [86, 109],
@@ -811,6 +817,7 @@ test('serial bus timing: the drive takes the role of the talker and talks within
   c.talk(2);
   add('TDA', c.until(() => !c.bus.driveClk));
   assert.deepEqual(outside(), [], 'the times outside the table');
+  times.TDA[1] = Infinity;
   assert.deepEqual(times, COUNTS, 'the shortest and the longest of each time');
 });
 
@@ -825,6 +832,48 @@ test('serial bus timing: the messages of the errors 25 and 29, with the track an
     }
   }
   assert.deepEqual(outside(), [], 'the times outside the table');
+});
+
+// The pieces of the DOS that COUNTS and the counts of the last byte come from, each as its first label and its last.
+const PIECES = [
+  ['bus_read', 'bus_rx_giveup'], ['bus_send', 'send_end'], ['serve_atn', 'serve_status'], ['work', 'work_none'],
+  ['find_slot', 'find_found'], ['send_channel', 'send_step'], ['serve_byte', 'serve_open'],
+];
+
+// The lines of dos1541.asm that code of another length is put before: all of the code, and the files behind the bus's.
+const PLACES = ['        * = $c000\n        .byte $97, $aa, $aa\n', '        .include "disk.asm"\n'];
+
+// A branch taken across a page costs a cycle more (MCS6500 Microcomputer Family Programming Manual, MOS Technology,
+// January 1976, page 67), so a piece within one page takes the same cycles wherever it stands. Each number of bytes up
+// to a page is put before the code in turn, which moves it to every place in a page.
+tassTest('serial bus timing: each piece of the bus code stands within one page, whatever stands before it', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dos1541-'));
+  try {
+    cpSync(new URL('../roms/dos1541/', import.meta.url), folder, { recursive: true });
+    // ADR-1045's hold of bus.asm at $C260 comes out of the copy, so the code put before the pieces moves every one.
+    const held = readFileSync(join(folder, 'dos1541.asm'), 'utf8');
+    const source = held.replace(/^ +\.cerror \* > BUS_START.*\n +\.fill BUS_START - \*, \$ff\n/m, '');
+    assert.notEqual(source, held, 'dos1541.asm holds the bus\'s code at BUS_START');
+    const crossing = new Set();
+    for (const place of PLACES) {
+      assert.equal(source.split(place).length, 2, `dos1541.asm holds this once: ${place}`);
+      for (let bytes = 0; bytes < 256; bytes += 1) {
+        writeFileSync(join(folder, 'dos1541.asm'), source.replace(place, `${place}        .fill ${bytes}, $ff\n`));
+        execFileSync(findTass(), [
+          '--quiet', '--case-sensitive', '-b', '--labels', join(folder, 'dos.lbl'), '--output', join(folder, 'dos.bin'),
+          join(folder, 'dos1541.asm'),
+        ]);
+        const labels = readLabels(readFileSync(join(folder, 'dos.lbl'), 'utf8'));
+        for (const [first, last] of PIECES) {
+          assert.ok(labels.has(first) && labels.has(last), `the DOS has ${first} and ${last}`);
+          if (labels.get(first) >> 8 !== labels.get(last) >> 8) crossing.add(first);
+        }
+      }
+    }
+    assert.deepEqual([...crossing], [], 'the pieces that cross a page at some place');
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 });
 
 test('serial bus timing: the drive pulls CLK for the turnaround only once the C64 has released it', () => {

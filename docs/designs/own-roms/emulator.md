@@ -101,6 +101,28 @@ programs print, worked out from the listings in `tools/fixtures/` by BASIC V2's 
 listing changes them too. The rows with `RND`'s and `FRE`'s numbers aren't compared. To see a failure from CI on a
 machine with VICE, run `./build/build.ps1` and then the tool.
 
+## Short Bits on the Bus
+
+`node tools/vice-short-bits.mjs` checks that the drive reads the shortest bits the serial bus allows a talker. The table
+"Serial Bus Timing" on page 365 of the Commodore 64 Programmer's Reference Guide, one of
+[the design's references](../own-roms.md#references), gives a talker 20 µs at least of CLK low and of CLK high. The
+check holds each for 20 of the C64's cycles, 20.3 µs on a PAL machine and just under the table's figure, 19.6, on an
+NTSC one, by the clocks on the Guide's page 351. The KERNAL here never sends such bits, as
+[iec.md](iec.md#the-published-timings) says. The check needs 64tass beside VICE and the built ROMs. Run it after a
+change of the drive's `bus_receive`: CI doesn't.
+
+- **The talker** is `tools/fixtures/short-bits.asm`. The tool assembles it and writes it to `$C000` with the monitor's
+  `>`, and `SYS49152` runs it. It prints the drive's status, sends LISTEN, channel 15, a command and UNLISTEN with the
+  screen off, and prints the status again.
+- **The result.** The first status is 73, that of a drive just started. The second is 30, since the command is an `N`
+  whose name is too long, which writes nothing. The tool also compares the command with the bytes in the drive's memory,
+  which `monitor device 8: ; m 200 239 ; device c:` prints. It does all this on PAL and on NTSC, and exits 1 when one of
+  them differs. The drive's annex has [what it showed](dos1541.md#the-published-timings).
+- **Other ROMs.** `--roms <folder>` runs the check on the ROMs of another build. It is the only option the tool takes,
+  since it chooses each run's machine and disk itself.
+
+`tools/vice-short-bits.test.mjs`, which needs no VICE, holds the talker to its 20 cycles on the test machine.
+
 ## The Tape
 
 - **The image.** A TAP image of version 1 holds each pulse as a byte of 8 cycles, or as a 0 and the cycles in three

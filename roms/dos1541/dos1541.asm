@@ -217,7 +217,9 @@ set_error
         rts
 
 ; Runs the pending command, when there is one, with the interrupts on: ATN going low drops it (atn_irq in bus.asm), and
-; the next run starts it from its top. It returns with the interrupts off, and no command is pending.
+; the next run starts it from its top. It returns with the interrupts off, and no command is pending. The drive calls it
+; before it talks, so it stands within one page, as bus.asm says of the bus's pieces.
+        .alignblk 256, $ff
 work
         lda pending
         beq work_none
@@ -225,6 +227,7 @@ work
         jmp command
 work_none
         rts
+        .endalignblk
 
 ; The pending command: `pending` characters in cmd_buf. At its end and nowhere else it writes the status, clears
 ; `pending` and frees the slots of the closes kept for it (close_kept in files.asm), with the interrupts off, and it
@@ -377,8 +380,8 @@ put_units
         inx
         rts
 
-; bus.asm starts at $C260, whatever stands before it: its loops, disk.asm's and those of files.asm are timed where they
-; stand, and a taken branch across a page costs a cycle (ADR-1045).
+; bus.asm starts at $C260, whatever stands before it, and so disk.asm and files.asm keep their places: loops there are
+; timed where they stand, and a taken branch across a page costs a cycle (ADR-1045).
 BUS_START = $c260
         .cerror * > BUS_START, "the code before the bus's runs past $C25F"
         .fill BUS_START - *, $ff

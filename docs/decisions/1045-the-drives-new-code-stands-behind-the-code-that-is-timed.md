@@ -8,11 +8,11 @@
 
 - `roms/dos1541/dos1541.asm` holds the drive's reset, main loop and command channel, and includes `bus.asm`,
   `disk.asm`, `files.asm` and `commands.asm` behind them. In the build of 2026-12-28 `bus.asm` begins at `$C260`.
-- The loops of `bus.asm` and `disk.asm` are counted in cycles where they stand. A branch taken to another page takes a
-  cycle more ([the programming manual](https://archive.org/details/mos_microcomputers_programming_manual), page 67),
-  so bytes put in front of a loop can change a count that no line of the change names. The tests named "serial bus
-  timing" in `tools/roms-dos-bus.test.mjs` hold the bus's counts, those
-  [dos1541.md](../designs/own-roms/dos1541.md#the-published-timings) gives.
+- The loops of `disk.asm` are counted in cycles where they stand. A branch taken to another page takes a cycle more
+  ([the programming manual](https://archive.org/details/mos_microcomputers_programming_manual), page 67), so bytes put
+  in front of a loop can change a count that no line of the change names. The pieces of `bus.asm`, `dos1541.asm` and
+  `files.asm` that the bus's counts come from each stand within one page, so those counts, which
+  [dos1541.md](../designs/own-roms/dos1541.md#the-published-timings) gives, hold wherever the pieces stand.
 - The writing of [phase 4](../designs/own-roms.md#rollout-and-phases) adds routines and two messages, those of the
   errors 25 and 29 that [ADR-1018](1018-the-drive-encodes-a-sector-before-it-writes-it-and-reads-every-write-back.md),
   which has the drive encode a sector before it writes it, gives a write. The two are 35 bytes with their places in

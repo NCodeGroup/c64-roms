@@ -37,7 +37,9 @@ set_buf
         sta buf+1
         rts
 
-; The slot in use whose channel is `channel`: carry clear and X the slot, or carry set.
+; The slot in use whose channel is `channel`: carry clear and X the slot, or carry set. The drive looks for it before it
+; talks, so it stands within one page, as bus.asm says of the bus's pieces.
+        .alignblk 256, $ff
 find_slot
         ldx #2
 find_loop
@@ -54,6 +56,7 @@ find_next
 find_found
         clc
         rts
+        .endalignblk
 
 ; Frees the slot of `channel`, when it has one. Not an error when it has none.
 close_channel
@@ -655,6 +658,8 @@ blocks_free
         .text "BLOCKS FREE."
 
 ; Sends the channel's next bytes while the C64 takes them: a channel that isn't open sends nothing and sets no error.
+; What it does between two bytes is part of the bus's times, so it stands within one page, as bus.asm says.
+        .alignblk 256, $ff
 send_channel
         jsr find_slot
         bcc send_found
@@ -707,3 +712,4 @@ send_sent
 send_step
         inc slot_at,x
         jmp send_loop
+        .endalignblk
