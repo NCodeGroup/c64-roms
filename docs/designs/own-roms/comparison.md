@@ -26,6 +26,7 @@ node tools/roms-compare.mjs --kernal ~/roms/kernal.bin --basic ~/roms/basic.bin 
 | `--basic <file>` | The BASIC ROM, 8192 bytes, needed with the KERNAL's, because each calls the other at addresses of its own |
 | `--dos1541 <file>` | The 1541's ROM, 16384 bytes. Without it, the drive of both machines runs this repository's |
 | `--ntsc` | NTSC machines. PAL without it |
+| `--tapes` | Both sets also read [the made tapes](#the-made-tapes), which takes about a minute more |
 
 It takes less than a minute, most of it for the tape, and exits 0 whether the ROMs differ or not. It exits 1 when a
 file is missing, has another size or lies inside the repository, or when the supplied ROMs don't come to `READY.` on
@@ -97,7 +98,34 @@ a program swapped on tape
 - A line typed to load a tape, or behind that, whose rows differ names the tape, such as
   `LOAD "THIRD" (the tape of the supplied ROMs)`.
 
-The report holds nothing else of a tape: no pulse, no count or time of them, and no byte.
+The report holds nothing else of a tape that a set saved: no pulse, no count or time of them, and no byte.
+
+### The Made Tapes
+
+With `--tapes`, both sets also read seven tapes that the tool makes
+([ADR-1055](../../decisions/1055-the-comparison-has-both-sets-read-tapes-it-made.md), by which a report names such a
+tape by the repository's name for it). Each holds the programs of the tape that these ROMs' `SAVE` wrote in the swap,
+written anew by [the test machine's encoder](simulator.md#the-tape-format), and both sets read it with the lines they
+read a saved tape with. A supplied KERNAL that doesn't read all of the tape of these ROMs may read one of these, and
+which it reads is a lead to what its reader needs of a tape:
+
+| Made | Its layout |
+| --- | --- |
+| as SAVE lays it out | 80 short pulses behind each copy's long one, no silence, and the encoder's pulses of 360, 524 and 688 cycles |
+| with the lengths SAVE writes most | The first, with pulses of 364, 518 and 688 cycles |
+| with a pulse fewer behind a block | The first, with 79 short pulses behind a block's second copy |
+| with a silence before a block | The first, with one pulse of 400,000 cycles before each block of a file but its first |
+| with pulses of 384, 528 and 688 | The first, with pulses of those cycles |
+| as SID Preservation gives it | 80 and 79 short pulses, that silence, and pulses of 384, 528 and 688 cycles |
+| as the C64-Wiki gives it | 60 short pulses behind each copy's long one, no silence, and pulses of 360, 524 and 688 cycles |
+
+In the report a made tape stands where a saved one does: as `made as SID Preservation gives it:` in the lines that say
+who loaded which tape, and as `(the tape made as SID Preservation gives it)` behind a typed line whose rows differ.
+`no tape` stands for each of them when the decoder doesn't find the programs on the tape of these ROMs. Nothing of the
+tape that the supplied ROMs saved goes into a made tape. A made tape that one line reads can fail on another, as the
+tape of these ROMs does, so count the lines that differ on PAL and on NTSC. `tools/roms-compare-tapes.mjs` holds the
+layouts and names the source of each number, and `tools/roms-compare-tapes.test.mjs` checks each layout with the test
+machine's decoder and that these ROMs read every made tape.
 
 ## Sharing It
 
