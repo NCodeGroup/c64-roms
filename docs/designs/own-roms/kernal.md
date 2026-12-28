@@ -538,10 +538,14 @@ messages and the STOP key's checks of
 [ADR-1005](../../decisions/1005-programs-on-tape-use-the-published-datassette-format-and-data-files-are-left-out.md),
 which fixes the tape's format, and the leaders and gaps of
 [ADR-1023](../../decisions/1023-save-writes-a-gap-after-each-copy-and-leaders-of-27136-and-6656-pulses.md), which fixes
-what `SAVE` writes around a block's copies. `LOAD` and `VERIFY` read such a tape, with the search, the messages and the
-errors of ADR-1005 and the leases, the failures, the status and the STOP check of
+what `SAVE` writes around a block's copies. `LOAD` and `VERIFY` read such a tape, with the search and the errors of
+ADR-1005 and the leases, the failures, the status and the STOP check of
 [ADR-1033](../../decisions/1033-the-tapes-read-path-gets-four-more-leases-and-its-status-is-settled.md), which settles
-the tape's read path. `OPEN` on device 1 gives error 5: the tape keeps no data files.
+the tape's read path. Where
+[ADR-1047](../../decisions/1047-the-tape-prompts-only-for-a-key-whatever-9d-holds-and-found-names-every-file.md), by
+which the tape follows the official KERNAL, differs from ADR-1005, it holds: the prompts, `OK`, the messages and the
+wait behind `FOUND`, a name of up to 187 characters, the search past data files and error 5 at the end-of-tape header.
+`OPEN` on device 1 gives error 5: the tape keeps no data files.
 
 The code is `roms/kernal/tape.asm`, in eight sections. Each is a lease of
 [ADR-1004](../../decisions/1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md), which

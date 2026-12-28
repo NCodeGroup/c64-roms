@@ -123,9 +123,10 @@ The tape's messages are the official KERNAL's as published:
    the next header.
 
 These replace in item 2 of ADR-1005 the 16 characters that a header's name has; in its item 3 the sentence by which
-`FOUND` prints once and the two by which a `$02`, `$04` or `$05` block ends the search with error 4; and in its item 6 the prompt with a key down, the missing `OK` of `SAVE`, the two sentences by
-which the transfer goes on at once after `FOUND`, and the last sentence, by which `$9D` governs every message. Item 6's
-words, their order and the rest of the three items stay.
+`FOUND` prints once and the two by which a `$02`, `$04` or `$05` block ends the search with error 4; and in its item 6
+the prompt with a key down, the missing `OK` of `SAVE`, the two sentences by which the transfer goes on at once after
+`FOUND`, and the last sentence, by which `$9D` governs every message. Item 6's words, their order and the rest of the
+three items stay.
 
 ## Options considered
 

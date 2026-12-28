@@ -241,7 +241,8 @@ for (const ntsc of [false, true]) {
       const [before, position] = [clock(ram), deck.position];
       // A key of another row, A, ends no wait.
       m.press(10, 40000);
-      // $AB is RS-232's, whose receiver's NMI may write it during the wait: Mapping the Commodore 64 & 64C, location 171.
+      // $AB is RS-232's, whose receiver's NMI may write it during the wait: Mapping the Commodore 64 & 64C,
+      // location 171.
       ram[0xab] = 0xff;
       assert.deepEqual([c64.motor, c64.cpu.i, c64.vic[0x11] & 0x10], [false, false, 0x10]);
       assert.deepEqual(screenRows(m).slice(1, found.length + 3), [`${FOR} SEC`, ...found, '']);
