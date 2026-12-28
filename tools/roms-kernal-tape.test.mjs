@@ -164,13 +164,13 @@ for (const ntsc of [false, true]) {
       begin(m);
       m.run(300000);
       assert.deepEqual([returned(m), c64.motor], [false, false]);
-      assert.deepEqual(screenRows(m).slice(1, 3), [PROMPT, '']);
+      assert.deepEqual(screenRows(m).slice(0, 2), [PROMPT, '']);
       c64.deck.record();
       m.runUntil(returned, LIMIT);
       assert.equal(c64.ram[RESULT] & 1, 0);
-      assert.deepEqual(screenRows(m).slice(1, 6), [PROMPT, 'OK', ...rows, '']);
+      assert.deepEqual(screenRows(m).slice(0, 5), [PROMPT, 'OK', ...rows, '']);
       // With no message the cursor stands at the start of the row behind OK.
-      if (messages === 0) assert.deepEqual([c64.ram[0xd6], c64.ram[0xd3]], [3, 0]);
+      if (messages === 0) assert.deepEqual([c64.ram[0xd6], c64.ram[0xd3]], [2, 0]);
       assert.deepEqual(decodePrograms(c64.deck.tape),
         [{ type: 1, start: START, end: END, name: 'X', bytes: PROGRAM }]);
     });
@@ -182,7 +182,7 @@ for (const ntsc of [false, true]) {
     begin(m);
     m.run(300000);
     assert.deepEqual([returned(m), c64.motor, c64.cpu.i], [false, false, false]);
-    assert.deepEqual(screenRows(m).slice(1, 3), [PROMPT, '']);
+    assert.deepEqual(screenRows(m).slice(0, 2), [PROMPT, '']);
     // Interrupts are on in the wait: the key goes down long before one, so none comes once STOP emptied the buffer.
     runClearOfInterrupt(m);
     c64.keys.add(STOP_KEY);
@@ -259,10 +259,10 @@ for (const ntsc of [false, true]) {
     m.c64.deck = new TapeDeck();
     m.type('SAVE\r');
     m.run(300000);
-    assert.deepEqual(screenRows(m).slice(6, 10), ['SAVE', '', PROMPT, '']);
+    assert.deepEqual(screenRows(m).slice(6, 9), ['SAVE', PROMPT, '']);
     m.press(STOP_KEY);
-    const screen = typedRows(m, [], 10);
-    assert.deepEqual(screen.slice(6, 11), ['SAVE', '', PROMPT, 'BREAK', 'READY.']);
+    const screen = typedRows(m, [], 9);
+    assert.deepEqual(screen.slice(6, 10), ['SAVE', PROMPT, 'BREAK', 'READY.']);
   });
 
   // A Guide to Programming the Commodore Computers by Bruce Presley, whose programs open files, prints each beside its
