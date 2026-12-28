@@ -337,3 +337,97 @@ test("the CPU port reads a deck's key on bit 4 and gives the motor and write lin
   c64.write(0, 0x07);
   assert.deepEqual([c64.motor, c64.tapeWrite], [false, true]);
 });
+
+// Runs one instruction of `program`, put at $0300, and returns the cycles it took.
+function instruction(c64, program) {
+  c64.ram.set(program, 0x0300);
+  c64.cpu.pc = 0x0300;
+  return c64.step();
+}
+
+// An instruction reads its operand in its last cycle, as the bus cycles of vendor/65x02/6502.jsonl have it
+// (vendor/65x02/README.md), and the cycles before that one count before the read.
+test('a read of $DC0D or $DD0D gives and clears the flag of a timer that runs out in the cycles before it', () => {
+  const reads = [
+    ['lda $dc0d', 0xdc00, [0xad, 0x0d, 0xdc], 4],
+    ['lda $dd0d', 0xdd00, [0xad, 0x0d, 0xdd], 4],
+    ['lda $dcfe,x over a page', 0xdd00, [0xbd, 0xfe, 0xdc], 5],
+    ['lda ($fb),y', 0xdc00, [0xb1, 0xfb], 5],
+  ];
+  for (const [name, base, program, cycles] of reads) {
+    const cia = base === 0xdc00 ? 'cia1' : 'cia2';
+    // Timer A in one-shot mode runs out in the cycle after the `left` that it starts with.
+    for (const left of [0, 1, cycles - 2, cycles - 1, cycles, 100]) {
+      const c64 = machine();
+      c64.ram.set([0x0d, 0xdc], 0xfb);
+      c64.cpu.x = 0x0f;
+      c64.cpu.y = 0;
+      c64.write(base + 4, left);
+      c64.write(base + 5, 0);
+      c64.write(base + 14, 0x19);
+      assert.equal(instruction(c64, program), cycles, name);
+      const before = left < cycles - 1;
+      const within = left < cycles;
+      assert.deepEqual(
+        [c64.cpu.a, c64[cia].flags, c64[cia].cra & 1, c64[cia].counterA],
+        [before ? 0x01 : 0, within && !before ? 0x01 : 0, within ? 0 : 1, within ? left : left - cycles],
+        `${name} with ${left} cycles left`,
+      );
+    }
+  }
+});
+
+test("a timer's interrupt from before the read: CIA 2's is an edge the CPU keeps, CIA 1's ends with the read", () => {
+  // [cycles left, the value read, the flags behind the instruction, an NMI is pending, CIA 2 holds the NMI line]
+  for (const [left, value, flags, pending, level] of [[2, 0x81, 0, true, false], [3, 0, 0x01, true, true]]) {
+    const c64 = machine();
+    c64.write(0xdd0d, 0x81);
+    c64.write(0xdd04, left);
+    c64.write(0xdd05, 0);
+    c64.write(0xdd0e, 0x19);
+    instruction(c64, [0xad, 0x0d, 0xdd]);
+    assert.deepEqual([c64.cpu.a, c64.cia2.flags, c64.cpu.nmiPending, c64.nmiLevel], [value, flags, pending, level]);
+  }
+  for (const [left, value, irq] of [[2, 0x81, false], [3, 0, true]]) {
+    const c64 = machine();
+    c64.write(0xdc0d, 0x81);
+    c64.write(0xdc04, left);
+    c64.write(0xdc05, 0);
+    c64.write(0xdc0e, 0x19);
+    instruction(c64, [0xad, 0x0d, 0xdc]);
+    assert.deepEqual([c64.cpu.a, c64.cpu.irq], [value, irq]);
+  }
+});
+
+test("a read of $DC0D or $DD0D gives a FLAG edge that the deck or the peer made in the cycles before it", () => {
+  // A stand-in for the deck and the peer whose line falls `after` cycles from now, and which notes each run's cycles.
+  const falling = (after, runs) => {
+    let left = after;
+    return {
+      keyDown: false,
+      sin: true,
+      run(cycles) {
+        runs.push(cycles);
+        const before = left;
+        left -= cycles;
+        return before > 0 && left <= 0 ? 1 : 0;
+      },
+    };
+  };
+  for (const [part, cia, register] of [['deck', 'cia1', 0xdc0d], ['peer', 'cia2', 0xdd0d]]) {
+    for (const [after, value, flags] of [[3, 0x10, 0], [4, 0, 0x10], [5, 0, 0]]) {
+      const c64 = machine();
+      const runs = [];
+      c64[part] = falling(after, runs);
+      instruction(c64, [0xad, register & 0xff, register >> 8]);
+      assert.deepEqual([c64.cpu.a, c64[cia].flags, runs], [value, flags, [3, 1]], `${part}, ${after} cycles`);
+    }
+    // A read between two instructions, as a test makes one, counts nothing, and neither does a read of a timer.
+    const c64 = machine();
+    const runs = [];
+    c64[part] = falling(100, runs);
+    c64.read(register);
+    instruction(c64, [0xad, 0x04, 0xdc]);
+    assert.deepEqual(runs, [4], part);
+  }
+});

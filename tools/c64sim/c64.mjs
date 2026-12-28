@@ -73,6 +73,7 @@ export class C64 {
     this.rasterLatched = false;
     this.nmiLevel = false;
     this.cycles = 0;
+    this.counted = 0;
     this.vic.fill(0);
     this.cia1.reset();
     this.cia2.reset();
@@ -183,8 +184,17 @@ export class C64 {
     if (address < 0xd800) return 0;
     if (address < 0xdc00) return this.colorRam[address & 0x3ff] | 0xf0;
     if (address < 0xde00) {
-      const value = (address < 0xdd00 ? this.cia1 : this.cia2).read(address & 0x0f) & 0xff;
-      if ((address & 0x0f) === 13) this.updateInterrupts();
+      const register = address & 0x0f;
+      // A read of the interrupt register clears it, so the cycles of the instruction before the read count first: a
+      // flag set in them is read here. CIA 2's interrupt for it is an edge, which the CPU keeps although the read
+      // lets the line go again. A read between two instructions, as a test makes one, has no such cycles.
+      if (register === 13 && this.cpu.elapsed > this.counted) {
+        this.advance(this.cpu.elapsed - this.counted);
+        this.counted = this.cpu.elapsed;
+        this.updateInterrupts();
+      }
+      const value = (address < 0xdd00 ? this.cia1 : this.cia2).read(register) & 0xff;
+      if (register === 13) this.updateInterrupts();
       return value;
     }
     return 0xff;
@@ -253,12 +263,18 @@ export class C64 {
       }
     }
     this.cycles += added;
-    this.cia1.step(added);
-    this.cia2.step(added);
-    // The deck and the peer run for the same cycles, and an edge of theirs is a FLAG edge as the instruction ends.
-    if (this.deck && this.deck.run(added, this.motor, this.tapeWrite)) this.cia1.flag();
-    if (this.peer && this.peer.run(added, this.sout)) this.cia2.flag();
+    // The cycles that a read of a CIA's interrupt register counted before it are not counted again.
+    this.advance(added - this.counted);
+    this.counted = 0;
     this.updateInterrupts();
     return added;
+  }
+
+  // Counts `cycles` on both CIAs' timers and runs the deck and the peer for them: an edge of theirs is a FLAG edge.
+  advance(cycles) {
+    this.cia1.step(cycles);
+    this.cia2.step(cycles);
+    if (this.deck && this.deck.run(cycles, this.motor, this.tapeWrite)) this.cia1.flag();
+    if (this.peer && this.peer.run(cycles, this.sout)) this.cia2.flag();
   }
 }
