@@ -961,13 +961,15 @@ Programmer's Reference Guide*, which it cites.
   does. A program's calls and the handler both write RSSTAT. A read moves `RIDBS` before it writes the status, so a
   character that arrives between the two finds room. A character that is lost between `READST`'s read of RSSTAT and
   its write of 0 leaves no bit 2, and the next lost one sets it again.
-- **The hold-off.** An NMI inside a serial bus routine would stretch its timing, so each of `LISTEN`, `TALK`,
-  `SECOND`, `TKSA`, `CIOUT`, `ACPTR`, `UNLSN` and `UNTLK` calls `rs_hold` first and `rs_release` last. While `ENABL`,
-  `$02A1`, is not 0, `rs_hold` goes on in `rs_hold_wait`, which writes `$7F` to `$DD0D` and so masks every interrupt
-  of CIA 2. `rs_release` reads `$DD0D`, which drops the interrupts that built up, and writes `$80` ORed with `ENABL`
-  to it. While `ENABL` is 0 neither touches CIA 2, so a program's own CIA 2 interrupts are left alone, and `IOINIT`
-  sets `ENABL` to 0. Both keep A, X, Y and the carry. An NMI would stretch a pulse of [the tape](#the-tape) too, so
-  `tape_start` calls `rs_hold` and `tape_end` `rs_release`, and none of the channel's is taken in a transfer.
+- **The hold-off.** An NMI inside a serial bus routine would stretch its timing, so each of `LISTEN`, `TALK`, `SECOND`,
+  `TKSA`, `CIOUT`, `ACPTR`, `UNLSN` and `UNTLK` calls `rs_hold` first and `rs_release` last. While `ENABL`, `$02A1`, is
+  not 0, `rs_hold` goes on in `rs_hold_wait`, which writes `$7F` to `$DD0D` and so masks every interrupt of CIA 2. It
+  writes it twice, since an NMI raised as the mask is written is taken behind the write, and the receiver's part of
+  `rs_nmi` lets FLAG's or timer B's interrupt through again. `rs_release` reads `$DD0D`, which drops the interrupts that
+  built up, and writes `$80` ORed with `ENABL` to it. While `ENABL` is 0 neither touches CIA 2, so a program's own CIA 2
+  interrupts are left alone, and `IOINIT` sets `ENABL` to 0. Both keep A, X, Y and the carry. An NMI would stretch a
+  pulse of [the tape](#the-tape) too, so `tape_start` calls `rs_hold` and `tape_end` `rs_release`, and none of the
+  channel's is taken in a transfer.
 - **A hold-off and a character.** A hold-off begins between two characters, as
   [ADR-1051](../../decisions/1051-a-hold-off-begins-between-two-characters-that-rs-232-sends.md) says, since `rs_nmi`
   could write no bit of a character inside one. While bit 0 of `ENABL` is 1, `rs_hold_wait` first waits while `BITTS`
@@ -1024,7 +1026,7 @@ shares the KERNAL's free bytes out between the tape and RS-232, placed as [the t
 | --- | --- | --- | --- | --- | --- |
 | `rs_channel` | `$F9BA` | `$FAC7` | 270 | 280 | `readst`, `rs_open`, `rs_close`, `rs_quiet`, `rs_chkin` and `rs_turn` |
 | `rs_nmi` | `$FAC8` | `$FBEE` | 295 | 300 | The NMI handler, `rs_nmi` |
-| `rs_io` | `$FBEF` | `$FC85` | 151 | 170 | `rs_chrout`, `rs_getin` and `rs_hold_wait` |
+| `rs_io` | `$FBEF` | `$FC89` | 155 | 170 | `rs_chrout`, `rs_getin` and `rs_hold_wait` |
 | `rs_tables` | `$FE73` | `$FEB0` | 62 | 63 | `rs_hold`, `rs_release`, `rs_rates_low` and `rs_rates_high` |
 
 `rs_tables` has its lease's 50 bytes, the 8 that ADR-1006 adds for the pair's test of `ENABL` and 5 of the 15 spare
@@ -1032,8 +1034,8 @@ bytes behind them, as items 3 and 4 of
 [ADR-1033](../../decisions/1033-the-tapes-read-path-gets-four-more-leases-and-its-status-is-settled.md) allow, which
 shares out what stays free behind the leases. The rates take 32 bytes and the pair 30, where the two records estimate
 26, since `rs_hold` also sets `$02A5`: 1 byte of the 63 stays free, and the other 10, up to `$FEBB`. `rs_hold_wait`
-takes 52 bytes of `rs_io`. In fragment B 10 bytes of `rs_channel`, 5 of `rs_nmi` and 19 of `rs_io` stay free. With
-the 8 that `tape_line` leaves of its lease and 50 spare ones, the 92 bytes from `$FC86` to `$FCE1` are free.
+takes 56 bytes of `rs_io`. In fragment B 10 bytes of `rs_channel`, 5 of `rs_nmi` and 15 of `rs_io` stay free. With
+the 8 that `tape_line` leaves of its lease and 50 spare ones, the 88 bytes from `$FC8A` to `$FCE1` are free.
 
 ## The Clock and the STOP Key
 

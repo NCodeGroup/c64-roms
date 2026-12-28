@@ -15,7 +15,9 @@ import { romTest as test } from './test-needs.mjs';
 const ENABL = 0x02a1;
 const BITTS = 0xb4;
 const STOP_KEY = 63;
-const [SETLFS, SETNAM, OPEN, CHKOUT, CHROUT, LOAD] = [0xffba, 0xffbd, 0xffc0, 0xffc9, 0xffd2, 0xffd5];
+const [SETLFS, SETNAM, OPEN, CHKIN, CHKOUT, CHROUT, LOAD] = [
+  0xffba, 0xffbd, 0xffc0, 0xffc6, 0xffc9, 0xffd2, 0xffd5,
+];
 const [LISTEN, SECOND, CIOUT, UNLSN, TALK, TKSA, ACPTR, UNTLK] = [
   0xffb1, 0xff93, 0xffa8, 0xffae, 0xffb4, 0xff96, 0xffa5, 0xffab,
 ];
@@ -173,6 +175,40 @@ for (const ntsc of [false, true]) {
     m.call(label('rs_release'));
     s.wait();
     whole(s, bytes);
+  });
+
+  // An NMI that CIA 2 raises as rs_hold writes the mask is taken behind the write (item 2 of ADR-1051: a hold-off
+  // begins between two characters), and the receiver then lets timer B's interrupt through inside the hold-off. The
+  // test machine drops such an NMI and bit 7 of $DD0D with the mask, so the test puts both back.
+  test(`an edge on Sin as rs_hold masks CIA 2 leaves every interrupt masked (${machine})`, () => {
+    const { m, c64, ram } = sender(ntsc, 1200, false);
+    const { cia2, cpu } = c64;
+    assert.equal(m.call(CHKIN, { x: 2 }).carry, false);
+    const write = label('rs_hold_mask') + 2;
+    const [step, read] = [c64.step, cia2.read];
+    let edges = 0;
+    c64.step = () => {
+      const now = cpu.pc === write && edges === 0;
+      if (now) {
+        edges += 1;
+        cia2.flag();
+      }
+      const added = step();
+      if (now) {
+        cpu.nmi();
+        cia2.read = (register) => {
+          if (register === 13) cia2.read = read;
+          return read.call(cia2, register) | (register === 13 ? 0x80 : 0);
+        };
+      }
+      return added;
+    };
+    m.call(label('rs_hold'), {}, 50000);
+    // The handler took the edge for a start bit, so bit 1 of ENABL is 1, and no interrupt comes in the hold-off.
+    assert.deepEqual([edges, ram[ENABL]], [1, 0x02]);
+    assert.equal(cia2.mask, 0, "the receiver unmasks timer B's interrupt in a hold-off");
+    m.call(label('rs_release'));
+    assert.equal(cia2.mask, 0x02);
   });
 
   test(`RUN/STOP with RESTORE ends rs_hold's wait when bit 0 of ENABL has no sender behind it (${machine})`, () => {

@@ -526,12 +526,13 @@ rs_getin_none
 ; rs_hold goes on here while ENABL is not 0: A is ENABL, and the caller's A is on the stack. While bit 0 of ENABL is 1
 ; the channel sends, and a hold-off must not begin inside a character, whose bits rs_nmi could then not write. So a
 ; character that rs_nmi has taken, with BITTS at 11, first gets its start bit: a call that follows another within a
-; bit's length would otherwise hold it back each time. Then the routine waits while BITTS is below 11, which is from
-; the start bit until the last stop bit is on the line (ADR-1053). It writes $7F to $DD0D, which masks every interrupt
-; of CIA 2, and looks once more: an NMI that the timer raised as the mask was written is taken behind the next
-; instruction at the latest, which is before BITTS is read again. With a character begun after all, ENABL's bits go
-; back as the mask and the wait goes on. So a hold-off begins while Sout is high between two characters, and only
-; lengthens a stop bit (ADR-1051). RUN/STOP with RESTORE ends the wait, as it ends rs_chrout's.
+; bit's length would otherwise hold it back each time. Then the routine waits while BITTS is below 11, which is from the
+; start bit until the last stop bit is on the line (ADR-1053). It writes $7F to $DD0D, which masks every interrupt of
+; CIA 2. An NMI raised as the mask is written is taken behind the nop at the latest, and the receiver's part of it lets
+; FLAG's or timer B's interrupt through again, so the mask is written a second time. Then the routine looks once more.
+; With a character begun after all, ENABL's bits go back as the mask and the wait goes on. So a hold-off begins while
+; Sout is high between two characters, and only lengthens a stop bit (ADR-1051). RUN/STOP with RESTORE ends the wait, as
+; it ends rs_chrout's.
 rs_hold_wait
         php
         lsr a
@@ -549,6 +550,8 @@ rs_hold_flight
         bcc rs_hold_flight
 rs_hold_mask
         lda #$7f
+        sta $dd0d
+        nop
         sta $dd0d
         lda $02a1
         lsr a
