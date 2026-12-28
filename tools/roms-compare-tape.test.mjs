@@ -80,9 +80,12 @@ test('the report has a table of who loaded which tape at which multiple, without
 for (const program of PROGRAMS.filter(({ saved }) => saved)) {
   romTest(`NTSC: ${program.name}: each tape loads on the C64 ROMs, which don't differ from themselves`, () => {
     const roms = loadRoms('c64-roms');
-    assert.deepEqual(swap(roms, roms, program, { ntsc: true }), { program, found: [], tapes: [
-      { tape: 'ours', ours: true, supplied: true }, { tape: 'supplied', ours: true, supplied: true },
-    ] });
+    const loads = { ours: true, supplied: true };
+    const multiples = [0.7, 1.4];
+    const tapes = ['ours', 'supplied'].map((tape) => (
+      { tape, ...loads, multiples: multiples.map((multiple) => ({ multiple, ...loads })) }
+    ));
+    assert.deepEqual(swap(roms, roms, program, { ntsc: true, multiples }), { program, found: [], tapes });
   });
 
   romTest(`NTSC: ${program.name}: every line comes back on the C64 ROMs`, () => {
