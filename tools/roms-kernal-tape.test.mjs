@@ -264,4 +264,23 @@ for (const ntsc of [false, true]) {
     const screen = typedRows(m, [], 10);
     assert.deepEqual(screen.slice(6, 11), ['SAVE', '', PROMPT, 'BREAK', 'READY.']);
   });
+
+  // A Guide to Programming the Commodore Computers by Bruce Presley, whose programs open files, prints each beside its
+  // run: the prompt to write stands right below RUN on page 9-3 and below a program's last line on page 9-12, and below
+  // the row of a PRINT without a text on page 9-6. The one to read stands below an empty row on page 9-4.
+  test(`${machine}: SAVE's prompt begins on the cursor's row, and LOAD's on a row of its own below it`, () => {
+    for (const [program, prompt, above] of [
+      ['10 SAVE"X"\r', PROMPT, ['RUN']],
+      ['10 PRINT"REWIND"\r20 SAVE"X"\r', PROMPT, ['RUN', 'REWIND']],
+      ['10 PRINT"REWIND"\r20 PRINT\r30 SAVE"X"\r', PROMPT, ['RUN', 'REWIND', '']],
+      ['10 LOAD\r', 'PRESS PLAY ON TAPE', ['RUN', '']],
+    ]) {
+      const m = booted({ ntsc });
+      m.c64.deck = new TapeDeck();
+      m.type(program);
+      m.type('\x93RUN\r');
+      m.waitForText(prompt, 3000000);
+      assert.deepEqual(screenRows(m).slice(0, above.length + 2), [...above, prompt, ''], `the row of ${prompt}`);
+    }
+  });
 }
