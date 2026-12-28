@@ -11,14 +11,15 @@
   `tape_file`, the tape's file layer, and places a lease just before its region's next anchor.
   [ADR-1033](1033-the-tapes-read-path-gets-four-more-leases-and-its-status-is-settled.md), which gives the tape's read
   path its leases, has `SAVE` fill 201 of them and the read of a block some of the rest: a draft fills 242 in all.
-- In the build of 2026-12-27 at `0fd016f`, the serial bus started at `$EF0E`, and `line_ended`, the 61 bytes that end a
-  line, stood between `tape_file`, at `$EDD9`, and that start. So the lease had room for 248 bytes.
+- In the build of 2026-12-27 at `0fd016f`, the serial bus starts at `$EF0E`, and `line_ended`, the 61 bytes that end a
+  line, stands between `tape_file`, at `$EDD9`, and that start. So the lease has room for 248 bytes there.
 - `buffer_take`, 30 bytes, takes a character out of the keyboard buffer. Line input, `GETIN` and SHIFT with RUN/STOP
   call it. It has no published address, and no figure of the design counts its cycles.
-- 22 bytes were missing ([issue #226](https://github.com/NCodeGroup/c64-roms/issues/226)). Outside the leases' pieces and the room that ADR-1033 keeps for growth between the channels'
-  routines, the free pieces that hold as many are 40 bytes at `$E23C`, behind BASIC's `SAVE`, 29 at `$F5D0` and 32 at
-  `$F69C`, behind the filename printer and `save`, 38 at `$F6C7`, behind `read_stop_row`, and 28 at `$FE4A`, in the NMI
-  entry. Fragment B holds its 1,170 bytes of leases in the 1,220 from `$F81E` to `$FCE1`, which leaves 50.
+- The lease is 22 bytes short there ([issue #226](https://github.com/NCodeGroup/c64-roms/issues/226)). Outside the
+  leases' pieces and the room that ADR-1033 keeps for growth between the channels' routines, the free pieces that hold
+  as many there are 40 bytes at `$E23C`, behind BASIC's `SAVE`, 29 at `$F5D0` and 32 at `$F69C`, behind the filename
+  printer and `save`, 38 at `$F6C7`, behind `read_stop_row`, and 28 at `$FE4A`, in the NMI entry. Fragment B holds its
+  1,170 bytes of leases in the 1,220 from `$F81E` to `$FCE1`, which leaves 50.
 - [ADR-1038](1038-open-and-close-return-240-when-rs-232s-buffers-move-the-top-of-memory.md), by which `OPEN` and
   `CLOSE` return 240 when RS-232's buffers move the top of memory
   ([issue #234](https://github.com/NCodeGroup/c64-roms/issues/234)), counts on 6 of those 50 for BASIC's part.
