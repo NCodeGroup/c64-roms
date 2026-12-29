@@ -116,8 +116,8 @@ locations. It uses none of the locations that map leaves to programs: `$02`, `$F
 | `$A3`-`$A5` | | Work bytes of the serial bus. On the tape `$A5` is the countdown and, in the wait behind `FOUND`, the clock's last step, and in a read `$A3` counts a byte's bits, and is not 0 behind pulses that were no byte, and `$A4` holds the first pulse of a bit, and in the search for a countdown the count of the last short pulse |
 | `$A6` | | The tape: the checksum of a block's copy, and in a read that of the bytes a block takes from its two copies |
 | `$A7` | | The tape, in a read: the bits of a pulse's count while they are shifted |
-| `$A8`, `$AA` | `BITCI`, `RIDATA` | [RS-232](#rs-232)'s receiver: the samples that are left of the character on its way, counted down from 9, and the character's bits so far |
-| `$AB` | | The tape: a count, of a leader's pulses in units of 256, of the spaces after a block's bytes or, in a read, of the short pulses in a row, up to 255, and then the countdown's byte that is due |
+| `$A8`, `$AA` | `BITCI`, `RIDATA` | [RS-232](#rs-232)'s receiver: the place of the next sample, and the character's bits so far |
+| `$AB` | `RIPRTY` | The tape: a count, of a leader's pulses in units of 256, of the spaces after a block's bytes or, in a read, of the short pulses in a row, up to 255, and then the countdown's byte that is due. [RS-232](#rs-232)'s receiver: in bit 7 the parity of the character's bits so far |
 | `$AC`-`$AF` | | Work pointers: `$AE/$AF` is the address after the last byte loaded |
 | `$B0` | | The tape: the zero-page address of the pointer to the first byte of the block that is read |
 | `$B1` | | The tape, in a read: the count from which a pulse is a long one |
@@ -970,9 +970,12 @@ Programmer's Reference Guide*, which it cites.
   clear the bit of a timer A that ran out since the first: the NMI that follows would find no bit, nothing would write
   the next bit of the character, and the bit on the line would last two lengths
   ([ADR-1047](../../decisions/1047-an-nmi-reads-dd0d-once.md), by which one NMI reads `$DD0D` once). With bit 7 set the
-  handler works on the bits that are also set in `ENABL`, of which bit 0 is timer A's. At each of the timer's interrupts
-  it writes `NXTBIT`, `$B5`, to Sout, always with the same instructions, so every bit is as late behind its interrupt as
-  the one before it. Then it makes the next bit ready, as the format below has it. Behind the last stop bit it takes the
+  handler works on the bits that are also set in `ENABL`, of which bit 0 is timer A's. An interrupt leaves the decimal
+  mode as the program has it, since only `CLD`, `PLP`, `RTI` and `SED` change its flag (the *MCS6500 Microcomputer
+  Family Programming Manual*, page 26). So the handler ends that mode before its sums, and a program that adds in
+  decimal sends and receives as any other. At each of the timer's interrupts the handler writes `NXTBIT`, `$B5`, to
+  Sout, always with the same instructions, so every bit is as late behind its interrupt as the one before it. Then it
+  makes the next bit ready, as the format and its table below have it. Behind the last stop bit it takes the
   next character out of `ROBUF` at `RODBS`, `$029D`, into `RODATA`, `$B6`, and that character's start bit follows the
   stop bit at once. With no character left the stop bit gets its length, and then the handler masks the timer's
   interrupt, sets bit 0 of `ENABL` to 0 and stops the timer. So the bit is 1 until the last character has gone, which
@@ -1007,21 +1010,43 @@ Programmer's Reference Guide*, which it cites.
   first sample falls near the middle of the start bit. A line that is high there was no start bit, and the receiver
   waits again. A bit of fewer than 256 cycles, a user value below 28, is not received. The timer runs on, and its
   latch gets `BAUDOF`, which a running timer takes when it next runs out (the guide, page 430), so each later sample
-  comes a bit's length and one cycle behind the one before: eight data bits, bit 0 first, into `RIDATA`, `$AA`, and
-  the stop bit, whose level isn't looked at. `BITCI`, `$A8`, counts the samples down from 9. It is set before the
-  timer starts, and the latch's high byte is written before its low one, so an NMI of the sender's that comes in
-  between leaves the timer no count of just a few cycles. Behind the stop bit's sample the timer stops, bit 1 of
-  `ENABL` gives way to bit 4 and FLAG's interrupt is let through again, before the character is stored, so the
-  receiver is ready for the next start bit from the middle of the stop bit on. The character goes into `RIBUF` at
-  `RIDBE`, `$029B`. The buffer holds 255 characters: one that finds it full is lost and sets bit 2 of RSSTAT, and
-  one that arrives while `$F8` is 0 is dropped. Every character is received as eight data bits, no parity and one
-  stop bit, whatever format `OPEN` was given, and no parity, framing or break status is set, until
-  [#324](https://github.com/NCodeGroup/c64-roms/issues/324) lands: the word length goes where `BITCI` gets its 9, the
-  parity bit between the last data bit and the stop bit, and the stop bit's level is in the carry at the tenth sample.
-- **Both at once.** The receiver's part of `rs_nmi` comes behind the sender's, so each sent bit is as late behind its
-  interrupt as the one before it, and the handler's read of `$DD0D` lets CIA 2's line go, so an NMI of one direction can
-  come inside the other's part. The two share `ENABL`. The sender changes bit 0 with `inc` and `dec`, one instruction
-  each. The receiver's change of bits 4 and 1, in `rs_turn`, is a read and a write, and the sender's last NMI can come
+  comes a bit's length and one cycle behind the one before: the data bits, bit 0 first, then the parity bit and the
+  stop bit. `BITCI`, `$A8`, which says what the next sample is, is set before the timer starts, and the latch's high
+  byte is written before its low one, so an NMI of the sender's that comes in between leaves the timer no count of just
+  a few cycles. Behind the stop bit's sample `rs_listen` stops the timer, bit 1 of `ENABL` gives way to bit 4 and FLAG's
+  interrupt is let through again, before the character is stored, so the receiver is ready for the next start bit from
+  the middle of the stop bit on. The character goes into `RIBUF` at `RIDBE`, `$029B`. The buffer holds 255 characters:
+  one that finds it full is lost and sets bit 2 of RSSTAT, and one that arrives while `$F8` is 0 is dropped.
+- **The format of a received character** is the one that `OPEN` was given, and `BITCI` has the same values in every one,
+  as [ADR-1062](../../decisions/1062-a-faulty-rs-232-character-is-kept-and-rsstat-names-its-fault.md) has it, by which
+  a character with a fault is kept and RSSTAT says what was wrong:
+
+  | `BITCI` | The next sample |
+  | --- | --- |
+  | `$41` | The start bit. Behind a low one `BITCI` gets the word length plus 1 |
+  | The word length plus 1, down to 2 | A data bit, which `RIDATA`, `$AA`, takes in at its top |
+  | 1 | The parity bit, when bit 5 of `$0294` is 1, and otherwise the stop bit |
+  | 0 | The stop bit behind a parity bit |
+
+  With fewer than 8 data bits the character is shifted down before it is stored, and its unused bits are 0 (the guide,
+  page 353). `RIPRTY`, `$AB`, gathers the parity in its bit 7. With two stop bits the first is the one that is looked
+  at, and the receiver waits for the next start bit from its middle on, so a channel with two also receives characters
+  with one. A program that changes `$0294` or `$0298` while a character arrives changes how that one is read.
+- **What was wrong with a character.** The NMI that stores a character sets the bits of RSSTAT that say what was wrong
+  with it, and the character is in the buffer all the same. A parity bit that is wrong for odd or even parity sets bit
+  0. Mark's and space's isn't judged, as the guide's "parity check disabled" (page 351) has it. A low stop bit sets bit
+  1, framing, and with a character of 0 bit 7, break, too. A break under odd parity sets bit 0 as well, since the
+  parity bit that goes with a character of 0 is high there. A break gives one character, however long it lasts: a start
+  bit is a falling edge, so none comes before the line has gone high. The bits add up until a read of the status, which
+  is the channel's and not a character's: when `ST` behind a `GET#` has bit 3 set, for no character, its bits 0, 1 and
+  7 can be for a character that came right behind the `GET#`.
+- **Both at once.** The receiver's part of `rs_nmi` comes behind the sender's, so a sample that falls due with a bit
+  doesn't hold the bit back. The handler's read of `$DD0D` lets CIA 2's line go, so an NMI of one direction can come
+  inside the other's part. One of the receiver's that comes between the sender's read of `$DD0D` and its write of Sout
+  holds that one bit back while it runs. At 1200 baud the other end reads the bit all the same, in every format and also
+  with a clock half a percent off the channel's, as `tools/roms-kernal-rs232-receive-format.test.mjs` has it. The two
+  share `ENABL`. The sender changes bit 0 with `inc` and `dec`, one instruction each. The receiver's change of bits 4
+  and 1, in `rs_turn`, behind `rs_flip` and `rs_listen`, is a read and a write, and the sender's last NMI can come
   between them: the write would set bit 0 again with no sender left to clear it, and the loop on page 356 of the guide
   would never end. So `rs_turn` sets bit 0 to 0 behind its write while timer A doesn't run. The sender keeps the timer
   running while the bit is 1: `rs_chrout` starts it before it sets the bit, and the last NMI sets the bit to 0 before it
@@ -1036,8 +1061,9 @@ Programmer's Reference Guide*, which it cites.
   `CHRIN` waits for a character that is not null, as `INPUT#` needs it, until RUN/STOP with RESTORE ends the wait,
   and returns a null at once while `$F8` is 0. `CHKIN`, `GETIN` and `CHRIN` on device 2 set `$02A5` to 2, as sending
   does. A program's calls and the handler both write RSSTAT. A read moves `RIDBS` before it writes the status, so a
-  character that arrives between the two finds room. A character that is lost between `READST`'s read of RSSTAT and
-  its write of 0 leaves no bit 2, and the next lost one sets it again.
+  character that arrives between the two finds room. A bit of RSSTAT that the handler sets between `READST`'s read of it
+  and its write of 0, or between `GETIN`'s read and write of it, is lost: a fault that is noted in those few cycles is
+  not reported, and the next lost character sets bit 2 again.
 - **The hold-off.** An NMI inside a serial bus routine would stretch its timing, so each of `LISTEN`, `TALK`, `SECOND`,
   `TKSA`, `CIOUT`, `ACPTR`, `UNLSN` and `UNTLK` calls `rs_hold` first and `rs_release` last. While `ENABL`, `$02A1`, is
   not 0, `rs_hold` goes on in `rs_hold_wait`, which writes `$7F` to `$DD0D` and so masks every interrupt of CIA 2. It
@@ -1093,7 +1119,11 @@ Programmer's Reference Guide*, which it cites.
   back ([how](emulator.md#the-rs-232-lines)). The device got back `48 45 00 FF 55 0D` at each of the eight standard
   rates, and at 1200 baud all 256 values, fed one right behind the other, with no byte wrong, missing or too many,
   while the channel received and sent at once. A program's `GET#` gave `HELLO` to the screen there, and its `PRINT#`
-  gave it back.
+  gave it back. On 2026-12-29, on the same VICE as a PAL and an NTSC machine, a loop sent each character back with its
+  status at 1200 baud with 7 data bits and even parity: `41 C1 00 80 FF 7F 55 D5`, in which every other byte has a wrong
+  parity bit, came back as the characters `41 41 00 00 7F 7F 55 55` with the statuses 0 and 1 in turn
+  ([how](emulator.md#the-rs-232-lines)). With mark parity all 128 characters came back whole, fed one right behind the
+  other.
 
 The code is `roms/kernal/rs232.asm`, in sections that are leases of
 [ADR-1004](../../decisions/1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md), which

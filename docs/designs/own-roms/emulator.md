@@ -189,6 +189,20 @@ node tools/vice.mjs --rs232 1200 'type OPEN2,2,0,CHR$(8):PRINT#2,"HELLO"' 'sent 
     'type OPEN2,2,0,CHR$(8):SYS49152' 'run 1500' 'feed 41 00 ff 0d' 'sent 41 00 ff 0d'
   ```
 
+- **What the KERNAL makes of another format.** A byte that is fed is a frame of 10 bits, so in another format its bits
+  above the data bits are the parity bit, as in what is sent. This loop of 44 bytes waits for each character that
+  [the channel](kernal.md#rs-232) receives and sends it back with its status behind it, until the machine is reset.
+  It waits for `$029B` and `$029C` to differ, so each status is read behind its own character. With 7 data bits and even
+  parity every other byte here has a wrong parity bit, whose status is 1. The 1 comes as `81`, since it is sent with
+  even parity too, and the character `7F` as `FF`. No step that waits for BASIC works behind it:
+
+  ```shell
+  node tools/vice.mjs --rs232 1200 \
+    'monitor > c000 a2 02 20 c6 ff ad 9b 02 cd 9c 02 f0 f8 a2 02 20 c6 ff 20 e4 ff 48 20 b7 ff 48 a2 02 20 c9 ff' \
+    'monitor > c01f 68 aa 68 20 d2 ff 8a 20 d2 ff 4c 05 c0' 'type OPEN2,2,0,CHR$(40)+CHR$(96):SYS49152' 'run 1500' \
+    'feed 41 c1 00 80 ff 7f 55 d5' 'sent 41 00 41 81 00 00 00 81 ff 00 ff 81 55 00 55 81'
+  ```
+
 - **What it doesn't show.** The tool gets bytes and no levels, so it tells nothing of a stop bit that is too short or of
   the time between two characters. [The test machine's peer](simulator.md#the-rs-232-peer) reads the bits themselves.
 - **Bit lengths.** A routine of a check's own counts on VICE how many bit lengths the channel takes to send, without
