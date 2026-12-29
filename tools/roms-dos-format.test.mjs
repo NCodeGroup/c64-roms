@@ -21,9 +21,10 @@ const TRACKS = Array.from({ length: 35 }, (_, index) => index + 1);
 // A sector's bytes on the disk, and in them the place of a byte of its data block (ADR-1019).
 const SECTOR = 363;
 const DAMAGED = 129;
-// The most cycles ATN waits for the drive while a track is written, by ADR-1019, and at any other time but a sector's
-// write.
+// The most cycles ATN waits for the drive while a track is written, by ADR-1019, while a sector is, by ADR-1018, and at
+// any other time.
 const TRACK = 213856;
+const STRETCH = 11168;
 const LEAVES = 500;
 
 // A program that sends a command and prints its status.
@@ -117,56 +118,89 @@ for (const [name, ntsc] of [['PAL', false], ['NTSC', true]]) {
       const tracks = writes(c64.drive, fail(disk));
       assert.deepEqual(program(c64, sent('N:NEW DISK,01'), LIMIT), [status]);
       assert.deepEqual(tracks, order, status);
+      assert.equal(c64.drive.ram[dosLabel('cmd_step')], 0, `the next command starts from its top, ${status}`);
       assert.deepEqual(disk.slice(order.at(-1)), before.slice(order.at(-1)), status);
     }
   });
 
-  // The KERNAL's TALK for a device that isn't there pulls ATN once in the command, `at` cycles behind the beginning of
-  // the head's write number `write`: while the disk comes up to speed, while track 2 is written, while it is read back,
-  // and behind track 35, while the directory's sector is read back.
-  test(`${name}: N:name,id that ATN interrupts once leaves the disk of one left alone`, () => {
-    for (const [write, at, again, most] of [
-      [0, 100000, [...TRACKS, 18, 18], LEAVES],
-      [2, 20000, [...TRACKS, 18, 18], TRACK + LEAVES],
-      [2, 300000, [...TRACKS, 18, 18], LEAVES],
-      [36, 20000, [18, 18], LEAVES],
+  // A machine whose KERNAL has sent the drive N:NEW DISK,01 and its UNLISTEN, the tracks the head begins to write from
+  // then on, and what runs the machine until `done()` holds.
+  const sending = () => {
+    const c64 = kernalReady({ ntsc, drive: true });
+    c64.drive.disk = diskFromD64(image);
+    const tracks = writes(c64.drive);
+    const until = (done, what) => {
+      const start = c64.c64.cycles;
+      while (!done()) {
+        assert.ok(c64.c64.cycles - start < LIMIT, what);
+        c64.idle(100);
+      }
+    };
+    c64.call(0xffb1, { a: 8 });
+    c64.call(0xff93, { a: 0x6f });
+    for (const letter of 'N:NEW DISK,01') c64.call(0xffa8, { a: letter.charCodeAt(0) });
+    c64.call(0xffae);
+    return { c64, tracks, until };
+  };
+
+  // The KERNAL's TALK for a device that isn't there pulls ATN again and again in one format: `at` cycles behind the
+  // beginning of the head's write of step `step`, or, when `at` is null, once the format's place has moved past the
+  // step. The steps 1 to 35 are the tracks, 36 and 37 are the directory's sector and the BAM's, and at 0 the disk comes
+  // up to speed. `again` says whether the write is made again, and `stretch` is the most cycles the head still writes.
+  test(`${name}: N:name,id that ATN interrupts goes on at the track it left`, () => {
+    const { c64, tracks, until } = sending();
+    const { drive } = c64;
+    const { bus } = c64.c64;
+    const [job, pending, status] = ['job_track', 'pending', 'status'].map(dosLabel);
+    let [low, waited] = [null, 0];
+    const run = drive.step;
+    drive.step = () => {
+      const taken = run();
+      if (!bus.c64Atn || drive.atna) low = null;
+      else waited = Math.max(waited, drive.cycles - (low ??= drive.cycles));
+      return taken;
+    };
+    const order = [];
+    let made = 0;
+    for (const [step, at, again, stretch] of [
+      [0, 100000, false, 0],
+      [1, 20000, true, TRACK], [1, 300000, true, 0], [1, null, false, 0],
+      [2, 300000, true, 0], [2, 300000, true, 0],
+      [17, null, false, 0],
+      [35, 20000, true, TRACK], [35, 300000, true, 0], [35, null, false, 0],
+      [36, 2000, true, STRETCH], [36, 20000, true, 0],
+      [37, 2000, true, STRETCH], [37, 20000, true, 0],
     ]) {
-      const of = `ATN ${at} cycles behind the beginning of write ${write}`;
-      const c64 = kernalReady({ ntsc, drive: true });
-      const { drive } = c64;
-      const { bus } = c64.c64;
-      drive.disk = diskFromD64(image);
-      const tracks = writes(drive);
-      let [low, waited] = [null, 0];
-      const step = drive.step;
-      drive.step = () => {
-        const taken = step();
-        if (!bus.c64Atn || drive.atna) low = null;
-        else waited = Math.max(waited, drive.cycles - (low ??= drive.cycles));
-        return taken;
-      };
-      const until = (done) => {
-        const start = c64.c64.cycles;
-        while (!done()) {
-          assert.ok(c64.c64.cycles - start < LIMIT, of);
-          c64.idle(100);
-        }
-      };
-      c64.call(0xffb1, { a: 8 });
-      c64.call(0xff93, { a: 0x6f });
-      for (const letter of 'N:NEW DISK,01') c64.call(0xffa8, { a: letter.charCodeAt(0) });
-      c64.call(0xffae);
-      until(() => tracks.length >= write);
-      c64.idle(at);
+      const of = `ATN ${at ?? 'behind the move'} at step ${step}`;
+      while (made < step) order.push([...TRACKS, 18, 18][made++]);
+      until(() => tracks.length >= order.length, of);
+      if (at === null) until(() => drive.ram[job] !== step, of);
+      else c64.idle(at);
+      assert.deepEqual(tracks, order, `the tracks written up to ${of}`);
       waited = 0;
-      assert.equal(tracks.length, write, of);
       c64.call(0xffb4, { a: 9 });
       c64.call(0xffab);
-      assert.ok(waited < most && (most === LEAVES || waited > TRACK / 2), `ATN waits ${waited} cycles, ${of}`);
-      until(() => drive.ram[dosLabel('pending')] === 0);
-      assert.equal(drive.ram[dosLabel('status')], 0, of);
-      assert.deepEqual(tracks.slice(write), again, `the tracks written behind ATN, ${of}`);
-      holdsEmpty(drive.disk, 'NEW DISK', '01', of);
+      assert.ok(waited < stretch + LEAVES && waited > stretch / 2, `the drive serves ATN in ${waited} cycles, ${of}`);
+      assert.notEqual(drive.ram[pending], 0, of);
+      if (again) order.push(order.at(-1));
     }
+    until(() => drive.ram[pending] === 0, 'the format ends');
+    assert.equal(drive.ram[status], 0);
+    assert.deepEqual(tracks, order);
+    holdsEmpty(drive.disk, 'NEW DISK', '01', 'ATN pulled 14 times');
+  });
+
+  test(`${name}: a status read sent while N:name,id runs waits for the whole format`, () => {
+    const { c64, tracks, until } = sending();
+    until(() => tracks.length >= 3, 'the head writes track 3');
+    c64.idle(300000);
+    c64.call(0xffb4, { a: 8 });
+    c64.call(0xff96, { a: 0x6f });
+    let text = String.fromCharCode(c64.call(0xffa5, {}, LIMIT).a);
+    assert.deepEqual(tracks, [1, 2, 3, ...TRACKS.slice(2), 18, 18], 'track 3 is written again, and no other');
+    holdsEmpty(c64.drive.disk, 'NEW DISK', '01', "when the status's first byte comes");
+    while (!text.endsWith('\r')) text += String.fromCharCode(c64.call(0xffa5).a);
+    c64.call(0xffab);
+    assert.equal(text, '00, OK,00,00\r');
   });
 }

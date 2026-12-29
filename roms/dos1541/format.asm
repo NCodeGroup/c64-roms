@@ -11,13 +11,17 @@
 ; Both end with the directory's first sector and then the BAM, so the directory never lists a file whose sectors the BAM
 ; calls free (ADR-1035). An error of the read or of a write has set the status, and ends the command there.
 ; The command is made of steps, and cmd_step is its place (ADR-1021). While it is 0 an N that ATN drops starts again
-; from here: without an id nothing is written yet, and a format begins again with track 1. With the read and the checks
-; whole, or with track 35, it is 1, and from then on a dropped N goes on at new_next, at the top of the step it left.
-; The name waits in cmd_buf, with pat_at and pat_end as new_form left them, the id in disk_id, the job's track is 18 and
-; its buffer dir_buf: no other work runs while a command is pending.
+; from here: nothing is written yet. Behind its look at the tab a format's place is NEW_TRACKS until track 35 is whole,
+; and a dropped one goes on at new_lay, with the track in job_track. With the read and the checks whole, or with track
+; 35, the place is 1, and from then on a dropped N goes on at new_next, at the top of the step it left.
+; The name waits in cmd_buf, with pat_at and pat_end as new_form left them, and the id in disk_id. From place 1 on the
+; job's track is 18 and its buffer dir_buf. No other work runs while a command is pending, so all of them stay.
 new_disk
         lda cmd_step
-        bne new_next
+        beq new_top
+        bpl new_next
+        jmp new_lay
+new_top
         jsr new_form
         bcs new_set
         sei
@@ -93,10 +97,16 @@ new_failed
 ; cmd_step at the command's last step, the BAM's write.
 NEW_LAST = 4
 
+; cmd_step while a format writes its 35 tracks: bit 7 tells it from the steps behind them.
+NEW_TRACKS = $80
+
 ; N with an id, whose second character is at X. The id becomes the disk's, its second byte first in disk_id. A protected
 ; disk is error 26, on no sector, with the motor on and nothing written. Otherwise write_track in track.asm writes the
 ; tracks 1 to 35, the first of them behind a homing, since nothing on a blank disk says where the head is (ADR-1019).
-; It leaves the interrupts off, and they go on behind each track, and behind the last once the place has moved.
+; Each track, its write and its read-back, is a step, and the tab isn't looked at again. The place moves to the first of
+; them last, when job_track, head_track and encode_left are set. write_track leaves the interrupts off, and they go on
+; once job_track, or cmd_step behind track 35, has moved past the track. So a format that ATN drops writes no whole
+; track again, and one dropped in a track's write or its read-back writes that track again.
 new_format
         lda cmd_buf,x
         sta disk_id
@@ -113,19 +123,25 @@ new_blank
         sta head_track
         lda #ENCODE_ALL
         sta encode_left
-        ldx #1
+        lda #1
+        sta job_track
+        lda #NEW_TRACKS
+        sta cmd_step
 new_lay
-        stx job_track
-        cli
         jsr write_track
         bcs new_failed
         ldx job_track
         inx
         cpx #36
+        beq new_laid
+        stx job_track
+        cli
         bne new_lay
+new_laid
         lda #18
         sta job_track
-        inc cmd_step
+        lda #1
+        sta cmd_step
         cli
         jmp new_next
 
