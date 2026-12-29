@@ -105,7 +105,7 @@ romTest('the tape as SAVE lays it out has the pulses of one that SAVE wrote, and
   assert.ok(kinds(made) === kinds(saved));
 });
 
-romTest('the lengths SAVE writes most are those of the tape that is named for them', () => {
+romTest('counted cycles: the lengths SAVE writes most are those of the tape that is named for them', () => {
   const counts = { S: new Map(), M: new Map(), L: new Map() };
   for (const cycles of savedTape(swapped)) {
     const lengths = counts[pulseType(cycles)];

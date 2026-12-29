@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-29
 - **Deciders:** The maintainers
-- **Amends:** 1005
+- **Amends:** 1005, 1023
 
 ## Context
 
@@ -59,7 +59,9 @@ are 384, 528 and 688 cycles.
    two loops of short pulses and not in the loop: two cycles more in a loop end each of its pulses a look later, at 392
    cycles, the next TAP value.
 4. **What this replaces.** The lengths of the half-periods in item 4 of ADR-1005, and the pulse lengths that its
-   context works out. Its timer, its interrupts and the rest of the record hold. Reading stays as ADR-1054 has it: a
+   context works out, and the leaders' durations in item 3 of
+   [ADR-1023](1023-save-writes-a-gap-after-each-copy-and-leaders-of-27136-and-6656-pulses.md), which are at 390 cycles a
+   pulse (Consequences). Its timer, its interrupts and the rest of the record hold. Reading stays as ADR-1054 has it: a
    copy's own pulses set the counts that tell them apart.
 5. **Bytes.** Two bytes of the latches' table change, and in `tape_block` two `ldx #0` stand before a label instead of
    behind it. No lease's size changes and no other code moves.
@@ -92,10 +94,11 @@ are 384, 528 and 688 cycles.
 
 ## Consequences
 
-- A `SAVE` takes about 7 percent longer, since most of a tape is its leaders: a header's leader is 10.7 seconds on PAL
-  and 10.3 on NTSC, at 390 cycles a pulse.
+- At 390 cycles a pulse, a header's leader is 10.7 seconds on PAL and 10.3 on NTSC, and a program's is 2.6 and 2.5.
+  Most of a tape is its leaders.
 - Whether a C64's own KERNAL then reads this `SAVE`'s tape to its end is not known until the comparison runs again on
-  the maintainer's machine. [#353][issue-353] and [#320][issue-320] are the leads. If a difference stays, the lengths
+  the maintainer's machine, as [#360][issue-360] asks. [#353][issue-353] and [#320][issue-320] are the leads. If a
+  difference stays, the lengths
   still stand as SID Preservation has them, and the cause lies elsewhere.
 - The comparison's made tape with the lengths that `SAVE` writes most has pulses of 390, 532 and 688 cycles. The one
   laid out as `SAVE` lays a tape out keeps the encoder's 360, 524 and 688, so the next run shows both beside the tape
@@ -121,6 +124,7 @@ are 384, 528 and 688 cycles.
 [issue-320]: https://github.com/NCodeGroup/c64-roms/issues/320
 [issue-348]: https://github.com/NCodeGroup/c64-roms/issues/348
 [issue-353]: https://github.com/NCodeGroup/c64-roms/issues/353
+[issue-360]: https://github.com/NCodeGroup/c64-roms/issues/360
 [cia]: https://en.wikipedia.org/wiki/MOS_Technology_CIA
 [lorenz]: https://ist.uwaterloo.ca/~schepers/MJK/cia6526.html
 [sid]: https://sidpreservation.6581.org/tape-format/
