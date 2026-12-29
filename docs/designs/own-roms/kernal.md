@@ -56,14 +56,14 @@ bytes, `$85 $56 $20`, are `STOLD`'s code and what vc64web knows the KERNAL by.
 | `$F333` | `$F349` | `kernal/channel.asm` | `jmp clrchn` |
 | `$F34A` | `$F4A4` | `kernal/channel.asm`, `kernal/loadsave.asm`, `kernal/tape.asm` | `open`, then `load_entry`, `save_entry` and what `LOAD` and `SAVE` share, and from `$F443` the tape's lease `tape_find` ([The Tape](#the-tape)) |
 | `$F4A5` | `$F5BC` | `kernal/loadsave.asm`, `kernal/tape.asm` | `load`, and from `$F55B` the tape's lease `tape_motor` |
-| `$F5BD` | `$F5EC` | `kernal/loadsave.asm` | `ls_print_name`, and `ls_name` at `$F5C1`, which print the file name |
-| `$F5ED` | `$F6BB` | `kernal/loadsave.asm` | `save`, then the messages |
+| `$F5BD` | `$F5EC` | `kernal/loadsave.asm`, `kernal/tape.asm` | `ls_print_name`, and `ls_name` at `$F5C1`, which print the file name, and from `$F5D0` the tape's lease `tape_note` |
+| `$F5ED` | `$F6BB` | `kernal/loadsave.asm`, `kernal/tape.asm` | `save`, then the messages, and from `$F69C` the tape's lease `tape_byte` |
 | `$F6BC` | `$F6EC` | `kernal/time.asm` | `read_stop_row`, then `buffer_take`, which takes a character out of the keyboard buffer |
-| `$F6ED` | `$FCE1` | `kernal/time.asm`, `kernal/basic_io.asm`, `kernal/pool.asm`, `kernal/tape.asm`, `kernal/rs232.asm` | `jmp stop_default`, then the clock, BASIC's `LOAD` and `VERIFY` and what `OPEN` and `CLOSE` do for BASIC's memory ([basic.md](basic.md#io-statements)), the small routines (`setlfs`, `setnam`, `setmsg`, `settmo`, `memtop`, `membot`, `iobase`), whatever a fuller region hands on, from `$F81E` the tape's lease `tape_line`, and behind it RS-232's lease `rs_channel`, and from `$FAC8` RS-232's lease `rs_nmi` and from `$FBEF` RS-232's lease `rs_io` ([RS-232](#rs-232)) |
+| `$F6ED` | `$FCE1` | `kernal/time.asm`, `kernal/basic_io.asm`, `kernal/pool.asm`, `kernal/tape.asm`, `kernal/rs232.asm` | `jmp stop_default`, then the clock, BASIC's `LOAD` and `VERIFY` and what `OPEN` and `CLOSE` do for BASIC's memory ([basic.md](basic.md#io-statements)), the small routines (`setlfs`, `setnam`, `setmsg`, `settmo`, `memtop`, `membot`, `iobase`), whatever a fuller region hands on, from `$F81E` the tape's lease `tape_line`, and behind it RS-232's lease `rs_channel`, and from `$FAD0` RS-232's lease `rs_nmi` and from `$FBF7` RS-232's lease `rs_io` ([RS-232](#rs-232)) |
 | `$FCE2` | `$FD14` | `kernal/init.asm` | `jmp reset`, then reset |
 | `$FD15` | `$FE42` | `kernal/init.asm` | `RESTOR`, then `IOINIT`, `set_timer`, `RAMTAS`, `VECTOR` and the vectors' defaults |
 | `$FE43` | `$FE46` | `kernal/nmi.asm` | `sei`, `jmp ($0318)` |
-| `$FE47` | `$FE65` | `kernal/nmi.asm` | `jmp nmi_default` |
+| `$FE47` | `$FE65` | `kernal/nmi.asm`, `kernal/tape.asm` | `jmp nmi_default`, and from `$FE4A` the tape's lease `tape_sum` |
 | `$FE66` | `$FEBB` | `kernal/nmi.asm`, `kernal/rs232.asm` | `warm_start`, and from `$FE73` RS-232's lease `rs_tables` ([RS-232](#rs-232)) |
 | `$FEBC` | `$FEC1` | `kernal/nmi.asm` | `pla`, `tay`, `pla`, `tax`, `pla`, `rti` |
 | `$FEC2` | `$FF47` | `kernal/nmi.asm`, `kernal/tape.asm` | `nmi_default`'s body, and from `$FEE8` the tape's lease `tape_text` |
@@ -571,14 +571,17 @@ which keeps pieces up to `$F6BB` for the tape, puts them: behind line input, and
 
 | Lease | From | To | Bytes | Of | Holds |
 | --- | --- | --- | --- | --- | --- |
-| `tape_copy` | `$E4B9` | `$E540` | 136 | 139 | `tape_read_copy` |
+| `tape_copy` | `$E4B9` | `$E542` | 138 | 139 | `tape_read_copy` |
 | `tape_header` | `$E6AD` | `$E715` | 105 | 105 | `tape_read_header` |
 | `tape_load` | `$E9AD` | `$EA2C` | 128 | 132 | `load_tape` and `tape_pause` |
 | `tape_file` | `$EDF8` | `$EF04` | 269 | 270 | `tape_save`, the end-of-tape header's bytes, `tape_prompt`, `tape_message`, `tape_read_block` and `tape_target` |
-| `tape_find` | `$F443` | `$F492` | 80 | 90 | `tape_show` and `tape_match` |
+| `tape_find` | `$F443` | `$F49B` | 89 | 90 | `tape_byte_quit`, `tape_show` and `tape_match` |
 | `tape_motor` | `$F55B` | `$F5B2` | 88 | 90 | `tape_key`, `tape_start`, `tape_quiet` and `tape_end` |
-| `tape_line` | `$F81E` | `$F9B9` | 412 | 420 | `tape_pulse`, `tape_edge`, `tape_byte`, `tape_bit`, `tape_block`, `tape_stop`, `tape_read_pulse`, `tape_read_leader`, `tape_read_byte` with `tape_read_first`, and `tape_read_start` |
-| `tape_text` | `$FEE8` | `$FF2C` | 69 | 70 | The words `PRESS RECORD & PLAY ON TAPE`, `PRESS PLAY ON TAPE`, `OK`, `SEARCHING` and `FOUND` |
+| `tape_note` | `$F5D0` | `$F5EC` | 29 | 29 | `tape_byte_note` |
+| `tape_byte` | `$F69C` | `$F6BB` | 32 | 32 | `tape_copy_byte` |
+| `tape_line` | `$F81E` | `$F9C1` | 420 | 420 | `tape_pulse`, `tape_edge`, `tape_byte`, `tape_bit`, `tape_block`, `tape_stop`, `tape_read_pulse`, `tape_read_leader`, `tape_read_byte` with `tape_read_first`, and `tape_read_start` |
+| `tape_sum` | `$FE4A` | `$FE64` | 27 | 28 | `tape_copy_sum` |
+| `tape_text` | `$FEE8` | `$FF47` | 96 | 96 | The words `PRESS RECORD & PLAY ON TAPE`, `PRESS PLAY ON TAPE`, `OK`, `SEARCHING` and `FOUND`, and `tape_byte_noted` |
 
 `tape_copy`, `tape_header`, `tape_load` and `tape_find` are the four leases that ADR-1033 adds, in pieces of the ROM
 that had none; the last three are `LOAD`'s and `VERIFY`'s.
@@ -779,15 +782,23 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   leader whose speed changes and to pulses that are each up to 5 percent off, and `tools/roms-kernal-tape-load.test.mjs`
   holds `LOAD` and `VERIFY` to the two speeds.
 - **Between two pulses** the code has to be back at its wait before the next edge. From the look at `tape_read_wait`
-  that sees an edge to the next look, it takes 202 cycles at most before a short or a medium pulse. Before a long pulse
-  it takes 205 at most inside the copy that is read, in a read that compares, behind a byte that differs from memory,
-  ends a page and has a parity bit of 1; 231 behind the first byte of a second copy that a search for a first copy
-  passes; and 273 between the copies, behind a first copy whose checksum is wrong. An edge is seen up to 6 cycles late,
-  so 208 cycles are taken at most before a short pulse, which is 252 cycles on a tape that runs 30 percent fast, and 279
-  before a long one, which is 482 there. The test "counted cycles: between two looks at the tape's read line" in
-  `tools/roms-kernal-tape-read.test.mjs` holds these counts on PAL and NTSC, and fails when a change of the reader moves
-  one. They are for pulses that make bytes: behind a byte that can't be read the copy is given up, and a pulse missed
-  there is one that the search for the next countdown passes.
+  that sees an edge to the next look, in a block whose bytes all read, it takes 202 cycles at most before a short or a
+  medium pulse. Before a long pulse it takes 229 at most inside the copy that is read, in a read that compares, behind
+  a byte that differs from memory, ends a page and has a parity bit of 1; 231 behind the first byte of a second copy
+  that a search for a first copy passes; and 305 between the copies, behind a first copy whose checksum is wrong. An
+  edge is seen up to 6 cycles late, so 208 cycles are taken at most before a short pulse, which is 252 cycles on a tape
+  that runs 30 percent fast, and 311 before a long one, which is 482 there. The test "counted cycles: between two looks
+  at the tape's read line" in `tools/roms-kernal-tape-read.test.mjs` holds these counts on PAL and NTSC, and fails when
+  a change of the reader moves one. A byte that can't be read takes more. Behind a bit whose pulses are no bit, in a
+  byte of a first copy that ends a page, it takes 223 cycles at most before the byte's next pulse. Where a byte's long
+  pulse is due it takes 244 at most in a first copy, behind a byte that ends a page and is noted for a parity bit that
+  reads 1 and is wrong; 274 in a second copy, in a read that compares, behind a byte that the copy gives and that
+  differs from memory, ends a page and has a parity bit of 1; and 341 between the copies, behind a checksum byte noted
+  for such a parity bit. With the 6 cycles that is 229 before a pulse inside a byte and 347 where a long pulse is due,
+  against the 252 and the 482 cycles of a short and a long pulse on that tape. The test "counted cycles: between two
+  looks at the tape's read line behind bytes that can't be read" in `tools/roms-kernal-tape-merge.test.mjs` holds
+  those. Where a copy is given up, or ends in a checksum byte whose pulses are no byte, the search for the next
+  countdown begins inside the copy, and a pulse missed there is one that it passes.
 - **Between two blocks** a caller may take its time. Pulses that pass unread leave nothing behind but FLAG1's bit in
   `$DC0D`, which the next read takes for a short pulse, and that read finds the block when it begins 24 short pulses or
   more before the countdown. `SAVE`'s shorter leader is 6,656 pulses, so after a block read from its second copy a
@@ -1064,9 +1075,9 @@ shares the KERNAL's free bytes out between the tape and RS-232, placed as [the t
 
 | Lease | From | To | Bytes | Of | Holds |
 | --- | --- | --- | --- | --- | --- |
-| `rs_channel` | `$F9BA` | `$FAC7` | 270 | 280 | `readst`, `rs_open`, `rs_close`, `rs_quiet`, `rs_chkin` and `rs_turn` |
-| `rs_nmi` | `$FAC8` | `$FBEE` | 295 | 300 | The NMI handler, `rs_nmi` |
-| `rs_io` | `$FBEF` | `$FC89` | 155 | 170 | `rs_chrout`, `rs_getin` and `rs_hold_wait` |
+| `rs_channel` | `$F9C2` | `$FACF` | 270 | 280 | `readst`, `rs_open`, `rs_close`, `rs_quiet`, `rs_chkin` and `rs_turn` |
+| `rs_nmi` | `$FAD0` | `$FBF6` | 295 | 300 | The NMI handler, `rs_nmi` |
+| `rs_io` | `$FBF7` | `$FC91` | 155 | 170 | `rs_chrout`, `rs_getin` and `rs_hold_wait` |
 | `rs_tables` | `$FE73` | `$FEB0` | 62 | 63 | `rs_hold`, `rs_release`, `rs_rates_low` and `rs_rates_high` |
 
 `rs_tables` has its lease's 50 bytes, the 8 that ADR-1006 adds for the pair's test of `ENABL` and 5 of the 15 spare

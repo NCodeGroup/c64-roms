@@ -1,11 +1,12 @@
 ; Copyright © NCode Group
 ; SPDX-License-Identifier: MIT
-; The tape, device 1: docs/designs/own-roms/kernal.md, section "The Tape". Each .section is a lease of ADR-1004 or of
-; ADR-1033, and the file whose code ends the lease's region places it with .dsection. The work bytes: $97 the stack
-; pointer to go back to when the STOP key ends a transfer, $9B a byte's parity, $A5 the countdown, $A6 the checksum,
-; $AB a count, $BD the byte on its way and $BE the spaces after a block's bytes. A read also has $9E, $A3, $A4 and $B0,
-; its mode in $BE, and $92, $A7 and $B1 for the counts that tell a copy's pulses apart (ADR-1054): each of its routines
-; says what it changes. Between two blocks tape_pause has $9B and $A5.
+; The tape, device 1: docs/designs/own-roms/kernal.md, section "The Tape". Each .section is a lease of ADR-1004, of
+; ADR-1033 or of ADR-1060, and the file whose code ends the lease's region places it with .dsection. The work bytes:
+; $97 the stack pointer to go back to when the STOP key ends a transfer, $9B a byte's parity, $A5 the countdown, $A6
+; the checksum, $AB a count, $BD the byte on its way and $BE the spaces after a block's bytes. A read also has $9C,
+; $9E, $9F and the log at $0100 for the bytes that a block's second copy gives (ADR-1060), $A3, $A4 and $B0, its mode
+; in $BE, and $92, $A7 and $B1 for the counts that tell a copy's pulses apart (ADR-1054): each of its routines says
+; what it changes. Between two blocks tape_pause has $9B and $A5.
 
 ; A header's bytes, the place of the name in them, behind the type and the two addresses, and the most characters of a
 ; name that they hold.
@@ -449,17 +450,24 @@ tape_read_leader
 ; pulses, with A the count of the pulse behind the run, which it takes for the byte's long pulse: it reads the medium
 ; pulse, sets $92 halfway between the count of the run's last pulse, in $A4, and the medium one's, and $B1 halfway
 ; between the medium one's and the long one's, and reads the bits (ADR-1054). Each looks at the STOP key once, and
-; changes A, X, Y, $9B, $A3, $A4 and $BD; tape_read_first also $92 and $B1.
+; changes A, X, Y, $9B, $A3, $A4 and $BD; tape_read_first also $92 and $B1. Behind pulses that were no byte $A3 is not
+; 0, and tape_read_byte first passes the pulses up to the next long one, which it takes for its byte's long pulse. With
+; carry set, X is $FF only behind a long pulse and a short one, which end a copy's data (ADR-1060).
 tape_read_byte
         jsr tape_read_pulse
         cpx #2
-        bne tape_read_bad
+        beq tape_read_mark
+        lda $a3
+        bne tape_read_byte
+tape_read_bad
+        inc $a3
+        sec
+        rts
+tape_read_mark
         jsr tape_read_pulse
         dex
         beq tape_read_bits
-tape_read_bad
-        sec
-        rts
+        bne tape_read_bad
 tape_read_first
         sta $a3
         jsr tape_read_pulse
@@ -540,12 +548,15 @@ tape_found
 ; copy's first byte, $AE/$AF the address after its last and $BE the mode, as tape_read_block takes it. A countdown is
 ; the nine bytes behind 16 or more short pulses in a row, so a block's own bytes are never taken for one. A first
 ; copy's countdown is looked for until it comes. A second copy's is given up when 256 short pulses stand in a row,
-; which is the next block's leader. Returns with carry clear, A 0 and $9E 0, or $10 when a byte differed from memory;
-; or with carry set and A $20 when the checksum is wrong, 0 when a byte could not be read or no second copy came. It
-; looks at the STOP key at each pulse before the countdown and once in each byte, and changes A, X, Y, $A5, $A6, $AB,
-; $AC/$AD and what tape_read_byte does. In the search a pulse is short as tape_read_leader says, and the first one is
-; too, with $FF in $92 and $B1, unless its count is $FF; the pulse behind the run begins the countdown's first byte,
-; which tape_read_first reads. So it also changes $92 and $B1.
+; which is the next block's leader. A first copy notes its bytes that can't be read, and a second copy behind noted
+; bytes gives those and passes the others, as tape_copy_byte says; the checksum, $A6, is the exclusive-or of the bytes
+; taken from both. Returns with carry clear and A 0 when the block is whole, with $10 in $9C when a compared byte
+; differed from memory; or with carry set and A $20 when every byte is taken and the checksum is wrong, 0 when noted
+; bytes are left, the copy is given up or no second copy came (ADR-1060). It looks at the STOP key at each pulse before
+; the countdown and once in each byte, and changes A, X, Y, $9C, $9E, $9F, $A5, $A6, $AB, $AC/$AD, the log and what
+; tape_read_byte does. In the search a pulse is short as tape_read_leader says, and the first one is too, with $FF in
+; $92 and $B1, unless its count is $FF; the pulse behind the run begins the countdown's first byte, which
+; tape_read_first reads. So it also changes $92 and $B1.
 tape_read_copy
         sta $a5
 tape_copy_seek
@@ -570,30 +581,37 @@ tape_copy_other
         cpy #16
         bcc tape_copy_seek
         ldy $a5
-        sty $a6
+        sty $ab
         jsr tape_read_first
         bcs tape_copy_seek
 tape_copy_count
-        cmp $a6
+        cmp $ab
         bne tape_copy_seek
-        dec $a6
-        lda $a6
+        dec $ab
+        lda $ab
         and #$0f
         beq tape_copy_bytes
         jsr tape_read_byte
         bcc tape_copy_count
         bcs tape_copy_seek
 tape_copy_bytes
+        sta $9f
+        ldy $9e                 ; a second copy behind noted bytes keeps the checksum and $9C of the first
+        beq tape_copy_fresh
+        bit $a5
+        bpl tape_copy_next
+tape_copy_fresh
         sta $a6
         sta $9e
+        sta $9c
 tape_copy_next
         lda $ac
         cmp $ae
         lda $ad
         sbc $af
-        bcs tape_copy_sum
-        jsr tape_read_byte
-        bcs tape_copy_bad
+        bcs tape_copy_last
+        jsr tape_copy_byte
+        bcs tape_copy_step
         ldy #0
         bit $be
         bmi tape_copy_took
@@ -604,26 +622,20 @@ tape_copy_compare
         cmp ($ac),y
         beq tape_copy_took
         ldx #$10
-        stx $9e
+        stx $9c
 tape_copy_took
         eor $a6
         sta $a6
+tape_copy_step
         inc $ac
         bne tape_copy_next
         inc $ad
         bne tape_copy_next
-tape_copy_sum
-        jsr tape_read_byte
-        bcs tape_copy_bad
-        eor $a6
-        beq tape_copy_done
-        lda #$20
-        sec
-        rts
+tape_copy_last
+        jmp tape_copy_sum
 tape_copy_bad
         lda #0
         sec
-tape_copy_done
         rts
 
         .send
@@ -633,9 +645,10 @@ tape_copy_done
 ; Reads a block of the tape: A the mode, $00 to store its bytes, $40 to compare them with memory and $80 to drop
 ; them, X the zero-page address of the pointer to the block's first byte and $AE/$AF the address after its last. The
 ; caller has set $97 and called tape_start, and calls tape_end. It finds the next first copy and reads it, and reads
-; the second copy when the first fails. Returns with carry clear and A 0, or $10 when a byte differed from memory;
-; or, when both copies fail, with carry set and A $10, or $30 when the second copy's checksum is what failed. Through
-; tape_stop it returns as that routine says. It changes A, X, Y, $B0, $BE and what tape_read_copy does.
+; the second copy unless the first gave the block whole. Returns with carry clear and A 0, or $10 when a byte differed
+; from memory; or, when the two copies don't give the block, with carry set and A $10, or $30 when every byte was taken
+; and the checksum is wrong (ADR-1060). Through tape_stop it returns as that routine says. It changes A, X, Y, $B0, $BE
+; and what tape_read_copy does.
 tape_read_block
         sta $be
         stx $b0
@@ -653,7 +666,7 @@ tape_read_block
         ora #$10
         rts
 tape_read_done
-        lda $9e
+        lda $9c
         rts
 
 ; Puts the address that load_tape's caller gave, kept in $C1/$C2, in $C3/$C4: a program of type $03 that the search
@@ -664,6 +677,123 @@ tape_target
         lda $c2
         sta $c4
         rts
+
+        .send
+
+        .section tape_text
+
+; In a second copy behind noted bytes, with A a byte that read: carry clear when its address, $AC/$AD, is the log's
+; next entry, at $9F, which then moves on, and carry set when it isn't. It keeps A, and changes X, Y and $9F.
+tape_byte_noted
+        ldy $9f
+        cpy $9e
+        bcs tape_byte_other
+        ldx $0101,y
+        cpx $ad
+        bne tape_byte_miss
+        ldx $0100,y
+        cpx $ac
+        bne tape_byte_miss
+        inc $9f
+        inc $9f
+tape_byte_miss
+        cpy $9f                 ; carry clear only when $9F moved on
+tape_byte_other
+        rts
+
+        .send
+
+        .section tape_byte
+
+; Reads the byte at $AC/$AD of the copy that tape_read_copy reads: carry clear and the byte in A when the block takes
+; it, carry set when it doesn't. A first copy, bit 7 of $A5 set, takes each byte that reads and notes the others. A
+; second copy takes the same when no byte is noted, $9E 0, and is given up at a byte that can't be read; behind noted
+; bytes it takes the noted ones and passes the others. A copy whose data end early is given up (ADR-1060).
+tape_copy_byte
+        jsr tape_read_byte
+        bcc tape_byte_read
+        inx                     ; X $FF: the copy's data have ended
+        beq tape_byte_out
+tape_byte_read
+        bit $a5
+        bmi tape_byte_first
+        ldy $9e
+        beq tape_byte_whole
+        bcs tape_byte_done
+        jmp tape_byte_noted
+tape_byte_first
+        bcc tape_byte_done
+        jmp tape_byte_note
+tape_byte_whole
+        bcc tape_byte_done
+tape_byte_out
+        jmp tape_byte_quit
+tape_byte_done
+        rts
+
+        .send
+
+        .section tape_note
+
+; Notes the byte at $AC/$AD of a first copy: its address goes to the log at $0100, low byte first, at $9E, and carry
+; is set. With 30 bytes noted, or with the stack pointer below $44, where the stack could reach the log, it gives the
+; copy up instead. It changes A, X, Y and $9E.
+tape_byte_note
+        ldy $9e
+        cpy #60
+        bcs tape_byte_full
+        tsx
+        cpx #$44
+        bcs tape_byte_room
+tape_byte_full
+        jmp tape_byte_quit
+tape_byte_room
+        lda $ac
+        sta $0100,y
+        lda $ad
+        sta $0101,y
+        iny
+        iny
+        sty $9e
+        rts
+
+        .send
+
+        .section tape_sum
+
+; The end of a copy: the checksum is a byte of the copy like the others, at the address behind the block's last. Then
+; the block is whole when no noted byte is left, $9F being $9E, and the checksum of the bytes taken, $A6, is 0. It
+; returns as tape_read_copy says.
+tape_copy_sum
+        jsr tape_copy_byte
+        bcs tape_copy_check
+        eor $a6
+        sta $a6
+tape_copy_check
+        lda $9e
+        cmp $9f
+        bne tape_copy_short
+        lda $a6
+        cmp #1
+        bcc tape_copy_done
+        lda #$20
+tape_copy_done
+        rts
+tape_copy_short
+        jmp tape_copy_bad
+
+        .send
+
+        .section tape_find
+
+; Gives up the copy of which tape_copy_byte reads a byte, in place of that routine's return: no byte stays noted, and
+; tape_read_copy returns to its caller with carry set and A 0. A second copy that follows is then read whole.
+tape_byte_quit
+        ldy #0
+        sty $9e
+        pla
+        pla
+        jmp tape_copy_bad
 
         .send
 
@@ -760,7 +890,7 @@ tape_pause_over
 ; file's blocks and every other block that is no header. For a program's header, type $01 or $03, it returns with carry
 ; clear, $C3/$C4 the address that the program loads to, and $AE/$AF the address after its last byte there. $C3/$C4
 ; becomes the header's address when the type is $03 or bit 0 of the secondary address is set, and else stays (ADR-1049).
-; Otherwise carry is set and A is the status: what tape_read_block returned when both copies of a block fail, and $80
+; Otherwise carry is set and A is the status: what tape_read_block returned for a block that can't be read, and $80
 ; for the end-of-tape header, type $05. Through tape_stop it returns as that routine says.
 tape_read_header
         clc

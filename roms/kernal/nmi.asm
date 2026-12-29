@@ -10,6 +10,12 @@
 nmi_entry
         jmp nmi_default
 
+; The end of a tape copy, the section tape_sum of kernal/tape.asm: a lease of 28 bytes (ADR-1060).
+tape_sum_lease
+        .dsection tape_sum
+tape_sum_end
+        .cerror * - tape_sum_lease > 28, "tape_sum passes its lease of 28 bytes"
+
 ; The BRK vector and the RESTORE key's way out: the vectors, the chips and the screen start again, then BASIC's warm
 ; start.
 #anchor $fe66
@@ -62,8 +68,9 @@ nmi_stop
 nmi_restart
         jmp warm_start
 
-; The tape's words, the section tape_text of kernal/tape.asm: a lease of 70 bytes (ADR-1004).
+; The tape's words and its look for a byte in the log, the section tape_text of kernal/tape.asm: a lease of 96 bytes
+; (ADR-1004, ADR-1060).
 tape_text_lease
         .dsection tape_text
 tape_text_end
-        .cerror * - tape_text_lease > 70, "tape_text passes its lease of 70 bytes"
+        .cerror * - tape_text_lease > 96, "tape_text passes its lease of 96 bytes"
