@@ -1,6 +1,6 @@
 # 1042. buffer_take moves behind read_stop_row, so tape_file has its 270 bytes
 
-- **Status:** Accepted
+- **Status:** Accepted (amended by 1060)
 - **Date:** 2026-12-27
 - **Deciders:** The maintainers
 - **Amends:** 1004, 1033
