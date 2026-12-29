@@ -166,6 +166,14 @@ rs_chkin
         cmp #>nmi_entry
         beq rs_chkin_end
         lda #$10
+        bne rs_listen_on
+; rs_nmi goes back to waiting for a start bit here, behind a character's stop bit or an edge that no start bit follows:
+; timer B stops, bit 1 of ENABL gives way to bit 4, and FLAG's interrupt is let through. X and Y are kept.
+rs_listen
+        lda #0
+        sta $dd0f
+        lda #$12
+rs_listen_on
         jsr rs_turn
         lda #$90
         sta $dd0d
@@ -370,13 +378,13 @@ rs_nmi_take
 ; Bit 4 is FLAG, the falling edge of Sin that begins a start bit. FLAG's interrupt is masked. Until then a second edge,
 ; as a line that bounces makes it, raises an NMI inside this one, behind the nop at the latest, which starts the
 ; character: bit 4 of ENABL is 0 then, and this NMI has nothing left to do. Otherwise bit 4 of ENABL gives way to bit 1,
-; and BITCI, $A8, which counts the samples down, gets 9. Then timer B starts with half the length of a bit, BAUDOF at
-; $0299/$029A, less 128 cycles, about what the two NMIs take up to the read of Sin: the first sample falls near the
-; middle of the start bit. The timer runs on, and its latch gets BAUDOF, which a running timer takes when it next runs
-; out (the Programmer's Reference Guide, page 430), so each later sample comes a bit's length and one cycle behind the
-; one before. The latch's high byte is written first: when an NMI of the sender's holds the low byte back until the
-; timer has run out, the timer counts 256 cycles or more, never just a few. A bit of fewer than 256 cycles, a user value
-; below 28, is not received.
+; and BITCI, $A8, the place of the next sample, gets $41, the start bit's. Then timer B starts with half the length of a
+; bit, BAUDOF at $0299/$029A, less 128 cycles, about what the two NMIs take up to the read of Sin: the first sample
+; falls near the middle of the start bit. The timer runs on, and its latch gets BAUDOF, which a running timer takes when
+; it next runs out (the Programmer's Reference Guide, page 430), so each later sample comes a bit's length and one cycle
+; behind the one before. The latch's high byte is written first: when an NMI of the sender's holds the low byte back
+; until the timer has run out, the timer counts 256 cycles or more, never just a few. A bit of fewer than 256 cycles, a
+; user value below 28, is not received.
 rs_in
         and #$10
         beq rs_in_tick
@@ -385,7 +393,7 @@ rs_in
         and $02a1
         beq rs_in_out
         jsr rs_flip
-        lda #9
+        lda #$41
         sta $a8
         lda $029a
         sec
@@ -405,53 +413,104 @@ rs_in
         sta $dd0d
         pla
         rti
-; Bit 1 is timer B: Sin, bit 0 of $DD01, is sampled into the carry. The first sample is the start bit's, and a high
-; line was none. The next eight are the data bits, bit 0 first, which RIDATA, $AA, takes in at its top. The tenth is
-; the stop bit's, where BITCI is $FF: its level isn't looked at.
+; Bit 1 is timer B: Sin, bit 0 of $DD01, is sampled into the carry, and BITCI, counted down, says which bit it is
+; (ADR-1062): bit 6 is 1 for the start bit, the word length down to 1 are the data bits, 0 is the parity bit, or the
+; stop bit in a format without one, and below 0 is the stop bit behind a parity bit. RIDATA, $AA, takes a data bit in at
+; its top, and bit 7 of RIPRTY, $AB, has the exclusive-or of the bits so far.
 rs_in_tick
         lda $dd01
         lsr a
         dec $a8
-        bmi rs_in_await
-        lda $a8
-        eor #8
-        beq rs_in_first
+        bmi rs_in_stop
+        beq rs_in_parity
+        bit $a8
+        bvs rs_in_first
         ror $aa
+        lda $aa
+rs_in_sum
+        eor $ab
+rs_in_keep
+        sta $ab
 rs_in_out
         pla
         rti
+; A high line was no start bit, and the receiver waits again. Behind a start bit BITCI gets the word length plus 1, and
+; bit 7 of RIPRTY gets bit 6 of the command register, $0294: 0 for odd parity and 1 for even. The adc leaves the
+; overflow flag clear.
 rs_in_first
-        bcc rs_in_out
-; Back to waiting for a start bit, before the character is stored, so that the next one's edge finds the receiver
-; ready: timer B stops, bit 1 of ENABL gives way to bit 4, and FLAG's interrupt is let through. The overflow flag,
-; which nothing here changes, keeps bit 6 of BITCI: 1 behind a stop bit and 0 where there was no start bit.
-rs_in_await
-        bit $a8
-        lda #0
-        sta $dd0f
-        jsr rs_flip
-        lda #$90
-        sta $dd0d
-        bvc rs_in_out
-; The character goes into RIBUF at RIDBE, $029B, a place that is always free, and RIDBE moves on, unless the next place
-; is RIDBS, $029C: the buffer is full with 255 characters, this one is lost, and bit 2 of RSSTAT, $0297, gets 1. While
-; $F8 is 0 there is no buffer, and the character is dropped.
+        bcs rs_in_none
+        lda $0298
+        adc #1
+        sta $a8
+        lda $0294
+        asl a
+        bvc rs_in_keep
+rs_in_none
+        jsr rs_listen
+        pla
+        rti
+; With bit 5 of the command register clear there is no parity bit, and this is the stop bit. With bit 7 set the bit is
+; mark's or space's, which isn't checked (the Programmer's Reference Guide, page 351), and $20 leaves bit 7 of RIPRTY at
+; 0. Otherwise the sbc makes 0 of a high bit and a number with bit 7 set of a low one, and bit 7 of RIPRTY ends at 1
+; when the parity is wrong. The sbc leaves the overflow flag clear.
+rs_in_parity
+        lda #$20
+        bit $0294
+        beq rs_in_no_parity
+        bmi rs_in_keep
+        sbc #$20
+        bvc rs_in_sum
+rs_in_no_parity
+        sta $ab
+; The stop bit, the first of two. Its level goes into bit 7 of RIPRTY, and the 1 for a wrong parity bit into bit 6. The
+; receiver goes back to waiting for a start bit before the character is stored, so that the next one's edge finds it
+; ready. Behind a low stop bit, as in a break, the line has to go high first, since FLAG takes a falling edge alone.
+; While $F8 is 0 there is no buffer, and the character is dropped.
+rs_in_stop
+        ror $ab
+        jsr rs_listen
         lda $f8
         beq rs_in_out
         tya
         pha
-        ldy $029b
+; The character's bits lie at the top of RIDATA: 8 less the word length shifts bring them down and make the unused ones
+; 0.
         lda $aa
+        ldy $0298
+rs_in_shift
+        cpy #8
+        beq rs_in_store
+        lsr a
+        iny
+        bne rs_in_shift
+; The character goes into RIBUF at RIDBE, $029B, a place that is always free, also when something is wrong with it. A
+; gets the bits of RSSTAT, $0297, that say what: for a low stop bit it is bit 1, framing, and with a character of 0, for
+; which the cmp clears the carry, bit 7 too, break; for a wrong parity bit it is bit 0.
+rs_in_store
+        ldy $029b
         sta ($f7),y
+        cmp #1
+        lda #0
+        bit $ab
+        bmi rs_in_framed
+        lda #$04
+        ror a
+        eor #$80
+rs_in_framed
+        bvc rs_in_place
+        ora #$01
+; RIDBE moves on, unless the next place is RIDBS, $029C: the buffer is full with 255 characters, this one is lost, and
+; bit 2 of RSSTAT gets 1.
+rs_in_place
         iny
         cpy $029c
         bne rs_in_room
-        lda $0297
         ora #$04
-        sta $0297
         dey
 rs_in_room
         sty $029b
+        ora $0297
+        sta $0297
         pla
         tay
         pla

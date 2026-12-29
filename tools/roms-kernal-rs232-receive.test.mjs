@@ -126,8 +126,8 @@ for (const ntsc of [false, true]) {
         for (let at = 0; at < count; at += 1) m.step();
         inside = c64.cpu.pc !== done;
         if (sample) {
-          // The sample is the character's tenth: BITCI, $A8, is 0.
-          assert.deepEqual([ram[0xa8], cia2.crb & 1], [0, 1]);
+          // The sample is the character's tenth, the stop bit's: BITCI, $A8, is 1.
+          assert.deepEqual([ram[0xa8], cia2.crb & 1], [1, 1]);
           cia2.counterB = 0;
         } else {
           peer.send([0x5a]);
