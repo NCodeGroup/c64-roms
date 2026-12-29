@@ -429,3 +429,37 @@ test("a read of $DC0D or $DD0D gives a FLAG edge that the deck or the peer made 
     assert.deepEqual(runs, [4], part);
   }
 });
+
+// A 6526's timer follows its control register through a pipeline: Wolfgang Lorenz, "A Software Model of the CIA6526"
+// (https://ist.uwaterloo.ca/~schepers/MJK/cia6526.html), programs CIA1TB123 and CIA2TB123, gives what the counter does
+// in each of the four cycles behind a write that changes the register from the first value to the second.
+test("a timer follows a write of its control register as a 6526's does, cycle by cycle", () => {
+  const rows = [
+    [0x00, 0x01, 'keep keep count count'],
+    [0x00, 0x10, 'keep load keep keep'],
+    [0x00, 0x11, 'keep load keep count'],
+    [0x01, 0x11, 'count load keep count'],
+    [0x01, 0x10, 'count load keep keep'],
+    [0x01, 0x00, 'count count keep keep'],
+  ];
+  for (const [first, second, does] of rows) {
+    // Timer B's counter holds $40 and its latch $20, and the first value has stood for 10 cycles.
+    const cia = machine().cia1;
+    cia.write(6, 0x40);
+    cia.write(7, 0);
+    cia.write(6, 0x20);
+    cia.write(15, first);
+    cia.step(10);
+    cia.write(15, second);
+    const did = [];
+    let counter = cia.read(6);
+    for (let cycle = 1; cycle <= 4; cycle += 1) {
+      cia.step(1);
+      const next = cia.read(6);
+      did.push(next === counter ? 'keep' : next === counter - 1 ? 'count' : next === 0x20 ? 'load' : `$${next}`);
+      counter = next;
+    }
+    const written = `$${second.toString(16).padStart(2, '0')} written over $${first.toString(16).padStart(2, '0')}`;
+    assert.equal(did.join(' '), does, `the timer does not follow its control register as a 6526's does: ${written}`);
+  }
+});
