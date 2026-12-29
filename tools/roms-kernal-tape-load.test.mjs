@@ -3,15 +3,17 @@
 
 // Tests LOAD and VERIFY on the tape, device 1 (docs/designs/own-roms/kernal.md, section "The Tape"), on the test
 // machine's deck playing tapes that its encoder made or SAVE wrote: the KERNAL's call and BASIC's statements, the
-// search, the address, both copies, the errors, the prompt, the wait behind FOUND and the STOP key, as ADR-1005,
-// ADR-1033, ADR-1048 and ADR-1049 in docs/decisions/ fix them.
+// search, the address, both copies and their merge, the errors, the prompt, the wait behind FOUND and the STOP key, as
+// ADR-1005, ADR-1033, ADR-1048, ADR-1049 and ADR-1060 in docs/decisions/ fix them.
 // Each test runs on PAL and NTSC.
 
 import assert from 'node:assert/strict';
 import { tokenize } from './basic-tokenize.mjs';
 import { booted, countNmis, direct, kernalReady, label, runClearOfInterrupt, screenRows } from './c64sim/rig.mjs';
 import { TapeDeck } from './c64sim/tape-deck.mjs';
-import { LONG, MEDIUM, SHORT, encodeBlock, encodeProgram, tapeHeader } from './c64sim/tape-format.mjs';
+import {
+  GAP, LONG, MEDIUM, SHORT, encodeBlock, encodeProgram, spoilByte, tapeHeader,
+} from './c64sim/tape-format.mjs';
 import { romTest as test } from './test-needs.mjs';
 
 const SETLFS = 0xffba;
@@ -34,6 +36,26 @@ const SECOND = { name: 'SECOND PROGRAM!!', start: 0x3000, bytes: FIRST.bytes.map
 // Leaders shorter than a tape's, so a test runs fewer cycles.
 const program = (options) => encodeProgram({ leader: 1000, blockLeader: 1000, ...options });
 const TAPE = [...program(FIRST), ...program({ ...SECOND, endOfTape: true })];
+// Spoils bytes of `tape`, which program() gave for `length` bytes: `header` and `data` each hold the faults of the
+// first copy and those of the second, as { index: fault } with the faults of spoilByte. The checksum is the byte
+// behind the block's last.
+function spoiled(tape, length, { header = [], data = [] }) {
+  let start = 0;
+  for (const [bytes, copies] of [[192, header], [length, data]]) {
+    for (let copy = 0; copy < 2; copy += 1) {
+      // Only the first copy stands behind a leader. The nine bytes of the countdown come first.
+      if (copy === 0) start += 1000;
+      for (const [index, fault] of Object.entries(copies[copy] ?? {})) {
+        spoilByte(tape, start + (9 + Number(index)) * 20, fault);
+      }
+      start += (9 + bytes + 1) * 20 + 1 + GAP;
+    }
+  }
+  return tape;
+}
+
+// Faults in different bytes of two copies, each kind in each copy: in a header, the type, the addresses and the name.
+const APART = [{ 0: 'parity', 2: 'pulse', 5: 'mark' }, { 1: 'mark', 3: 'parity', 6: 'pulse' }];
 const [PLAY, OK, SEARCHING, FOR] = ['PRESS PLAY ON TAPE', 'OK', 'SEARCHING', 'SEARCHING FOR'];
 // The cycles a test gives a transfer to finish, well past the longest here, a SAVE's tape read to its end.
 const LIMIT = 60000000;
@@ -160,6 +182,31 @@ for (const ntsc of [false, true]) {
     assert.deepEqual(load(m), [false, TARGET + FIRST.bytes.length, 0]);
     assert.deepEqual(memory(m, TARGET, FIRST.bytes.length), FIRST.bytes);
     assertGoesOn(m, ntsc);
+  });
+
+  test(`${machine}: a header and a program damaged in different bytes of their copies load and verify`, () => {
+    const { bytes } = FIRST;
+    const tape = spoiled(program(FIRST), bytes.length, { header: APART, data: APART });
+    const m = setup({ ntsc, tape });
+    const end = TARGET + bytes.length;
+    assert.deepEqual(load(m), [false, end, 0]);
+    assert.deepEqual(memory(m, TARGET, bytes.length), bytes);
+    assert.deepEqual(screenRows(m).slice(1, 4), [SEARCHING, 'FOUND FIRST', 'LOADING']);
+    m.c64.deck.rewind();
+    assert.deepEqual(load(m, 1), [false, end, 0]);
+    // A difference in a byte that only the second copy gives.
+    m.c64.ram[TARGET + 2] ^= 1;
+    m.c64.deck.rewind();
+    assert.deepEqual(load(m, 1), [false, end, 0x10]);
+    assertGoesOn(m, ntsc);
+  });
+
+  test(`${machine}: a search passes a program damaged in different bytes of its copies`, () => {
+    const damaged = spoiled(program(FIRST), FIRST.bytes.length, { header: APART, data: APART });
+    const m = setup({ ntsc, tape: [...damaged, ...program(SECOND)], name: 'SEC' });
+    assert.deepEqual(load(m), [false, SECOND.start + SECOND.bytes.length, 0]);
+    assert.deepEqual(memory(m, SECOND.start, SECOND.bytes.length), SECOND.bytes);
+    assert.deepEqual(screenRows(m).slice(2, 4), ['FOUND FIRST', `FOUND ${SECOND.name}`]);
   });
 
   test(`${machine}: a header or a program whose two copies are damaged sets bits 4 and 5 of the status`, () => {
