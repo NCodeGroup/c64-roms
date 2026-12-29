@@ -356,8 +356,9 @@ test('a read of $DC0D or $DD0D gives and clears the flag of a timer that runs ou
   ];
   for (const [name, base, program, cycles] of reads) {
     const cia = base === 0xdc00 ? 'cia1' : 'cia2';
-    // Timer A in one-shot mode runs out in the cycle after the `left` that it starts with.
-    for (const left of [0, 1, cycles - 2, cycles - 1, cycles, 100]) {
+    // Timer A, written $19, loads in the second cycle behind the write and counts from the fourth: it runs out in
+    // cycle `left` + 3, and the read sees the cycles before its own.
+    for (const left of [0, 1, cycles - 4, cycles - 3, cycles - 2, 100]) {
       const c64 = machine();
       c64.ram.set([0x0d, 0xdc], 0xfb);
       c64.cpu.x = 0x0f;
@@ -366,11 +367,11 @@ test('a read of $DC0D or $DD0D gives and clears the flag of a timer that runs ou
       c64.write(base + 5, 0);
       c64.write(base + 14, 0x19);
       assert.equal(instruction(c64, program), cycles, name);
-      const before = left < cycles - 1;
-      const within = left < cycles;
+      const before = left + 3 < cycles;
+      const within = left + 3 <= cycles;
       assert.deepEqual(
         [c64.cpu.a, c64[cia].flags, c64[cia].cra & 1, c64[cia].counterA],
-        [before ? 0x01 : 0, within && !before ? 0x01 : 0, within ? 0 : 1, within ? left : left - cycles],
+        [before ? 0x01 : 0, within && !before ? 0x01 : 0, within ? 0 : 1, within ? left : left + 3 - cycles],
         `${name} with ${left} cycles left`,
       );
     }
@@ -379,7 +380,7 @@ test('a read of $DC0D or $DD0D gives and clears the flag of a timer that runs ou
 
 test("a timer's interrupt from before the read: CIA 2's is an edge the CPU keeps, CIA 1's ends with the read", () => {
   // [cycles left, the value read, the flags behind the instruction, an NMI is pending, CIA 2 holds the NMI line]
-  for (const [left, value, flags, pending, level] of [[2, 0x81, 0, true, false], [3, 0, 0x01, true, true]]) {
+  for (const [left, value, flags, pending, level] of [[0, 0x81, 0, true, false], [1, 0, 0x01, true, true]]) {
     const c64 = machine();
     c64.write(0xdd0d, 0x81);
     c64.write(0xdd04, left);
@@ -388,7 +389,7 @@ test("a timer's interrupt from before the read: CIA 2's is an edge the CPU keeps
     instruction(c64, [0xad, 0x0d, 0xdd]);
     assert.deepEqual([c64.cpu.a, c64.cia2.flags, c64.cpu.nmiPending, c64.nmiLevel], [value, flags, pending, level]);
   }
-  for (const [left, value, irq] of [[2, 0x81, false], [3, 0, true]]) {
+  for (const [left, value, irq] of [[0, 0x81, false], [1, 0, true]]) {
     const c64 = machine();
     c64.write(0xdc0d, 0x81);
     c64.write(0xdc04, left);
@@ -420,13 +421,14 @@ test("a read of $DC0D or $DD0D gives a FLAG edge that the deck or the peer made 
       instruction(c64, [0xad, register & 0xff, register >> 8]);
       assert.deepEqual([c64.cpu.a, c64[cia].flags, runs], [value, flags, [3, 1]], `${part}, ${after} cycles`);
     }
-    // A read between two instructions, as a test makes one, counts nothing, and neither does a read of a timer.
+    // A read between two instructions, as a test makes one, counts nothing. A read of a timer within an instruction
+    // counts the cycles before it, as a read of the interrupt register does.
     const c64 = machine();
     const runs = [];
     c64[part] = falling(100, runs);
     c64.read(register);
     instruction(c64, [0xad, 0x04, 0xdc]);
-    assert.deepEqual(runs, [4], part);
+    assert.deepEqual(runs, [3, 1], part);
   }
 });
 
@@ -462,4 +464,63 @@ test("a timer follows a write of its control register as a 6526's does, cycle by
     const written = `$${second.toString(16).padStart(2, '0')} written over $${first.toString(16).padStart(2, '0')}`;
     assert.equal(did.join(' '), does, `the timer does not follow its control register as a 6526's does: ${written}`);
   }
+});
+
+// Lorenz: a counter that is reloaded drops the next count, so with a latch of 2 it reads 2, 1, 2, 2, 1, 2 and no 0.
+test('a running timer shows its latch for two cycles and no 0, and runs out every latch + 1 cycles', () => {
+  const cia = machine().cia1;
+  cia.write(4, 2);
+  cia.write(5, 0);
+  cia.write(14, 0x11);
+  cia.step(2);
+  const read = [];
+  const ranOut = [];
+  for (let cycle = 3; cycle <= 11; cycle += 1) {
+    cia.step(1);
+    read.push(cia.read(4));
+    ranOut.push(cia.read(13));
+  }
+  assert.deepEqual(read, [2, 1, 2, 2, 1, 2, 2, 1, 2]);
+  assert.deepEqual(ranOut, [0, 0, 1, 0, 0, 1, 0, 0, 1]);
+});
+
+// Lorenz, programs ONESHOT and FLIPOS: the control register reads $08 in the cycle the timer runs out, and one-shot
+// mode holds when its bit is set in that cycle or was in the one before.
+test('a timer in one-shot mode stops as it runs out, by the mode of that cycle or of the one before', () => {
+  // Timer A, latch 5, written `first`, runs out in cycle 8. `second` is written behind cycle `at`.
+  const run = (first, second, at) => {
+    const cia = machine().cia1;
+    cia.write(4, 5);
+    cia.write(5, 0);
+    cia.write(14, first);
+    cia.step(at);
+    assert.equal(cia.flags, 0);
+    if (second !== null) cia.write(14, second);
+    cia.step(8 - at);
+    return [cia.read(14), cia.read(4), cia.flags];
+  };
+  assert.deepEqual(run(0x19, null, 7), [0x08, 5, 1]);
+  assert.deepEqual(run(0x11, 0x09, 7), [0x08, 5, 1], 'one-shot mode set in the cycle before');
+  assert.deepEqual(run(0x19, 0x01, 7), [0x00, 5, 1], 'one-shot mode cleared in the cycle before');
+  assert.deepEqual(run(0x19, 0x01, 6), [0x01, 5, 1], 'one-shot mode cleared two cycles before');
+});
+
+// simulator.md, "CIAs": on 2026-12-29, VICE 3.7.1's x64sc read these bytes with this program, on PAL and NTSC.
+test("an instruction's access of a CIA's timers finds them in its own cycle", () => {
+  // stx $dc0f, then lda from `register` of CIA 1 behind 0, 2, 3 or 4 cycles: 4, 6, 7 or 8 cycles behind the write.
+  const PADS = [[[], 0], [[0xea], 1], [[0x24, 0xea], 1], [[0xea, 0xea], 2]];
+  const read = (latch, value, register) => PADS.map(([pad, instructions]) => {
+    const c64 = machine();
+    c64.write(0xdc06, latch);
+    c64.write(0xdc07, 0);
+    c64.ram.set([0x8e, 0x0f, 0xdc, ...pad, 0xad, register, 0xdc], 0x0300);
+    c64.cpu.pc = 0x0300;
+    c64.cpu.x = value;
+    for (let count = 0; count < instructions + 2; count += 1) c64.step();
+    return c64.cpu.a;
+  });
+  assert.deepEqual(read(0x20, 0x11, 0x06), [0x1f, 0x1d, 0x1c, 0x1b]);
+  assert.deepEqual(read(5, 0x19, 0x06), [4, 2, 1, 5]);
+  assert.deepEqual(read(5, 0x19, 0x0f), [0x09, 0x09, 0x09, 0x08]);
+  assert.deepEqual(read(5, 0x19, 0x0d), [0, 0, 0, 0x02]);
 });

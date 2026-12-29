@@ -36,9 +36,15 @@ const AROUND = 400;
 // Schepers, TAP, https://ist.uwaterloo.ca/~schepers/formats/TAP.TXT).
 const TAP_STEP = 8;
 const TAP_VALUE = { S: 0x30, M: 0x42, L: 0x56 };
-// A pulse's length by its kind, 384, 528 and 688 cycles, and how far a pulse of SAVE's may be from it: one value.
+// A pulse's length by its kind, 384, 528 and 688 cycles, and the most cycles that a pulse of SAVE's is longer: it has
+// its kind's TAP value or the next, since tape_edge looks at the timer every 7 cycles.
 const NOMINAL = { S: TAP_STEP * TAP_VALUE.S, M: TAP_STEP * TAP_VALUE.M, L: TAP_STEP * TAP_VALUE.L };
-const TOLERANCE = TAP_STEP;
+const MOST_OVER = 2 * TAP_STEP - 1;
+// kernal.md, "On an Emulator": the tape that VICE 3.7.1's x64sc wrote on 2026-12-29, on PAL and NTSC, for SAVE"HI",1,3
+// of the program 10 PRINT"HI", as each length of its TAP image and the pulses of that length. The image gives a pulse
+// in steps of 8 cycles and a silence to the cycle.
+const HI = [0x0b, 0x08, 0x0a, 0x00, 0x99, 0x22, 0x48, 0x49, 0x22, 0x00, 0x00, 0x00];
+const VICE_TAPE = [[384, 68172], [392, 902], [528, 8520], [688, 858], [393659, 1], [393666, 1]];
 
 // jsr $FFD8, php, sta $C201, pla, sta $C200, and a jmp to itself at $C00B: the flags and A that SAVE returned.
 const CALL = [0x20, 0xd8, 0xff, 0x08, 0x8d, 0x01, 0xc2, 0x68, 0x8d, 0x00, 0xc2, 0x4c, 0x0b, 0xc0];
@@ -76,11 +82,11 @@ function begin(m) {
 
 const returned = (m) => m.c64.cpu.pc === CALLER + 11;
 
-// Each pulse is the length of its type, to TOLERANCE cycles.
+// Each pulse is the length of its type or up to MOST_OVER cycles longer.
 function assertLengths(pulses) {
   for (const [index, pulse] of pulses.entries()) {
-    const off = pulse - NOMINAL[pulseType(pulse)];
-    assert.ok(Math.abs(off) <= TOLERANCE, `pulse ${index} is ${pulse} cycles`);
+    const over = pulse - NOMINAL[pulseType(pulse)];
+    assert.ok(over >= 0 && over <= MOST_OVER, `pulse ${index} is ${pulse} cycles`);
   }
 }
 
@@ -185,9 +191,26 @@ for (const ntsc of [false, true]) {
       assert.ok(most >= from && most < from + TAP_STEP,
         `SAVE writes most ${kind} pulses ${most} cycles long, not ${from} to ${from + TAP_STEP - 1}`);
       for (const cycles of lengths.keys()) {
-        assert.ok(Math.abs(cycles - from) <= TAP_STEP, `SAVE writes ${kind} pulses of ${cycles} cycles`);
+        assert.ok(cycles >= from && cycles <= from + MOST_OVER, `SAVE writes ${kind} pulses of ${cycles} cycles`);
       }
     }
+  });
+
+  // The test machine's CIA times a pulse as VICE's does (simulator.md, "CIAs"), so both write one tape.
+  test(`${machine}: SAVE writes the tape that VICE wrote, in the steps of its TAP image`, () => {
+    const m = setup({ ntsc, name: 'HI', secondary: 3 });
+    const { deck } = m.c64;
+    const end = START + HI.length;
+    m.c64.ram.set(HI, START);
+    deck.record();
+    assert.equal(m.call(SAVE, { a: 0xfb, x: end & 0xff, y: end >> 8 }, LIMIT).carry, false);
+    const counts = new Map();
+    for (const cycles of deck.tape) {
+      const length = cycles < QUIET ? cycles - (cycles % TAP_STEP) : cycles;
+      counts.set(length, (counts.get(length) ?? 0) + 1);
+    }
+    assert.deepEqual([...counts].sort((a, b) => a[0] - b[0]), VICE_TAPE,
+      'SAVE"HI",1,3 no longer writes the tape that VICE wrote: save it on VICE again and correct both');
   });
 
   // A silence before each block (ADR-1056). SID Preservation's Tape Format has one between a header and its program
@@ -216,7 +239,7 @@ for (const ntsc of [false, true]) {
       assert.ok(cycles >= QUIET && cycles <= QUIET + AROUND, `SAVE writes no silence before a block: ${cycles} cycles`);
     }
     // No other pulse is longer than a long one.
-    assert.equal(deck.tape.filter((pulse) => pulse > LONG + TOLERANCE).length, 2);
+    assert.equal(deck.tape.filter((pulse) => pulse > LONG + MOST_OVER).length, 2);
   });
 
   // The prompt and OK whatever $9D holds: Mapping the Commodore 64 & 64C, location 63544. OK ends its row, so a message
