@@ -242,13 +242,16 @@ rs_rates_high
 ; stack as that handler has it there, so RESTORE works as with no channel open. One NMI reads $DD0D once (ADR-1047): a
 ; second read would clear the bit of a timer A that ran out since the first, and nothing would write the next bit.
 ; Otherwise the handler works on the bits that are also set in ENABL, $02A1, and keeps them on the stack: bit 0 is
-; timer A, the sender's, and bits 4 and 1 are the receiver's, whose part follows the sender's at rs_nmi_done.
+; timer A, the sender's, and bits 4 and 1 are the receiver's, whose part follows the sender's at rs_nmi_done. An
+; interrupt leaves the decimal mode as the program has it, and a sum below would come out wrong in it, so the handler
+; ends it, and rti gives it back.
 rs_nmi
         pha
         lda $dd0d
         bmi rs_nmi_cia
         jmp nmi_passed
 rs_nmi_cia
+        cld
         and $02a1
         pha
         lsr a
@@ -299,16 +302,18 @@ rs_nmi_done
         rti
 ; The last data bit or a parity bit or the first of two stop bits is on the line, and A is BITTS. At 2 the parity bit
 ; is next while bit 5 of the command register, $0294, is 1. Bits 7 and 6 say which: 00 odd, 01 even, 10 mark and 11
-; space. Odd and even take the data's 1 bits and mark and space a 0, and odd and mark turn it round.
+; space. Odd and even take the data's 1 bits and mark and space a 0, and odd and mark turn it round. ROPRTY is 0 or 4,
+; so the bpl is always taken.
 rs_nmi_tail
         cmp #2
         bne rs_nmi_stop
-        lda $0294
-        and #$20
-        beq rs_nmi_no_parity
-        lda $bd
+        lda #$20
         bit $0294
+        beq rs_nmi_no_parity
+        bmi rs_nmi_fixed
+        lda $bd
         bpl rs_nmi_turn
+rs_nmi_fixed
         lda #0
 rs_nmi_turn
         bvs rs_nmi_ready

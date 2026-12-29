@@ -113,6 +113,18 @@ for (const ntsc of [false, true]) {
     assert.deepEqual([peer.received, peer.framingErrors], [[0x41, 0x42], 0]);
   });
 
+  // A program that adds in decimal is interrupted with that mode on, which rti gives back to it.
+  test(`a program in decimal mode sends whole characters (${machine})`, () => {
+    const { c64, m, ram, peer, put } = sender(ntsc, 8);
+    const bytes = [0x00, 0xff, 0x55, 0x99];
+    put(bytes);
+    // $C100: sed; jmp $c101.
+    ram.set([0xf8, 0x4c, 0x01, 0xc1], 0xc100);
+    c64.cpu.pc = 0xc100;
+    m.runUntil(() => c64.cpu.pc === 0xc101 && (ram[ENABL] & 1) === 0, 400000);
+    assert.deepEqual([peer.received, peer.framingErrors, c64.cpu.d], [bytes, 0, true]);
+  });
+
   test(`CHROUT waits while the buffer holds 255 characters, and every one arrives (${machine})`, () => {
     const { peer, cell, held, put, wait } = sender(ntsc, 8);
     const bytes = Array.from({ length: 300 }, (_, at) => (at * 7 + 1) & 0xff);
