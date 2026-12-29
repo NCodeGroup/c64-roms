@@ -1,6 +1,6 @@
 # 1004. Tape and RS-232 take 1,800 of the KERNAL's free bytes in whole routines
 
-- **Status:** Accepted (amended by 1016, 1022, 1025, 1033, 1042 and 1054)
+- **Status:** Accepted (amended by 1016, 1022, 1025, 1033, 1042, 1054 and 1060)
 - **Date:** 2026-12-22
 - **Deciders:** The maintainers
 

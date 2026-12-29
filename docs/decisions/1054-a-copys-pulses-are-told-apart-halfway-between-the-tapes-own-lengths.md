@@ -1,6 +1,6 @@
 # 1054. A copy's pulses are told apart halfway between the tape's own lengths
 
-- **Status:** Accepted
+- **Status:** Accepted (amended by 1060)
 - **Date:** 2026-12-28
 - **Deciders:** The maintainers
 - **Amends:** 1004, 1005, 1040
