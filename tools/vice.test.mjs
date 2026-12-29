@@ -35,6 +35,14 @@ test('an argument that is no option and no step is refused, and so is a step wit
   assert.throws(() => parseArguments(['--disk-out', 'b.d64', 'ready']), /--disk-out needs --disk/);
 });
 
+test('the step deck record needs --tape, and the other keys of the deck do not', () => {
+  assert.throws(() => parseArguments(['type SAVE"HI",1', 'deck record', 'ready']), /deck record needs --tape/);
+  assert.deepEqual(parseArguments(['deck record', '--tape', 'a.tap']).steps, [{ name: 'deck', value: 'record' }]);
+  for (const key of ['play', 'forward', 'rewind', 'stop']) {
+    assert.deepEqual(parseArguments([`deck ${key}`]).steps, [{ name: 'deck', value: key }]);
+  }
+});
+
 test('a typed line ends with RETURN and gives its signs by code', () => {
   assert.deepEqual(keyboardParts('SAVE"A B",1'), ['save\\x22a\\x20b\\x22\\x2c1\\x0d']);
 });
