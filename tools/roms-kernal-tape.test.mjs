@@ -33,6 +33,11 @@ const NOMINAL = { S: SHORT, M: MEDIUM, L: LONG };
 const LIMIT = 60000000;
 // The most cycles of other code in the time or the pulse that holds one of ADR-1056's silences, beside its QUIET.
 const AROUND = 400;
+// The lengths of a C64's tape (ADR-1061): a short, a medium and a long pulse have the TAP values $30, $42 and $56
+// (SID Preservation, Tape Format, https://sidpreservation.6581.org/tape-format/), and a value is eight cycles (Peter
+// Schepers, TAP, https://ist.uwaterloo.ca/~schepers/formats/TAP.TXT).
+const TAP_STEP = 8;
+const TAP_VALUE = { S: 0x30, M: 0x42, L: 0x56 };
 
 // jsr $FFD8, php, sta $C201, pla, sta $C200, and a jmp to itself at $C00B: the flags and A that SAVE returned.
 const CALL = [0x20, 0xd8, 0xff, 0x08, 0x8d, 0x01, 0xc2, 0x68, 0x8d, 0x00, 0xc2, 0x4c, 0x0b, 0xc0];
@@ -159,6 +164,29 @@ for (const ntsc of [false, true]) {
     const before = nmis.all;
     m.idle(10000);
     assert.ok(nmis.all > before + 10, `${nmis.all - before} NMIs behind the SAVE`);
+  });
+
+  // The pulse that SAVE writes most often of each kind has the TAP value of a C64's tape, and no pulse is further
+  // than one value from its kind's (ADR-1061). A pulse that holds a silence is left out.
+  test(`${machine}: SAVE writes each kind of pulse at the length of its TAP value`, () => {
+    const m = setup({ ntsc, secondary: 3 });
+    const { deck } = m.c64;
+    deck.record();
+    assert.equal(m.call(SAVE, { a: 0xfb, x: END & 0xff, y: END >> 8 }, LIMIT).carry, false);
+    const counts = { S: new Map(), M: new Map(), L: new Map() };
+    for (const cycles of deck.tape.filter((pulse) => pulse < QUIET)) {
+      const lengths = counts[pulseType(cycles)];
+      lengths.set(cycles, (lengths.get(cycles) ?? 0) + 1);
+    }
+    for (const [kind, lengths] of Object.entries(counts)) {
+      const from = TAP_STEP * TAP_VALUE[kind];
+      const [most] = [...lengths].sort((a, b) => b[1] - a[1])[0];
+      assert.ok(most >= from && most < from + TAP_STEP,
+        `SAVE writes most ${kind} pulses ${most} cycles long, not ${from} to ${from + TAP_STEP - 1}`);
+      for (const cycles of lengths.keys()) {
+        assert.ok(Math.abs(cycles - from) <= TAP_STEP, `SAVE writes ${kind} pulses of ${cycles} cycles`);
+      }
+    }
   });
 
   // A silence before each block (ADR-1056). SID Preservation's Tape Format has one between a header and its program
