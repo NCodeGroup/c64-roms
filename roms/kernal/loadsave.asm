@@ -230,6 +230,12 @@ ls_name_next
 ls_name_end
         rts
 
+; The note of a tape copy's byte, the section tape_note of kernal/tape.asm: a lease of 29 bytes (ADR-1060).
+tape_note_lease
+        .dsection tape_note
+tape_note_end
+        .cerror * - tape_note_lease > 29, "tape_note passes its lease of 29 bytes"
+
 ; The save: vector $0332, with the start address in $C1/$C2 and the end in $AE/$AF set by save_entry. Device 1 is the
 ; tape: tape_save, in kernal/tape.asm, takes it before any check, so its name may be empty.
 #anchor $f5ed
@@ -312,3 +318,9 @@ ls_verifying
 ls_saving
         .text "SAVING "
         .byte 0
+
+; The read of a tape copy's byte, the section tape_byte of kernal/tape.asm: a lease of 32 bytes (ADR-1060).
+tape_byte_lease
+        .dsection tape_byte
+tape_byte_end
+        .cerror * - tape_byte_lease > 32, "tape_byte passes its lease of 32 bytes"
