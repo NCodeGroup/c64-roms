@@ -5,7 +5,8 @@
 // of pulses, each the cycles from one falling edge of the read line to the next. An encoder writes a block or a
 // program as such a list and a decoder reads one back, both from the published descriptions the annex names.
 
-// A pulse's length in cycles: twice ADR-1005's half-periods of 180, 262 and 344 cycles.
+// A pulse's length in cycles: the C64-Wiki's 352, 512 and 672 microseconds at 1,022,727 Hz, as ADR-1005 works them out.
+// SAVE writes SID Preservation's 384, 528 and 688 (ADR-1061).
 export const SHORT = 360;
 export const MEDIUM = 524;
 export const LONG = 688;

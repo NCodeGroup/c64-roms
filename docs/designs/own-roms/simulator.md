@@ -290,9 +290,11 @@ each the cycles from one falling edge of the read line to the next, the same lis
 and SID Preservation's [Tape Format](https://sidpreservation.6581.org/tape-format/), and from no ROM. Where they differ,
 the encoder writes one of them and the decoder reads them all.
 
-- A pulse is `SHORT`, `MEDIUM` or `LONG`, 360, 524 or 688 cycles: twice ADR-1005's half-periods, and the wiki's 352, 512
-  and 672 microseconds at 1,022,727 Hz. `pulseType(cycles)` gives `'S'` below 442 cycles, `'M'` up to 605 and `'L'`
-  above, as ADR-1005 tells them apart.
+- A pulse is `SHORT`, `MEDIUM` or `LONG`, 360, 524 or 688 cycles: the wiki's 352, 512 and 672 microseconds at
+  1,022,727 Hz, as ADR-1005 works them out. `SAVE` writes SID Preservation's 384, 528 and 688
+  ([ADR-1061](../../decisions/1061-saves-pulses-have-the-tap-values-of-a-c64s-tape.md), by which `SAVE`'s pulses have
+  the TAP values of a C64's tape), and the encoder keeps the wiki's. `pulseType(cycles)` gives `'S'` below 442 cycles,
+  `'M'` up to 605 and `'L'` above, as ADR-1005 tells them apart.
 - A 0 bit is short then medium and a 1 bit medium then short. A byte is 20 pulses: long then medium, its bits from bit 0
   up, and a parity bit that makes the 1 bits odd in number.
 - `encodeBlock(payload, { leader, gap, damage })` gives `leader` short pulses, then two copies: the countdown `$89` to
