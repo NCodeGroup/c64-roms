@@ -139,6 +139,19 @@ const longer = (faults) => spoiled(basic('HELLO', LONGER), LONGER_LENGTH, faults
 // `count` bytes with a wrong parity bit, every other one from byte 2 on.
 const many = (count) => Object.fromEntries(Array.from({ length: count }, (_, at) => [2 + 2 * at, 'parity']));
 
+const NEXT = '10 PRINT "NEXT"';
+
+// The lines of a program that runs `statement` under seven FOR loops and `depth` GOSUBs, at most 8. Each GOSUB prints
+// its number once it has returned, and the loops end before DONE.
+const nested = (depth, statement) => [
+  `10 ${Array.from('ABCDEFG', (name) => `FOR${name}=1TO1`).join(':')}`,
+  '20 GOSUB 100:NEXT G,F,E,D,C,B,A:PRINT "DONE":END',
+  ...Array.from({ length: depth }, (_, at) => {
+    const line = at + 1;
+    return `${line}00 ${line < depth ? `GOSUB ${line + 1}00:PRINT "${line}"` : statement}:RETURN`;
+  }),
+];
+
 // A machine at READY. with `tape` in a deck whose PLAY key is down.
 function atReady(ntsc, tape) {
   const m = booted({ ntsc });
@@ -554,6 +567,46 @@ for (const ntsc of [false, true]) {
       const m = atReady(ntsc, longer(faults));
       assert.deepEqual(direct(m, 'LOAD', LIMIT), [...rows, '?LOAD  ERROR'], name);
       assertGoesOn(m, ntsc);
+    }
+  });
+
+  test(`${machine}: LOAD and VERIFY under nested FOR and GOSUB leave the stack whole where it reaches the log`, () => {
+    // The seven loops take 126 bytes of the stack and each GOSUB seven. With eight of them the reads begin with the
+    // stack pointer below $46, where ADR-1060 has no byte noted, so the second copy has to read whole. With one the
+    // two copies give a block together.
+    const whole = { header: [APART[0]], data: [APART[0]] };
+    const apart = { header: APART, data: APART };
+    const next = basic('NEXT', NEXT);
+    const nextLength = tokenize(NEXT.toLowerCase()).length - 2;
+    // VERIFY with no parameters compares a program of type 3 where it was saved.
+    const checked = { ...FIRST, start: 0xc800, type: 3 };
+    for (const [depth, faults, reads] of [[8, whole, true], [8, apart, false], [1, apart, true]]) {
+      const back = Array.from({ length: depth - 1 }, (_, at) => `${depth - 1 - at}`);
+      for (const [statement, tape, rows] of [
+        ['VERIFY', spoiled(program(checked), checked.bytes.length, faults), ['OK', ...back, 'DONE']],
+        ['LOAD', spoiled([...next], nextLength, faults), ['NEXT']],
+      ]) {
+        const name = `${statement} under ${depth} GOSUB, ${reads ? 'read' : 'not read'}`;
+        const m = booted({ ntsc });
+        const { ram } = m.c64;
+        ram.set(checked.bytes, checked.start);
+        for (const line of nested(depth, statement)) m.type(`${line}\r`);
+        m.type('\x93');
+        // The deck's motor runs while a key is down, so PLAY goes down last.
+        m.c64.deck = new TapeDeck({ tape });
+        m.c64.deck.play();
+        m.type('RUN\r');
+        const pointers = [];
+        m.runUntil(() => {
+          if (m.c64.cpu.pc === label('tape_read_copy')) pointers.push(m.c64.cpu.sp);
+          return ram[0xcc] === 0 && screenRows(m).includes('READY.');
+        }, LIMIT);
+        assert.ok(pointers.length > 0 && pointers.every((sp) => (sp < 0x46) === (depth === 8)), `${name}: ${pointers}`);
+        const error = [`?${statement}  ERROR IN ${depth}00`];
+        const printed = screenRows(m).filter((row) => row !== '');
+        assert.deepEqual(printed, ['RUN', ...(reads ? rows : error), 'READY.'], name);
+        assertGoesOn(m, ntsc);
+      }
     }
   });
 
