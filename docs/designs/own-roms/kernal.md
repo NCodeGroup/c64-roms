@@ -647,17 +647,24 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
 - **`tape_byte`**: a long pulse and a medium one, the bits from bit 0 up, and a bit that makes the 1 bits odd in
   number. A 0 bit is a short pulse then a medium one, and a 1 bit a medium one then a short one.
 - **`tape_pulse`**, X 0 for a short pulse, 1 for a medium one and 2 for a long one: the write line is high for half the
-  pulse and low for the other half, 180, 262 or 344 cycles each, so a pulse is 360, 524 or 688 cycles. CIA 1's timer B
+  pulse and low for the other half. A pulse has the length of its kind on a C64's tape: the TAP values `$30`, `$42` and
+  `$56` of SID Preservation's [Tape Format](https://sidpreservation.6581.org/tape-format/) are 384, 528 and 688 cycles
+  at the eight cycles that Peter Schepers's [TAP](https://ist.uwaterloo.ca/~schepers/formats/TAP.TXT) gives a value
+  ([ADR-1061](../../decisions/1061-saves-pulses-have-the-tap-values-of-a-c64s-tape.md), by which `SAVE`'s pulses have
+  the TAP values of a C64's tape, where ADR-1005 has the C64-Wiki's 360, 524 and 688 cycles). CIA 1's timer B
   times each half in one-shot mode, in which it stops at its underflow and bit 0 of `$DC0F` reads 0 again (MOS
   Technology, [6526 Complex Interface Adapter (CIA)](https://archive.6502.org/datasheets/mos_6526_cia_recreated.pdf),
   "One-Shot/Continuous" and control register B). `tape_edge` waits until that bit reads 0, writes `$19` to `$DC0F`,
-  which loads the latch into the timer and starts it, and turns bit 3 of `$01` over. The latch is the half less 12
-  cycles, 168, 250 or 332: on the test machine, from one start of the timer to the next are the latch's count and 9 to
-  15 cycles, since the wait's loop is 7 cycles long. So a pulse there is its length to 6 cycles, on PAL and NTSC alike,
+  which loads the latch into the timer and starts it, and turns bit 3 of `$01` over. The latch is 181, 252 or 332, a
+  half of 193, 264 or 344 cycles less 12: on the test machine, from one start of the timer to the next are the latch's
+  count and 9 to 15 cycles, since the wait's loop is 7 cycles long. So a pulse there is within one TAP value, 8 cycles,
+  of its length, and the pulse that a tape has most of each kind has its kind's TAP value, on PAL and NTSC alike,
   and `tools/roms-kernal-tape.test.mjs` holds every pulse of a tape to that; [on an emulator](#on-an-emulator) it is its
-  length to 12. A `.cerror` behind the loop's branch fails the build when the branch crosses a page, where the loop
-  would take 8. The code between two pulses has to reach the wait before the timer stops, which is about 120 cycles in a
-  short pulse's second half.
+  length or 8 cycles more, in its image's steps of 8. `tape_block` loads X before each of its two loops of short
+  pulses and not in the loop: with the load there, the look that ends a leader's pulse would come a turn of the wait
+  later, and the pulse would pass its TAP value. A `.cerror` behind the wait's branch fails the build when the branch
+  crosses a page, where the loop would take 8. The code between two pulses has to reach the wait before the timer
+  stops, which is about 130 cycles in a short pulse's second half.
 - **`tape_stop`**: `read_stop_row`, then `STOP` `$FFE1`, since nothing else reads the key with interrupts off.
   `tape_key` and `tape_pause` call it each time round their waits, `tape_block` after every 256 pulses of a leader but
   the last, and `tape_byte` in every byte, in its long pulse's second half. With the key down: the stack pointer from
@@ -808,11 +815,12 @@ emulator file formats](https://vice-emu.sourceforge.io/vice_17.html), "The raw t
 - **The blocks.** Each copy passes its checksum and the parity of every byte, and has the end-of-data marker behind it.
   The leaders are 27,136 and 6,656 pulses, with 80 after each copy, and the end-of-tape block is there with secondary
   address 3.
-- **The pulses.** A short pulse is 360 or 368 cycles, a medium one 520 to 536 and a long one 680 to 696. That is at most
-  12 from its length, where the thresholds of ADR-1005 leave a short pulse 82 and the others 81 or more. The exceptions
-  are at the start of the first leader: the time before the first whole pulse counts as a pulse of its own, and up to
-  eight of the next 30 are from 320 to 408 cycles long, short pulses all the same. The test machine has no such pulses:
-  it stops the VIC-II's bad lines the moment `tape_start` blanks the screen.
+- **The pulses.** On 2026-12-29, on VICE 3.7.1's `x64sc`, on PAL and NTSC, a program of one line was saved with
+  `SAVE"HI",1,3`. In the image's steps of 8 cycles, 68,172 of its 69,074 short pulses were 384 cycles long and the
+  other 902 were 392, every medium pulse was 528 and every long one 688: each kind's TAP value, `$30`, `$42` and
+  `$56`, or the next for a short pulse. From the rewound tape, `LOAD"NONE"` printed `FOUND HI` and
+  `?DEVICE NOT PRESENT  ERROR`. A program that `SAVE"HI",1` wrote loaded from the rewound tape with `LOAD` and ran,
+  and the status was 0.
 - **The motor.** With no program running, PLAY, F.FWD and REWIND each move the tape, and it stops when the key goes up.
   With F.FWD down, 1 in `$C0` and bit 5 of `$01` set, the tape runs down and stands still until `$C0` is 0 again. After
   `SAVE`, with RECORD still down, the motor is off and `$C0` is `$7F`, and once the key is up it is 0.
@@ -873,7 +881,7 @@ emulator file formats](https://vice-emu.sourceforge.io/vice_17.html), "The raw t
   and for 384, 528 and 688, to the image's 8 cycles. From each of the 36 images `LOAD` printed `FOUND SPEED` and
   `LOADING`, the program ran, and the status was 0. At the first set's own lengths, 360, 528 and 688 cycles in the
   image, `$92` held `$6B` and `$B1` `$93`: 446 and 606 cycles with the 18 for which VICE's timer stands. A program that
-  `SAVE"RT",1` had just written on VICE's deck loaded from the rewound tape and ran as well, with the same two counts.
+  `SAVE"RT",1` had just written on VICE's deck loaded from the rewound tape and ran as well.
 
 ## RS-232
 

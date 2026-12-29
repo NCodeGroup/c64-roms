@@ -7,6 +7,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { assertCounted } from './annex-figures.mjs';
 import { loadRoms } from './c64sim/machine.mjs';
 import { TapeDeck } from './c64sim/tape-deck.mjs';
 import { QUIET, decodeTape, pulseType } from './c64sim/tape-format.mjs';
@@ -24,7 +25,7 @@ import { romTest } from './test-needs.mjs';
 const SAVE_SILENCES = [QUIET, QUIET, QUIET];
 const LAYOUTS = {
   'as SAVE lays it out': [80, 80, SAVE_SILENCES, [360, 524, 688]],
-  'with the lengths SAVE writes most': [80, 80, SAVE_SILENCES, [364, 518, 688]],
+  'with the lengths SAVE writes most': [80, 80, SAVE_SILENCES, [390, 532, 688]],
   'with a pulse fewer behind a block': [80, 79, SAVE_SILENCES, [360, 524, 688]],
   'without a silence before a block': [80, 80, [0, 0, 0], [360, 524, 688]],
   'with pulses of 384, 528 and 688': [80, 80, SAVE_SILENCES, [384, 528, 688]],
@@ -104,7 +105,7 @@ romTest('the tape as SAVE lays it out has the pulses of one that SAVE wrote, and
   assert.ok(kinds(made) === kinds(saved));
 });
 
-romTest('the lengths SAVE writes most are those of the tape that is named for them', () => {
+romTest('counted cycles: the lengths SAVE writes most are those of the tape that is named for them', () => {
   const counts = { S: new Map(), M: new Map(), L: new Map() };
   for (const cycles of savedTape(swapped)) {
     const lengths = counts[pulseType(cycles)];
@@ -112,6 +113,8 @@ romTest('the lengths SAVE writes most are those of the tape that is named for th
   }
   const most = Object.values(counts).map((lengths) => [...lengths].sort((a, b) => b[1] - a[1])[0][0]);
   assert.deepEqual(most, LAYOUTS['with the lengths SAVE writes most'][3]);
+  // The table of the made tapes in docs/designs/own-roms/comparison.md names the same three.
+  assertCounted(['comparison.md', 'The first, with pulses of #, # and # cycles', most]);
 });
 
 // What a C64 shows is published: FOUND for each program a search passes, VERIFYING and OK for the one it compares, and

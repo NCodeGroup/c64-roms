@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { booted, countNmis, kernalReady, label, runClearOfInterrupt, screenRows, typedRows } from './c64sim/rig.mjs';
 import { TapeDeck } from './c64sim/tape-deck.mjs';
 import {
-  BLOCK_LEADER, LEADER, LONG, MEDIUM, QUIET, SHORT, decodePrograms, decodeTape, encodeProgram, pulseType, tapeHeader,
+  BLOCK_LEADER, LEADER, LONG, QUIET, decodePrograms, decodeTape, encodeProgram, pulseType, tapeHeader,
 } from './c64sim/tape-format.mjs';
 import { romTest as test } from './test-needs.mjs';
 
@@ -25,21 +25,27 @@ const START = 0x0801;
 const PROGRAM = Uint8Array.from({ length: 300 }, (_, index) => (index * 7 + 3) & 0xff);
 const END = START + PROGRAM.length;
 const PROMPT = 'PRESS RECORD & PLAY ON TAPE';
-// ADR-1023's gap, the short pulses after each copy's long one, and how far a pulse may be from its length.
+// ADR-1023's gap, the short pulses after each copy's long one.
 const GAP = 80;
-const TOLERANCE = 6;
-const NOMINAL = { S: SHORT, M: MEDIUM, L: LONG };
 // The cycles a test gives a SAVE to finish, well past the longest here, one with the end-of-tape block.
 const LIMIT = 60000000;
 // The most cycles of other code in the time or the pulse that holds one of ADR-1056's silences, beside its QUIET.
 const AROUND = 400;
+// The lengths of a C64's tape (ADR-1061): a short, a medium and a long pulse have the TAP values $30, $42 and $56
+// (SID Preservation, Tape Format, https://sidpreservation.6581.org/tape-format/), and a value is eight cycles (Peter
+// Schepers, TAP, https://ist.uwaterloo.ca/~schepers/formats/TAP.TXT).
+const TAP_STEP = 8;
+const TAP_VALUE = { S: 0x30, M: 0x42, L: 0x56 };
+// A pulse's length by its kind, 384, 528 and 688 cycles, and how far a pulse of SAVE's may be from it: one value.
+const NOMINAL = { S: TAP_STEP * TAP_VALUE.S, M: TAP_STEP * TAP_VALUE.M, L: TAP_STEP * TAP_VALUE.L };
+const TOLERANCE = TAP_STEP;
 
 // jsr $FFD8, php, sta $C201, pla, sta $C200, and a jmp to itself at $C00B: the flags and A that SAVE returned.
 const CALL = [0x20, 0xd8, 0xff, 0x08, 0x8d, 0x01, 0xc2, 0x68, 0x8d, 0x00, 0xc2, 0x4c, 0x0b, 0xc0];
 
 const types = (pulses) => Array.from(pulses, pulseType).join('');
 // A tape without its silences: the pulse that holds one, the last of a gap, is a short one again.
-const audible = (pulses) => pulses.map((pulse) => (pulse >= QUIET ? SHORT : pulse));
+const audible = (pulses) => pulses.map((pulse) => (pulse >= QUIET ? NOMINAL.S : pulse));
 const clock = (ram) => (ram[0xa0] << 16) | (ram[0xa1] << 8) | ram[0xa2];
 
 // A machine after start-up with interrupts running and a deck plugged in: the program at $0801, its address at
@@ -159,6 +165,29 @@ for (const ntsc of [false, true]) {
     const before = nmis.all;
     m.idle(10000);
     assert.ok(nmis.all > before + 10, `${nmis.all - before} NMIs behind the SAVE`);
+  });
+
+  // The pulse that SAVE writes most often of each kind has the TAP value of a C64's tape, and no pulse is further
+  // than one value from its kind's (ADR-1061). A pulse that holds a silence is left out.
+  test(`${machine}: SAVE writes each kind of pulse at the length of its TAP value`, () => {
+    const m = setup({ ntsc, secondary: 3 });
+    const { deck } = m.c64;
+    deck.record();
+    assert.equal(m.call(SAVE, { a: 0xfb, x: END & 0xff, y: END >> 8 }, LIMIT).carry, false);
+    const counts = { S: new Map(), M: new Map(), L: new Map() };
+    for (const cycles of deck.tape.filter((pulse) => pulse < QUIET)) {
+      const lengths = counts[pulseType(cycles)];
+      lengths.set(cycles, (lengths.get(cycles) ?? 0) + 1);
+    }
+    for (const [kind, lengths] of Object.entries(counts)) {
+      const from = TAP_STEP * TAP_VALUE[kind];
+      const [most] = [...lengths].sort((a, b) => b[1] - a[1])[0];
+      assert.ok(most >= from && most < from + TAP_STEP,
+        `SAVE writes most ${kind} pulses ${most} cycles long, not ${from} to ${from + TAP_STEP - 1}`);
+      for (const cycles of lengths.keys()) {
+        assert.ok(Math.abs(cycles - from) <= TAP_STEP, `SAVE writes ${kind} pulses of ${cycles} cycles`);
+      }
+    }
   });
 
   // A silence before each block (ADR-1056). SID Preservation's Tape Format has one between a header and its program

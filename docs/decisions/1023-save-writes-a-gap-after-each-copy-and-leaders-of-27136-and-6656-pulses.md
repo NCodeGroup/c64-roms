@@ -1,6 +1,6 @@
 # 1023. SAVE writes a gap after each copy of a block, and leaders of 27,136 and 6,656 pulses
 
-- **Status:** Accepted (amended by 1040 and 1056)
+- **Status:** Accepted (amended by 1040, 1056 and 1061)
 - **Date:** 2026-12-22
 - **Deciders:** The maintainers
 - **Amends:** 1005

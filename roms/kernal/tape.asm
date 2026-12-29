@@ -217,12 +217,13 @@ tape_end
 
         .section tape_line
 
-; Timer B's latch for a half of a short, a medium and a long pulse, low bytes then high: 180, 262 and 344 cycles less
-; the 12 that tape_edge takes from one start of the timer to the next.
+; Timer B's latch for a half of a short, a medium and a long pulse, low bytes then high: 193, 264 and 344 cycles less
+; the 12 that tape_edge takes from one start of the timer to the next. A pulse then has the length of its kind on a
+; C64's tape, to 8 cycles: 384, 528 or 688, the TAP values $30, $42 and $56 at eight cycles a value (ADR-1061).
 tape_half_low
-        .byte <168, <250, <332
+        .byte <181, <252, <332
 tape_half_high
-        .byte >168, >250, >332
+        .byte >181, >252, >332
 
 ; X the pulse, 0 short, 1 medium or 2 long: the write line is high for a half and low for a half. Keeps X and Y.
 tape_pulse
@@ -290,10 +291,12 @@ tape_block
         sty $be
         txa
         pha
+; X is loaded before a loop of short pulses and not in it: two cycles more in the loop end each of its pulses a look of
+; tape_edge later, and a leader's pulse passes its TAP value (ADR-1061).
 tape_block_group
         ldy #0
-tape_block_short
         ldx #0
+tape_block_short
         jsr tape_pulse
         dey
         bne tape_block_short
@@ -350,8 +353,8 @@ tape_block_sum
         ldx #2
         jsr tape_pulse
         ldy #80
-tape_block_gap
         ldx #0
+tape_block_gap
         jsr tape_pulse
         dey
         bne tape_block_gap
