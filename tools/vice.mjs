@@ -26,7 +26,7 @@
 //   wait <text>      runs until a row of the screen holds the text
 //   row <text>       fails unless a row of the screen, as the screen step prints it, is the text and nothing more
 //   ready            runs until BASIC waits for a key
-//   deck <key>       play, record, rewind, forward or stop, a key of the tape deck
+//   deck <key>       play, record, rewind, forward or stop, a key of the tape deck; record needs --tape
 //   sent <bytes>     with --rs232: runs until the C64 has sent these bytes, such as 48 49 0d, behind those of the sent
 //                    step before, and fails when it sends another one, or one more right behind them
 //   feed <bytes>     with --rs232: sends these bytes to the C64
@@ -124,6 +124,10 @@ export function parseArguments(argv) {
   if (options.diskOut && !options.disk) throw new Error('--disk-out needs --disk, the image to copy.');
   const step = options.steps.find(({ name }) => RS232_STEPS.includes(name));
   if (step && !options.rs232) throw new Error(`The step ${step.name} needs --rs232, the device it is about.`);
+  // Without an image VICE's RECORD doesn't go down, so a SAVE would wait at its prompt until a later step gives up.
+  if (!options.tape && options.steps.some(({ name, value }) => name === 'deck' && value === 'record')) {
+    throw new Error('The step deck record needs --tape, the image to record on.');
+  }
   return options;
 }
 

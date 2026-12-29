@@ -5,7 +5,7 @@
 // (docs/designs/own-roms/kernal.md, section "RS-232"), on a PAL and an NTSC machine.
 
 import assert from 'node:assert/strict';
-import { kernalReady, label } from './c64sim/rig.mjs';
+import { IDLE_LOOP, kernalReady, label } from './c64sim/rig.mjs';
 import { romTest as test } from './test-needs.mjs';
 
 const ENABL = 0x02a1;
@@ -245,15 +245,15 @@ for (const ntsc of [false, true]) {
     );
     // RESTORE's NMI goes through rs_nmi to the default handler, which RUN/STOP with RESTORE puts back in $0318.
     const warm = label('basic_warm');
-    // Presses RESTORE in the idle loop at $0334 and runs until the loop or BASIC's warm start.
+    // Presses RESTORE in the idle loop and runs until the loop or BASIC's warm start.
     const restore = () => {
       m.restoreKey();
       m.runUntil((x) => x.c64.cpu.pc === 0xfe43, 100);
-      m.runUntil((x) => x.c64.cpu.pc === 0x0334 || x.c64.cpu.pc === warm, 200000);
+      m.runUntil((x) => x.c64.cpu.pc === IDLE_LOOP || x.c64.cpu.pc === warm, 200000);
       return c64.cpu.pc;
     };
     m.idle(100);
-    assert.equal(restore(), 0x0334);
+    assert.equal(restore(), IDLE_LOOP);
     c64.keys.add(STOP_KEY);
     assert.equal(restore(), warm);
     c64.keys.delete(STOP_KEY);

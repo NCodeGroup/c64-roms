@@ -396,7 +396,9 @@ image or absent.
   RAM (`$033C`), sets `pc` and the registers, runs until that `BRK` is reached, and returns
   `{ a, x, y, carry, zero, cycles }`. It throws when `limit` cycles pass first.
 - `idle(cycles)` runs the C64 in a loop of its own with interrupts on: it stores a `jmp` to itself at `$0334`,
-  sets `pc` there, clears `i` and runs. Tests use it to let the interrupt work between calls.
+  sets `pc` there, clears `i` and runs. Tests use it to let the interrupt work between calls. A test that waits until
+  the loop runs again compares `pc` with `IDLE_LOOP` of `tools/c64sim/rig.mjs`, the loop's address: right after
+  `idle(1)`, `pc` is in an interrupt's handler when one was waiting.
 - `loadRoms(names)` reads ROM images for tests: `loadRoms('c64-roms')` from `artifacts/roms/` (`kernal.rom`,
   `basic.rom`, `chargen.rom`, `dos1541.rom`). A missing file throws an error that says to run `./build/build.ps1`
   first.

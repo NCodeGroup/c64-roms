@@ -223,8 +223,11 @@ node tools/vice.mjs --rs232 1200 'type OPEN2,2,0,CHR$(8):PRINT#2,"HELLO"' 'sent 
   For an NTSC machine, give `tapeImage` a second argument, `true`, and the tool `--ntsc`. What the tool prints of the
   tape at the end tells the pulses apart at the fixed lengths of `pulseType`, so it names no copy on a tape as fast as
   this one.
-- **The keys.** `deck` sends the monitor's `tapectrl`: 0 is STOP, 1 PLAY, 2 F.FWD, 3 REWIND and 4 RECORD. Without an
-  image, RECORD moves nothing and leaves the sense line at 1. VICE lets a key up itself at the end of the tape.
+- **The keys.** `deck` sends the monitor's `tapectrl`: 0 is STOP, 1 PLAY, 2 F.FWD, 3 REWIND and 4 RECORD. A `SAVE`
+  needs `--tape`: without an image, RECORD moves nothing and leaves the sense line at 1, so the `SAVE` would wait at
+  its prompt, and the tool refuses `deck record`. The other keys go down without one: on VICE 3.7.1, on 2026-12-29, on
+  a PAL machine, `$01` read `$07` behind PLAY, F.FWD and REWIND each, the sense line at 0 and the motor on. VICE lets a
+  key up itself at the end of the tape.
 - **Winding back.** `'deck stop' 'deck rewind' 'run 3000' 'deck stop'` winds the tape of a short program back to its
   start, since [the KERNAL's interrupt](kernal.md#interrupts) runs the motor while REWIND is down at BASIC's prompt.
   Then `'type LOAD' 'wait PRESS PLAY' 'deck play' 'wait LOADING' ready` loads from it, after the ten seconds of the

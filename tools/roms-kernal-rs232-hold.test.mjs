@@ -7,7 +7,7 @@
 
 import assert from 'node:assert/strict';
 import { readD64 } from './d64-write.mjs';
-import { kernalReady, label } from './c64sim/rig.mjs';
+import { IDLE_LOOP, kernalReady, label } from './c64sim/rig.mjs';
 import { Rs232Peer } from './c64sim/rs232-peer.mjs';
 import { sampleDisk } from './c64sim/sample-disk.mjs';
 import { romTest as test } from './test-needs.mjs';
@@ -59,8 +59,7 @@ function sender(ntsc, rate, drive = true) {
   // call that came inside rs_nmi would keep the handler from its end.
   const wait = (done = () => (ram[ENABL] & 1) === 0, limit = 60000000) => {
     m.idle(1);
-    const loop = c64.cpu.pc;
-    m.runUntil(() => c64.cpu.pc === loop && done(), limit);
+    m.runUntil(() => c64.cpu.pc === IDLE_LOOP && done(), limit);
   };
   return { m, c64, ram, peer, cell, edges, put, wait };
 }
