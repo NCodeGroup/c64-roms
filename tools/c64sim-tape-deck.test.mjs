@@ -33,7 +33,8 @@ const PULSES = encodeBlock([0xa5], { leader: 8, gap: 2 }).slice(0, 8 + 11 * 20 +
 const COPY = { second: false, payload: Uint8Array.of(0xa5), checksum: true, parity: 0, ended: true };
 
 // Waits for bit 4 of $DC0D, stops timer B, stores its count at $0400,y and $0500,y, loads and starts it, and counts
-// the pulse in $FB. The 14 cycles from the store that stops the timer to the one that starts it are not counted.
+// the pulse in $FB. The timer stands for 15 cycles: the 14 from the store that stops it to the one that starts it,
+// less the 2 that a stopped timer still counts, and the 3 before a timer that was loaded and started counts.
 const READER = [
   0xa9, 0x10, 0x2c, 0x0d, 0xdc, 0xf0, 0xfb, // $0300 lda #$10, $0302 bit $dc0d, beq $0302
   0xa0, 0x00, 0x8c, 0x0f, 0xdc, // ldy #$00, sty $dc0f
@@ -116,7 +117,7 @@ for (const ntsc of [false, true]) {
     assert.equal(c64.motor, true);
     stepUntil(c64, () => c64.ram[0xfb] === PULSES.length);
     assert.equal(deck.position, PULSES.length);
-    const timed = PULSES.map((_, index) => 0xffff - (c64.ram[0x0400 + index] | (c64.ram[0x0500 + index] << 8)) + 14);
+    const timed = PULSES.map((_, index) => 0xffff - (c64.ram[0x0400 + index] | (c64.ram[0x0500 + index] << 8)) + 15);
     for (let index = 1; index < PULSES.length; index += 1) {
       assert.ok(Math.abs(timed[index] - PULSES[index]) <= 6, `pulse ${index}: ${timed[index]} for ${PULSES[index]}`);
     }
