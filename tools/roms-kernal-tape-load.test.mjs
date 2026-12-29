@@ -34,7 +34,8 @@ const TARGET = 0x4000;
 const FIRST = { name: 'FIRST', start: 0x2000, bytes: Uint8Array.from({ length: 300 }, (_, at) => (at * 7 + 3) & 0xff) };
 const SECOND = { name: 'SECOND PROGRAM!!', start: 0x3000, bytes: FIRST.bytes.map((byte) => byte ^ 0xff), type: 3 };
 // Leaders shorter than a tape's, so a test runs fewer cycles.
-const program = (options) => encodeProgram({ leader: 1000, blockLeader: 1000, ...options });
+const SHORT_LEADER = 1000;
+const program = (options) => encodeProgram({ leader: SHORT_LEADER, blockLeader: SHORT_LEADER, ...options });
 const TAPE = [...program(FIRST), ...program({ ...SECOND, endOfTape: true })];
 // Spoils bytes of `tape`, which program() gave for `length` bytes: `header` and `data` each hold the faults of the
 // first copy and those of the second, as { index: fault } with the faults of spoilByte. The checksum is the byte
@@ -44,7 +45,7 @@ function spoiled(tape, length, { header = [], data = [] }) {
   for (const [bytes, copies] of [[192, header], [length, data]]) {
     for (let copy = 0; copy < 2; copy += 1) {
       // Only the first copy stands behind a leader. The nine bytes of the countdown come first.
-      if (copy === 0) start += 1000;
+      if (copy === 0) start += SHORT_LEADER;
       for (const [index, fault] of Object.entries(copies[copy] ?? {})) {
         spoilByte(tape, start + (9 + Number(index)) * 20, fault);
       }
