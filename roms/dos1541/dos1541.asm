@@ -84,7 +84,8 @@ open_len        .byte ?
 ; Not 0 once format_check (format.asm) has refused a disk, up to the next reset: a status 73 is then an error, and
 ; before it the text of a drive just started.
 refused         .byte ?
-; The pending command's place among its steps, 0 while it reads and checks (new_disk in format.asm, ADR-1021).
+; The pending command's place among its steps, 0 while it reads and checks (new_disk in format.asm, ADR-1021). While a
+; format's 35 tracks are written it is NEW_TRACKS, $80, the only value with bit 7 set.
 cmd_step        .byte ?
 ; A track's write (track.asm): the count of its sectors, and the place in its headers of the sector at work.
 track_sectors   .byte ?
