@@ -292,7 +292,8 @@ each the cycles from one falling edge of the read line to the next, the same lis
 - The tape moves a cycle for each cycle of the C64, and only while the motor line is on and a key is down; that it needs
   a key is the model's rule. `position` is the index of the pulse at the head and `elapsed` its cycles gone by.
 - Playing: as a pulse ends, the read line falls, which is `flag()` on CIA 1 when that instruction ends, or before the
-  instruction's read of register 13 for a pulse that ends in the cycles before that read ([CIAs](#cias)).
+  instruction's access of a CIA's timers or register 13 for a pulse that ends in the cycles before that access
+  ([CIAs](#cias)).
 - Recording: `record()` cuts the tape at the head. From then on each rising edge of the write line, taken when its
   instruction ends, adds a pulse of the cycles since the rising edge before it, so `n + 1` edges write `n` pulses: a
   pulse is measured between rising edges of the write line and falling edges of the read line (C64-Wiki,
