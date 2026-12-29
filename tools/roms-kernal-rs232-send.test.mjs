@@ -5,7 +5,7 @@
 // test machine's peer on the user port, on a PAL and an NTSC machine.
 
 import assert from 'node:assert/strict';
-import { kernalReady, label } from './c64sim/rig.mjs';
+import { IDLE_LOOP, kernalReady, label } from './c64sim/rig.mjs';
 import { Rs232Peer } from './c64sim/rs232-peer.mjs';
 import { romTest as test } from './test-needs.mjs';
 
@@ -15,8 +15,6 @@ const [SETLFS, SETNAM, OPEN, CLOSE, CHKOUT, CHROUT] = [0xffba, 0xffbd, 0xffc0, 0
 const [LISTEN, RESTOR, IOINIT] = [0xffb1, 0xff8a, 0xff84];
 const NAME = 0xc000;
 const STOP_KEY = 63;
-// Where the loop of the test machine's idle() stands.
-const IDLE = 0x0334;
 
 // The values of the eight standard rates, 50 to 1200 baud, as the table of ADR-1006 gives them, and a user rate's.
 // A bit is 2 * (value + 100) cycles long.
@@ -56,7 +54,7 @@ function sender(ntsc, code) {
   // call that came inside rs_nmi would keep the handler from its end.
   const wait = (done = () => (ram[ENABL] & 1) === 0, limit = 60000000) => {
     m.idle(1);
-    m.runUntil(() => c64.cpu.pc === IDLE && done(), limit);
+    m.runUntil(() => c64.cpu.pc === IDLE_LOOP && done(), limit);
   };
   return { m, c64, ram, cia2, peer, cell, held, state, put, wait };
 }
@@ -230,7 +228,7 @@ for (const ntsc of [false, true]) {
       m.restoreKey();
     }
     // The last press's NMI ends before wait() starts the idle loop anew.
-    m.runUntil(() => c64.cpu.pc === IDLE && !c64.cpu.nmiPending, 20000);
+    m.runUntil(() => c64.cpu.pc === IDLE_LOOP && !c64.cpu.nmiPending, 20000);
     wait();
     assert.equal(seen.reads, seen.nmis, 'an NMI read $DD0D twice');
     assert.deepEqual([peer.received, peer.framingErrors], [bytes, 0], 'a bit lasted two lengths');

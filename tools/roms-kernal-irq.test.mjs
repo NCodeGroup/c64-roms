@@ -5,7 +5,7 @@
 // (docs/designs/own-roms/kernal.md, sections "Interrupts" and "The Clock and the STOP Key") on the test machine.
 
 import assert from 'node:assert/strict';
-import { kernalReady, label } from './c64sim/rig.mjs';
+import { IDLE_LOOP, kernalReady, label } from './c64sim/rig.mjs';
 import { TapeDeck } from './c64sim/tape-deck.mjs';
 import { romTest as test } from './test-needs.mjs';
 
@@ -222,7 +222,7 @@ test('RESTORE alone returns to the interrupted loop', () => {
     const { pc } = x.c64.cpu;
     if (pc === 0xfe43) entered = true;
     if (pc === warm) restarted = true;
-    return entered && pc === 0x0334;
+    return entered && pc === IDLE_LOOP;
   }, 5000);
   assert.equal(restarted, false);
   assert.equal(c64.cpu.i, false);
@@ -237,7 +237,7 @@ test('RESTORE with the STOP key down reaches BASIC warm start and restores the v
   c64.keys.add(STOP_KEY);
   m.idle(PERIOD * 3);
   // Back in the idle loop, where $DC00 is $7F, as "The Clock and the STOP Key" has it.
-  m.runUntil((x) => x.c64.cpu.pc === 0x0334, 100000);
+  m.runUntil((x) => x.c64.cpu.pc === IDLE_LOOP, 100000);
   assert.equal(c64.ram[0x91], 0x7f);
   m.restoreKey();
   const warm = label('basic_warm');
