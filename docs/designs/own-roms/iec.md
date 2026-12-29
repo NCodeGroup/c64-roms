@@ -114,7 +114,7 @@ step 6, however much later, and to work with a side that takes only its minimum.
   `tools/roms-dos-bus.test.mjs` hold. While it fills a channel's buffer from the disk, ATN interrupts it, as
   [dos1541.md](dos1541.md#the-interrupt) says: it serves ATN within 500 cycles there too, and the stream goes on at the
   byte it was at. While it runs a command or an open, ATN interrupts it the same way: the work starts again from its top
-  once ATN is served, or, when it is a command that has begun to write, goes on at the step it left. Where the C64 then
+  once ATN is served, or, when it is a command that is at its writes, goes on at the step it left. Where the C64 then
   asks for what needs it whole, the drive holds DATA as a listener or CLK as a talker until it is, as dos1541.md says of
   [a command](dos1541.md#the-pending-command) and of [an open](dos1541.md#the-pending-open). A close that comes
   meanwhile is kept, and its channel is closed when the work ends. When the byte is not for it (another device's number,

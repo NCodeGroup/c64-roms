@@ -84,7 +84,7 @@ open_len        .byte ?
 ; Not 0 once format_check (format.asm) has refused a disk, up to the next reset: a status 73 is then an error, and
 ; before it the text of a drive just started.
 refused         .byte ?
-; The pending command's place among its steps, 0 until its first write begins (new_disk in format.asm, ADR-1021).
+; The pending command's place among its steps, 0 while it reads and checks (new_disk in format.asm, ADR-1021).
 cmd_step        .byte ?
 ; A track's write (track.asm): the count of its sectors, and the place in its headers of the sector at work.
 track_sectors   .byte ?
@@ -240,7 +240,7 @@ set_error
         rts
 
 ; Runs the pending work, when there is some, with the interrupts on: ATN going low drops it (atn_irq in bus.asm), and
-; the next run starts it from its top, or, once a command has begun its first write, at the step it left (cmd_step).
+; the next run starts it from its top, or, once a command's place has left 0, at the step it left (cmd_step).
 ; Bit 7 of `pending` tells an open (open_channel in files.asm) from a command, whose code stands behind. It returns
 ; with the interrupts off, and nothing is pending. The drive calls it before it talks, so it stands within one page, as
 ; bus.asm says of the bus's pieces.
