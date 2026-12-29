@@ -24,7 +24,7 @@ const NO_SILENCES = [0, 0, 0];
 const TAP_LENGTHS = { [SHORT]: 384, [MEDIUM]: 528, [LONG]: 688 };
 
 // The length this repository's SAVE writes most often for each of the three, which a test counts on a tape of its.
-const SAVE_LENGTHS = { [SHORT]: 364, [MEDIUM]: 518, [LONG]: 688 };
+const SAVE_LENGTHS = { [SHORT]: 390, [MEDIUM]: 532, [LONG]: 688 };
 
 /**
  * The tapes, each { name, between, behind, silences, lengths, endLeader }: `between` short pulses follow the long one

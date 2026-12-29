@@ -24,7 +24,7 @@ import { romTest } from './test-needs.mjs';
 const SAVE_SILENCES = [QUIET, QUIET, QUIET];
 const LAYOUTS = {
   'as SAVE lays it out': [80, 80, SAVE_SILENCES, [360, 524, 688]],
-  'with the lengths SAVE writes most': [80, 80, SAVE_SILENCES, [364, 518, 688]],
+  'with the lengths SAVE writes most': [80, 80, SAVE_SILENCES, [390, 532, 688]],
   'with a pulse fewer behind a block': [80, 79, SAVE_SILENCES, [360, 524, 688]],
   'without a silence before a block': [80, 80, [0, 0, 0], [360, 524, 688]],
   'with pulses of 384, 528 and 688': [80, 80, SAVE_SILENCES, [384, 528, 688]],
