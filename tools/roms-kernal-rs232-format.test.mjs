@@ -6,7 +6,7 @@
 // on the user port, on a PAL and an NTSC machine.
 
 import assert from 'node:assert/strict';
-import { kernalReady, label } from './c64sim/rig.mjs';
+import { IDLE_LOOP, kernalReady, label } from './c64sim/rig.mjs';
 import { Rs232Peer } from './c64sim/rs232-peer.mjs';
 import { romTest as test } from './test-needs.mjs';
 
@@ -65,8 +65,7 @@ function sender(ntsc, format) {
   // that came inside rs_nmi would keep the handler from its end.
   const wait = (done = () => !sending()) => {
     m.idle(1);
-    const loop = c64.cpu.pc;
-    m.runUntil(() => c64.cpu.pc === loop && done(), 60000000);
+    m.runUntil(() => c64.cpu.pc === IDLE_LOOP && done(), 60000000);
   };
   const pause = (cycles) => {
     const end = c64.cycles + cycles;

@@ -5,7 +5,7 @@
 // (docs/designs/own-roms/kernal.md, section "RS-232"), on a PAL and an NTSC machine.
 
 import assert from 'node:assert/strict';
-import { kernalReady, label } from './c64sim/rig.mjs';
+import { IDLE_LOOP, kernalReady, label } from './c64sim/rig.mjs';
 import { Rs232Peer } from './c64sim/rs232-peer.mjs';
 import { romTest as test } from './test-needs.mjs';
 
@@ -45,8 +45,7 @@ function receiver(ntsc, code = 8) {
   // handler from its end. By default until the peer has sent everything and the channel neither sends nor receives.
   const wait = (done = () => !peer.sending && (ram[ENABL] & 3) === 0, limit = 60000000) => {
     m.idle(1);
-    const loop = c64.cpu.pc;
-    m.runUntil(() => c64.cpu.pc === loop && done(), limit);
+    m.runUntil(() => c64.cpu.pc === IDLE_LOOP && done(), limit);
   };
   const pause = (cycles) => {
     const end = c64.cycles + cycles;
@@ -94,7 +93,6 @@ for (const ntsc of [false, true]) {
       assert.equal(m.call(CHKOUT, { x: 2 }).carry, false);
       m.call(CHROUT, { a: 0x41 });
       pause(cells * cell);
-      const loop = c64.cpu.pc;
       peer.send([0x5a]);
       for (let visit = 0; visit < visits; visit += 1) {
         m.step();
@@ -103,7 +101,7 @@ for (const ntsc of [false, true]) {
       // The last stop bit is on the line, so timer A's next NMI ends the sending.
       assert.deepEqual([ram[BITTS], ram[ENABL] & 1, cia2.cra & 1], [0xff, 1, 1], `visit ${visits}`);
       cia2.counterA = 0;
-      m.runUntil(() => c64.cpu.pc === loop, 2000);
+      m.runUntil(() => c64.cpu.pc === IDLE_LOOP, 2000);
       wait();
       assert.deepEqual([...state(), cia2.cra & 1, get(1), peer.received], [0x10, 0x12, 0, 0, [0x5a], [0x41]]);
     }
@@ -122,7 +120,6 @@ for (const ntsc of [false, true]) {
         assert.equal(m.call(CHKOUT, { x: 2 }).carry, false);
         m.call(CHROUT, { a: 0x41 });
         pause(2.6 * cell);
-        const loop = c64.cpu.pc;
         if (sample) peer.send([0x5a]);
         // The last stop bit has had its length: BITTS is $FE.
         m.runUntil(() => c64.cpu.pc === next && ram[BITTS] === 0xfe, 12 * cell);
@@ -135,7 +132,7 @@ for (const ntsc of [false, true]) {
         } else {
           peer.send([0x5a]);
         }
-        m.runUntil(() => c64.cpu.pc === loop, 2000);
+        m.runUntil(() => c64.cpu.pc === IDLE_LOOP, 2000);
         const message = `${sample ? 'a sample' : 'an edge'} ${count} instructions into the sender's end spoils ENABL`;
         assert.deepEqual([ram[ENABL], cia2.cra & 1], [sample ? 0x10 : 0x02, 0], message);
         wait();
@@ -153,13 +150,12 @@ for (const ntsc of [false, true]) {
     for (let open = true; open; count += 1) {
       const { m, c64, ram, cia2, peer, cell, state, wait, get } = receiver(ntsc);
       m.idle(1);
-      const loop = c64.cpu.pc;
       peer.send([0x5a]);
       m.runUntil(() => c64.cpu.pc === label('rs_nmi_cia'), cell);
       for (let at = 0; at < count; at += 1) m.step();
       open = (cia2.mask & 0x10) !== 0;
       cia2.flag();
-      m.runUntil(() => c64.cpu.pc === loop, 2000);
+      m.runUntil(() => c64.cpu.pc === IDLE_LOOP, 2000);
       const message = `an edge ${count} instructions behind the read of $DD0D stops the receiver`;
       assert.deepEqual([ram[ENABL], cia2.crb & 1], [0x02, 1], message);
       wait();
