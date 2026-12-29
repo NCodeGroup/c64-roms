@@ -141,7 +141,7 @@ which it reads is a lead to what its reader needs of a tape:
 | Made | Its layout |
 | --- | --- |
 | as SAVE lays it out | 80 short pulses behind each copy's long one, a silence of 393,339 cycles before each block, and the encoder's pulses of 360, 524 and 688 cycles |
-| with the lengths SAVE writes most | The first, with pulses of 364, 518 and 688 cycles |
+| with the lengths SAVE writes most | The first, with pulses of 390, 532 and 688 cycles |
 | with a pulse fewer behind a block | The first, with 79 short pulses behind a block's second copy |
 | without a silence before a block | The first, with no silence |
 | with pulses of 384, 528 and 688 | The first, with pulses of those cycles |

@@ -7,6 +7,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { assertCounted } from './annex-figures.mjs';
 import { loadRoms } from './c64sim/machine.mjs';
 import { TapeDeck } from './c64sim/tape-deck.mjs';
 import { QUIET, decodeTape, pulseType } from './c64sim/tape-format.mjs';
@@ -112,6 +113,8 @@ romTest('the lengths SAVE writes most are those of the tape that is named for th
   }
   const most = Object.values(counts).map((lengths) => [...lengths].sort((a, b) => b[1] - a[1])[0][0]);
   assert.deepEqual(most, LAYOUTS['with the lengths SAVE writes most'][3]);
+  // The table of the made tapes in docs/designs/own-roms/comparison.md names the same three.
+  assertCounted(['comparison.md', 'The first, with pulses of #, # and # cycles', most]);
 });
 
 // What a C64 shows is published: FOUND for each program a search passes, VERIFYING and OK for the one it compares, and
