@@ -131,6 +131,13 @@ const basic = (name, listing, options) => {
 const HELLO = '10 PRINT "HELLO"\n20 PRINT 6*7';
 const ONE = '10 A=5:PRINT "ONE"\n20 LOAD "TWO"\n30 REM LONGER THAN THE NEXT PROGRAM';
 const TWO = '10 IF A=5 THEN PRINT "TWO"';
+// A program longer than the 30 bytes that a block's first copy may have bad, and its tape with `faults`, as spoiled()
+// takes them.
+const LONGER = `${HELLO}\n30 REM ${'X'.repeat(60)}`;
+const LONGER_LENGTH = tokenize(LONGER.toLowerCase()).length - 2;
+const longer = (faults) => spoiled(basic('HELLO', LONGER), LONGER_LENGTH, faults);
+// `count` bytes with a wrong parity bit, every other one from byte 2 on.
+const many = (count) => Object.fromEntries(Array.from({ length: count }, (_, at) => [2 + 2 * at, 'parity']));
 
 // A machine at READY. with `tape` in a deck whose PLAY key is down.
 function atReady(ntsc, tape) {
@@ -520,6 +527,32 @@ for (const ntsc of [false, true]) {
     ]) {
       const m = atReady(ntsc, tape);
       assert.deepEqual(direct(m, typed, LIMIT), rows);
+      assertGoesOn(m, ntsc);
+    }
+  });
+
+  test(`${machine}: BASIC loads and verifies a program that its two copies give together`, () => {
+    // Bytes bad in other places, 30 bad bytes in the first copy, and 31 before a second copy that reads whole.
+    for (const data of [APART, [many(30), { 5: 'pulse' }], [many(31)]]) {
+      const m = atReady(ntsc, longer({ header: APART, data }));
+      assert.deepEqual(direct(m, 'LOAD', LIMIT), [SEARCHING, 'FOUND HELLO', 'LOADING']);
+      assert.deepEqual(direct(m, 'RUN'), ['HELLO', ' 42']);
+      m.c64.deck.rewind();
+      assert.deepEqual(direct(m, 'VERIFY', LIMIT), [SEARCHING, 'FOUND HELLO', 'VERIFYING', 'OK']);
+      assertGoesOn(m, ntsc);
+    }
+  });
+
+  test(`${machine}: BASIC prints LOAD ERROR for a program that its two copies don't give together`, () => {
+    const found = [SEARCHING, 'FOUND HELLO', 'LOADING'];
+    for (const [name, faults, rows] of [
+      ['a header byte bad in both copies', { header: [{ 5: 'parity' }, { 5: 'pulse' }] }, [SEARCHING]],
+      ['a byte bad in both copies', { data: [{ 10: 'parity' }, { 10: 'pulse' }] }, found],
+      ['31 bad bytes and another in the second copy', { data: [many(31), { 5: 'parity' }] }, found],
+      ['a wrong checksum in both copies', { data: Array(2).fill({ [LONGER_LENGTH]: 'value' }) }, found],
+    ]) {
+      const m = atReady(ntsc, longer(faults));
+      assert.deepEqual(direct(m, 'LOAD', LIMIT), [...rows, '?LOAD  ERROR'], name);
       assertGoesOn(m, ntsc);
     }
   });
