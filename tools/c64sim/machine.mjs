@@ -12,7 +12,8 @@ import { diskFromD64 } from './gcr.mjs';
 
 const ROOT = new URL('../../', import.meta.url);
 const RETURN_TRAP = 0x033c;
-const IDLE_LOOP = 0x0334;
+// Where idle() puts its loop. The tests take the name from rig.mjs.
+export const IDLE_LOOP = 0x0334;
 const KEYBOARD_BUFFER = 0x0277;
 const KEYBOARD_COUNT = 0xc6;
 const BUFFER_SIZE = 10;

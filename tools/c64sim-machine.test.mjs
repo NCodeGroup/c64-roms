@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Drive1541 } from './c64sim/drive1541.mjs';
 import { Machine, loadRoms } from './c64sim/machine.mjs';
+import { IDLE_LOOP } from './c64sim/rig.mjs';
 import { sampleDisk } from './c64sim/sample-disk.mjs';
 import { romTest } from './test-needs.mjs';
 
@@ -54,6 +55,16 @@ test('idle runs with interrupts enabled', () => {
   const machine = blank();
   machine.idle(1000);
   assert.equal(machine.c64.cpu.i, false);
+});
+
+test("idle's loop stands at IDLE_LOOP, and an NMI that waits is taken before it", () => {
+  const machine = blank();
+  machine.idle(1);
+  assert.equal(machine.c64.cpu.pc, IDLE_LOOP);
+  machine.restoreKey();
+  machine.idle(1);
+  // The NMI vector of the blank KERNAL.
+  assert.equal(machine.c64.cpu.pc, 0x0000);
 });
 
 test('press adds a key while it runs and removes it', () => {
