@@ -109,14 +109,15 @@ locations. It uses none of the locations that map leaves to programs: `$02`, `$F
 | `$99` | | The input device: 0 is the keyboard |
 | `$9A` | | The output device: 3 is the screen |
 | `$9B` | | The tape: bit 0 is the parity of the byte on its way; in the wait behind `FOUND`, the count of the steps that are left |
+| `$9C` | | The tape, in a read: `$10` once a byte that the read compares differed from memory, 0 before |
 | `$9D` | | Messages: bit 7 lets `SEARCHING` and the like print, but not the tape's prompts, which always do; bit 6 lets `I/O ERROR #` print |
-| `$9E` | | The tape: `$10` once a byte of the copy that a read compares differed from memory, 0 before |
+| `$9E`, `$9F` | | The tape, in a read: the two indexes of the log at `$0100`, which count in steps of 2: where a first copy's next entry goes, and where the entry of the next byte that a second copy gives stands ([The Tape](#the-tape)) |
 | `$A0`-`$A2` | | The clock: jiffies, 1/60 s, highest byte first |
-| `$A3`-`$A5` | | Work bytes of the serial bus. On the tape `$A5` is the countdown and, in the wait behind `FOUND`, the clock's last step, and in a read `$A3` counts a byte's bits and `$A4` holds the first pulse of a bit, and in the search for a countdown the count of the last short pulse |
-| `$A6` | | The tape: the checksum of a block's copy, and in a read the countdown's byte that is due |
+| `$A3`-`$A5` | | Work bytes of the serial bus. On the tape `$A5` is the countdown and, in the wait behind `FOUND`, the clock's last step, and in a read `$A3` counts a byte's bits, and is not 0 behind pulses that were no byte, and `$A4` holds the first pulse of a bit, and in the search for a countdown the count of the last short pulse |
+| `$A6` | | The tape: the checksum of a block's copy, and in a read that of the bytes a block takes from its two copies |
 | `$A7` | | The tape, in a read: the bits of a pulse's count while they are shifted |
 | `$A8`, `$AA` | `BITCI`, `RIDATA` | [RS-232](#rs-232)'s receiver: the samples that are left of the character on its way, counted down from 9, and the character's bits so far |
-| `$AB` | | The tape: a count, of a leader's pulses in units of 256, of the spaces after a block's bytes or, in a read, of the short pulses in a row, up to 255 |
+| `$AB` | | The tape: a count, of a leader's pulses in units of 256, of the spaces after a block's bytes or, in a read, of the short pulses in a row, up to 255, and then the countdown's byte that is due |
 | `$AC`-`$AF` | | Work pointers: `$AE/$AF` is the address after the last byte loaded |
 | `$B0` | | The tape: the zero-page address of the pointer to the first byte of the block that is read |
 | `$B1` | | The tape, in a read: the count from which a pulse is a long one |
@@ -151,6 +152,7 @@ locations. It uses none of the locations that map leaves to programs: `$02`, `$F
 | `$F3/$F4` | | The colour RAM address of the first row of the cursor's logical line |
 | `$F5/$F6` | | The address of the [key table](#key-tables) the scan decodes with |
 | `$F7/$F8`, `$F9/$FA` | `RIBUF`, `ROBUF` | The buffers of [RS-232](#rs-232), for what it receives and for what it sends: high bytes of 0 while it has none |
+| `$0100`-`$013B` | | The tape's log, at the bottom of the stack's page: the addresses, low byte first, of up to 30 bytes that a block's first copy could not read ([The Tape](#the-tape)) |
 | `$0259`-`$0262`, `$0263`-`$026C`, `$026D`-`$0276` | | The open files' logical numbers, devices and secondary addresses |
 | `$0277`-`$0280` | | The keyboard buffer |
 | `$0281/$0282`, `$0283/$0284` | | The bottom and the top of memory: `$0800` and `$A000` |
@@ -560,7 +562,7 @@ Where a program loads is as
 says: the header's type and bit 0 of the secondary address decide it. `OPEN` on device 1 gives error 5: the tape keeps
 no data files.
 
-The code is `roms/kernal/tape.asm`, in eight sections. Each is a lease of
+The code is `roms/kernal/tape.asm`, in eleven sections. Each is a lease of
 [ADR-1004](../../decisions/1004-tape-and-rs-232-take-1800-of-the-kernals-free-bytes-in-whole-routines.md), which
 shares the KERNAL's free bytes out between the tape and RS-232: the file whose code ends the lease's region places the
 section with `.dsection`, and a `.cerror` behind it fails the build when the section passes its lease. The labels
@@ -584,7 +586,9 @@ which keeps pieces up to `$F6BB` for the tape, puts them: behind line input, and
 | `tape_text` | `$FEE8` | `$FF47` | 96 | 96 | The words `PRESS RECORD & PLAY ON TAPE`, `PRESS PLAY ON TAPE`, `OK`, `SEARCHING` and `FOUND`, and `tape_byte_noted` |
 
 `tape_copy`, `tape_header`, `tape_load` and `tape_find` are the four leases that ADR-1033 adds, in pieces of the ROM
-that had none; the last three are `LOAD`'s and `VERIFY`'s.
+that had none; the last three are `LOAD`'s and `VERIFY`'s. `tape_note`, `tape_byte` and `tape_sum` are the three
+that [ADR-1060][adr-1060] adds, by which a block's second copy gives the bytes that its first could not read: each is
+the whole of a free piece, and `tape_text` has the 26 bytes behind its words from that record too.
 
 The work bytes are the ones the published memory map gives the tape (C64-Wiki,
 [Zeropage](https://www.c64-wiki.com/wiki/Zeropage)), and [Memory Locations](#memory-locations) lists them.
@@ -693,7 +697,7 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   program whose name doesn't match, the bytes dropped and any fault in them ignored, go on with the next header. At the
   end `tape_end`; the status to `$90`, 0 for a program that was read whole or found
   equal; and return with carry clear and X and Y = `$AE/$AF`, the address after the last byte. A header or a program
-  whose two copies fail ends it the same way with the status that `tape_read_block` gives, and so does a `VERIFY` that
+  that can't be read ends it the same way with the status that `tape_read_block` gives, and so does a `VERIFY` that
   finds a difference, with bit 4: BASIC prints `?LOAD ERROR` or `?VERIFY ERROR`. When the search ends at the end-of-tape
   header, the status is `$80` and error 5 goes through `io_error`, so BASIC prints `?DEVICE NOT PRESENT ERROR`, the
   official KERNAL's answer: item 7 of
@@ -703,7 +707,7 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   header, and `$05` the end-of-tape header, which ends the search. Every other block is passed, as the same item says,
   and the routine reads the next one: a data file's header, type `$04`, once `tape_show` has printed its name, also when
   that is the name asked for; the blocks of the file's data, type `$02`, 192 bytes each as a header is; and a block
-  whose type no description names. A block of these whose two copies fail ends the search as a header's does. For a
+  whose type no description names. A block of these that can't be read ends the search as a header's does. For a
   program, `$C3/$C4`, the address to load to, becomes the header's start when the type is `$03`, and for type `$01` when
   bit 0 of the secondary address is set. Otherwise it stays as `LOAD`'s caller gave it. `$AE/$AF` becomes that address
   plus the program's length, which is the header's end less its start.
@@ -729,12 +733,30 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   and `$80` to drop them, X the zero-page address of the pointer to the first byte and `$AE/$AF` the address after the
   last. Its caller has stored the stack pointer in `$97` and called `tape_start`, leaves interrupts off from one block
   to the next, and calls `tape_end` after the last. It writes `$FFFF` to timer B's latch, starts the timer and reads the
-  next first copy, and when that copy fails it reads the second; for each, `tape_read_start` sets `$AC/$AD` from that
-  pointer and goes on in `tape_read_copy`. It returns behind the checksum of the copy that passed, with carry clear and
-  A 0, or `$10` when a compared byte differed from memory. When both copies fail it returns with carry set and A `$10`,
-  or `$30` when the second copy's checksum is what failed: bits 4 and 5 of the status, as item 6 of ADR-1033 gives them.
-  `$90` is its caller's. A stored block holds the bytes of the last copy read, also when that copy failed. With the STOP
-  key down it returns as `tape_stop` says.
+  next first copy, and it reads the second unless the first gave the block whole; for each, `tape_read_start` sets
+  `$AC/$AD` from that pointer and goes on in `tape_read_copy`. It returns behind the checksum of the copy that made the
+  block whole, with carry clear and A 0, or `$10`, which is in `$9C`, when a compared byte differed from memory. When
+  the two copies don't give the block it returns with carry set and A `$10`, or `$30` when every byte was taken and the
+  checksum is wrong: bits 4 and 5 of the status, as item 10 of ADR-1060 gives them. `$90` is its caller's. A stored
+  block that fails holds the first copy's bytes that read and the bytes that the second copy gave. With the STOP key
+  down it returns as `tape_stop` says.
+- **The two copies** give a block together, as [ADR-1060][adr-1060] has it. `tape_copy_byte` reads each byte of a copy
+  and says whether the block takes it. A first copy takes each byte that reads. A byte that doesn't, for a wrong parity
+  bit or pulses that are no byte, it notes: `tape_byte_note` writes the byte's address, low byte first, to the log at
+  `$0100`-`$013B`, at the index in `$9E`, which counts in steps of 2 up to 60, for 30 bytes. It writes only while the
+  stack pointer is `$44` or more there: the read's deepest call stands 6 bytes below, so the stack, which shares the
+  page, stays above the log. A first copy with no byte noted and a checksum of 0 is the block, and the second copy stays
+  unread. Behind noted bytes the second copy gives them: `tape_byte_noted` compares the address of each byte that reads
+  with the log's entry at `$9F`, at a match the block takes the byte and `$9F` moves on, and every other byte is passed,
+  whether it reads or not. The checksum byte is a byte like the others, at the address behind the block, and `$A6` keeps
+  the exclusive-or of the bytes taken from the first copy to the second. At a copy's end `tape_copy_sum` finds the block
+  whole when `$9F` has reached `$9E` and `$A6` is 0, so a noted byte that the second copy can't read either fails the
+  block there. `tape_byte_quit` gives a first copy up at a 31st byte to note, at one to note with the stack pointer
+  below `$44`, and where its data end early, at a long pulse and a short one where a byte is due: `$9E` becomes 0, and
+  the second copy is read whole, from a checksum of 0, as it is behind a first copy with no byte noted and a wrong
+  checksum. A second copy that is read whole takes each byte, and a byte that can't be read fails the block. After a
+  block with no byte noted `$9E` and `$9F` are 0, and after one that the second copy made good both are twice the number
+  of noted bytes.
 - **`tape_read_copy`**, A the countdown's first byte, `$89` for a first copy and `$09` for a second, and `$AC/$AD` the
   address of the first byte. A countdown is looked for only behind 16 or more short pulses in a row: the long pulse
   behind them begins the first of nine bytes, which count down from A. Anything else there is no countdown, and the
@@ -744,12 +766,15 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   looked for until it comes, so a second copy that the tape comes to first is passed over. A second copy's is given up
   when 256 short pulses stand in a row, which is the next block's leader, and the next read finds that block. These two
   rules are those of [ADR-1040][adr-1040], which settles the cases that the consequences of ADR-1033 leave to the
-  reader. Behind the countdown come the bytes up to `$AE/$AF`, which are stored, compared or dropped, and the checksum,
-  the exclusive-or of the bytes. A copy fails at a byte whose parity bit is wrong or whose pulses are no byte, and at a
-  wrong checksum, as item 5 of ADR-1033 says.
+  reader. Behind the countdown come the bytes up to `$AE/$AF` and the checksum byte, each read by `tape_copy_byte`. A
+  byte that the block takes is stored, compared or dropped, and goes into the checksum, the exclusive-or of those
+  bytes.
 - **`tape_read_byte`** reads what `tape_byte` writes. It returns with carry set for a wrong parity bit and for pulses
   that are no byte: a marker that is not a long pulse and a medium one, or a bit that is not a short pulse and a medium
-  one.
+  one. Behind a wrong parity bit the next pulse begins the next byte. Behind pulses that are no byte `$A3` is not 0,
+  and the next call first passes the pulses up to a long one, which it takes for its byte's long pulse, so the reader
+  keeps its place by the long pulses. X is `$FF` with the carry only behind a long pulse and a short one, which end a
+  copy's data.
 - **`tape_read_pulse`** waits for a falling edge of the read line and returns the pulse that it ends, the time since the
   edge before: its count in A, and in X 0 for a short pulse, 1 for a medium one and 2 for a long one, with the carry
   clear for a short one alone. With `$12` in A, `bit $DC0D` gives 0 until FLAG1 or timer B sets its bit, so a look at
@@ -809,7 +834,8 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   `tools/roms-kernal-tape-load.test.mjs` holds that.
 - **The STOP key in a read.** `tape_read_copy` calls `tape_stop` at each pulse while it looks for a countdown,
   `tape_read_byte` once in each byte, behind its marker, and `tape_read_pulse` each time timer B runs out. So a tape
-  that gives no pulse is read until one comes or STOP is pressed, and STOP ends that wait within 65,536 cycles.
+  that gives no pulse is read until one comes or STOP is pressed, and STOP ends that wait within 65,536 cycles. While
+  `tape_read_byte` passes pulses up to a long one, 19 at most inside a copy, the key is not looked at.
 
 ### On an Emulator
 
@@ -1086,7 +1112,7 @@ bytes behind them, as items 3 and 4 of
 shares out what stays free behind the leases. The rates take 32 bytes and the pair 30, where the two records estimate
 26, since `rs_hold` also sets `$02A5`: 1 byte of the 63 stays free, and the other 10, up to `$FEBB`. `rs_hold_wait`
 takes 56 bytes of `rs_io`. In fragment B 10 bytes of `rs_channel`, 5 of `rs_nmi` and 15 of `rs_io` stay free. With
-the 8 that `tape_line` leaves of its lease and 50 spare ones, the 88 bytes from `$FC8A` to `$FCE1` are free.
+50 spare ones, the 80 bytes from `$FC92` to `$FCE1` are free: `tape_line` fills its lease.
 
 ## The Clock and the STOP Key
 
@@ -1113,3 +1139,4 @@ to `jmp ($032C)`, in the order of [the vectors](#vectors). Every other entry is 
 [sternberg]: https://archive.org/details/Commodore_64_Programs_for_the_Home
 [west]: https://archive.org/details/compute-s-programming-the-commodore-64-the-definitive-guide
 [adr-1040]: ../../decisions/1040-a-countdown-follows-16-short-pulses-and-a-second-copys-search-ends-at-a-leader.md
+[adr-1060]: ../../decisions/1060-a-tape-blocks-second-copy-gives-the-bytes-that-its-first-could-not-read.md

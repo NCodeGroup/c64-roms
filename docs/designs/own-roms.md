@@ -184,7 +184,8 @@ glyph is drawn here. "Commodore 64" names only the machine the ROMs are for.
 - **Counted cycles.** [dos1541.md](own-roms/dos1541.md) and [iec.md](own-roms/iec.md) give cycle figures counted on the
   built ROMs, such as how soon the drive serves ATN, and [kernal.md](own-roms/kernal.md#the-tape) gives those between
   two pulses of a tape. The tests whose names start with "counted cycles", in `tools/roms-dos-bus.test.mjs`,
-  `tools/roms-dos-encode.test.mjs`, `tools/roms-dos-status.test.mjs`, `tools/roms-kernal-serial-timing.test.mjs` and
+  `tools/roms-dos-encode.test.mjs`, `tools/roms-dos-status.test.mjs`, `tools/roms-kernal-serial-timing.test.mjs`,
+  `tools/roms-kernal-tape-merge.test.mjs` and
   `tools/roms-kernal-tape-read.test.mjs`, count figures of the three annexes again and hold each to the annex's own
   words with `assertCounted` of `tools/annex-figures.mjs`. When a change of the ROMs' code moves one, its test fails and
   prints what the annex says and what it should say. It checks only the numbers, so the change that moves one, or the
