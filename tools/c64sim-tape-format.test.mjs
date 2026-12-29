@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   BLOCK_LEADER, GAP, LEADER, LONG, MEDIUM, QUIET, SHORT, decodePrograms, decodeTape, encodeBlock, encodeProgram,
-  pulseType, tapeHeader,
+  pulseType, spoilByte, tapeHeader,
 } from './c64sim/tape-format.mjs';
 
 const types = (pulses) => pulses.map(pulseType).join('');
@@ -120,6 +120,26 @@ test('damage reaches the last byte of a short payload, and what the encoder cann
   assert.throws(() => encodeBlock([], { damage: 'first' }), RangeError);
   assert.throws(() => encodeBlock([1], { damage: 'second' }), RangeError);
   assert.throws(() => encodeProgram({ start: 0x1000, bytes: [1], damageHeader: true }), RangeError);
+});
+
+test('a spoiled byte has a wrong parity bit, another value or pulses that are no byte', () => {
+  const sound = encodeBlock(PROGRAM, { leader: 50, gap: 20 });
+  // Payload byte 10 of the first copy, behind the leader and the nine bytes of the countdown.
+  const first = 50 + (9 + 10) * 20;
+  const spoiled = (fault) => {
+    const tape = [...sound];
+    spoilByte(tape, first, fault);
+    // The byte's other pulses, and those of every other byte, stay as they were.
+    const changed = tape.flatMap((pulse, at) => (pulse === sound[at] ? [] : [at - first]));
+    const [copy] = decodeTape(tape);
+    return [changed, copy.payload.length, copy.payload[10], copy.checksum, copy.parity];
+  };
+  assert.deepEqual(spoiled('parity'), [[18, 19], 300, PROGRAM[10], true, 1]);
+  assert.deepEqual(spoiled('value'), [[2, 3, 4, 5], 300, PROGRAM[10] ^ 3, false, 0]);
+  // The decoder ends a copy at a byte it can't read: its bytes before that one, the last of them as the checksum.
+  assert.deepEqual(spoiled('pulse').slice(0, 2), [[4], 9]);
+  assert.deepEqual(spoiled('mark').slice(0, 2), [[0], 9]);
+  assert.throws(() => spoiled('damage'), RangeError);
 });
 
 test('the encoder ends a tape with a block of a blank header of type 5, behind a leader like the first', () => {

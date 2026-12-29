@@ -76,6 +76,27 @@ export function encodeBlock(payload, { leader = BLOCK_LEADER, gap = GAP, damage 
   return pulses;
 }
 
+/**
+ * Spoils, in place, the byte of a copy whose long pulse is at `first`. 'parity' swaps the two pulses of its parity bit
+ * and 'value' those of bit 0 and those of bit 1, so it reads as another byte with a right parity bit. 'pulse' makes the
+ * first pulse of bit 1 long and 'mark' makes the byte's long pulse a medium one, so neither reads as a byte.
+ */
+export function spoilByte(pulses, first, fault) {
+  const swap = (at) => { [pulses[at], pulses[at + 1]] = [pulses[at + 1], pulses[at]]; };
+  if (fault === 'parity') {
+    swap(first + 18);
+  } else if (fault === 'value') {
+    swap(first + 2);
+    swap(first + 4);
+  } else if (fault === 'pulse') {
+    pulses[first + 4] = LONG;
+  } else if (fault === 'mark') {
+    pulses[first] = MEDIUM;
+  } else {
+    throw new RangeError(`fault must be 'parity', 'value', 'pulse' or 'mark', not ${fault}`);
+  }
+}
+
 /** A header's 192 bytes: the type, the start address, the address after the last byte, 187 of name and spaces. */
 export function tapeHeader({ type = 1, start = 0, end = 0, name = '' } = {}) {
   const header = new Uint8Array(HEADER_LENGTH).fill(0x20);

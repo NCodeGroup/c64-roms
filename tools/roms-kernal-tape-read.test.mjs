@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { assertCounted } from './annex-figures.mjs';
 import { kernalReady, label } from './c64sim/rig.mjs';
 import { TapeDeck } from './c64sim/tape-deck.mjs';
-import { BLOCK_LEADER, LONG, MEDIUM, SHORT, encodeBlock } from './c64sim/tape-format.mjs';
+import { BLOCK_LEADER, LONG, MEDIUM, SHORT, encodeBlock, spoilByte } from './c64sim/tape-format.mjs';
 import { romTest as test } from './test-needs.mjs';
 
 const STOP_KEY = 63;
@@ -37,11 +37,9 @@ const block = (payload = PAYLOAD, options = {}) => encodeBlock(payload, { leader
 // The first pulse of byte `index` of a copy of `block()`: the countdown is bytes 0 to 8, the payload follows.
 const at = (index, second = false) => LEADER + (second ? COPY + 1 + GAP : 0) + index * 20;
 
-// Spoils payload byte 10 of a copy: 'parity' swaps the two pulses of its parity bit, 'pulse' makes a bit's pulse long.
+// Spoils payload byte 10 of a copy with a fault of spoilByte, and nothing without one.
 function spoil(tape, second, fault) {
-  const pulse = at(9 + 10, second);
-  if (fault === 'parity') [tape[pulse + 18], tape[pulse + 19]] = [tape[pulse + 19], tape[pulse + 18]];
-  if (fault === 'pulse') tape[pulse + 4] = LONG;
+  if (fault) spoilByte(tape, at(9 + 10, second), fault);
 }
 
 // A machine after start-up with the deck playing `tape`, `memory` at START, and the pointers a read takes.

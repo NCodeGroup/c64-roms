@@ -3,15 +3,17 @@
 
 // Tests LOAD and VERIFY on the tape, device 1 (docs/designs/own-roms/kernal.md, section "The Tape"), on the test
 // machine's deck playing tapes that its encoder made or SAVE wrote: the KERNAL's call and BASIC's statements, the
-// search, the address, both copies, the errors, the prompt, the wait behind FOUND and the STOP key, as ADR-1005,
-// ADR-1033, ADR-1048 and ADR-1049 in docs/decisions/ fix them.
+// search, the address, both copies and their merge, the errors, the prompt, the wait behind FOUND and the STOP key, as
+// ADR-1005, ADR-1033, ADR-1048, ADR-1049 and ADR-1060 in docs/decisions/ fix them.
 // Each test runs on PAL and NTSC.
 
 import assert from 'node:assert/strict';
 import { tokenize } from './basic-tokenize.mjs';
 import { booted, countNmis, direct, kernalReady, label, runClearOfInterrupt, screenRows } from './c64sim/rig.mjs';
 import { TapeDeck } from './c64sim/tape-deck.mjs';
-import { LONG, MEDIUM, SHORT, encodeBlock, encodeProgram, tapeHeader } from './c64sim/tape-format.mjs';
+import {
+  GAP, LONG, MEDIUM, SHORT, encodeBlock, encodeProgram, spoilByte, tapeHeader,
+} from './c64sim/tape-format.mjs';
 import { romTest as test } from './test-needs.mjs';
 
 const SETLFS = 0xffba;
@@ -32,8 +34,29 @@ const TARGET = 0x4000;
 const FIRST = { name: 'FIRST', start: 0x2000, bytes: Uint8Array.from({ length: 300 }, (_, at) => (at * 7 + 3) & 0xff) };
 const SECOND = { name: 'SECOND PROGRAM!!', start: 0x3000, bytes: FIRST.bytes.map((byte) => byte ^ 0xff), type: 3 };
 // Leaders shorter than a tape's, so a test runs fewer cycles.
-const program = (options) => encodeProgram({ leader: 1000, blockLeader: 1000, ...options });
+const SHORT_LEADER = 1000;
+const program = (options) => encodeProgram({ leader: SHORT_LEADER, blockLeader: SHORT_LEADER, ...options });
 const TAPE = [...program(FIRST), ...program({ ...SECOND, endOfTape: true })];
+// Spoils bytes of `tape`, which program() gave for `length` bytes: `header` and `data` each hold the faults of the
+// first copy and those of the second, as { index: fault } with the faults of spoilByte. The checksum is the byte
+// behind the block's last.
+function spoiled(tape, length, { header = [], data = [] }) {
+  let start = 0;
+  for (const [bytes, copies] of [[192, header], [length, data]]) {
+    for (let copy = 0; copy < 2; copy += 1) {
+      // Only the first copy stands behind a leader. The nine bytes of the countdown come first.
+      if (copy === 0) start += SHORT_LEADER;
+      for (const [index, fault] of Object.entries(copies[copy] ?? {})) {
+        spoilByte(tape, start + (9 + Number(index)) * 20, fault);
+      }
+      start += (9 + bytes + 1) * 20 + 1 + GAP;
+    }
+  }
+  return tape;
+}
+
+// Faults in different bytes of two copies, each kind in each copy: in a header, the type, the addresses and the name.
+const APART = [{ 0: 'parity', 2: 'pulse', 5: 'mark' }, { 1: 'mark', 3: 'parity', 6: 'pulse' }];
 const [PLAY, OK, SEARCHING, FOR] = ['PRESS PLAY ON TAPE', 'OK', 'SEARCHING', 'SEARCHING FOR'];
 // The cycles a test gives a transfer to finish, well past the longest here, a SAVE's tape read to its end.
 const LIMIT = 60000000;
@@ -109,6 +132,26 @@ const basic = (name, listing, options) => {
 const HELLO = '10 PRINT "HELLO"\n20 PRINT 6*7';
 const ONE = '10 A=5:PRINT "ONE"\n20 LOAD "TWO"\n30 REM LONGER THAN THE NEXT PROGRAM';
 const TWO = '10 IF A=5 THEN PRINT "TWO"';
+// A program longer than the 30 bytes that a block's first copy may have bad, and its tape with `faults`, as spoiled()
+// takes them.
+const LONGER = `${HELLO}\n30 REM ${'X'.repeat(60)}`;
+const LONGER_LENGTH = tokenize(LONGER.toLowerCase()).length - 2;
+const longer = (faults) => spoiled(basic('HELLO', LONGER), LONGER_LENGTH, faults);
+// `count` bytes with a wrong parity bit, every other one from byte 2 on.
+const many = (count) => Object.fromEntries(Array.from({ length: count }, (_, at) => [2 + 2 * at, 'parity']));
+
+const NEXT = '10 PRINT "NEXT"';
+
+// The lines of a program that runs `statement` under seven FOR loops and `depth` GOSUBs, at most 8. Each GOSUB prints
+// its number once it has returned, and the loops end before DONE.
+const nested = (depth, statement) => [
+  `10 ${Array.from('ABCDEFG', (name) => `FOR${name}=1TO1`).join(':')}`,
+  '20 GOSUB 100:NEXT G,F,E,D,C,B,A:PRINT "DONE":END',
+  ...Array.from({ length: depth }, (_, at) => {
+    const line = at + 1;
+    return `${line}00 ${line < depth ? `GOSUB ${line + 1}00:PRINT "${line}"` : statement}:RETURN`;
+  }),
+];
 
 // A machine at READY. with `tape` in a deck whose PLAY key is down.
 function atReady(ntsc, tape) {
@@ -160,6 +203,31 @@ for (const ntsc of [false, true]) {
     assert.deepEqual(load(m), [false, TARGET + FIRST.bytes.length, 0]);
     assert.deepEqual(memory(m, TARGET, FIRST.bytes.length), FIRST.bytes);
     assertGoesOn(m, ntsc);
+  });
+
+  test(`${machine}: a header and a program damaged in different bytes of their copies load and verify`, () => {
+    const { bytes } = FIRST;
+    const tape = spoiled(program(FIRST), bytes.length, { header: APART, data: APART });
+    const m = setup({ ntsc, tape });
+    const end = TARGET + bytes.length;
+    assert.deepEqual(load(m), [false, end, 0]);
+    assert.deepEqual(memory(m, TARGET, bytes.length), bytes);
+    assert.deepEqual(screenRows(m).slice(1, 4), [SEARCHING, 'FOUND FIRST', 'LOADING']);
+    m.c64.deck.rewind();
+    assert.deepEqual(load(m, 1), [false, end, 0]);
+    // A difference in a byte that only the second copy gives.
+    m.c64.ram[TARGET + 2] ^= 1;
+    m.c64.deck.rewind();
+    assert.deepEqual(load(m, 1), [false, end, 0x10]);
+    assertGoesOn(m, ntsc);
+  });
+
+  test(`${machine}: a search passes a program damaged in different bytes of its copies`, () => {
+    const damaged = spoiled(program(FIRST), FIRST.bytes.length, { header: APART, data: APART });
+    const m = setup({ ntsc, tape: [...damaged, ...program(SECOND)], name: 'SEC' });
+    assert.deepEqual(load(m), [false, SECOND.start + SECOND.bytes.length, 0]);
+    assert.deepEqual(memory(m, SECOND.start, SECOND.bytes.length), SECOND.bytes);
+    assert.deepEqual(screenRows(m).slice(2, 4), ['FOUND FIRST', `FOUND ${SECOND.name}`]);
   });
 
   test(`${machine}: a header or a program whose two copies are damaged sets bits 4 and 5 of the status`, () => {
@@ -474,6 +542,72 @@ for (const ntsc of [false, true]) {
       const m = atReady(ntsc, tape);
       assert.deepEqual(direct(m, typed, LIMIT), rows);
       assertGoesOn(m, ntsc);
+    }
+  });
+
+  test(`${machine}: BASIC loads and verifies a program that its two copies give together`, () => {
+    // Bytes bad in other places, 30 bad bytes in the first copy, and 31 before a second copy that reads whole.
+    for (const data of [APART, [many(30), { 5: 'pulse' }], [many(31)]]) {
+      const m = atReady(ntsc, longer({ header: APART, data }));
+      assert.deepEqual(direct(m, 'LOAD', LIMIT), [SEARCHING, 'FOUND HELLO', 'LOADING']);
+      assert.deepEqual(direct(m, 'RUN'), ['HELLO', ' 42']);
+      m.c64.deck.rewind();
+      assert.deepEqual(direct(m, 'VERIFY', LIMIT), [SEARCHING, 'FOUND HELLO', 'VERIFYING', 'OK']);
+      assertGoesOn(m, ntsc);
+    }
+  });
+
+  test(`${machine}: BASIC prints LOAD ERROR for a program that its two copies don't give together`, () => {
+    const found = [SEARCHING, 'FOUND HELLO', 'LOADING'];
+    for (const [name, faults, rows] of [
+      ['a header byte bad in both copies', { header: [{ 5: 'parity' }, { 5: 'pulse' }] }, [SEARCHING]],
+      ['a byte bad in both copies', { data: [{ 10: 'parity' }, { 10: 'pulse' }] }, found],
+      ['31 bad bytes and another in the second copy', { data: [many(31), { 5: 'parity' }] }, found],
+      ['a wrong checksum in both copies', { data: Array(2).fill({ [LONGER_LENGTH]: 'value' }) }, found],
+    ]) {
+      const m = atReady(ntsc, longer(faults));
+      assert.deepEqual(direct(m, 'LOAD', LIMIT), [...rows, '?LOAD  ERROR'], name);
+      assertGoesOn(m, ntsc);
+    }
+  });
+
+  test(`${machine}: LOAD and VERIFY under nested FOR and GOSUB leave the stack whole where it reaches the log`, () => {
+    // The seven loops take 126 bytes of the stack and each GOSUB seven. With eight of them the reads begin with the
+    // stack pointer below $46, where ADR-1060 has no byte noted, so the second copy has to read whole. With one the
+    // two copies give a block together.
+    const whole = { header: [APART[0]], data: [APART[0]] };
+    const apart = { header: APART, data: APART };
+    const next = basic('NEXT', NEXT);
+    const nextLength = tokenize(NEXT.toLowerCase()).length - 2;
+    // VERIFY with no parameters compares a program of type 3 where it was saved.
+    const checked = { ...FIRST, start: 0xc800, type: 3 };
+    for (const [depth, faults, reads] of [[8, whole, true], [8, apart, false], [1, apart, true]]) {
+      const back = Array.from({ length: depth - 1 }, (_, at) => `${depth - 1 - at}`);
+      for (const [statement, tape, rows] of [
+        ['VERIFY', spoiled(program(checked), checked.bytes.length, faults), ['OK', ...back, 'DONE']],
+        ['LOAD', spoiled([...next], nextLength, faults), ['NEXT']],
+      ]) {
+        const name = `${statement} under ${depth} GOSUB, ${reads ? 'read' : 'not read'}`;
+        const m = booted({ ntsc });
+        const { ram } = m.c64;
+        ram.set(checked.bytes, checked.start);
+        for (const line of nested(depth, statement)) m.type(`${line}\r`);
+        m.type('\x93');
+        // The deck's motor runs while a key is down, so PLAY goes down last.
+        m.c64.deck = new TapeDeck({ tape });
+        m.c64.deck.play();
+        m.type('RUN\r');
+        const pointers = [];
+        m.runUntil(() => {
+          if (m.c64.cpu.pc === label('tape_read_copy')) pointers.push(m.c64.cpu.sp);
+          return ram[0xcc] === 0 && screenRows(m).includes('READY.');
+        }, LIMIT);
+        assert.ok(pointers.length > 0 && pointers.every((sp) => (sp < 0x46) === (depth === 8)), `${name}: ${pointers}`);
+        const error = [`?${statement}  ERROR IN ${depth}00`];
+        const printed = screenRows(m).filter((row) => row !== '');
+        assert.deepEqual(printed, ['RUN', ...(reads ? rows : error), 'READY.'], name);
+        assertGoesOn(m, ntsc);
+      }
     }
   });
 

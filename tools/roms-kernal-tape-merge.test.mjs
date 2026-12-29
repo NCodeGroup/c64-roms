@@ -3,14 +3,15 @@
 
 // Tests the merge of a tape block's two copies (docs/designs/own-roms/kernal.md, section "The Tape"), as ADR-1060 in
 // docs/decisions/ fixes it: tape_read_block, by its label, on the test machine's deck playing tapes its encoder made,
-// with faults put into the pulses of single bytes. Each test runs on PAL and NTSC. The one whose name starts with
-// "counted cycles" holds the annex's counts for bytes that can't be read to the reader (tools/annex-figures.mjs).
+// with faults put into the pulses of single bytes and with pulses that are lost. Each test runs on PAL and NTSC. The
+// one whose name starts with "counted cycles" holds the annex's counts for bytes that can't be read to the reader
+// (tools/annex-figures.mjs).
 
 import assert from 'node:assert/strict';
 import { assertCounted } from './annex-figures.mjs';
 import { kernalReady, label } from './c64sim/rig.mjs';
 import { TapeDeck } from './c64sim/tape-deck.mjs';
-import { LONG, MEDIUM, encodeBlock } from './c64sim/tape-format.mjs';
+import { encodeBlock, spoilByte } from './c64sim/tape-format.mjs';
 import { romTest as test } from './test-needs.mjs';
 
 const CALLER = 0xc000;
@@ -33,20 +34,8 @@ const block = (payload = PAYLOAD) => encodeBlock(payload, { leader: LEADER, gap:
 // The first pulse of payload byte `index` of a copy of `block()`.
 const at = (index, second) => LEADER + (second ? COPY + 1 + GAP : 0) + (9 + index) * 20;
 
-// Spoils payload byte `index` of a copy: 'parity' swaps the two pulses of its parity bit, 'pulse' makes the first
-// pulse of its second bit long, 'mark' makes its long pulse a medium one, and 'value' swaps the pulses of its first
-// two bits, so it reads as another byte with a right parity bit.
-function spoil(tape, second, index, fault) {
-  const pulse = at(index, second);
-  const swap = (a, b) => { [tape[a], tape[b]] = [tape[b], tape[a]]; };
-  if (fault === 'parity') swap(pulse + 18, pulse + 19);
-  if (fault === 'pulse') tape[pulse + 4] = LONG;
-  if (fault === 'mark') tape[pulse] = MEDIUM;
-  if (fault === 'value') {
-    swap(pulse + 2, pulse + 3);
-    swap(pulse + 4, pulse + 5);
-  }
-}
+// Spoils payload byte `index` of a copy with a fault of spoilByte.
+const spoil = (tape, second, index, fault) => spoilByte(tape, at(index, second), fault);
 
 // The payload bytes that damaged() spoils in a first copy: `count` of them, 9 apart from byte 3 on, so that the 29th
 // is byte 255, which ends a page.
@@ -177,6 +166,91 @@ for (const ntsc of [false, true]) {
       assert.ok(m.c64.deck.position > at(SUM, true), `${second}: the second copy was read to its end`);
       // But for byte 3, the block holds the first copy's bytes.
       assert.deepEqual(stored(m).with(3, PAYLOAD[3]), WHOLE, second);
+    }
+  });
+
+  test(`${machine}: a first copy that lost whole bytes gives way to its second copy, read whole`, () => {
+    // Pulses that the first copy loses at once, from the start of a byte or inside one, for one byte's place or more.
+    for (const [from, count] of [[at(50), 20], [at(50), 60], [at(50) + 7, 60], [at(SUM), 20]]) {
+      const lost = (tape) => tape.toSpliced(from, count);
+      const name = `${count} pulses from ${from}`;
+      let m = setup(ntsc, lost(block()));
+      assert.deepEqual(read(m, STORE), [0, 0], name);
+      assert.deepEqual([stored(m), indexes(m)], [WHOLE, [0, 0]], name);
+      // The second copy gives each byte, so one that it can't read fails the block, though the first copy read it.
+      const tape = block();
+      spoil(tape, true, 4, 'parity');
+      m = setup(ntsc, lost(tape));
+      assert.deepEqual(read(m, STORE), [0x10, 1], name);
+    }
+  });
+
+  test(`${machine}: pulses of a byte that run together cost that byte alone`, () => {
+    // Five pulses of byte 50 come as one, as in a dropout that hides their edges.
+    const tape = block();
+    spoil(tape, true, 4, 'parity');
+    const run = tape.slice(at(50) + 6, at(50) + 11);
+    const m = setup(ntsc, tape.toSpliced(at(50) + 6, run.length, run.reduce((sum, pulse) => sum + pulse)));
+    assert.deepEqual(read(m, STORE), [0, 0]);
+    assert.deepEqual([stored(m), log(m, 1), indexes(m)], [WHOLE, [50, 0x20], [2, 2]]);
+  });
+
+  test(`${machine}: two bytes in a row whose long pulses don't read end a copy early`, () => {
+    const marks = (tape, second) => { for (const index of [100, 101]) spoil(tape, second, index, 'mark'); };
+    const tape = block();
+    marks(tape, false);
+    let m = setup(ntsc, tape);
+    assert.deepEqual(read(m, STORE), [0, 0]);
+    assert.deepEqual([stored(m), indexes(m)], [WHOLE, [0, 0]]);
+    spoil(tape, true, 4, 'parity');
+    m = setup(ntsc, tape);
+    assert.deepEqual(read(m, STORE), [0x10, 1]);
+    // In a second copy behind a noted byte they are bytes that the block passes, and its data end early all the same.
+    const later = block();
+    spoil(later, false, 3, 'parity');
+    marks(later, true);
+    m = setup(ntsc, later);
+    assert.deepEqual(read(m, STORE), [0x10, 1]);
+    // Two bytes in a row with another fault are two noted bytes.
+    const noted = block();
+    for (const index of [100, 101]) spoil(noted, false, index, 'pulse');
+    m = setup(ntsc, noted);
+    assert.deepEqual(read(m, STORE), [0, 0]);
+    assert.deepEqual([stored(m), log(m, 2), indexes(m)], [WHOLE, [100, 0x20, 101, 0x20], [4, 4]]);
+  });
+
+  test(`${machine}: a checksum byte that can't be read is noted, and the second copy gives it`, () => {
+    for (const fault of ['parity', 'pulse', 'mark']) {
+      const tape = block();
+      spoil(tape, false, 3, 'parity');
+      spoil(tape, false, SUM, fault);
+      const reads = (second) => {
+        const played = [...tape];
+        if (second) spoil(played, true, SUM, second);
+        const m = setup(ntsc, played);
+        return [m, read(m, STORE)];
+      };
+      const [m, result] = reads(null);
+      assert.deepEqual(result, [0, 0], fault);
+      // Its address is the one behind the block.
+      const entries = [3, 0x20, END & 0xff, END >> 8];
+      assert.deepEqual([stored(m), log(m, 2), indexes(m)], [WHOLE, entries, [4, 4]], fault);
+      for (const second of ['parity', 'pulse', 'mark']) assert.deepEqual(reads(second)[1], [0x10, 1], fault);
+      assert.deepEqual(reads('value')[1], [0x30, 1], fault);
+    }
+  });
+
+  test(`${machine}: the copies give the block whole on a tape 30 percent fast and one 40 percent slow`, () => {
+    for (const speed of [0.7, 1.4]) {
+      for (const [first, second] of [['parity', 'parity'], ['pulse', 'mark'], ['mark', 'pulse']]) {
+        const name = `${speed}: ${first}, ${second}`;
+        const tape = damaged(30, first, second).map((pulse) => pulse * speed);
+        let m = setup(ntsc, tape);
+        assert.deepEqual(read(m, STORE), [0, 0], name);
+        assert.deepEqual([stored(m), indexes(m)], [WHOLE, [60, 60]], name);
+        m = setup(ntsc, tape, PAYLOAD);
+        assert.deepEqual(read(m, COMPARE), [0, 0], name);
+      }
     }
   });
 }

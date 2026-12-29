@@ -17,7 +17,7 @@ touches anything else.
 | `tools/c64sim/gcr.mjs` | `encodeGcr`, `decodeGcr`, `tryDecodeGcr`, `diskFromD64`, `blankDisk`, `sectorsOfRing`, `d64FromDisk`, `NO_BYTE`, `bitRateOf`, `byteTime` | The 1541's group code, a disk's tracks as the head reads and writes them, their bit rates and byte times, and the sectors and the image they decode to |
 | `tools/c64sim/drive1541.mjs` | `Drive1541` | The drive: its CPU, RAM, ROM, VIAs, motor, head and disk |
 | `tools/c64sim/c64.mjs` | `C64` | The computer: its CPU, memory map, VIC-II and SID registers, CIAs, keyboard and bus, and the cassette port and the user port, which the deck and the peer plug into |
-| `tools/c64sim/tape-format.mjs` | `encodeProgram`, `decodePrograms` and ten more | [The tape format](#the-tape-format): a tape's pulses, written and read back |
+| `tools/c64sim/tape-format.mjs` | `encodeProgram`, `decodePrograms` and twelve more | [The tape format](#the-tape-format): a tape's pulses, written and read back |
 | `tools/c64sim/tape-deck.mjs` | `TapeDeck` | [The tape deck](#the-tape-deck) on the cassette port |
 | `tools/c64sim/rs232-peer.mjs` | `Rs232Peer` | [The RS-232 peer](#the-rs-232-peer) on the user port |
 | `tools/c64sim/machine.mjs` | `Machine`, `loadRoms` | A C64 with or without a drive, stepped together, with the helpers the tests use |
@@ -306,6 +306,11 @@ the encoder writes one of them and the decoder reads them all.
   fails and its parity holds. That byte is the start address's high byte in a header and the first line number's low
   byte in a BASIC program, never the link before it, which BASIC's `LOAD` writes again. Any other value, and damage to
   an empty payload, throws a `RangeError`.
+- `spoilByte(pulses, first, fault)` changes the pulses of one byte of a copy, the one whose long pulse is at the index
+  `first`, so a test can spoil different bytes of the two copies. `'parity'` swaps the pulses of the parity bit, and
+  `'value'` those of bits 0 and 1, which gives another byte whose parity holds. `'pulse'` makes the first pulse of bit
+  1 long and `'mark'` makes the byte's long pulse a medium one: pulses that are no byte. Any other fault throws a
+  `RangeError`.
 - `encodeProgram({ name, start, bytes, type, leader, blockLeader, gap, damageHeader, damageData, endOfTape })` gives
   the header's block, then the bytes as one block of any length. `LEADER` and `BLOCK_LEADER`, 27,136 and 6,656 short
   pulses, are the `$6A00` and `$1A00` of Simon's guide and SID Preservation. `GAP`, 60, is the wiki's, where the other
