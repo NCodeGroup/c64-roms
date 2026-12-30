@@ -210,7 +210,7 @@ for (const ntsc of [false, true]) {
       counts.set(length, (counts.get(length) ?? 0) + 1);
     }
     assert.deepEqual([...counts].sort((a, b) => a[0] - b[0]), VICE_TAPE,
-      'SAVE"HI",1,3 no longer writes as many pulses of each length as VICE did: save it there again and correct both');
+      'SAVE"HI",1,3 does not write as many pulses of each length as VICE did: save it there again and correct both');
   });
 
   // A silence before each block (ADR-1056). SID Preservation's Tape Format has one between a header and its program
