@@ -414,10 +414,11 @@ rs_in
         sta $dd0d
         pla
         rti
-; Bit 1 is timer B: Sin, bit 0 of $DD01, is sampled into the carry, and BITCI, counted down, says which bit it is
-; (ADR-1062): bit 6 is 1 for the start bit, the word length down to 1 are the data bits, 0 is the parity bit, or the
-; stop bit in a format without one, and below 0 is the stop bit behind a parity bit. RIDATA, $AA, takes a data bit in at
-; its top, and bit 7 of RIPRTY, $AB, has the exclusive-or of the bits so far.
+; Bit 1 is timer B: Sin, bit 0 of $DD01, is sampled into the carry, and BITCI says which bit it is. The dec counts BITCI
+; down before the tests, so they see one less than the value that ADR-1062 gives each bit: $40, with bit 6 at 1, for the
+; start bit, the word length down to 1 for the data bits, 0 for the parity bit, or for the stop bit in a format without
+; one, and $FF, below 0, for the stop bit behind a parity bit. RIDATA, $AA, takes a data bit in at its top, and bit 7 of
+; RIPRTY, $AB, has the exclusive-or of the bits so far.
 rs_in_tick
         lda $dd01
         lsr a
