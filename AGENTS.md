@@ -2,7 +2,7 @@
 
 Royalty-free, MIT-licensed ROMs for the Commodore 64: KERNAL, BASIC V2, character set and 1541 DOS.
 
-Instructions for every coding agent in this repository. This file is an index: read each file it lists, in order, then the sections below. Where the project's instructions differ from the template's, the project's win. Claude Code reads this file through `CLAUDE.md` and imports each `@` file. GitHub Copilot reads it directly and loads every `.github/instructions/*.instructions.md` file on its own.
+Instructions for every coding agent in this repository. This file is an index: read each file it lists, in order, then the sections below. Where the project's instructions differ from the template's, the project's win. Claude Code reads `CLAUDE.md`, and this file through `.claude/rules/agents.md`, which imports it and the template's rules. GitHub Copilot reads it directly and loads every `.github/instructions/*.instructions.md` file on its own.
 
 This file belongs to the project: template updates never change it. Keep it under 200 lines; put anything longer in a listed file.
 
@@ -12,12 +12,12 @@ For an agent working for someone without write access to this repository. First 
 
 ## Instructions
 
-- @.github/instructions/project-template.instructions.md — the plan-then-execute workflow and base conventions, from the project template. Template updates replace it; never edit it. To change one of its rules, override it below or in a listed file.
+- `.github/instructions/project-template.instructions.md` — the plan-then-execute workflow and base conventions, from the project template. Template updates replace it; never edit it. To change one of its rules, override it below or in a listed file.
 - `docs/decisions/` — this project's architecture decision records, and in `project-template/` the template's; read the ones a change touches before deciding otherwise.
 - `docs/designs/own-roms.md` — the ROMs' design: what each ROM is, the provenance rules, how the ROMs are verified and released, and the phases; read it, and the annex in `docs/designs/own-roms/` of the part a change touches, before changing `roms/`, `tools/` or `vendor/`.
-- Project instruction files: add one line for each, `@<path> — what it covers`.
-- @.github/instructions/markdown.instructions.md — how this repository's Markdown names issues and pull requests.
-- @.github/instructions/changelog.instructions.md — when a change takes a changelog entry while the project is pre-release.
+- Project instruction files: add one line for each, `` `<path>` — what it covers ``, never with an `@` for a file in `.github/instructions/`, which Copilot loads on its own and would load twice. Claude Code reads such a file through a `.claude/rules/<name>.md` that imports it with a line `@../../.github/instructions/<name>.instructions.md`, or, for a file about some files only, one whose `paths:` holds the same globs and that names the file to read.
+- `.github/instructions/markdown.instructions.md` — how this repository's Markdown names issues and pull requests.
+- `.github/instructions/changelog.instructions.md` — when a change takes a changelog entry while the project is pre-release.
 
 ## Commands
 
