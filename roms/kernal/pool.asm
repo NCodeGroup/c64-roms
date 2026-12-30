@@ -61,11 +61,12 @@ rs_channel_lease
 rs_channel_end
         .cerror * - rs_channel_lease > 280, "rs_channel passes its lease of 280 bytes"
 
-; RS-232's NMI handler, the section rs_nmi of kernal/rs232.asm: a lease of 300 bytes (ADR-1004).
+; RS-232's NMI handler, the section rs_nmi of kernal/rs232.asm: a lease of 300 bytes (ADR-1004) and the 50 spare ones of
+; this region (ADR-1062).
 rs_nmi_lease
         .dsection rs_nmi
 rs_nmi_end
-        .cerror * - rs_nmi_lease > 300, "rs_nmi passes its lease of 300 bytes"
+        .cerror * - rs_nmi_lease > 350, "rs_nmi passes its lease of 300 bytes and the 50 spare ones"
 
 ; RS-232's CHROUT, the section rs_io of kernal/rs232.asm: a lease of 170 bytes (ADR-1004).
 rs_io_lease
