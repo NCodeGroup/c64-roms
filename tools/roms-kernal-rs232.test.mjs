@@ -154,6 +154,25 @@ for (const ntsc of [false, true]) {
     }
   });
 
+  // A sum in decimal mode would give other lengths, and OPEN gives its caller the mode back. With the user values 156
+  // and 255 the sum's low byte carries.
+  test(`OPEN on device 2 in decimal mode stores the same length of a bit (${machine})`, () => {
+    const m = kernalReady({ ntsc });
+    const { cpu, ram } = m.c64;
+    const names = [1, 2, 3, 4, 5, 6, 7, 8].map((code) => [[code], RATES[machine][code - 1]]);
+    for (const user of [0, 10, 156, 255, 0x1234]) names.push([[0, 0, user & 0xff, user >> 8], user]);
+    for (const [name, value] of names) {
+      for (const [bits, length] of [[0x00, 8], [0x20, 7], [0x40, 6], [0x60, 5]]) {
+        m.call(CLALL);
+        cpu.d = true;
+        openRs(m, 2, [name[0] | bits, ...name.slice(1)]);
+        const mode = cpu.d;
+        cpu.d = false;
+        assert.deepEqual([ram[0x0298], word(ram, 0x0299), mode], [length, 2 * (value + 100), true], `name ${name}`);
+      }
+    }
+  });
+
   test(`OPEN on device 2 stores each word length, number of stop bits and parity (${machine})`, () => {
     const m = kernalReady({ ntsc });
     const { ram } = m.c64;

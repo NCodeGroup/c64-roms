@@ -39,7 +39,7 @@ rs_open_none
         dey
         bpl rs_open_store
 ; $0298, the word length: 8 less the number in bits 6 and 5 of the control register, 0 to 3. The two shifts and the two
-; turns bring it down to bits 1 and 0 and leave the carry clear.
+; turns bring it down to bits 1 and 0 and leave the carry clear. The sum, 5 to 8, is the same in decimal mode.
         lda $0293
         and #$60
         asl a
@@ -56,10 +56,7 @@ rs_open_none
         and #$0f
         tax
         dex
-        cpx #8
-        bcc rs_open_rate
-        inx
-        bne rs_open_fifty
+        bpl rs_open_code
         lda $0295
         ldy $0296
         ldx $b7
@@ -67,7 +64,9 @@ rs_open_none
         bcs rs_open_cell
 rs_open_fifty
         ldx #0
-rs_open_rate
+rs_open_code
+        cpx #8
+        bcs rs_open_fifty
         lda $02a6
         beq rs_open_look
         txa
@@ -76,13 +75,17 @@ rs_open_rate
 rs_open_look
         lda rs_rates_low,x
         ldy rs_rates_high,x
-; $0299/$029A, the length of a bit: 2 * (value + 100) cycles, in 16 bits.
+; $0299/$029A, the length of a bit: 2 * (value + 100) cycles, in 16 bits. The sum is binary for a caller in decimal mode
+; too, which gets that mode back.
 rs_open_cell
+        php
+        cld
         clc
         adc #100
         bcc rs_open_double
         iny
 rs_open_double
+        plp
         asl a
         sta $0299
         tya
@@ -94,9 +97,10 @@ rs_open_double
         lda #>rs_nmi
         sta $0319
 ; The buffers: while $F8 is 0 there are none, and the 512 bytes below the top of memory become RIBUF, $F7/$F8, and below
-; it ROBUF, $F9/$FA. A call that moves the top of memory returns 240 with the carry set (ADR-1038).
+; it ROBUF, $F9/$FA. A call that moves the top of memory returns 240 with the carry set (ADR-1038), and one that leaves
+; it alone ends at rs_chkin_end, with the carry clear.
         lda $f8
-        bne rs_unmoved
+        bne rs_chkin_end
         ldx $0284
         dex
         stx $f8
@@ -109,9 +113,6 @@ rs_open_double
 rs_moved
         lda #240
         sec
-        rts
-rs_unmoved
-        clc
         rts
 
 ; CLOSE of a file on device 2, behind close in kernal/channel.asm, which has taken it out of the table: rs_quiet ends
@@ -127,7 +128,7 @@ rs_close
         lda #>nmi_entry
         sta $0319
         lda $f8
-        beq rs_unmoved
+        beq rs_chkin_end
         inc $0284
         inc $0284
         lda #0
