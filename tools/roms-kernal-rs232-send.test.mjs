@@ -113,6 +113,35 @@ for (const ntsc of [false, true]) {
     assert.deepEqual([peer.received, peer.framingErrors], [[0x41, 0x42], 0]);
   });
 
+  // A program that adds in decimal is interrupted with that mode on, which rti gives back to it.
+  test(`a program in decimal mode sends whole characters (${machine})`, () => {
+    const { c64, m, ram, peer, put } = sender(ntsc, 8);
+    const bytes = [0x00, 0xff, 0x55, 0x99];
+    put(bytes);
+    // $C100: sed; jmp $c101.
+    ram.set([0xf8, 0x4c, 0x01, 0xc1], 0xc100);
+    c64.cpu.pc = 0xc100;
+    m.runUntil(() => c64.cpu.pc === 0xc101 && (ram[ENABL] & 1) === 0, 400000);
+    assert.deepEqual([peer.received, peer.framingErrors, c64.cpu.d], [bytes, 0, true]);
+  });
+
+  // CHROUT starts the sender's timer with the bit's length less 1, $03FF for $0400, which a subtraction in decimal mode
+  // would make $0399 of.
+  test(`a program in decimal mode starts the sender at the bit's length (${machine})`, () => {
+    const { c64, ram, put, wait } = sender(ntsc, 0);
+    const bytes = [0x00, 0xff, 0x55, 0x99];
+    // A bit of 1,024 cycles, as a user rate gives it, and a peer that listens at that rate.
+    ram.set([0x00, 0x04], 0x0299);
+    const peer = new Rs232Peer({ bitCycles: 0x0400 });
+    c64.peer = peer;
+    c64.cpu.d = true;
+    put(bytes);
+    assert.equal(c64.cpu.d, true);
+    c64.cpu.d = false;
+    wait();
+    assert.deepEqual([peer.received, peer.framingErrors], [bytes, 0]);
+  });
+
   test(`CHROUT waits while the buffer holds 255 characters, and every one arrives (${machine})`, () => {
     const { peer, cell, held, put, wait } = sender(ntsc, 8);
     const bytes = Array.from({ length: 300 }, (_, at) => (at * 7 + 1) & 0xff);

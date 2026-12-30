@@ -39,7 +39,7 @@ rs_open_none
         dey
         bpl rs_open_store
 ; $0298, the word length: 8 less the number in bits 6 and 5 of the control register, 0 to 3. The two shifts and the two
-; turns bring it down to bits 1 and 0 and leave the carry clear.
+; turns bring it down to bits 1 and 0 and leave the carry clear. The sum, 5 to 8, is the same in decimal mode.
         lda $0293
         and #$60
         asl a
@@ -56,10 +56,7 @@ rs_open_none
         and #$0f
         tax
         dex
-        cpx #8
-        bcc rs_open_rate
-        inx
-        bne rs_open_fifty
+        bpl rs_open_code
         lda $0295
         ldy $0296
         ldx $b7
@@ -67,7 +64,9 @@ rs_open_none
         bcs rs_open_cell
 rs_open_fifty
         ldx #0
-rs_open_rate
+rs_open_code
+        cpx #8
+        bcs rs_open_fifty
         lda $02a6
         beq rs_open_look
         txa
@@ -76,13 +75,17 @@ rs_open_rate
 rs_open_look
         lda rs_rates_low,x
         ldy rs_rates_high,x
-; $0299/$029A, the length of a bit: 2 * (value + 100) cycles, in 16 bits.
+; $0299/$029A, the length of a bit: 2 * (value + 100) cycles, in 16 bits. The sum is binary for a caller in decimal mode
+; too, which gets that mode back.
 rs_open_cell
+        php
+        cld
         clc
         adc #100
         bcc rs_open_double
         iny
 rs_open_double
+        plp
         asl a
         sta $0299
         tya
@@ -94,9 +97,10 @@ rs_open_double
         lda #>rs_nmi
         sta $0319
 ; The buffers: while $F8 is 0 there are none, and the 512 bytes below the top of memory become RIBUF, $F7/$F8, and below
-; it ROBUF, $F9/$FA. A call that moves the top of memory returns 240 with the carry set (ADR-1038).
+; it ROBUF, $F9/$FA. A call that moves the top of memory returns 240 with the carry set (ADR-1038), and one that leaves
+; it alone ends at rs_chkin_end, with the carry clear.
         lda $f8
-        bne rs_unmoved
+        bne rs_chkin_end
         ldx $0284
         dex
         stx $f8
@@ -109,9 +113,6 @@ rs_open_double
 rs_moved
         lda #240
         sec
-        rts
-rs_unmoved
-        clc
         rts
 
 ; CLOSE of a file on device 2, behind close in kernal/channel.asm, which has taken it out of the table: rs_quiet ends
@@ -127,7 +128,7 @@ rs_close
         lda #>nmi_entry
         sta $0319
         lda $f8
-        beq rs_unmoved
+        beq rs_chkin_end
         inc $0284
         inc $0284
         lda #0
@@ -166,6 +167,14 @@ rs_chkin
         cmp #>nmi_entry
         beq rs_chkin_end
         lda #$10
+        bne rs_listen_on
+; rs_nmi goes back to waiting for a start bit here, behind a character's stop bit or an edge that no start bit follows:
+; timer B stops, bit 1 of ENABL gives way to bit 4, and FLAG's interrupt is let through. X and Y are kept.
+rs_listen
+        lda #0
+        sta $dd0f
+        lda #$12
+rs_listen_on
         jsr rs_turn
         lda #$90
         sta $dd0d
@@ -242,13 +251,16 @@ rs_rates_high
 ; stack as that handler has it there, so RESTORE works as with no channel open. One NMI reads $DD0D once (ADR-1047): a
 ; second read would clear the bit of a timer A that ran out since the first, and nothing would write the next bit.
 ; Otherwise the handler works on the bits that are also set in ENABL, $02A1, and keeps them on the stack: bit 0 is
-; timer A, the sender's, and bits 4 and 1 are the receiver's, whose part follows the sender's at rs_nmi_done.
+; timer A, the sender's, and bits 4 and 1 are the receiver's, whose part follows the sender's at rs_nmi_done. An
+; interrupt leaves the decimal mode as the program has it, and a sum below would come out wrong in it, so the handler
+; ends it, and rti gives it back.
 rs_nmi
         pha
         lda $dd0d
         bmi rs_nmi_cia
         jmp nmi_passed
 rs_nmi_cia
+        cld
         and $02a1
         pha
         lsr a
@@ -299,16 +311,18 @@ rs_nmi_done
         rti
 ; The last data bit or a parity bit or the first of two stop bits is on the line, and A is BITTS. At 2 the parity bit
 ; is next while bit 5 of the command register, $0294, is 1. Bits 7 and 6 say which: 00 odd, 01 even, 10 mark and 11
-; space. Odd and even take the data's 1 bits and mark and space a 0, and odd and mark turn it round.
+; space. Odd and even take the data's 1 bits and mark and space a 0, and odd and mark turn it round. ROPRTY is 0 or 4,
+; so the bpl is always taken.
 rs_nmi_tail
         cmp #2
         bne rs_nmi_stop
-        lda $0294
-        and #$20
-        beq rs_nmi_no_parity
-        lda $bd
+        lda #$20
         bit $0294
+        beq rs_nmi_no_parity
+        bmi rs_nmi_fixed
+        lda $bd
         bpl rs_nmi_turn
+rs_nmi_fixed
         lda #0
 rs_nmi_turn
         bvs rs_nmi_ready
@@ -365,13 +379,13 @@ rs_nmi_take
 ; Bit 4 is FLAG, the falling edge of Sin that begins a start bit. FLAG's interrupt is masked. Until then a second edge,
 ; as a line that bounces makes it, raises an NMI inside this one, behind the nop at the latest, which starts the
 ; character: bit 4 of ENABL is 0 then, and this NMI has nothing left to do. Otherwise bit 4 of ENABL gives way to bit 1,
-; and BITCI, $A8, which counts the samples down, gets 9. Then timer B starts with half the length of a bit, BAUDOF at
-; $0299/$029A, less 128 cycles, about what the two NMIs take up to the read of Sin: the first sample falls near the
-; middle of the start bit. The timer runs on, and its latch gets BAUDOF, which a running timer takes when it next runs
-; out (the Programmer's Reference Guide, page 430), so each later sample comes a bit's length and one cycle behind the
-; one before. The latch's high byte is written first: when an NMI of the sender's holds the low byte back until the
-; timer has run out, the timer counts 256 cycles or more, never just a few. A bit of fewer than 256 cycles, a user value
-; below 28, is not received.
+; and BITCI, $A8, the place of the next sample, gets $41, the start bit's. Then timer B starts with half the length of a
+; bit, BAUDOF at $0299/$029A, less 128 cycles, about what the two NMIs take up to the read of Sin: the first sample
+; falls near the middle of the start bit. The timer runs on, and its latch gets BAUDOF, which a running timer takes when
+; it next runs out (the Programmer's Reference Guide, page 430), so each later sample comes a bit's length and one cycle
+; behind the one before. The latch's high byte is written first: when an NMI of the sender's holds the low byte back
+; until the timer has run out, the timer counts 256 cycles or more, never just a few. A bit of fewer than 256 cycles, a
+; user value below 28, is not received.
 rs_in
         and #$10
         beq rs_in_tick
@@ -380,7 +394,7 @@ rs_in
         and $02a1
         beq rs_in_out
         jsr rs_flip
-        lda #9
+        lda #$41
         sta $a8
         lda $029a
         sec
@@ -400,53 +414,105 @@ rs_in
         sta $dd0d
         pla
         rti
-; Bit 1 is timer B: Sin, bit 0 of $DD01, is sampled into the carry. The first sample is the start bit's, and a high
-; line was none. The next eight are the data bits, bit 0 first, which RIDATA, $AA, takes in at its top. The tenth is
-; the stop bit's, where BITCI is $FF: its level isn't looked at.
+; Bit 1 is timer B: Sin, bit 0 of $DD01, is sampled into the carry, and BITCI says which bit it is. The dec counts BITCI
+; down before the tests, so they see one less than the value that ADR-1062 gives each bit: $40, with bit 6 at 1, for the
+; start bit, the word length down to 1 for the data bits, 0 for the parity bit, or for the stop bit in a format without
+; one, and $FF, below 0, for the stop bit behind a parity bit. RIDATA, $AA, takes a data bit in at its top, and bit 7 of
+; RIPRTY, $AB, has the exclusive-or of the bits so far.
 rs_in_tick
         lda $dd01
         lsr a
         dec $a8
-        bmi rs_in_await
-        lda $a8
-        eor #8
-        beq rs_in_first
+        bmi rs_in_stop
+        beq rs_in_parity
+        bit $a8
+        bvs rs_in_first
         ror $aa
+        lda $aa
+rs_in_sum
+        eor $ab
+rs_in_keep
+        sta $ab
 rs_in_out
         pla
         rti
+; A high line was no start bit, and the receiver waits again. Behind a start bit BITCI gets the word length plus 1, and
+; bit 7 of RIPRTY gets bit 6 of the command register, $0294: 0 for odd parity and 1 for even. The adc leaves the
+; overflow flag clear.
 rs_in_first
-        bcc rs_in_out
-; Back to waiting for a start bit, before the character is stored, so that the next one's edge finds the receiver
-; ready: timer B stops, bit 1 of ENABL gives way to bit 4, and FLAG's interrupt is let through. The overflow flag,
-; which nothing here changes, keeps bit 6 of BITCI: 1 behind a stop bit and 0 where there was no start bit.
-rs_in_await
-        bit $a8
-        lda #0
-        sta $dd0f
-        jsr rs_flip
-        lda #$90
-        sta $dd0d
-        bvc rs_in_out
-; The character goes into RIBUF at RIDBE, $029B, a place that is always free, and RIDBE moves on, unless the next place
-; is RIDBS, $029C: the buffer is full with 255 characters, this one is lost, and bit 2 of RSSTAT, $0297, gets 1. While
-; $F8 is 0 there is no buffer, and the character is dropped.
+        bcs rs_in_none
+        lda $0298
+        adc #1
+        sta $a8
+        lda $0294
+        asl a
+        bvc rs_in_keep
+rs_in_none
+        jsr rs_listen
+        pla
+        rti
+; With bit 5 of the command register clear there is no parity bit, and this is the stop bit. With bit 7 set the bit is
+; mark's or space's, which isn't checked (the Programmer's Reference Guide, page 351), and $20 leaves bit 7 of RIPRTY at
+; 0. Otherwise the sbc makes 0 of a high bit and a number with bit 7 set of a low one, and bit 7 of RIPRTY ends at 1
+; when the parity is wrong. The sbc leaves the overflow flag clear.
+rs_in_parity
+        lda #$20
+        bit $0294
+        beq rs_in_no_parity
+        bmi rs_in_keep
+        sbc #$20
+        bvc rs_in_sum
+rs_in_no_parity
+        sta $ab
+; The stop bit, the first of two. Its level goes into bit 7 of RIPRTY, and the 1 for a wrong parity bit into bit 6. The
+; receiver goes back to waiting for a start bit before the character is stored, so that the next one's edge finds it
+; ready. Behind a low stop bit, as in a break, the line has to go high first, since FLAG takes a falling edge alone.
+; While $F8 is 0 there is no buffer, and the character is dropped.
+rs_in_stop
+        ror $ab
+        jsr rs_listen
         lda $f8
         beq rs_in_out
         tya
         pha
-        ldy $029b
+; The character's bits lie at the top of RIDATA: 8 less the word length shifts bring them down and make the unused ones
+; 0.
         lda $aa
+        ldy $0298
+rs_in_shift
+        cpy #8
+        beq rs_in_store
+        lsr a
+        iny
+        bne rs_in_shift
+; The character goes into RIBUF at RIDBE, $029B, a place that is always free, also when something is wrong with it. A
+; gets the bits of RSSTAT, $0297, that say what: for a low stop bit it is bit 1, framing, and with a character of 0, for
+; which the cmp clears the carry, bit 7 too, break; for a wrong parity bit it is bit 0.
+rs_in_store
+        ldy $029b
         sta ($f7),y
+        cmp #1
+        lda #0
+        bit $ab
+        bmi rs_in_framed
+        lda #$04
+        ror a
+        eor #$80
+rs_in_framed
+        bvc rs_in_place
+        ora #$01
+; RIDBE moves on, unless the next place is RIDBS, $029C: the buffer is full with 255 characters, this one is lost, and
+; bit 2 of RSSTAT gets 1.
+rs_in_place
         iny
         cpy $029c
         bne rs_in_room
-        lda $0297
         ora #$04
-        sta $0297
         dey
 rs_in_room
         sty $029b
+        ora $0297
+        sta $0297
         pla
         tay
         pla
@@ -476,20 +542,23 @@ rs_chrout_room
 ; 2 drops them. Only when a program puts a handler of its own that goes on to rs_nmi in $0318 before that are they
 ; sent: the next CHROUT that finds room starts the timer.
 ; The latch is BAUDOF, $0299/$029A, less 1, since the timer counts from its latch to 0 (the Programmer's Reference
-; Guide, page 430). The timer runs on, bit 0 of ENABL gets 1 and the timer's interrupt is let through.
+; Guide, page 430). The 1 comes off with dey, in Y, which chrout keeps for its caller: sbc would work in decimal mode
+; for a caller that is in it. The timer runs on, bit 0 of ENABL gets 1 and the timer's interrupt is let through.
         lda $02a1
         lsr a
         bcs rs_chrout_end
         lda $0319
         cmp #>nmi_entry
         beq rs_chrout_end
-        sec
+        ldy $029a
         lda $0299
-        sbc #1
-        sta $dd04
-        lda $029a
-        sbc #0
-        sta $dd05
+        bne rs_chrout_latch
+        dey
+rs_chrout_latch
+        sty $dd05
+        tay
+        dey
+        sty $dd04
         lda #$11
         sta $dd0e
         inc $02a1
