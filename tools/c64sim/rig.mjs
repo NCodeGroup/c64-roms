@@ -11,6 +11,11 @@ import { join } from 'node:path';
 import { findTass, readLabels, ROMS_OUT } from '../roms-build.mjs';
 import { loadRoms, Machine } from './machine.mjs';
 
+// Where the loop of a machine's idle() stands. A test that waits until the loop runs again compares the program counter
+// with this address, never with the counter right after idle(1): an NMI that waits is taken first, and the counter is
+// then its handler's.
+export { IDLE_LOOP } from './machine.mjs';
+
 const ROMS = new URL(`../../${ROMS_OUT}/`, import.meta.url);
 const BUILD_HINT = 'run node tools/roms-build.mjs first';
 
