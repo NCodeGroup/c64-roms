@@ -1,3 +1,0 @@
-### Added
-
-- The test machine's CIA timers follow their control registers a cycle at a time, as a 6526's do: a timer that is started counts first in the third cycle behind the write, one that is stopped counts for two cycles more, a force-load loads the counter in the second cycle, and a running counter reads its latch for two cycles and never 0. So the test machine writes the tape that VICE writes for the same `SAVE`, pulse for pulse in the steps of a TAP image, and `./build/test.ps1` holds it to that tape. [docs/designs/own-roms/simulator.md](docs/designs/own-roms/simulator.md#cias) gives the timing and its source ([#364](https://github.com/NCodeGroup/c64-roms/issues/364)).
