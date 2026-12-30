@@ -540,20 +540,23 @@ rs_chrout_room
 ; 2 drops them. Only when a program puts a handler of its own that goes on to rs_nmi in $0318 before that are they
 ; sent: the next CHROUT that finds room starts the timer.
 ; The latch is BAUDOF, $0299/$029A, less 1, since the timer counts from its latch to 0 (the Programmer's Reference
-; Guide, page 430). The timer runs on, bit 0 of ENABL gets 1 and the timer's interrupt is let through.
+; Guide, page 430). The 1 comes off with dey, in Y, which chrout keeps for its caller: sbc would work in decimal mode
+; for a caller that is in it. The timer runs on, bit 0 of ENABL gets 1 and the timer's interrupt is let through.
         lda $02a1
         lsr a
         bcs rs_chrout_end
         lda $0319
         cmp #>nmi_entry
         beq rs_chrout_end
-        sec
+        ldy $029a
         lda $0299
-        sbc #1
-        sta $dd04
-        lda $029a
-        sbc #0
-        sta $dd05
+        bne rs_chrout_latch
+        dey
+rs_chrout_latch
+        sty $dd05
+        tay
+        dey
+        sty $dd04
         lda #$11
         sta $dd0e
         inc $02a1
