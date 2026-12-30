@@ -174,7 +174,7 @@ for (const ntsc of [false, true]) {
   });
 
   // The pulse that SAVE writes most often of each kind has the TAP value of a C64's tape, and no pulse is further
-  // than one value from its kind's (ADR-1061). A pulse that holds a silence is left out.
+  // than one value from its kind's (ADR-1062). A pulse that holds a silence is left out.
   test(`${machine}: SAVE writes each kind of pulse at the length of its TAP value`, () => {
     const m = setup({ ntsc, secondary: 3 });
     const { deck } = m.c64;
@@ -197,7 +197,7 @@ for (const ntsc of [false, true]) {
   });
 
   // The test machine's CIA times a pulse as VICE's does (simulator.md, "CIAs"), so both write one tape.
-  test(`${machine}: SAVE writes the tape that VICE wrote, in the steps of its TAP image`, () => {
+  test(`${machine}: SAVE writes as many pulses of each length as VICE did, in the steps of its TAP image`, () => {
     const m = setup({ ntsc, name: 'HI', secondary: 3 });
     const { deck } = m.c64;
     const end = START + HI.length;
@@ -210,7 +210,7 @@ for (const ntsc of [false, true]) {
       counts.set(length, (counts.get(length) ?? 0) + 1);
     }
     assert.deepEqual([...counts].sort((a, b) => a[0] - b[0]), VICE_TAPE,
-      'SAVE"HI",1,3 no longer writes the tape that VICE wrote: save it on VICE again and correct both');
+      'SAVE"HI",1,3 no longer writes as many pulses of each length as VICE did: save it there again and correct both');
   });
 
   // A silence before each block (ADR-1056). SID Preservation's Tape Format has one between a header and its program
