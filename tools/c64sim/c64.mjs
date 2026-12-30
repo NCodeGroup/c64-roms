@@ -185,14 +185,10 @@ export class C64 {
     if (address < 0xdc00) return this.colorRam[address & 0x3ff] | 0xf0;
     if (address < 0xde00) {
       const register = address & 0x0f;
-      // A read of the interrupt register clears it, so the cycles of the instruction before the read count first: a
-      // flag set in them is read here. CIA 2's interrupt for it is an edge, which the CPU keeps although the read
-      // lets the line go again. A read between two instructions, as a test makes one, has no such cycles.
-      if (register === 13 && this.cpu.elapsed > this.counted) {
-        this.advance(this.cpu.elapsed - this.counted);
-        this.counted = this.cpu.elapsed;
-        this.updateInterrupts();
-      }
+      // A read of the interrupt register clears it, and a flag set in the cycles of the instruction before the read
+      // is read here. CIA 2's interrupt for it is an edge, which the CPU keeps although the read lets the line go
+      // again.
+      this.catchUp(register);
       const value = (address < 0xdd00 ? this.cia1 : this.cia2).read(register) & 0xff;
       if (register === 13) this.updateInterrupts();
       return value;
@@ -207,11 +203,10 @@ export class C64 {
       if ((address & 0x1f) < this.sid.length) this.sid[address & 0x1f] = value;
     } else if (address < 0xdc00) {
       this.colorRam[address & 0x3ff] = value & 0x0f;
-    } else if (address < 0xdd00) {
-      this.cia1.write(address & 0x0f, value);
-      this.updateInterrupts();
     } else if (address < 0xde00) {
-      this.cia2.write(address & 0x0f, value);
+      const register = address & 0x0f;
+      this.catchUp(register);
+      (address < 0xdd00 ? this.cia1 : this.cia2).write(register, value);
       this.updateInterrupts();
     }
   }
@@ -263,11 +258,22 @@ export class C64 {
       }
     }
     this.cycles += added;
-    // The cycles that a read of a CIA's interrupt register counted before it are not counted again.
+    // The cycles that an access of a CIA's timers counted before it are not counted again.
     this.advance(added - this.counted);
     this.counted = 0;
     this.updateInterrupts();
     return added;
+  }
+
+  // An access of a CIA's timers, the latches and counters in registers 4 to 7, the interrupt register 13 and the
+  // control registers 14 and 15, finds them in its own cycle: the cycles of the running instruction that came before
+  // the access, which `elapsed` holds, count first. An access between two instructions, as a test makes one, has none.
+  catchUp(register) {
+    if (register >= 4 && (register <= 7 || register >= 13) && this.cpu.elapsed > this.counted) {
+      this.advance(this.cpu.elapsed - this.counted);
+      this.counted = this.cpu.elapsed;
+      this.updateInterrupts();
+    }
   }
 
   // Counts `cycles` on both CIAs' timers and runs the deck and the peer for them: an edge of theirs is a FLAG edge.

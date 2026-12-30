@@ -663,15 +663,19 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   Technology, [6526 Complex Interface Adapter (CIA)](https://archive.6502.org/datasheets/mos_6526_cia_recreated.pdf),
   "One-Shot/Continuous" and control register B). `tape_edge` waits until that bit reads 0, writes `$19` to `$DC0F`,
   which loads the latch into the timer and starts it, and turns bit 3 of `$01` over. The latch is 181, 252 or 332, a
-  half of 193, 264 or 344 cycles less 12: on the test machine, from one start of the timer to the next are the latch's
-  count and 9 to 15 cycles, since the wait's loop is 7 cycles long. So a pulse there is within one TAP value, 8 cycles,
-  of its length, and the pulse that a tape has most of each kind has its kind's TAP value, on PAL and NTSC alike,
-  and `tools/roms-kernal-tape.test.mjs` holds every pulse of a tape to that; [on an emulator](#on-an-emulator) it is its
-  length or 8 cycles more, in its image's steps of 8. `tape_block` loads X before each of its two loops of short
-  pulses and not in the loop: with the load there, the look that ends a leader's pulse would come a turn of the wait
-  later, and the pulse would pass its TAP value. A `.cerror` behind the wait's branch fails the build when the branch
-  crosses a page, where the loop would take 8. The code between two pulses has to reach the wait before the timer
-  stops, which is about 130 cycles in a short pulse's second half.
+  half of 193, 264 or 344 cycles less 12. From one start of the timer to the next are the latch's count and 11 to 17
+  cycles: a timer that `$19` starts runs out in cycle latch + 3, as [a 6526's does](simulator.md#cias), the wait looks
+  at it every 7 cycles, and the next `$19` is written 8 cycles behind the look that reads bit 0 as 0.
+  [ADR-1063](../../decisions/1063-a-pulse-of-saves-has-its-kinds-tap-value-or-the-next-one.md), by which a pulse of
+  `SAVE`'s has its kind's TAP value or the next one, asks for no less than its length and at most 15 cycles more, and
+  for the pulse that a tape has most of each kind to have its kind's TAP value, on PAL and NTSC alike.
+  `tools/roms-kernal-tape.test.mjs` holds every pulse of a tape to
+  that, and one tape to the lengths that [an emulator](#on-an-emulator) wrote for the same `SAVE`, in its image's steps
+  of 8. `tape_block` loads X before each of its two loops of short pulses and not in the loop: with the load there, the
+  look that ends a leader's pulse would come a turn of the wait later, and the pulse would pass its TAP value. A
+  `.cerror` behind the wait's branch fails the build when the branch crosses a page, where the loop would take 8. The
+  code between two pulses has to reach the wait before the timer stops, which is about 130 cycles in a short pulse's
+  second half.
 - **`tape_stop`**: `read_stop_row`, then `STOP` `$FFE1`, since nothing else reads the key with interrupts off.
   `tape_key` and `tape_pause` call it each time round their waits, `tape_block` after every 256 pulses of a leader but
   the last, and `tape_byte` in every byte, in its long pulse's second half. With the key down: the stack pointer from
@@ -780,15 +784,16 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   clear for a short one alone. With `$12` in A, `bit $DC0D` gives 0 until FLAG1 or timer B sets its bit, so a look at
   the line takes 7 cycles and an edge is seen up to 6 cycles late. Timer B counts the pulse from `$FFFF` in one-shot
   mode: the routine stops it with `$08` in `$DC0F`, reads `$DC07` and `$DC06`, and starts it from `$FFFF` again with
-  `$19`, with no branch between. A count is a quarter of the timer's cycles, the pulse less those it stands for,
-  17 on the test machine and 18 on VICE ([On an Emulator](#on-an-emulator)), and up to 6 more or fewer for the two
-  edges. A count below the one in `$92` is a short pulse and one below the one in `$B1` a medium one, and a pulse for
-  which the timer counted 1,024 cycles or more has the count `$FF` and is long. The counts don't depend on where the
-  routine stands, but for the wait's own branch: a `.cerror` fails the build when that branch crosses a page, which
-  would make a look 8 cycles. A count of 0 is a timer that has run out, 65,536 cycles after the last edge, and stands,
-  since the code takes more than 4 cycles from one start of the timer to its next stop: the routine calls `tape_stop`
-  and waits on, and the pulse that ends such a wait is long, as item 7 of ADR-1033 says. An edge that comes in the same
-  look as the timer's end is not seen, and the next edge ends the long pulse.
+  `$19`, with no branch between. A count is a quarter of the timer's cycles, the pulse less the 18 for which it stands,
+  and up to 6 more or fewer for the two edges: the two stores are 17 cycles apart, a stopped timer counts for 2 cycles
+  more, and one that `$19` starts counts first in its fourth cycle ([simulator.md](simulator.md#cias)). A count below
+  the one in `$92` is a short pulse and one below the one in `$B1` a medium one, and a pulse for which the timer counted
+  1,024 cycles or more has the count `$FF` and is long. The counts don't depend on where the routine stands, but for the
+  wait's own branch: a `.cerror` fails the build when that branch crosses a page, which would make a look 8 cycles. A
+  count of 0 is a timer that has run out, 65,536 cycles after the last edge, and stands, since the code takes more than
+  4 cycles from one start of the timer to its next stop: the routine calls `tape_stop` and waits on, and the pulse that
+  ends such a wait is long, as item 7 of ADR-1033 says. An edge that comes in the same look as the timer's end is not
+  seen, and the next edge ends the long pulse.
 - **A copy's own pulses** set the two counts, so a tape reads at the speed it runs at:
   [ADR-1054](../../decisions/1054-a-copys-pulses-are-told-apart-halfway-between-the-tapes-own-lengths.md), by which the
   reader measures each copy, has the rule. While `tape_read_copy` looks for a countdown, `$B1` is `$FF` and
@@ -855,9 +860,10 @@ emulator file formats](https://vice-emu.sourceforge.io/vice_17.html), "The raw t
 - **The pulses.** On 2026-12-29, on VICE 3.7.1's `x64sc`, on PAL and NTSC, a program of one line was saved with
   `SAVE"HI",1,3`. In the image's steps of 8 cycles, 68,172 of its 69,074 short pulses were 384 cycles long and the
   other 902 were 392, every medium pulse was 528 and every long one 688: each kind's TAP value, `$30`, `$42` and
-  `$56`, or the next for a short pulse. From the rewound tape, `LOAD"NONE"` printed `FOUND HI` and
-  `?DEVICE NOT PRESENT  ERROR`. A program that `SAVE"HI",1` wrote loaded from the rewound tape with `LOAD` and ran,
-  and the status was 0.
+  `$56`, or the next for a short pulse. The test machine writes the same pulses in those steps, and
+  `tools/roms-kernal-tape.test.mjs` holds it to their counts. From the rewound tape, `LOAD"NONE"` printed `FOUND HI` and
+  `?DEVICE NOT PRESENT  ERROR`. A program that `SAVE"HI",1` wrote loaded from the rewound tape with `LOAD` and ran, and
+  the status was 0.
 - **The motor.** With no program running, PLAY, F.FWD and REWIND each move the tape, and it stops when the key goes up.
   With F.FWD down, 1 in `$C0` and bit 5 of `$01` set, the tape runs down and stands still until `$C0` is 0 again. After
   `SAVE`, with RECORD still down, the motor is off and `$C0` is `$7F`, and once the key is up it is 0.
@@ -865,9 +871,8 @@ emulator file formats](https://vice-emu.sourceforge.io/vice_17.html), "The raw t
   bytes of code at `$C000`. It read the header's block of a program that `SAVE` had just written, from the rewound tape,
   into `$2000`, with carry clear and A 0. From a second image it read 113 copies of 64 bytes, each with one kind of the
   pulses of its bytes at a length near a threshold: the copies read with short pulses of up to 435 cycles, medium ones
-  of 447 to 598 and long ones of 611 or more, and failed between. Those are the lengths that 18 cycles give; the test
-  machine, with 17, read them up to 435, from 447 to 597 and from 609. Timer B read `$FFFF`, with `$08` in `$DC0F`,
-  after it had run out in one-shot mode.
+  of 447 to 598 and long ones of 611 or more, and failed between. Those are the lengths that the 18 cycles give for
+  which the timer stands. Timer B read `$FFFF`, with `$08` in `$DC0F`, after it had run out in one-shot mode.
 - **`LOAD` and `VERIFY`.** On 2026-12-28, on VICE 3.7.1's `x64sc`, on PAL and NTSC, a program of two lines and 25 bytes
   was typed, saved with `SAVE"HELLO",1` and wound back with REWIND. `VERIFY"HEL",1` found it and printed `OK`. After
   `NEW`, with the tape wound back again, `LOAD` printed `PRESS PLAY ON TAPE`, `OK` once PLAY was down, `SEARCHING`,

@@ -86,7 +86,7 @@ function line(ntsc, tape) {
   m.c64.deck = new TapeDeck({ tape: [1000, ...tape] });
   m.c64.deck.play();
   m.call(label('tape_start'));
-  // The counts that a tape with the pulses of ADR-1005 gives a read: 442 and 605 cycles, less 17, in units of 4.
+  // The counts that a tape with the pulses of ADR-1005 gives a read: 442 and 605 cycles, less 18, in units of 4.
   m.c64.ram[0x92] = 106;
   m.c64.ram[0xb1] = 147;
   for (const [register, value] of [[0xdc06, 0xff], [0xdc07, 0xff], [0xdc0f, 0x19]]) m.c64.write(register, value);
@@ -233,8 +233,8 @@ for (const ntsc of [false, true]) {
   });
 
   test(`${machine}: a read tells a copy's pulses apart halfway between the tape's own, at any speed`, () => {
-    // $92 and $B1 hold counts: a quarter of the cycles that timer B counts, which are 17 fewer than a pulse has.
-    const count = (cycles) => (cycles - 17) / 4;
+    // $92 and $B1 hold counts: a quarter of the cycles that timer B counts, which are 18 fewer than a pulse has.
+    const count = (cycles) => (cycles - 18) / 4;
     for (const [short, medium, long] of [[SHORT, MEDIUM, LONG], [0x30 * 8, 0x42 * 8, 0x56 * 8]]) {
       for (const speed of [0.7, 1, 1.4]) {
         const lengths = { [SHORT]: short * speed, [MEDIUM]: medium * speed, [LONG]: long * speed };

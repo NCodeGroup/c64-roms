@@ -96,19 +96,37 @@ rising edge. `restoreKey()` on the machine also calls `nmi()`.
 [6526's data sheet](https://archive.6502.org/datasheets/mos_6526_cia_recreated.pdf) says of the pin. CIA 1's FLAG is the
 cassette port's read line and CIA 2's the user port's pin B, which is Sin. `restoreKey()` sets no flag of CIA 2.
 
+A timer follows its control register a cycle at a time, as Wolfgang Lorenz's
+[A Software Model of the CIA6526](https://ist.uwaterloo.ca/~schepers/MJK/cia6526.html), version 2.15, has a 6526's: "Two
+clocks after bit 0 in the CRA has been set to 1, the timer will start counting from its current value back to zero", and
+its table for the programs CIA1TB123 and CIA2TB123 gives what a read of the counter shows in each of the four cycles
+behind a write of the control register. A timer that is started counts first in the third cycle behind the write, and
+one that is stopped counts in the first two still. A force-load loads the counter in the second cycle and drops the
+count of the third, so a timer that `$11` or `$19` loads and starts counts first in the fourth. "When the counter has
+reached zero, it is reloaded from the latch as soon as there is another clock waiting in the pipeline": the timer's flag
+is set in that cycle, the count behind the load is dropped as behind a force-load, and in one-shot mode, set in that
+cycle or the one before, bit 0 of the control register reads 0 from that cycle on. So a running counter reads its latch
+for two cycles and never 0, a timer runs out every latch + 1 cycles, and one that `$19` starts runs out in cycle
+latch + 3. A write to the high byte of a stopped timer's latch loads its counter at once. The interrupt line follows a
+flag at once, a cycle sooner than that description has a 6526's, and the timers put nothing out on port B. On
+2026-12-29, a program made each of the table's six writes, wrote `$09`, `$11` and `$19` to timers with latches of 2 to
+6, and set and cleared the one-shot bit one and two cycles before a timer ran out, and read the counter, the control
+register or register 13 from 4 to 11 cycles behind each write: it read the same 227 bytes on the test machine and on
+VICE 3.7.1's `x64sc`, on PAL and NTSC ([#364](https://github.com/NCodeGroup/c64-roms/issues/364)).
+
 The machine runs a whole instruction at a time: the timers count its cycles when it ends, and an edge that falls within
-it is flagged then, so a program sees either from its next instruction on. A read of register 13 is the exception,
-because the read clears what it gives. The cycles of its instruction that came before the read, which the CPU's
-`elapsed` holds, 3 for `lda $dc0d` and for `bit $dd0d`, count before it, on both CIAs' timers and on the deck and the
-peer, and the rest count when the instruction ends. So the read gives and clears the flag of a timer that ran out in
-those cycles and of an edge that fell in them, and a handler that reads the register a second time loses such a flag,
-which [ADR-1047](../../decisions/1047-an-nmi-reads-dd0d-once.md) rules out for an NMI: one NMI reads `$DD0D` once. A
-flag set in the read's own cycle or behind it stays for the next read. The machine counts whole cycles, and that
+it is flagged then. An access of registers 4 to 7 and 13 to 15, the timers, the interrupt register and the control
+registers, is the exception, a read or a write. The cycles of its instruction that came before the access, which the
+CPU's `elapsed` holds, 3 for `lda $dc0d` and for `sta $dc0f`, count before it, on both CIAs' timers and on the deck and
+the peer, and the rest count when the instruction ends. So a write of a control register takes effect in its own cycle,
+a read of a counter gives the count of its own cycle, and a read of register 13 gives and clears the flag of a timer
+that ran out in those cycles and of an edge that fell in them. A handler that reads register 13 a second time loses such
+a flag, which [ADR-1047](../../decisions/1047-an-nmi-reads-dd0d-once.md) rules out for an NMI: one NMI reads `$DD0D`
+once. A flag set in the read's own cycle or behind it stays for the next read. The machine counts whole cycles, and that
 boundary is its own rule. CIA 2's interrupt for a flag set before the read is an edge on the NMI line, which the CPU
-keeps although the read lets the line go again; CIA 1's is over before the next `step()` tests `irq`, and is not
-taken. A bad line's 40 cycles count behind the instruction they fall in. Every other access of a CIA finds the timers
-and the flags as they stood when its instruction began, a write to register 13 included, except the write of an
-instruction that has read register 13 first, as `inc $dc0d` does: it finds them as that read left them.
+keeps although the read lets the line go again; CIA 1's is over before the next `step()` tests `irq`, and is not taken.
+A bad line's 40 cycles count behind the instruction they fall in. An access of a port, a direction register or the time
+of day counts nothing, and neither does an access between two instructions, as a test makes one.
 
 CIA 1's ports are the keyboard and the joysticks. `keys` is a set of key numbers 0 to 63, `column * 8 + row`, as
 [kernal.md](kernal.md#the-keyboard) lists them. Port A's pins are the columns and port B's the rows:
@@ -274,13 +292,14 @@ each the cycles from one falling edge of the read line to the next, the same lis
 - The tape moves a cycle for each cycle of the C64, and only while the motor line is on and a key is down; that it needs
   a key is the model's rule. `position` is the index of the pulse at the head and `elapsed` its cycles gone by.
 - Playing: as a pulse ends, the read line falls, which is `flag()` on CIA 1 when that instruction ends, or before the
-  instruction's read of register 13 for a pulse that ends in the cycles before that read ([CIAs](#cias)).
+  instruction's access of a CIA's timers or register 13 for a pulse that ends in the cycles before that access
+  ([CIAs](#cias)).
 - Recording: `record()` cuts the tape at the head. From then on each rising edge of the write line, taken when its
   instruction ends, adds a pulse of the cycles since the rising edge before it, so `n + 1` edges write `n` pulses: a
   pulse is measured between rising edges of the write line and falling edges of the read line (C64-Wiki,
   [Datassette Encoding](https://www.c64-wiki.com/wiki/Datassette_Encoding)), so a recorded tape plays back as written.
-- The C64 calls `run(cycles, motor, write)` after each instruction, and before an instruction's read of a CIA's
-  register 13 for the cycles before that read, which returns the read line's falling edges.
+- The C64 calls `run(cycles, motor, write)` after each instruction, and before an instruction's access of a CIA's timers
+  or register 13 for the cycles before that access, which returns the read line's falling edges.
 
 ### The tape format
 
@@ -354,8 +373,8 @@ port's three-line RS-232 interface, and `c64.peer = peer` plugs it in, as a deck
 - A falling edge of Sout starts a frame. The peer samples half a cell later, where a high line is no start bit, then
   once a cell, up to the first stop bit. The byte goes to `received`; a wrong parity bit, where `'mark'` wants 1 and
   `'space'` 0, counts in `parityErrors`, and a low stop bit in `framingErrors`.
-- The C64 calls `run(cycles, sout)` after each instruction, and before an instruction's read of a CIA's register 13
-  for the cycles before that read, which returns the falling edges the peer made on Sin.
+- The C64 calls `run(cycles, sout)` after each instruction, and before an instruction's access of a CIA's timers or
+  register 13 for the cycles before that access, which returns the falling edges the peer made on Sin.
 
 ## Machine
 
