@@ -666,7 +666,7 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   half of 193, 264 or 344 cycles less 12. From one start of the timer to the next are the latch's count and 11 to 17
   cycles: a timer that `$19` starts runs out in cycle latch + 3, as [a 6526's does](simulator.md#cias), the wait looks
   at it every 7 cycles, and the next `$19` is written 8 cycles behind the look that reads bit 0 as 0.
-  [ADR-1062](../../decisions/1062-a-pulse-of-saves-has-its-kinds-tap-value-or-the-next-one.md), by which a pulse of
+  [ADR-1063](../../decisions/1063-a-pulse-of-saves-has-its-kinds-tap-value-or-the-next-one.md), by which a pulse of
   `SAVE`'s has its kind's TAP value or the next one, asks for no less than its length and at most 15 cycles more, and
   for the pulse that a tape has most of each kind to have its kind's TAP value, on PAL and NTSC alike.
   `tools/roms-kernal-tape.test.mjs` holds every pulse of a tape to

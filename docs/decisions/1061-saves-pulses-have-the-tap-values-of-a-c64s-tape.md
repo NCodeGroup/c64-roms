@@ -1,6 +1,6 @@
 # 1061. SAVE's pulses have the TAP values of a C64's tape
 
-- **Status:** Accepted (amended by 1062)
+- **Status:** Accepted (amended by 1063)
 - **Date:** 2026-12-29
 - **Deciders:** The maintainers
 - **Amends:** 1005, 1023

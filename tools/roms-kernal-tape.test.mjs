@@ -174,7 +174,7 @@ for (const ntsc of [false, true]) {
   });
 
   // The pulse that SAVE writes most often of each kind has the TAP value of a C64's tape, and no pulse is further
-  // than one value from its kind's (ADR-1062). A pulse that holds a silence is left out.
+  // than one value from its kind's (ADR-1063). A pulse that holds a silence is left out.
   test(`${machine}: SAVE writes each kind of pulse at the length of its TAP value`, () => {
     const m = setup({ ntsc, secondary: 3 });
     const { deck } = m.c64;
