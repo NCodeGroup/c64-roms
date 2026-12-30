@@ -665,9 +665,11 @@ The work bytes are the ones the published memory map gives the tape (C64-Wiki,
   which loads the latch into the timer and starts it, and turns bit 3 of `$01` over. The latch is 181, 252 or 332, a
   half of 193, 264 or 344 cycles less 12. From one start of the timer to the next are the latch's count and 11 to 17
   cycles: a timer that `$19` starts runs out in cycle latch + 3, as [a 6526's does](simulator.md#cias), the wait looks
-  at it every 7 cycles, and the next `$19` is written 8 cycles behind the look that reads bit 0 as 0. So a pulse has its
-  kind's TAP value or the next one, up to 15 cycles more than its length, and the pulse that a tape has most of each
-  kind has its kind's TAP value, on PAL and NTSC alike. `tools/roms-kernal-tape.test.mjs` holds every pulse of a tape to
+  at it every 7 cycles, and the next `$19` is written 8 cycles behind the look that reads bit 0 as 0.
+  [ADR-1062](../../decisions/1062-a-pulse-of-saves-has-its-kinds-tap-value-or-the-next-one.md), by which a pulse of
+  `SAVE`'s has its kind's TAP value or the next one, asks for no less than its length and at most 15 cycles more, and
+  for the pulse that a tape has most of each kind to have its kind's TAP value, on PAL and NTSC alike.
+  `tools/roms-kernal-tape.test.mjs` holds every pulse of a tape to
   that, and one tape to the lengths that [an emulator](#on-an-emulator) wrote for the same `SAVE`, in its image's steps
   of 8. `tape_block` loads X before each of its two loops of short pulses and not in the loop: with the load there, the
   look that ends a leader's pulse would come a turn of the wait later, and the pulse would pass its TAP value. A
