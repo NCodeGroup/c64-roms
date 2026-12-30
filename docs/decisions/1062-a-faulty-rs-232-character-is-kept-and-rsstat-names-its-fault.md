@@ -21,6 +21,8 @@
 - The guide names `$AA`, `RIDATA`, the receiver's byte assembly, `$AB`, `RIPRTY`, its parity bit storage, and `$A8`,
   `BITCI`, its bit count (page 358), and gives none of their values. The tape uses `$AB` too, and no transfer
   on it goes with a character that is being received, since it holds CIA 2's interrupts off.
+- An interrupt leaves the CPU's decimal mode, in which `ADC` and `SBC` work on decimal digits, as the program has it:
+  only `CLD`, `PLP`, `RTI` and `SED` change its flag (the *MCS6500 Microcomputer Family Programming Manual*, page 26).
 - The RS-232 leases of fragment B hold 720 of their 750 bytes with a receiver of 8 data bits alone, and 50 spare bytes
   stand behind them, which item 4 of
   [ADR-1033](1033-the-tapes-read-path-gets-four-more-leases-and-its-status-is-settled.md), which says what a story does
@@ -56,6 +58,10 @@ RSSTAT that say what was wrong.
 7. **The room.** `rs_nmi` takes 350 bytes, its lease's 300 and the 50 spare ones of fragment B. The way back to waiting
    for a start bit is a routine of its own, `rs_listen`, in `rs_channel`, which has 279 of its 280 bytes. 16 bytes stay
    free behind `rs_io` and 11 behind `rs_tables` for #325, whose release of a hold-off can call `rs_listen`.
+8. **Decimal mode.** A program in decimal mode opens the channel, sends and receives as any other, and keeps that mode.
+   `rs_nmi` ends the mode before its sums, and its `rti` gives it back. `rs_open` ends it for the sum that makes the
+   length of a bit and gives it back. `rs_chrout` takes the 1 off the timer's latch with `dey`, which counts in binary
+   in either mode.
 
 ## Options considered
 
@@ -73,11 +79,16 @@ RSSTAT that say what was wrong.
   free bytes, drops when a lease is outgrown. The spare bytes are enough. Rejected.
 - **Check both stop bits.** The receiver would be ready for the next start bit half a bit before it, in place of one and
   a half, and would lose characters of a peer that sends one stop bit. Rejected.
+- **Leave decimal mode to the program,** which would end it before each call and while the channel runs. It saves a few
+  bytes, but an interrupt comes at any place in a program, so one sum in that mode could spoil a character. Rejected.
 
 ## Consequences
 
 - Every format that ADR-1006 accepts is received. `tools/roms-kernal-rs232-receive-format.test.mjs` holds the 40
   formats, each with characters both ways at once, and the status.
+- `tools/roms-kernal-rs232.test.mjs`, `tools/roms-kernal-rs232-send.test.mjs` and
+  `tools/roms-kernal-rs232-receive-format.test.mjs` hold item 8, for `OPEN`, for `CHROUT` and for the handler. A change
+  that puts an `adc` or `sbc` into a routine of the channel has to keep it.
 - The status belongs to the channel and not to a character: faults add up until a read clears them. A program that reads
   `ST` behind each `GET#` keeps bits 0, 1 and 7 also when bit 3 says that no character was there, since they can be for
   one that came right behind the `GET#`.
@@ -109,5 +120,7 @@ RSSTAT that say what was wrong.
 - Sheldon Leemon, *Mapping the Commodore 64 & 64C*,
   <https://archive.org/stream/Compute_s_Mapping_the_64_and_64C/Compute_s_Mapping_the_64_and_64C_djvu.txt>, pages 65
   and 226.
+- *MCS6500 Microcomputer Family Programming Manual*, MOS Technology, January 1976,
+  <https://archive.org/details/mos_microcomputers_programming_manual>, page 26.
 - [ADR-1006](1006-rs-232-runs-from-cia-2s-nmi-with-eight-standard-rates-and-a-three-line-handshake.md): RS-232 runs
   from CIA 2's NMI.
