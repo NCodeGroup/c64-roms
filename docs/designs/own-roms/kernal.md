@@ -973,11 +973,11 @@ Programmer's Reference Guide*, which it cites.
   handler works on the bits that are also set in `ENABL`, of which bit 0 is timer A's. An interrupt leaves the decimal
   mode as the program has it, since only `CLD`, `PLP`, `RTI` and `SED` change its flag (the *MCS6500 Microcomputer
   Family Programming Manual*, page 26). So the handler ends that mode before its sums, and `rs_chrout` takes its 1 off
-  the latch with `DEY`, so a program that adds in decimal sends and receives as any other. It opens the channel with
-  that mode off, since `OPEN` works out the length of a bit with `ADC` in its caller's mode. At each of the timer's
-  interrupts the handler writes `NXTBIT`, `$B5`, to Sout, always with the same instructions, so every bit is as late
-  behind its interrupt as the one before it. Then it makes the next bit ready, as the format and its table below have
-  it. Behind the last stop bit it takes the
+  the latch with `DEY`, so a program that adds in decimal sends and receives as any other. It has to open the channel
+  with that mode off, since `OPEN` works out the length of a bit with `ADC` in its caller's mode. At each of the
+  timer's interrupts the handler writes `NXTBIT`, `$B5`, to Sout, always with the same instructions, so every bit is
+  as late behind its interrupt as the one before it. Then it makes the next bit ready, as the format and its table
+  below have it. Behind the last stop bit it takes the
   next character out of `ROBUF` at `RODBS`, `$029D`, into `RODATA`, `$B6`, and that character's start bit follows the
   stop bit at once. With no character left the stop bit gets its length, and then the handler masks the timer's
   interrupt, sets bit 0 of `ENABL` to 0 and stops the timer. So the bit is 1 until the last character has gone, which
